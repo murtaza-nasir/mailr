@@ -4,6 +4,26 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.56
+
+- On the mail list, when you delete, archive or move every conversation on a later page, the
+  list goes back a page, and the range above it counts what the list holds now. It used to stay
+  on an empty page under the old count.
+- Later pages stay in step with the list when new mail arrives or conversations leave an earlier
+  page, so no conversation falls between two pages. Pressing Older twice quickly moves one page
+  at a time.
+- When Ambrose writes a new draft in the chat, the draft opens in a compose window, so you no
+  longer look for it in Drafts (web and Android).
+- In messages such as "Message sent", the button sits next to the close cross.
+- When you ask Ambrose about an event or a task with its Ambrose button, "this" in your question
+  means that item, also when the inbox is on screen. Ambrose used to pick an email from the list
+  instead.
+- A reply from Ambrose that says nothing has been changed yet no longer shows the warning "no
+  change was saved", and the reply after you approve a change is judged on its own.
+- Notes: the "Take a note" box grows with its text, so a pasted note shows in full. An open note
+  appears in the middle of the notes in the Classic and Focus themes, also with the sidebar or a
+  side panel open.
+
 ## 0.40.53
 
 - No changes to the app: corrected examples in the source code and the release notes.

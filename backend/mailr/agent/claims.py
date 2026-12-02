@@ -65,8 +65,19 @@ def change_of(name: str, data: Any, refs: list[dict[str, Any]], summary: Any) ->
     return out
 
 
+# A claim inside a negated sentence is not one: "Nothing has been added yet", "No reminder has been
+# created yet" (both flagged as claims on 30 Nov 2026 while the change waited for approval).
+_NEGATION = re.compile(r"\b(?:no|nothing|not|never|none|neither|nor)\b|n['’]t\b", re.IGNORECASE)
+_SENTENCE_START = re.compile(r"[.!?:;\n—–]")
+
+
 def claims_change(text: str | None) -> bool:
-    return bool(text) and bool(_CLAIM.search(text or ""))
+    for m in _CLAIM.finditer(text or ""):
+        before = (text or "")[:m.start()]
+        starts = [x.end() for x in _SENTENCE_START.finditer(before)]
+        if not _NEGATION.search(before[starts[-1] if starts else 0:]):
+            return True
+    return False
 
 
 def correction_note(steps: list[dict[str, Any]]) -> str:

@@ -542,6 +542,8 @@ class AssistantViewModel(private val g: AppGraph, private val saved: SavedStateH
     }
 
     private val _commands = kotlinx.coroutines.channels.Channel<CommandEffect>(kotlinx.coroutines.channels.Channel.BUFFERED)
+    /** Drafts the chat has opened by itself, by id. */
+    private val openedDrafts = mutableSetOf<Long>()
     /** What a command asks of the screen around the chat (`/chats` opens Chats). */
     val commandEffects: kotlinx.coroutines.flow.Flow<CommandEffect> = _commands.receiveAsFlow()
 
@@ -1039,7 +1041,13 @@ class AssistantViewModel(private val g: AppGraph, private val saved: SavedStateH
             is AgentEvent.Segment -> updateLast {
                 it.copy(items = ChatTimeline.apply(it.items, ev), citations = merge(it.citations, ev.citations))
             }
-            is AgentEvent.Draft -> updateLast { it.copy(drafts = it.drafts + (ev.draftId to ev.payload)) }
+            is AgentEvent.Draft -> {
+                // One chip per draft: a second event for the same draft updates it.
+                updateLast { it.copy(drafts = it.drafts.filter { d -> ev.draftId == null || d.first != ev.draftId } + (ev.draftId to ev.payload)) }
+                // A draft this reply created opens in the compose screen by itself, once (a stream
+                // that re-attaches sends the event again); a change to a draft only updates its chip.
+                if (ev.created && ev.draftId != null && openedDrafts.add(ev.draftId)) _commands.trySend(CommandEffect.OpenDraft(ev.draftId))
+            }
             is AgentEvent.ApprovalRequired -> updateLast {
                 val card = ev.approval ?: Approval(ev.approvalId, actor = _state.value.name, preview = ApprovalPreview(ev.title, ev.lines))
                 it.copy(approvals = it.approvals.filter { a -> a.id != card.id } + card, items = ChatTimeline.apply(it.items, ev))
@@ -1133,4 +1141,6 @@ class AssistantViewModel(private val g: AppGraph, private val saved: SavedStateH
 sealed interface CommandEffect {
     /** `/chats`: Chats opens, searched for [query] when it is not blank. */
     data class OpenChats(val query: String) : CommandEffect
+    /** A draft the reply created: the compose screen opens on it. */
+    data class OpenDraft(val draftId: Long) : CommandEffect
 }

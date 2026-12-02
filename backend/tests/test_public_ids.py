@@ -149,7 +149,8 @@ async def test_cursor_screen_lists_and_old_links_with_public_ids(pub, client, us
     page = (await client.get("/api/v1/conversations", params={"view": "all", "limit": 1})).json()
     d, cid, *carried = json.loads(base64.urlsafe_b64decode(page["next_cursor"]))
     assert cid >= 2**52  # no internal id in the cursor
-    assert carried == [page["total"], False]  # the first page's total, no other number
+    # The first page's total and a keyed tag of when it was counted, no other number.
+    assert carried[:2] == [page["total"], False] and len(carried) == 3 and isinstance(carried[2], str)
     nxt = (await client.get("/api/v1/conversations", params={"view": "all", "limit": 1, "cursor": page["next_cursor"]}))
     assert nxt.status_code == 200 and nxt.json()["items"][0]["id"] != page["items"][0]["id"]
     bad = base64.urlsafe_b64encode(json.dumps([d, 12345]).encode()).decode()

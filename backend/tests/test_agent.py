@@ -105,6 +105,8 @@ async def test_agent_loop_search_then_draft(client, user, raw, fake_llm):
         assert all(t["ok"] for t in tools), tools
         draft = next(e for e in evs if e["type"] == "draft")
         assert draft["payload"]["in_reply_to_message_id"] == m1
+        # A new draft: the chat on screen opens it (and knows its conversation).
+        assert draft["created"] is True and draft["conversation_id"] == conv
         # The model saw the tool results as tool messages, with untrusted markers.
         last = fake_llm.requests[-1]["body"]["messages"]
         assert any(m["role"] == "tool" and '"untrusted": true' in m["content"] for m in last)

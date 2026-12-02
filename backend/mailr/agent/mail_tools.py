@@ -152,8 +152,16 @@ async def read_screen(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
             shown += [r["conversation_id"] for r in rows]
         if name == "selected" and ui.get("selected_all_matching"):
             out["selected_all_matching"] = True
+    # An event or task the user attached with an Ask button is what "this" means (1 Dec 2026: with
+    # only "No conversations are on screen" here, a reminder "about this" went to an inbox row).
+    asked = await screen.describe_apps(ctx.db, ctx.p, screen.focus_only(ui)) if screen.asks_about(ui) else ""
+    if asked:
+        out["asked_about"] = _u(asked)
     if not shown:
         out["note"] = "No conversations are on screen."
+    if asked:
+        out["note"] = (out.get("note", "") + " The user attached the item in asked_about to this chat: "
+                       "\"this\" means it, not the mail on screen.").strip()
     await _audit(ctx, "agent.read_screen", which)
     return ToolResult(out, conversation_ids=list(dict.fromkeys(shown)))
 

@@ -645,8 +645,11 @@ def timeline(rows: list[ChatMessage], cards: dict[int, dict[str, Any]] | None = 
             # (agent/claims.py).
             if (r.meta or {}).get("changes"):
                 cur["changes"] = r.meta["changes"]
+            # The last reply of the turn decides: a reply after an approval stands on its own.
             if (r.meta or {}).get("unconfirmed"):
                 cur["unconfirmed"] = True
+            else:
+                cur.pop("unconfirmed", None)
     close()
     return turns
 

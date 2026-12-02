@@ -9,7 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   Archive, ArrowDownUp, Bell, FileUp, Grid2x2, LayoutList, LayoutTemplate, ListChecks, Menu, MoreVertical, Pencil, Plus, Search, Share2, StickyNote, Table2, Tag, Trash2, Users, X,
 } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { ModalDrawer } from '../../components/ModalDrawer'
@@ -327,6 +327,34 @@ export default function NotesApp() {
   // and the notes stay usable. The editor's own fields use Escape first (NoteEditor).
   const modal = placement === 'card' || placement === 'popover' || placement === 'sheet'
   const paneRef = useRef<HTMLDivElement>(null)
+  // The note window opens in the middle of the notes, not of the browser window: with the app's
+  // sidebar, the labels and a side panel beside them, the window's middle sat over the labels
+  // and the header (1 Dec 2026). The overlay's padding leaves out what is beside the notes.
+  const notesRef = useRef<HTMLDivElement>(null)
+  const [beside, setBeside] = useState<{ start: number; end: number } | null>(null)
+  const centred = !!open && (placement === 'card' || placement === 'popover')
+  useLayoutEffect(() => {
+    const el = notesRef.current
+    if (!centred || !el) return
+    const measure = () => {
+      const r = el.getBoundingClientRect()
+      const left = Math.max(0, r.left)
+      const right = Math.max(0, window.innerWidth - r.right)
+      const rtl = getComputedStyle(el).direction === 'rtl'
+      setBeside((b) => {
+        const next = rtl ? { start: right, end: left } : { start: left, end: right }
+        return b && b.start === next.start && b.end === next.end ? b : next
+      })
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    window.addEventListener('resize', measure)
+    return () => {
+      ro.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [centred])
   useModalFocus(paneRef, !!open && modal, closeNote, { escape: false, inert: true, focusSelf: true })
   const lastOpen = useRef<string | null>(null)
   useEffect(() => {
@@ -416,7 +444,7 @@ export default function NotesApp() {
               intro={<>{tr('notes.notesApp.downloadYourNotesFromGoogle')}</>} />
           )}
           {ui.selected.size > 0 && <BulkBar notes={notes.filter((n) => ui.selected.has(n.id))} tables={tables.filter((t) => ui.selected.has(t.id))} trash={view === 'trash'} onClear={() => ui.setSelected(new Set())} />}
-          <div className={`nt-scroll${layout === 'list' ? ' nt-layout-list' : ''}`}>
+          <div ref={notesRef} className={`nt-scroll${layout === 'list' ? ' nt-layout-list' : ''}`}>
             {canCapture && (
               <div className={`nt-capture-slot${online ? '' : ' off'}`} inert={!online} title={online ? undefined : tr('notes.notesApp.newNotesNeedTheConnection')}>
               <CaptureBar kind={capture} defaultKind={captureDefault} label={view === 'label' ? label : null} myGroups={notesQ.data?.groups ?? []} onKind={setCapture} onTable={() => setNewTable(true)}
@@ -460,7 +488,8 @@ export default function NotesApp() {
         {pane && (placement === 'pane' || placement === 'below') && pane}
       </div>
       {pane && (placement === 'card' || placement === 'popover' || placement === 'sheet') && (
-        <div className={`nt-overlay nt-overlay-${placement}`} onMouseDown={(e) => e.target === e.currentTarget && closeNote()}>
+        <div className={`nt-overlay nt-overlay-${placement}`} onMouseDown={(e) => e.target === e.currentTarget && closeNote()}
+          style={centred && beside ? { '--nt-beside-start': `${beside.start}px`, '--nt-beside-end': `${beside.end}px` } as CSSProperties : undefined}>
           {pane}
         </div>
       )}
@@ -599,6 +628,14 @@ function CaptureBar({ kind, defaultKind, label, myGroups, onKind, onTable, onCre
   const ref = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
   const saving = useRef(false)
+  // The box grows with its text (a pasted note showed three lines in a scroll box, 1 Dec 2026),
+  // up to its CSS max-height; past that it scrolls.
+  useLayoutEffect(() => {
+    const el = bodyRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight + el.offsetHeight - el.clientHeight}px`
+  }, [body, kind])
 
   const save = async () => {
     if (saving.current || !kind) return

@@ -78,6 +78,8 @@ class ChatCommandsTest {
     @Volatile private var renameGate: java.util.concurrent.CountDownLatch? = null
     /** The next answer makes a skill (a create_skill step). */
     @Volatile private var makesSkill = false
+    /** The next answer creates draft 88 (sent twice, as a re-attached stream does) and changes draft 89. */
+    @Volatile private var makesDraft = false
 
     companion object {
         val COMMANDS = listOf(
@@ -146,6 +148,13 @@ class ChatCommandsTest {
                         else MockResponse().setBody("""{"note":{"id":"n77","title":"Dana is your accountant.","kind":"text"},"undo":null}""")
                     request.method == "POST" && request.path == "/api/v1/notes/n77/links" ->
                         if (linkFails) MockResponse().setResponseCode(404).setBody("""{"detail":"gone"}""") else MockResponse().setBody("{}")
+                    request.method == "POST" && request.path == "/api/v1/agent/chat" && makesDraft -> sse(
+                        "session" to """{"session_id":"c9","title":"Write to Dana","user_message_id":44,"seq":1}""",
+                        "draft" to """{"draft_id":88,"payload":{"to":[{"email":"dana@example.org"}],"subject":"Invoice"},"created":true,"conversation_id":5,"segment":0,"seq":2}""",
+                        "draft" to """{"draft_id":88,"payload":{"to":[{"email":"dana@example.org"}],"subject":"Invoice"},"created":true,"conversation_id":5,"segment":0,"seq":3}""",
+                        "draft" to """{"draft_id":89,"payload":{"subject":"Older"},"created":false,"segment":0,"seq":4}""",
+                        "final" to """{"content":"The draft is open.","citations":[],"segment":0,"seq":5}""",
+                        "done" to """{"stopped":false,"seq":6}""")
                     request.method == "POST" && request.path == "/api/v1/agent/chat" && makesSkill -> sse(
                         "session" to """{"session_id":"c9","title":"Make a skill","user_message_id":43,"seq":1}""",
                         "tool" to """{"id":"s1","name":"create_skill","label":"Saving a new skill","ok":true,"summary":"saved","segment":0,"seq":2}""",
@@ -493,6 +502,19 @@ class ChatCommandsTest {
         until("chats") { seen.isNotEmpty() }
         assertEquals(CommandEffect.OpenChats("invoice"), seen[0])
         assertTrue(vm.state.value.turns.isEmpty())
+    }
+
+    @Test fun aDraftTheReplyCreatedOpensByItselfOnce() {
+        val vm = model()
+        val seen = Collections.synchronizedList(mutableListOf<CommandEffect>())
+        graphs.scope().launch { vm.commandEffects.collect { seen += it } }
+        makesDraft = true
+        vm.send("Write to Dana about the invoice")
+        until("answered") { !vm.state.value.busy && vm.state.value.turns.lastOrNull()?.answer == "The draft is open." }
+        idle()
+        // Draft 88 opens once; draft 89, only changed, keeps its chip and does not open.
+        assertEquals(listOf<CommandEffect>(CommandEffect.OpenDraft(88)), seen.toList())
+        assertEquals(listOf(88L, 89L), vm.state.value.turns.last().drafts.map { it.first })
     }
 
     // The picker on the screen.

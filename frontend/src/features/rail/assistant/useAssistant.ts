@@ -11,6 +11,7 @@ import type { CardHead } from '../../approvals/cardHead'
 import { msgText } from './present/serverText'
 import { CHATS_KEY, withTitle, type ChatSummary } from './chatList'
 import { cardToRef } from './cardRef'
+import { openAssistantDraft } from './openDraft'
 import { assistantNameNow } from './useAssistantName'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -362,6 +363,8 @@ export function useAssistant(conversationId: number | null) {
       return copy
     })
 
+  // Drafts this chat has opened by itself (openAssistantDraft), by id.
+  const openedDrafts = useRef(new Set<number>())
   /** Apply one server event to the running turn. Returns true when the turn is over. */
   const handle = useCallback((type: string, d: Record<string, unknown>): boolean => {
     switch (type) {
@@ -427,6 +430,12 @@ export function useAssistant(conversationId: number | null) {
         const ref = (d.ref ?? null) as { version?: number | null } | null
         const card: DraftCard = { payload: d.payload as ComposePayload, draftId: (d.draft_id as number) ?? null, version: ref?.version ?? null }
         patchLast((t) => ({ ...t, drafts: [...t.drafts.filter((x) => card.draftId == null || x.draftId !== card.draftId), card] }))
+        // A draft this reply created opens in a compose window by itself (once: a stream that
+        // re-attaches sends the event again). Changes to an existing draft only update its card.
+        if (d.created === true && card.draftId != null && !openedDrafts.current.has(card.draftId)) {
+          openedDrafts.current.add(card.draftId)
+          void openAssistantDraft(card, (d.conversation_id as number | null | undefined) ?? null)
+        }
         return false
       }
       case 'ref': {

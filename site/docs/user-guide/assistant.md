@@ -102,7 +102,7 @@ With **Undo** in the message, the old name is put back. A name you give stays wh
 
 ## Draft replies with Ambrose
 
-Ask Ambrose to draft a reply ("Draft a reply to Dana confirming Thursday"). It finds the thread, writes the reply in your voice and saves it in **Drafts**. Click the **draft card** in the chat to open it in the compose window. Nothing is sent.
+Ask Ambrose to draft a reply ("Draft a reply to Dana confirming Thursday") or a new email ("Write to the support desk about the missing code"). It finds the thread, writes the email in your voice and saves it in **Drafts**. A new draft opens in a compose window as soon as Ambrose has written it, in the web app and on Android; the **draft card** in the chat opens it again later. Nothing is sent.
 
 ![A draft card in the chat, with the reply saved in Drafts](../assets/shots/assistant-draft-card.png)
 

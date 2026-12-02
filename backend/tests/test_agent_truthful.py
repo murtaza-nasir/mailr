@@ -253,12 +253,16 @@ async def test_claim_without_a_confirmed_change_is_asked_again(client, user, fak
 
 def test_claim_detection():
     yes = ["Done — the reminder is set for Wed 14 Oct.", "**Done.** Moved it.", "I've set a reminder for 6:00.",
-           "The task has been updated.", "Your reminder is now set.", "I have created a task."]
+           "The task has been updated.", "Your reminder is now set.", "I have created a task.",
+           "Nothing failed. The event has been added to your calendar."]
     no = ["I'll set a reminder for that time.", "It will be moved once you approve the card.",
           "The move is waiting for your approval.", "I found 3 tasks due this week.",
           "Nothing was changed: the tool failed.",
           "All four were created on 23 Oct and closed as completed on 24 Oct.",
           "The invoice was sent last week by the supplier.",
+          "Nothing has been added yet — the event is **waiting for your approval** in mailr.",
+          "No reminder has been created yet: the task is waiting on your approval.",
+          "The event hasn't been created yet.",
           "It is set to expire when approved? No."]
     assert [t for t in yes if not claims.claims_change(t)] == []
     assert [t for t in no[:-1] if claims.claims_change(t)] == []

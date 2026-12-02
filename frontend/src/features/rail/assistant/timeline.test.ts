@@ -19,9 +19,12 @@ describe('assistant timeline', () => {
       ['final', { segment: 1, content: 'I could not set the reminder.', citations: [] }],
     ])
     expect(turnText(fixed)).toBe('I could not set the reminder.')
-    expect(fixed.unconfirmed).toBeUndefined()
+    expect(fixed.unconfirmed).toBeFalsy()
     const flagged = run([['final', { segment: 0, content: 'Done.', citations: [], unconfirmed: true }]])
     expect(flagged.unconfirmed).toBe(true)
+    // A reply after an approval (a later segment of the same turn) stands on its own (30 Nov 2026).
+    const approved = [flagged].map((t) => applyEvent(t, 'final', { segment: 1, content: 'Done, it is on your calendar.', citations: [] }))[0]
+    expect(approved.unconfirmed).toBe(false)
   })
 
   it('keeps text written before tool calls, in order', () => {

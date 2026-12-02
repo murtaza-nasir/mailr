@@ -144,7 +144,8 @@ export function applyEvent<T extends TimelineTurn>(turn: T, type: string, d: Rec
         ...turn, items, citations: mergeCitations(turn.citations, cites),
         ...(type === 'final' && d.stop_reason ? { stopReason: String(d.stop_reason) } : {}),
         ...(type === 'final' && answerModel(d.model) ? { model: answerModel(d.model) } : {}),
-        ...(type === 'final' && d.unconfirmed === true ? { unconfirmed: true } : {}),
+        // The turn's last reply decides (a reply after an approval stands on its own).
+        ...(type === 'final' ? { unconfirmed: d.unconfirmed === true } : {}),
       }
     }
     case 'tool_start':

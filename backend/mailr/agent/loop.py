@@ -609,8 +609,10 @@ async def build_system(db: AsyncSession, p, s: ChatSession, user_text: str, ui: 
         p.user, prof.data or {}, catalogue=skills.catalogue(everything),
         active_skills=skills.instructions_block(active, "Skills in use for this chat"),
         memory_block=mem_text, untrusted_block=people_block,
-        screen_block="\n".join(x for x in (screen.block(ui, conv_subject, conv_brief, has_brief), apps_more,
-                                           mail_more, notes_more, working_set.block(s.context, ui)) if x),
+        # An item attached with an Ask button comes first: it is what the question is about.
+        screen_block="\n".join(x for x in ((apps_more,) if screen.asks_about(ui) else ()) + (
+            screen.block(ui, conv_subject, conv_brief, has_brief), *(() if screen.asks_about(ui) else (apps_more,)),
+            mail_more, notes_more, working_set.block(s.context, ui)) if x),
         conversation_id=int(conv_id) if conv_id else None,
         assistant=profile.assistant_name(prof),
         errand=ERRAND_NOTE if (s.context or {}).get("errand") else "",
@@ -1171,7 +1173,9 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                         if res.draft:
                             yield {"type": "draft", "draft_id": res.draft["draft_id"], "payload": res.draft["payload"],
                                    "ref": res.draft.get("ref"),
-                                   "confirm_send": bool(res.draft.get("confirm_send")), "segment": segment}
+                                   "confirm_send": bool(res.draft.get("confirm_send")),
+                                   "created": bool(res.draft.get("created")),
+                                   "conversation_id": res.draft.get("conversation_id"), "segment": segment}
                         for extra_ev in res.events:
                             yield {**extra_ev, "segment": segment}
                         if res.pending is not None:

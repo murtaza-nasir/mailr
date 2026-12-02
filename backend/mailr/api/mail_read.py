@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
+import hmac
 import json
 import time
 from collections import OrderedDict
@@ -32,6 +34,7 @@ from sqlalchemy.orm import defer
 
 from mailr.api import contract as C
 from mailr.api.schemas import conversation_out, label_out, message_out
+from mailr.config import get_settings
 from mailr.core import delivery, publicid
 from mailr.core import search as searchmod
 from mailr.core.audit import audit
@@ -114,24 +117,32 @@ def after_cursor(d: datetime | None, i: int):
         literal(d, DateTime(timezone=True)) if d is not None else _NO_DATE, literal(i, BigInteger))
 
 
-def _encode_cursor(c: Conversation, total: int | None = None, capped: bool = False) -> str:
+def _encode_cursor(c: Conversation, total: int | None = None, capped: bool = False, seen: str | None = None) -> str:
     # The id inside is the public one: a cursor is readable base64 and must not reveal how many
     # conversations the instance holds. It also carries the list's total from the first page
-    # (the same number the answer shows), so a later page need not count.
+    # (the same number the answer shows), so a later page need not count, and `seen`, a keyed tag
+    # of the change cursor that total was counted at (_seen_tag): no count, no change number.
     raw: list[Any] = [c.last_date.isoformat() if c.last_date else None, publicid.encode("conversation", c.id)]
     if total is not None:
-        raw += [total, capped]
+        raw += [total, capped] + ([seen] if seen else [])
     return base64.urlsafe_b64encode(json.dumps(raw).encode()).decode()
 
 
-def _decode_cursor(cur: str) -> tuple[datetime | None, int, tuple[int, bool] | None]:
-    """(last date, conversation id, (total, capped) or None for a cursor without a total)."""
+def _seen_tag(uid: int, change: int) -> str:
+    """A cursor's mark of the change cursor its total was counted at (keyed, so it reveals nothing)."""
+    key = (get_settings().secret_key or "").encode()
+    return hmac.new(key, f"list-total:{uid}:{change}".encode(), hashlib.sha256).hexdigest()[:12]
+
+
+def _decode_cursor(cur: str) -> tuple[datetime | None, int, tuple[int, bool, str | None] | None]:
+    """(last date, conversation id, (total, capped, seen tag or None) or None for a cursor without a total)."""
     try:
         parts = json.loads(base64.urlsafe_b64decode(cur.encode()))
         d, i = parts[0], parts[1]
         total = None
         if len(parts) >= 4 and isinstance(parts[2], int) and not isinstance(parts[2], bool) and parts[2] >= 0:
-            total = (min(parts[2], TOTAL_CAP), bool(parts[3]))
+            seen = parts[4] if len(parts) >= 5 and isinstance(parts[4], str) else None
+            total = (min(parts[2], TOTAL_CAP), bool(parts[3]), seen)
         return (datetime.fromisoformat(d) if d else None), publicid.decode("conversation", i), total
     except (ValueError, TypeError, IndexError, KeyError, publicid.InvalidId):
         raise ApiError(400, "common.invalid_cursor") from None
@@ -156,12 +167,13 @@ async def _change_cursor(db: AsyncSession, uid: int) -> int:
                              {"u": uid})).scalar_one()
 
 
-async def list_total(db: AsyncSession, p: Principal, conds: list[Any], *, cached_only: bool = False
-                     ) -> int | None:
+async def list_total(db: AsyncSession, p: Principal, conds: list[Any], *, cached_only: bool = False,
+                     change: int | None = None) -> int | None:
     """How many conversations match, up to TOTAL_CAP + 1, counted once per change cursor.
-    `cached_only`: None instead of counting when no counted total is current."""
+    `cached_only`: None instead of counting when no counted total is current. `change`: the
+    change cursor, when the caller has read it already."""
     key = _total_key(p, conds)
-    cur = await _change_cursor(db, p.user_id)
+    cur = change if change is not None else await _change_cursor(db, p.user_id)
     hit = _TOTALS.get(key)
     now = time.monotonic()
     if hit and hit[0] == cur and now - hit[1] < TOTAL_TTL:
@@ -448,21 +460,27 @@ async def list_conversations(
     # total its cursor carries from the first page; it counts only for an old cursor without one
     # or when asked (count=true). count=false leaves the total out.
     page_conds = list(conds)
-    carried: tuple[int, bool] | None = None
+    carried: tuple[int, bool, str | None] | None = None
     if cursor:
         d, i, carried = _decode_cursor(cursor)
         page_conds.append(after_cursor(d, i))
     total: int | None = None
     capped = False
+    seen: str | None = None
     if count is not False:
-        if cursor and count is None and carried is not None:
-            total = await list_total(db, p, conds, cached_only=True)
+        change = await _change_cursor(db, p.user_id)
+        seen = _seen_tag(p.user_id, change)
+        # The carried total holds only while nothing changed since it was counted: after a delete
+        # or an archive, page 2 counted again (28 Nov 2026: page 2 said "0 of 59" after its 9 rows
+        # were deleted; the list held 50).
+        if cursor and count is None and carried is not None and (carried[2] is None or carried[2] == seen):
+            total = await list_total(db, p, conds, cached_only=True, change=change)
             if total is None:
-                total, capped = carried
+                total, capped = carried[0], carried[1]
             else:
                 total, capped = min(total, TOTAL_CAP), total > TOTAL_CAP
         else:
-            n = await list_total(db, p, conds)
+            n = await list_total(db, p, conds, change=change)
             total, capped = min(n, TOTAL_CAP), n > TOTAL_CAP
     rows = (
         await db.execute(
@@ -494,7 +512,7 @@ async def list_conversations(
                                        **({"accounts": accts[c.id]} if c.id in accts else {}),
                                        **({"match_in_attached": True} if c.id in in_attached else {})})
                   for c in rows],
-        "next_cursor": _encode_cursor(rows[-1], total, capped) if more and rows else None,
+        "next_cursor": _encode_cursor(rows[-1], total, capped, seen) if more and rows else None,
         **({"total": total, "total_capped": capped} if total is not None else {}),
     }
 

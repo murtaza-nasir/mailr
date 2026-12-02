@@ -61,7 +61,8 @@ sealed interface AgentEvent {
     data class StepDone(val id: String, val name: String, val label: String, val ok: Boolean, val summary: String,
                         val count: Int?, val ms: Long?, val icon: String? = null, val segment: Int = 0,
                         val repeatOf: String? = null, val email: String? = null) : AgentEvent
-    data class Draft(val draftId: Long?, val payload: ComposePayload?) : AgentEvent
+    /** [created]: a new draft (create_draft), which the chat on screen opens by itself. */
+    data class Draft(val draftId: Long?, val payload: ComposePayload?, val created: Boolean = false) : AgentEvent
     /** [approval]: the card with its display model and outcome (null from an older server). */
     data class ApprovalRequired(val approvalId: Long, val title: String, val lines: List<String>, val segment: Int = 0,
                                 val approval: Approval? = null) : AgentEvent
@@ -428,7 +429,8 @@ class AgentClient(private val client: ApiClient) {
                 o["count"]?.jsonPrimitive?.intOrNull, o["ms"]?.jsonPrimitive?.longOrNull, s("icon"), seg,
                 s("repeat_of")?.takeIf { it.isNotBlank() }, stepEmail(o))
             "draft" -> AgentEvent.Draft(o["draft_id"]?.jsonPrimitive?.longOrNull,
-                o["payload"]?.let { catching { MailrJson.decodeFromJsonElement(ComposePayload.serializer(), it) }.getOrNull() })
+                o["payload"]?.let { catching { MailrJson.decodeFromJsonElement(ComposePayload.serializer(), it) }.getOrNull() },
+                o["created"]?.jsonPrimitive?.booleanOrNull ?: false)
             "approval_required" -> AgentEvent.ApprovalRequired(o["approval_id"]?.jsonPrimitive?.longOrNull ?: return null,
                 (o["preview"] as? JsonObject)?.get("title")?.jsonPrimitive?.contentOrNull ?: s("title") ?: AppText.get(R.string.asst_needs_ok),
                 catching {

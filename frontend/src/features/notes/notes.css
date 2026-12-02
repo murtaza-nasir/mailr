@@ -198,6 +198,8 @@
   resize: vertical;
 }
 .nt-capture-title { font-size: 16px; font-weight: 500; }
+/* Grows with its text (NotesApp CaptureBar sets the height), then scrolls. */
+.nt-capture-body { resize: none; max-height: 60vh; overflow-y: auto; }
 .nt-capture-foot { display: flex; align-items: center; gap: 8px; }
 
 /* ---------------------------------------------------------------- grid and cards */
@@ -367,7 +369,14 @@ button.nt-qty { cursor: pointer; }
 .nt-overlay { position: fixed; inset: 0; z-index: 58; display: flex; background: var(--scrim); }
 body:has(.nt-overlay) .side-panel { position: relative; z-index: 59; }
 .nt-overlay-popover,
-.nt-overlay-card { align-items: flex-start; justify-content: center; padding: 8vh 24px 24px; }
+.nt-overlay-card {
+  /* Across the middle of the notes: --nt-beside-* is what lies beside them (NotesApp measures it).
+     The top stays put: a window centred top to bottom moves as the note grows or a row is checked. */
+  align-items: flex-start;
+  justify-content: center;
+  padding-block: 8vh 24px;
+  padding-inline: calc(24px + var(--nt-beside-start, 0px)) calc(24px + var(--nt-beside-end, 0px));
+}
 .nt-overlay-popover .nt-pane,
 .nt-overlay-card .nt-pane {
   width: min(600px, 100%);

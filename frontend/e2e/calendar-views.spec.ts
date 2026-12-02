@@ -66,8 +66,11 @@ for (const theme of themes({ release: ['classic', 'office', 'focus', 'cards'] })
 
       // The title opens a month picker.
       await page.getByTestId('cal-title').click()
-      await page.getByRole('dialog', { name: 'Go to month' }).getByRole('button', { name: 'Dec' }).click()
-      await expect(page).toHaveURL(/\/calendar\/month\/\d{4}-12-01/)
+      // Another month than the current one: the current month's address has no date (in December,
+      // picking Dec stayed on /calendar/month, 1 Dec 2026).
+      const [name, mm] = new Date().getMonth() === 11 ? ['Jun', '06'] : ['Dec', '12']
+      await page.getByRole('dialog', { name: 'Go to month' }).getByRole('button', { name }).click()
+      await expect(page).toHaveURL(new RegExp(`/calendar/month/\\d{4}-${mm}-01`))
     })
 
     test('the event detail as the theme shows it', async ({ page, seeded }) => {

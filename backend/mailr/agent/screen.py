@@ -658,6 +658,14 @@ def _fmt(v: Any) -> str:
     return v.isoformat() if hasattr(v, "isoformat") else str(v or "")
 
 
+# "Ask Ambrose" on an event or a task attaches it to the chat (a chip above the message box). A small
+# model read "remind me about this" against the inbox list instead (1 Dec 2026), so the line says
+# what "this" means.
+def attached(kind: str, words: str) -> str:
+    return (f"- The user asked about one {kind}, attached to this chat with the Ask button; {words} mean it, "
+            "not the mail on screen:")
+
+
 async def describe_apps(db, p, ui: dict[str, Any]) -> str:
     """Lines for the Calendar and Tasks apps on screen. Titles and times come from the mirror,
     among what the caller may see. A record of a local-only account shows only its id here (the
@@ -676,7 +684,7 @@ async def describe_apps(db, p, ui: dict[str, Any]) -> str:
         # Only a focused event ("Ask assistant" from an event, from any screen): no calendar view.
         asked = set(cal) == {"focused_event"}
         if asked:
-            out.append("- The user asked about one event:")
+            out.append(attached("event", '"this", "it" and "this meeting"'))
         else:
             head = f"- Calendar on screen: {cal.get('view') or 'calendar'} view"
             rng = await view_range(db, p.user_id, cal)
@@ -718,7 +726,7 @@ async def describe_apps(db, p, ui: dict[str, Any]) -> str:
         bits = [where] + ([f"tag {tk['tag']}"] if tk.get("tag") else []) + \
             ([f"sorted by {tk['sort']}"] if tk.get("sort") else []) + ([f'search "{tk["q"]}"'] if tk.get("q") else [])
         if set(tk) == {"focused"}:  # "Ask assistant" from a task, from any screen
-            out.append("- The user asked about one task:")
+            out.append(attached("task", '"this" and "it"'))
         else:
             out.append("- Tasks on screen: " + ", ".join(bits))
         uids = list(dict.fromkeys(([tk["focused"]] if tk.get("focused") else []) + (tk.get("selected") or [])))
@@ -748,6 +756,17 @@ async def describe_apps(db, p, ui: dict[str, Any]) -> str:
     if ui.get("table"):
         out += await _table_lines(db, p, ui["table"])
     return "\n".join(out)
+
+
+def focus_only(ui: dict[str, Any]) -> dict[str, Any]:
+    """The item the user attached with an Ask button (event, task, approval card, recording), without
+    the rest of the screen."""
+    out: dict[str, Any] = {k: ui[k] for k in ("focused_approval", "focused_recording") if ui.get(k)}
+    if (ev := (ui.get("calendar") or {}).get("focused_event")):
+        out["calendar"] = {"focused_event": ev}
+    if (tk := (ui.get("tasks") or {}).get("focused")):
+        out["tasks"] = {"focused": tk}
+    return out
 
 
 def asks_about(ui: dict[str, Any]) -> bool:

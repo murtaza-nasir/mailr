@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
-import { useConversations, type ListParams } from '../../api/hooks'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { conversationsQuery, useConversations, type ListParams } from '../../api/hooks'
 import { formatRange } from '../../lib/format'
 
 function readStack(storageKey: string | undefined, key: string): (string | null)[] {
@@ -11,6 +12,17 @@ function readStack(storageKey: string | undefined, key: string): (string | null)
     return saved.key === key && Array.isArray(saved.stack) && saved.stack.length ? saved.stack : [null]
   } catch {
     return [null]
+  }
+}
+
+/** A cursor's place in the list (its date and conversation), without the total it also holds. */
+function placeOf(cursor: string | null | undefined): string {
+  if (!cursor) return ''
+  try {
+    const parts = JSON.parse(atob(cursor.replace(/-/g, '+').replace(/_/g, '/'))) as unknown[]
+    return JSON.stringify(parts.slice(0, 2))
+  } catch {
+    return cursor
   }
 }
 
@@ -54,16 +66,66 @@ export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true,
   const items = useMemo(() => data?.items ?? [], [data])
   const page = stack.length - 1
   const limit = params.limit ?? 50
-  const start = page * limit
+  // The range counts the rows on screen: while the next page loads, those are still the page
+  // before it ("11–20 of 25" over page 1's rows let Select all take page 1's rows, 28 Nov 2026).
+  const shownPage = useRef(0)
+  if (data && !query.isPlaceholderData) shownPage.current = page
+  const start = (query.isPlaceholderData && data ? shownPage.current : page) * limit
   const total = data?.total ?? 0
 
+  // While a page loads, the rows on screen are the previous page's (placeholder data), and so is
+  // their next cursor: a second Older then would add that cursor again and count a page that is
+  // not there ("51–56 of 56" on a list of 46, 28 Nov 2026). Older waits for the page's own answer.
+  const nextCursor = query.isPlaceholderData ? null : (data?.next_cursor ?? null)
   const next = useCallback(() => {
-    if (data?.next_cursor) set([...stack, data.next_cursor])
-  }, [data?.next_cursor, stack, set])
+    if (nextCursor) set([...stack, nextCursor])
+  }, [nextCursor, stack, set])
   const prev = useCallback(() => {
     if (stack.length > 1) set(stack.slice(0, -1))
   }, [stack, set])
   const reset = useCallback(() => set([null]), [set])
+  // A later page whose rows are all gone (deleted, archived, moved to another tab, or a saved
+  // position that no longer holds anything) goes back a page instead of showing an empty list
+  // under "0 of 59" (28 Nov 2026). Only once its own answer is in, not while it loads.
+  const emptied = page > 0 && !!data && !query.isPlaceholderData && !query.isFetching && items.length === 0
+  useEffect(() => {
+    if (emptied) set(stack.slice(0, -1))
+  }, [emptied, stack, set])
+
+  // A later page starts after the last row of the page before it, as that page was when Older was
+  // pressed. When the list changes (new mail above, a conversation moving up with a reply, rows
+  // gone from an earlier page), that row is no longer the 10th, 20th…: a row slid from page 1 to
+  // page 2 showed on neither (28 Nov 2026). So each change to the page on screen fetches the pages
+  // before it again and moves the cursors to where those pages end now.
+  const qc = useQueryClient()
+  const seenAt = useRef<{ key: string; at: number } | null>(null)
+  const at = data && !query.isPlaceholderData ? query.dataUpdatedAt : 0
+  useEffect(() => {
+    if (!at || page === 0) {
+      seenAt.current = at ? { key: JSON.stringify(stack), at } : null
+      return
+    }
+    const here = JSON.stringify(stack)
+    const before = seenAt.current
+    seenAt.current = { key: here, at }
+    // The first answer for this page is where Older left it; only a later refetch is a change.
+    if (!before || before.key !== here || before.at === at) return
+    let gone = false
+    void (async () => {
+      const fresh: (string | null)[] = [null]
+      for (let k = 1; k <= page; k++) {
+        const prevPage = await qc.fetchQuery({ ...conversationsQuery({ ...params, cursor: fresh[k - 1] }), staleTime: 0 })
+        if (!prevPage.next_cursor) break
+        fresh.push(prevPage.next_cursor)
+      }
+      if (gone) return
+      if (fresh.length - 1 < page || fresh.some((c, i) => placeOf(c) !== placeOf(stack[i]))) set(fresh)
+    })().catch(() => { /* offline: the page stays as it is */ })
+    return () => {
+      gone = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs per answer; params and stack are read as they are then
+  }, [at])
 
   return {
     query,
@@ -80,7 +142,7 @@ export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true,
     error: query.isError ? (query.error as Error) : null,
     rangeText: formatRange(start, items.length, Math.max(total, start + items.length), !!data?.total_capped),
     canPrev: stack.length > 1,
-    canNext: !!data?.next_cursor,
+    canNext: !!nextCursor,
     next,
     prev,
     reset,

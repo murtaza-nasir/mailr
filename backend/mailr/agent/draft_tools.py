@@ -332,7 +332,9 @@ async def create_draft(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
             "cc": [a["email"] for a in payload.get("cc", [])], "subject": payload.get("subject"),
             "ref": r}
     return ToolResult(data, message_ids=[m.id], conversation_ids=[m.conversation_id] if m.conversation_id else [],
-                      draft={"draft_id": m.id, "payload": payload, "message": message_out(m), "ref": r},
+                      # created: the chat on screen opens it in a compose window (a new draft only).
+                      draft={"draft_id": m.id, "payload": payload, "message": message_out(m), "ref": r,
+                             "created": True, "conversation_id": m.conversation_id},
                       refs=[{**r, "title": payload.get("subject") or ""}])
 
 

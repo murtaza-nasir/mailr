@@ -233,7 +233,8 @@ async def test_assistant_revises_the_same_draft_through_its_working_set(client, 
         tool = next(e for e in evs if e["type"] == "tool")
         assert tool["ok"], tool
         upd = next(e for e in evs if e["type"] == "draft")
-        assert upd["draft_id"] == did and upd["ref"]["version"] == 2
+        # A changed draft is not opened again by the chat (only a new one is).
+        assert upd["draft_id"] == did and upd["ref"]["version"] == 2 and upd["created"] is False
         system = fake_llm.requests[-2]["body"]["messages"][0]["content"]
         assert "Working set" in system and f"draft_id {did}, version 1" in system
         assert "Never create a new draft" in system

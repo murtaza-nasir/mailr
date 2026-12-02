@@ -426,3 +426,35 @@ async function controlledChat(page: Page) {
 }
 
 
+
+// A draft the reply creates opens in a compose window by itself (28 Nov 2026: a "write to …" task
+// left the draft in Drafts). A changed draft does not open; its card does, as before.
+test('draft.open: a draft the assistant creates opens by itself, once', async ({ page }) => {
+  await controlledChat(page)
+  const made = await makeDraft(page, 'Created by Ambrose', P('Hi Dana,', 'The invoice is attached.'))
+  const older = await makeDraft(page, 'Changed by Ambrose', P('Hi Lee,'))
+  await page.goto('/mail/inbox')
+  await expect(page.locator('[data-mail-list] [role="row"]').first()).toBeVisible()
+  const input = page.getByLabel('Message Ambrose')
+  await expect(async () => {
+    await openPanel(page)
+    await expect(input).toBeVisible({ timeout: 2000 })
+  }).toPass()
+  await input.fill('write to Dana about the invoice')
+  await input.press('Enter')
+  await expect.poll(() => page.evaluate(() => window.__chat.streams)).toBe(1)
+  await page.evaluate(([id, v, old]) => {
+    const payload = (subject: string) => ({ subject, to: [], cc: [], bcc: [], html: '<p>x</p>', attachments: [] })
+    window.__chat.push('session', { session_id: 's-new', user_message_id: 1 })
+    window.__chat.push('draft', { draft_id: old, payload: payload('Changed by Ambrose'), ref: { kind: 'draft', id: old, version: 1 }, created: false })
+    window.__chat.push('draft', { draft_id: id, payload: payload('Created by Ambrose'), ref: { kind: 'draft', id, version: v }, created: true })
+    // The same event again (a stream that re-attached): no second window.
+    window.__chat.push('draft', { draft_id: id, payload: payload('Created by Ambrose'), ref: { kind: 'draft', id, version: v }, created: true })
+    window.__chat.push('final', { content: 'The draft is open.', citations: [], segment: 0 })
+    window.__chat.push('done', {})
+    window.__chat.end()
+  }, [made.id, made.version, older.id] as const)
+  await expect(page.locator('.compose-win')).toHaveCount(1)
+  await expect(editorOf(page.locator('.compose-win .compose-form'))).toContainText('The invoice is attached.')
+  await expect(page.getByTestId('open-draft')).toHaveCount(2)
+})

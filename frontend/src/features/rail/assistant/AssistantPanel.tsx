@@ -36,7 +36,7 @@ import { MicButton } from '../../ask/MicButton'
 import { AttachButton, filesOf, PendingFiles, SentFiles, usePendingFiles } from './ChatAttachments'
 import { useAssistant, type ChatTitle, type ApprovalCardData, type ApprovalRef, type AssistantTurn, type DraftCard, type UserTurn } from './useAssistant'
 import { api } from '../../../api/client'
-import { focusOpen } from '../../../lib/live/editors'
+import { openAssistantDraft } from './openDraft'
 import { useLatestVersion, useLive, type LiveKind } from '../../../lib/live/store'
 import { eventPath, notePath, taskPath } from '../../../lib/routes'
 import { useFollowScroll } from './useFollowScroll'
@@ -356,27 +356,9 @@ function UpdatedSince({ kind, id, version }: { kind: LiveKind; id: string | numb
   return <span className="chat-updated-since" data-testid="updated-since">{tr('rail.assistant.assistantPanel.updatedSince')}</span>
 }
 
-/** "Open draft": the live draft, not the copy this card was made with; a window or reply that has
- *  it open comes forward instead of a second one (one window per draft). */
+/** "Open draft" (openDraft.ts). */
 function DraftCardButton({ card, n, conversationId }: { card: DraftCard; n: number | null; conversationId: number | null }) {
-  const open = async () => {
-    const st = useCompose.getState()
-    if (card.draftId == null) {
-      st.open({ payload: card.payload, conversationId })
-      return
-    }
-    // ACT draft.open @web.panel
-    if (st.windows.some((w) => w.draftId === card.draftId) || focusOpen('draft', card.draftId)) {
-      st.open({ draftId: card.draftId })
-      return
-    }
-    try {
-      const got = await api.get<{ payload: ComposePayload; version?: number | null }>(`/drafts/${card.draftId}`)
-      st.open({ draftId: card.draftId, payload: got.payload, version: got.version ?? null, conversationId })
-    } catch (e) {
-      toastError(e, tr('rail.assistant.assistantPanel.couldNotOpenTheDraft'))
-    }
-  }
+  const open = () => openAssistantDraft(card, conversationId)
   return (
     <button type="button" className="btn tonal sm" onClick={() => void open()} data-testid="open-draft">
       <FilePen size={16} />{' '}{tr('rail.assistant.assistantPanel.openDraft', { value: n ? ` ${n}` : '' })}

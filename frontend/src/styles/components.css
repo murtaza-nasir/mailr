@@ -566,7 +566,9 @@
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 16px;
+  /* The buttons sit close together and to the close cross; the message keeps its distance
+     (a wide gap left "View message" far from its cross, 28 Nov 2026). */
+  gap: 4px;
   min-width: 288px;
   max-width: 560px;
   min-height: 48px;
@@ -585,6 +587,7 @@
 .toast .toast-msg {
   flex: 1;
   padding: 6px 0;
+  margin-inline-end: 12px;
 }
 .toast .toast-act {
   color: var(--toast-action);

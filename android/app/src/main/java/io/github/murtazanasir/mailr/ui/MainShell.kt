@@ -297,6 +297,8 @@ internal fun AssistantRoute(nav: NavHostController, vm: AssistantViewModel, onOp
                     chatsQuery = e.query.takeIf { it.isNotBlank() }
                     chatsOpen = true
                 }
+                // ACT draft.open @android.assistant: the draft a reply created opens by itself.
+                is io.github.murtazanasir.mailr.ui.assistant.CommandEffect.OpenDraft -> nav.openCompose(ComposeArgs(draftId = e.draftId))
             }
         }
     }
