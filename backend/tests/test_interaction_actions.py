@@ -91,6 +91,26 @@ async def test_event_remind_before_adds_a_one_off_and_handles_the_fired_one(clie
 
 
 @radicale
+async def test_event_remind_before_on_a_real_event_is_saved_and_scheduled(client, user):
+    """event.remind_before on an event in the calendar: the one-off is saved and planned (Dec 2026, the
+    phone's "Remind before" failed with a server error on every retry: the new schedule row was flushed
+    before its fire time was set)."""
+    from mailr.models import ReminderSchedule
+
+    await _connect(client)
+    start = (datetime.now(UTC) + timedelta(days=2)).replace(hour=15, minute=0, second=0, microsecond=0)
+    ev = (await client.post("/api/v1/calendar/events", json={
+        "summary": "Budget review", "start": start.isoformat(), "end": (start + timedelta(minutes=45)).isoformat()})).json()
+    occ = start.strftime("%Y%m%dT%H%M%SZ")
+    r = await client.post("/api/v1/reminders/add", json={"kind": "e", "uid": ev["uid"], "occurrence": occ, "minutes": 30})
+    assert r.status_code == 200, r.text
+    async with sessionmaker()() as db:
+        row = (await db.execute(select(ReminderSchedule).where(ReminderSchedule.user_id == user.id,
+                                                               ReminderSchedule.key == r.json()["key"]))).scalar_one()
+    assert row.fire_at == start - timedelta(minutes=30) and row.source == "oneoff" and row.title == "Budget review"
+
+
+@radicale
 async def test_task_complete_reopen_reschedule_edit_delete(client, user):
     """task.complete, task.reopen, task.reschedule, task.edit, task.delete through PATCH/DELETE /tasks."""
     await _connect(client)

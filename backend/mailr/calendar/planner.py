@@ -498,8 +498,9 @@ async def sync_states(db: AsyncSession, user_id: int, rows: list[ReminderState])
         if fire is None:
             continue
         if r is None:
+            # The fire time goes in with the row: the connector lookup below can flush it.
             r = ReminderSchedule(user_id=user_id, key=st.key, kind=st.kind, uid=st.uid, occurrence=st.occurrence,
-                                 minutes=st.minutes)
+                                 minutes=st.minutes, fire_at=fire, source=source)
             db.add(r)
         if obj is not None:
             r.object_id = obj.id

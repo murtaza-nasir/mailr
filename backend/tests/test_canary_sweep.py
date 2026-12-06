@@ -33,7 +33,9 @@ import asyncio
 import json
 import uuid
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
+from email.utils import format_datetime
 from typing import Any
 
 import pytest
@@ -111,7 +113,8 @@ def _mail(subject: str, frm: str, to: str, body: str, *, attach: str | None = No
                                        "dkim=pass header.d=westfield.example; dmarc=pass header.from=westfield.example")
     m["From"], m["To"], m["Subject"] = frm, to, subject
     m["Message-ID"] = msgid or f"<{uuid.uuid4().hex}@sweep.example>"
-    m["Date"] = "Mon, 05 Oct 2026 10:00:00 +0000"
+    # Recent mail: the memory learning reads only the last 60 days (a fixed date fell out of it in Dec 2026).
+    m["Date"] = format_datetime((datetime.now(UTC) - timedelta(days=10)).replace(hour=10, minute=0, second=0, microsecond=0))
     if irt:
         m["In-Reply-To"], m["References"] = irt, irt
     m.set_content(body + "\n\n--\nDana Ward\nDirector of Admissions\nWestfield University\n+1 202 555 0100\n")

@@ -10,6 +10,9 @@ current is left as it is.
 `mailr reparse-attached-emails` parses again the mail stored while the text of attached
 emails (message/rfc822) leaked into the outer message's body (attached_emails).
 
+`mailr unplaced-images-backfill` lists as attachments the inline images that the HTML of stored
+mail never shows (unplaced_images_backfill).
+
 `mailr delivered-to-backfill` stores the receiving addresses (core/delivery.py) of mail stored
 before Envelope-To and the Received `for` clause were read (delivered_to_backfill).
 
@@ -358,6 +361,62 @@ async def delivered_to_backfill(user_id: int, days: int = 365, batch: int = 200,
         if progress:
             progress(stats)
     return stats
+
+
+async def unplaced_images_backfill(user_id: int, days: int = 365, batch: int = 200, dry_run: bool = False,
+                                   progress: Callable[[dict[str, Any]], None] | None = None) -> dict[str, Any]:
+    """List the inline images that the HTML never places (mime.placed_inline) as attachments of
+    the user's mail from the last `days` days: mail stored before Dec 2026 left them out of both
+    the body and the attachments. Only those images are added; the rest of the stored list is
+    kept. Each batch is committed; a second run finds nothing to change. Counts only."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    stats: dict[str, Any] = {"seen": 0, "changed": 0, "failed": 0}
+    cursor = 0
+    while True:
+        async with session_scope() as db:
+            user = await db.get(User, user_id)
+            if user is None:
+                raise ValueError(f"no user {user_id}")
+            rows = list((await db.execute(
+                select(Message).where(Message.user_id == user_id, Message.deleted.is_(False),
+                                      Message.blob_id.is_not(None), Message.date >= since, Message.id > cursor)
+                .order_by(Message.id).limit(batch))).scalars())
+            if not rows:
+                break
+            cursor = rows[-1].id
+            store = await user_store(db, user)
+            convs: list[int] = []
+            for m in rows:
+                stats["seen"] += 1
+                try:
+                    raw = await store.get_raw(m)
+                except (JMAPError, OSError) as e:
+                    stats["failed"] += 1
+                    log.warning("unplaced-images backfill: message %s: %s", m.id, e)
+                    continue
+                if not _CONTENT_ID.search(raw):
+                    continue
+                p = await asyncio.to_thread(parse, raw)
+                have = {a.get("part") for a in (m.attachments or [])}
+                add = [a for a in p.attachments if a.get("cid") and not a.get("inline") and a.get("part") not in have]
+                if not add:
+                    continue
+                stats["changed"] += 1
+                if not dry_run:
+                    m.attachments = sorted([*(m.attachments or []), *add], key=lambda a: a.get("part") or 0)
+                    m.has_attachments = True
+                    if m.conversation_id:
+                        convs.append(m.conversation_id)
+            if not dry_run:
+                await threading.refresh(db, user_id, convs)
+            else:
+                await db.rollback()
+        if progress:
+            progress(stats)
+    return stats
+
+
+_CONTENT_ID = re.compile(rb"(?i)content-id:")
 
 
 # What an attached email looks like in the raw message: a message/* part or a digest. Mail

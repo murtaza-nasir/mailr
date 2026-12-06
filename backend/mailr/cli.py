@@ -420,6 +420,17 @@ async def _auth_results_backfill(who: str | None, days: int, batch: int, dry_run
             print(f"  #{ex['id']} {ex['subject']!r} from {ex['from']}: not sent by you")
 
 
+async def _unplaced_images_backfill(who: str | None, days: int, batch: int, dry_run: bool) -> None:
+    from mailr.core import reparse
+
+    for uid, email in await _pick_users(who):
+        def show(st, email=email):
+            print(f"{email}: {st['seen']} read, {st['changed']} {'would change' if dry_run else 'changed'}, "
+                  f"{st['failed']} failed", flush=True)
+
+        await reparse.unplaced_images_backfill(uid, days=days, batch=batch, dry_run=dry_run, progress=show)
+
+
 async def _delivered_to_backfill(who: str | None, days: int, batch: int, dry_run: bool) -> None:
     from mailr.core import reparse
 
@@ -1101,6 +1112,12 @@ def main() -> None:
     ab.add_argument("--days", type=int, default=365, help="mail from the last N days (default 365)")
     ab.add_argument("--batch", type=int, default=200, help="messages per transaction (default 200)")
     ab.add_argument("--dry-run", action="store_true", help="only count and list them")
+    uib = sub.add_parser("unplaced-images-backfill",
+                         help="list as attachments the inline images that stored mail's HTML never shows; counts only")
+    uib.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
+    uib.add_argument("--days", type=int, default=365, help="mail from the last N days (default 365)")
+    uib.add_argument("--batch", type=int, default=200, help="messages per transaction (default 200)")
+    uib.add_argument("--dry-run", action="store_true", help="only count them")
     dtb = sub.add_parser("delivered-to-backfill",
                          help="re-read stored mail's receiving addresses (Delivered-To, X-Original-To, Envelope-To, "
                               "the Received for clause) for the message details; counts only")
@@ -1315,6 +1332,8 @@ def main() -> None:
         _run(_address_clean_backfill(a.user, a.batch, a.dry_run))
     elif a.cmd == "auth-results-backfill":
         _run(_auth_results_backfill(a.user, a.days, a.batch, a.dry_run))
+    elif a.cmd == "unplaced-images-backfill":
+        _run(_unplaced_images_backfill(a.user, a.days, a.batch, a.dry_run))
     elif a.cmd == "delivered-to-backfill":
         _run(_delivered_to_backfill(a.user, a.days, a.batch, a.dry_run))
     elif a.cmd == "export":

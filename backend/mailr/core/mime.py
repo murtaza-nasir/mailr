@@ -390,6 +390,26 @@ MAX_PARTS = 2000
 MAX_DEPTH = 40
 
 
+_CID_REF = re.compile(r"(?i)cid:([^\s\"'<>)]+)")
+
+
+def placed_inline(attachments: list[dict[str, Any]], html: str | None) -> list[dict[str, Any]]:
+    """The attachments to list: an inline part with a Content-ID is shown in the body and left
+    out, unless the HTML never refers to it (cid:). Such a part (a photo booth's picture under a
+    one-line body) would show nowhere, so it is listed as an ordinary attachment."""
+    from urllib.parse import unquote
+
+    refs = {unquote(r).strip("<>").lower() for r in _CID_REF.findall(html or "")}
+    out: list[dict[str, Any]] = []
+    for a in attachments:
+        if a.get("inline") and a.get("cid"):
+            if a["cid"].lower() in refs:
+                continue
+            a = {**a, "inline": False}
+        out.append(a)
+    return out
+
+
 def safe_filename(name: str | None) -> str | None:
     """An attachment's file name as shown and saved: no bidi controls (an RTLO turns
     "invoice<RLO>fdp.exe" into "invoiceexe.pdf" on screen), invisible or control characters,
@@ -717,7 +737,7 @@ def _parse(raw: bytes, depth: int = 0) -> Parsed:
         html=html,
         snippet=make_snippet(description or shown),
         body_text=body,
-        attachments=[a for a in attachments if not (a["inline"] and a["cid"])] ,
+        attachments=placed_inline(attachments, html),
         auth_results=_auth_results(msg),
         headers={
             k: hdr(k)

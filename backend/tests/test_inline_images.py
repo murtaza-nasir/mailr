@@ -191,3 +191,44 @@ async def test_forward_carries_inline_images_and_reply_keeps_them_with_the_quote
         body_only = rep["html"].split('<div class="mailr_quote"', 1)[0]
         dropped, _, _ = await build_for_payload(db, p, {**rep, "html": body_only, "in_reply_to_message_id": None})
         assert inline_images(dropped) == {}
+
+
+def _booth_mail(html: str) -> bytes:
+    """A photo booth's mail: a one-line HTML body and the photo as an inline part with a Content-ID."""
+    from email.message import EmailMessage
+
+    m = EmailMessage()
+    m["From"], m["To"], m["Subject"] = "noreply@booth.example", "me@example.com", "Here is your photo"
+    m.set_content("Here is your photo")
+    m.add_alternative(html, subtype="html")
+    m.get_payload()[1].add_related(PNG, "image", "png", cid="<1796523@booth.example>",
+                                   filename="20261205_202134711.png", disposition="inline")
+    return m.as_bytes()
+
+
+def test_an_inline_image_the_html_never_places_is_listed_as_an_attachment():
+    """Dec 2026: a photo booth's picture came as an inline cid part under a body that never shows
+    it, and was in neither the body nor the attachments."""
+    p = parse(_booth_mail("<html><body>Here is your photo</body></html>"))
+    assert [(a["filename"], a["inline"]) for a in p.attachments] == [("20261205_202134711.png", False)]
+    shown = parse(_booth_mail('<p>Here is your photo</p><img src="cid:1796523@booth.example">'))
+    assert shown.attachments == []
+
+
+async def test_unplaced_images_backfill_adds_the_photo_to_stored_mail(client, user):
+    """Mail stored before the fix: the backfill adds the unplaced image, and a second run changes nothing."""
+    from mailr.core.reparse import unplaced_images_backfill
+    from mailr.db import sessionmaker
+    from mailr.models import Message
+
+    mid, _ = await _ingest(user, _booth_mail("<html><body>Here is your photo</body></html>"))
+    async with sessionmaker()() as db:  # as the old parser stored it
+        m = await db.get(Message, mid)
+        m.attachments, m.has_attachments = [], False
+        await db.commit()
+    assert (await unplaced_images_backfill(user.id, dry_run=True))["changed"] == 1
+    assert (await unplaced_images_backfill(user.id))["changed"] == 1
+    async with sessionmaker()() as db:
+        m = await db.get(Message, mid)
+        assert [a["filename"] for a in m.attachments] == ["20261205_202134711.png"] and m.has_attachments
+    assert (await unplaced_images_backfill(user.id))["changed"] == 0

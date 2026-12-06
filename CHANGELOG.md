@@ -4,6 +4,13 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.58
+
+- A picture sent as an inline image that the message body never shows, such as a photo booth's
+  photo under a one-line message, is now listed with the attachments. It used to show nowhere.
+- Remind before on a calendar event is saved again. It failed with "Server error. Try again", so
+  the change stayed in the phone's sync banner and the reminder never came.
+
 ## 0.40.56
 
 - On the mail list, when you delete, archive or move every conversation on a later page, the
