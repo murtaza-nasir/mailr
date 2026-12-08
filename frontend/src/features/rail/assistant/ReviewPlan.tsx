@@ -3,11 +3,16 @@
 // every kept or unsure row has a move chip (Move to Trash, Archive, Mark read, a label, Keep): choosing one
 // moves the row to that group. The card approves with the changes (POST /approvals/{id}/decide `changes`,
 // agent/review.py apply_changes).
+// Every subject on the card is a link to its conversation (ConvLink): the reader beside the chat, or, on
+// the phone, with Ambrose stepping aside (ambroseNav.ts). The card and the moves changed on it stay.
 // ACT agent.review_move @web.reader
 
 import { useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Filter } from 'lucide-react'
+import type { MouseEvent, ReactNode } from 'react'
 import { api } from '../../../api/client'
+import { mailPath } from '../../../lib/views'
+import { useAmbroseNav } from './ambroseNav'
 import { toast, toastError } from '../../../stores/ui'
 import type { ReviewPreview, ReviewSender } from './useAssistant'
 import { t as tr, appLocale } from '../../../i18n'
@@ -153,6 +158,19 @@ function MoveChip({ value, labels, onChange, disabled, what }: {
   )
 }
 
+/** A subject on the card: a link to its conversation. A plain click opens it in the app (useAmbroseNav);
+ *  a click with a modifier key, or the middle button, is left to the browser (a new tab or window). */
+function ConvLink({ id, children }: { id: number; children: ReactNode }) {
+  const go = useAmbroseNav()
+  const to = mailPath('all', id)
+  const open = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    go(to)
+  }
+  return <a className="rv-open" href={to} onClick={open} dir="auto">{children}</a>
+}
+
 function day(d?: string | null): string {
   if (!d) return ''
   const t = new Date(`${d}T12:00:00`)
@@ -180,7 +198,7 @@ function Rows({ title, rows, more, current, labels, onMove, editable, startOpen 
         <ul>
           {rows.map((r) => (
             <li key={r.id} className="rv-row">
-              <span className="rv-what"><b>{r.from}</b> <span>{r.subject}</span>
+              <span className="rv-what"><b>{r.from}</b> <ConvLink id={r.id}>{r.subject || tr('common.noSubject')}</ConvLink>
                 {r.reason && <span className="muted"> · {r.reason}</span>}</span>
               <MoveChip value={current(r)} labels={labels} disabled={!editable} what={`${r.from}: ${r.subject}`}
                 onChange={(m) => onMove([r.id], m)} />
@@ -229,14 +247,18 @@ function SenderRow({ k, move, from, items, all, labels, onMove, editable }: {
         <ul className="rv-convs">
           {items.map((c) => (
             <li key={c.id} className="rv-row">
-              <span className="rv-what">{c.subject}{c.date && <span className="muted"> · {day(c.date)}</span>}</span>
+              <span className="rv-what"><ConvLink id={c.id}>{c.subject || tr('common.noSubject')}</ConvLink>{c.date && <span className="muted"> · {day(c.date)}</span>}</span>
               <MoveChip value={k} labels={labels} disabled={!editable} what={c.subject || from}
                 onChange={(m) => onMove([c.id], m)} />
             </li>
           ))}
         </ul>
       ) : (
-        <div className="rv-samples muted">{items.slice(0, 3).map((c) => c.subject).filter(Boolean).join(' · ')}</div>
+        <div className="rv-samples muted">
+          {items.slice(0, 3).filter((c) => c.subject).map((c, i) => (
+            <span key={c.id}>{i > 0 && ' · '}<ConvLink id={c.id}>{c.subject}</ConvLink></span>
+          ))}
+        </div>
       )}
       {sender && move && <AlwaysButton g={move} s={sender} />}
     </li>

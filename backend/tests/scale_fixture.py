@@ -132,8 +132,12 @@ async def build(db, user_id: int) -> Scale:
     """), p)
     # Inbox mail carries a 512-dimension embedding, as in production after the backfill (the
     # rest go without: each one is also an HNSW index insert, which would slow the fixture).
+    # Each message gets a vector of its own, as real mail does (`0 * messages.id` ties the subquery
+    # to the row; without it, it is evaluated once and the whole mailbox shares one vector).
+    # Thousands of identical vectors in the shared HNSW index make an iterative scan for another
+    # mailbox stop at hnsw.max_scan_tuples with nothing found.
     await db.execute(text(
-        "UPDATE messages SET embedding = (SELECT array_agg(random())::vector FROM generate_series(1, 512)) "
+        "UPDATE messages SET embedding = array(SELECT random() + 0 * messages.id FROM generate_series(1, 512))::vector "
         "WHERE user_id = :u AND label_ids @> ARRAY[:inbox]::int[]"), p)
     await db.commit()
     await db.commit()

@@ -4,6 +4,12 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.59
+
+- On the web, on a review card in the Ambrose chat, every email's subject is a link: it opens that email
+  beside the chat, and the card stays as you left it. On a phone, Ambrose steps aside and "Back
+  to Ambrose" returns to the card.
+
 ## 0.40.58
 
 - A picture sent as an inline image that the message body never shows, such as a photo booth's

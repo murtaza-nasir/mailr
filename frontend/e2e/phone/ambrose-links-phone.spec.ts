@@ -3,7 +3,8 @@
 // ambroseNav.ts). Ambrose covers the page on a phone, so an item opened from the chat used to open
 // under the panel and stay hidden. Now Ambrose steps aside and the item shows; "Back to Ambrose", the
 // Ambrose tab and the back gesture bring the same chat back (no new request, the reply still there).
-// Web links still open in a new tab. The model is faked (a canned event stream).
+// Web links still open in a new tab. A subject on a review card does the same, and the card comes back
+// with the moves changed on it. The model is faked (a canned event stream).
 import type { Page } from '@playwright/test'
 import { connectCalendar, conv, expect, test } from '../fixtures'
 
@@ -145,4 +146,44 @@ test('a task citation opens the task over Ambrose; back returns to the chat', as
   await page.goBack()
   await expect(panel(page)).toBeVisible()
   await expect(panel(page).locator('.chat-turn').last()).toContainText('You have one task')
+})
+
+test('a subject on a review card opens the email over Ambrose; Back to Ambrose returns to the card as it was', async ({ page }) => {
+  const c = await conv(page.request, 'E2E Read me')
+  const review = {
+    review_id: 7, scope: 'Inbox', total: 2,
+    groups: [{ move: 'trash', count: 1, senders: [{ from: 'Stridewell', count: 1, conversation_ids: [c.id], subjects: ['E2E Read me'] }] }],
+    set_aside: {}, kept: [{ conversation_id: 107, from: 'REI', subject: 'Member dividend', reason: 'money to claim' }],
+    kept_count: 1, unsure: [], unsure_count: 0,
+  }
+  const card = {
+    id: 52, action: 'mail.trash', status: 'pending', target: '1 conversation(s)', expires_at: null,
+    preview: { title: 'Make 1 change from the review of Inbox', kind: 'review', lines: [], review },
+    display: { icon: 'action', title: 'Make 1 change from the review of Inbox', fields: [] },
+  }
+  await page.route('**/api/v1/agent/reviews/7', (route) => route.fulfill({ json: {
+    review_id: 7, status: 'done', scope: 'Inbox', total: 2, done: 2, set_aside: 0, decided: { trash: 1 }, approval_id: 52, error: null,
+  } }))
+  await page.route('**/api/v1/approvals/52', (route) => route.fulfill({ json: card }))
+  const requests = await fakeChat(page, () => [
+    ['session', { session_id: 'e2e-links' }],
+    ['review', { review_id: 7, segment: 0 }],
+    ['final', { segment: 0, content: 'The review card is below.', citations: [] }],
+    ['done', {}],
+  ])
+  await ask(page, 'Clean up this view')
+  const ap = panel(page).locator('.approval')
+  await expect(ap.locator('.rv-group.trash h4')).toHaveText('Move to Trash 1')
+  await ap.getByRole('button', { name: '1 kept: still useful' }).click()
+  await ap.getByRole('combobox', { name: 'What happens to REI: Member dividend' }).selectOption('archive')
+  await expect(ap.locator('.rv-changed')).toHaveText('1 changed by you')
+
+  await ap.getByRole('link', { name: 'E2E Read me' }).click()
+  await expect(panel(page)).toHaveCount(0)
+  await expect(page.locator('.conv-view').getByText('E2E Read me').first()).toBeVisible()
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/5-review-conversation.png` })
+  await back(page).click()
+  await expect(panel(page)).toBeVisible()
+  await expect(panel(page).locator('.approval .rv-changed')).toHaveText('1 changed by you')
+  expect(requests()).toBe(1)
 })

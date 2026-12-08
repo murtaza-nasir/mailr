@@ -1,11 +1,11 @@
 // The theme × light/dark × direction × width grids, in one place.
-// E2E_MATRIX=full gives every combination (a nightly run). Anything else gives the reduced matrix:
+// E2E_MATRIX=full gives every combination (the weekly run). Anything else gives the reduced matrix:
 // - every theme runs, light and left to right (the theme's own layout code is what a grid tests);
 // - each theme adds one more look, fixed in EXTRA, so that across the five themes dark and right to
 //   left both appear more than once and each of the four looks appears at least once;
 // - a width list keeps its narrowest and widest entry;
 // - a spec that tests logic the themes share runs in the one or two themes it names (`release`).
-// Test titles carry the combination and are the same in both modes, so a nightly failure names it.
+// Test titles carry the combination and are the same in both modes, so a weekly-run failure names it.
 
 export const THEMES = ['classic', 'office', 'focus', 'desk', 'cards'] as const
 export type Theme = (typeof THEMES)[number]
@@ -73,7 +73,7 @@ export function widths<W extends number | { width: number }>(list: readonly W[])
   return list.filter((x) => x === lo || x === hi)
 }
 
-/** Any other axis: `full` nightly, `reduced` otherwise. */
+/** Any other axis: `full` weekly, `reduced` otherwise. */
 export function pick<V>(full: readonly V[], reduced: readonly NoInfer<V>[]): V[] {
   return [...(FULL_MATRIX ? full : reduced)]
 }

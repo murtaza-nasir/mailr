@@ -4,10 +4,12 @@
 // move and sender. The move chip of a sender, of one of its conversations or of a kept row changes what
 // happens to it, and Apply sends the changes (agent.review_move); "Always …" on a sender makes a filter
 // for their future mail (agent.review_filter). "This view" on an inbox tab is the whole tab, or the one
-// section shown alone (the list query the chat sends). The chat stream and the review endpoints are
-// stand-ins driven by the test.
+// section shown alone (the list query the chat sends). Every subject on the card opens its conversation
+// beside the chat, and the card keeps the moves changed on it (the phone layout:
+// e2e/phone/ambrose-links-phone.spec.ts). The chat stream and the review endpoints are stand-ins driven by
+// the test.
 import type { Page } from '@playwright/test'
-import { expect, shotsDir, test } from './fixtures'
+import { conv, expect, shotsDir, test } from './fixtures'
 
 const SHOTS = shotsDir('review')
 
@@ -237,4 +239,62 @@ test('"this view" on an inbox tab is the whole tab, or the section shown alone',
   const alone = await ask('And now?')
   expect(alone).toMatchObject({ view: 'inbox', layout: 'two', tab: 'main', sec: 'rest', name: 'Main: Everything else' })
   expect(typeof alone!.total).toBe('number')
+})
+
+test('a subject on a review card opens its conversation beside the chat; the card keeps its changes', async ({ page }) => {
+  // A seeded conversation other specs open too (opening it only marks it read); the second id is a stand-in.
+  const a = await conv(page.request, 'E2E Read me')
+  const mine = {
+    ...review, total: 3,
+    groups: [{ move: 'trash', count: 2, senders: [
+      { from: 'Stridewell', count: 2, conversation_ids: [a.id, 108], subjects: ['E2E Read me', 'Second offer'] },
+    ] }],
+    kept: [{ conversation_id: 107, from: 'REI', subject: 'Member dividend', reason: 'money to claim' }],
+  }
+  const mineCard = { ...card, preview: { ...card.preview, review: mine } }
+  await controlledChat(page)
+  const state = { review_id: 7, status: 'done', scope: 'Inbox: Promotions', total: 3, done: 3, set_aside: 0, decided: { trash: 2 }, approval_id: 52, error: null }
+  await page.route('**/api/v1/agent/reviews/7', (route) => route.fulfill({ json: state }))
+  await page.route('**/api/v1/approvals/52', (route) => route.fulfill({ json: mineCard }))
+  let decided: Record<string, unknown> | null = null
+  await page.route('**/api/v1/approvals/52/decide', (route) => {
+    decided = route.request().postDataJSON() as Record<string, unknown>
+    return route.fulfill({ json: { ...mineCard, status: 'executed' } })
+  })
+
+  await page.goto('/mail/inbox')
+  await page.locator('[data-ambrose]:visible').click()
+  await page.getByLabel('Message Ambrose').fill('Clean up this view')
+  await page.getByLabel('Message Ambrose').press('Enter')
+  await expect.poll(() => page.evaluate(() => window.__chat.streams)).toBe(1)
+  await push(page, 'session', { session_id: 'e2e-review', user_message_id: 1 })
+  await push(page, 'review', { review_id: 7, segment: 0 })
+  await push(page, 'final', { segment: 0, content: 'The review card is below.', citations: [] })
+  await push(page, 'done', {})
+  await end(page)
+
+  const ap = page.locator('.approval')
+  await expect(ap.locator('.rv-group.trash h4')).toHaveText('Move to Trash 2')
+  // A change first, then a sample subject under the sender: its conversation opens in the reader.
+  await ap.getByRole('button', { name: '1 kept: still useful' }).click()
+  await ap.getByRole('combobox', { name: 'What happens to REI: Member dividend' }).selectOption('archive')
+  await expect(ap.locator('.rv-changed')).toHaveText('1 changed by you')
+  const link = ap.locator('.rv-samples').getByRole('link', { name: 'E2E Read me' })
+  const href = await link.getAttribute('href')
+  expect(href).toMatch(/^\/mail\/all\/[0-9A-Za-z]+$/)
+  await link.click()
+  await expect(page).toHaveURL(new RegExp(`${href}$`))
+  await expect(page.getByRole('heading', { name: 'E2E Read me' })).toBeVisible()
+  // The chat stays beside the reader, with the card as it was.
+  await expect(ap.locator('.rv-changed')).toHaveText('1 changed by you')
+  await expect(ap.locator('.rv-group.archive h4')).toHaveText('Archive 1')
+  // A conversation in the expanded sender is a link the same way.
+  await ap.getByRole('button', { name: 'Conversations from Stridewell' }).click()
+  const second = ap.locator('.rv-convs').getByRole('link', { name: 'Second offer' })
+  await second.click()
+  await expect(page).toHaveURL(new RegExp(`${await second.getAttribute('href')}$`))
+  await expect(ap.locator('.rv-changed')).toHaveText('1 changed by you')
+  await ap.getByRole('button', { name: 'Apply', exact: true }).click()
+  await expect.poll(() => decided).not.toBeNull()
+  expect(decided!.changes).toEqual({ 107: 'archive' })
 })

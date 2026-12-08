@@ -1493,7 +1493,7 @@ wheels = [
 
 [[package]]
 name = "mailr"
-version = "0.40.58"
+version = "0.40.59"
 source = { editable = "." }
 dependencies = [
     { name = "aiosmtplib" },

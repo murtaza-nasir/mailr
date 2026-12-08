@@ -47,11 +47,9 @@ async def two():
         finally:
             sf.SCALE_CONVERSATIONS = keep
         for uid in (big.id, small.id):
-            # A vector of its own per message (the fixture's subquery is evaluated once, so all of a
-            # mailbox's vectors are the same), and the model key the queries ask for.
+            # The model key the queries ask for (the fixture gives each message its own vector).
             await db.execute(text(
-                "UPDATE messages m SET embed_model = :k, embedding = array(SELECT random() + 0 * m.id "
-                "FROM generate_series(1, 512))::vector WHERE m.user_id = :u AND m.embedding IS NOT NULL"), {"k": KEY, "u": uid})
+                "UPDATE messages SET embed_model = :k WHERE user_id = :u AND embedding IS NOT NULL"), {"k": KEY, "u": uid})
             # Two passages per message: the first and the second half of the body.
             await db.execute(text("""
                 INSERT INTO message_passages (user_id, message_id, conversation_id, idx, start, "end", text, content_hash)

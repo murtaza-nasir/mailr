@@ -1576,6 +1576,16 @@ button.chat-ctx-toggle.on { background: var(--primary-container); color: var(--o
   align-self: center;
   font-size: 12px;
 }
+/* A subject on the card: a link to its conversation, in the row's own colour until hovered or focused. */
+.review-plan .rv-open {
+  color: inherit;
+  text-decoration: none;
+}
+.review-plan .rv-open:hover,
+.review-plan .rv-open:focus-visible {
+  color: var(--primary);
+  text-decoration: underline;
+}
 .review-plan .rv-samples {
   padding-inline-start: 32px;
   font-size: 12px;
