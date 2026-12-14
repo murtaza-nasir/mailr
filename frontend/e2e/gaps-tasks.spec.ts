@@ -38,7 +38,12 @@ test('task editor (web.editor): list, repeat from completion and a reminder at a
   await editor.getByLabel('List').selectOption({ label: 'E2E Errands' })
   await editor.getByLabel('Repeat').selectOption({ label: 'Daily' })
   await editor.getByLabel('Next one counts from').selectOption('completion')
-  await editor.getByLabel('Remind me at').fill(`${day(1)}T08:30`)
+  // The calendar's date and time fields: a typed date, a time from the list.
+  const remindAt = editor.getByRole('group', { name: 'Remind me at' })
+  await remindAt.getByRole('textbox', { name: 'Reminder date' }).fill(day(1))
+  await remindAt.getByRole('textbox', { name: 'Reminder date' }).press('Enter')
+  await remindAt.getByRole('textbox', { name: 'Reminder time' }).click()
+  await page.getByRole('listbox', { name: 'Reminder time' }).getByRole('option', { name: /^(8:30 AM|08:30)$/ }).click()
   await editor.getByRole('button', { name: 'Add', exact: true }).click()
   await expect(editor.getByTestId('remind-at')).toHaveCount(1)
   await page.waitForTimeout(200)

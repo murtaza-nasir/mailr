@@ -63,9 +63,3 @@ export function formatOptionTime(d: Date, now: Date = new Date()): string {
   const day = sameWeek ? d.toLocaleDateString(dateLocale('en-US'), { weekday: 'short' }) : d.toLocaleDateString(dateLocale('en-US'), { month: 'short', day: 'numeric' })
   return `${day}, ${d.toLocaleTimeString(dateLocale('en-US'), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}`
 }
-
-/** Value for <input type="datetime-local"> */
-export function toLocalInput(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`
-}

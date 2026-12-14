@@ -31077,6 +31077,11 @@
    "state": "model",
    "text": "联系人"
   },
+  "web:common.pickATimeInTheFuture": {
+   "sha": "be44b4bb2cc55856",
+   "state": "manual",
+   "text": "请选择将来的时间。"
+  },
   "web:common.pin": {
    "sha": "0f360267a24214fa",
    "state": "model",
@@ -37754,6 +37759,11 @@
    "sha": "a7f4c28d4c12863f",
    "state": "model",
    "text": "选择父标签…"
+  },
+  "web:mail.menus.quickPicks": {
+   "sha": "22347a372ca58ba0",
+   "state": "manual",
+   "text": "快速选择"
   },
   "web:mail.menus.remindMeIfNoReply": {
    "sha": "19decf8c0b0298e7",
@@ -46015,6 +46025,11 @@
    "state": "model",
    "text": "截止时间：{{moment}}"
   },
+  "web:rail.quickSheet.dueDateAndTime": {
+   "sha": "19766096fabf45eb",
+   "state": "manual",
+   "text": "截止日期和时间"
+  },
   "web:rail.quickSheet.editTask": {
    "sha": "ab0d25401062dd17",
    "state": "model",
@@ -46069,6 +46084,16 @@
    "sha": "f9293cbac7347aad",
    "state": "model",
    "text": "开始前提醒我"
+  },
+  "web:rail.quickSheet.reminderDate": {
+   "sha": "811325304324273a",
+   "state": "manual",
+   "text": "提醒日期"
+  },
+  "web:rail.quickSheet.reminderTime": {
+   "sha": "f575ace74c2476f8",
+   "state": "manual",
+   "text": "提醒时间"
   },
   "web:rail.quickSheet.reminders": {
    "sha": "7970f6c2cda33bff",
@@ -47305,6 +47330,11 @@
    "sha": "ce371ba02a14282a",
    "state": "model",
    "text": "自定义，在活动开始前"
+  },
+  "web:reminders.whenSheet.dateAndTime": {
+   "sha": "0a8fe0523ecce622",
+   "state": "manual",
+   "text": "日期和时间"
   },
   "web:reminders.whenSheet.fromNow": {
    "sha": "e2d5b9c5fe4c4950",

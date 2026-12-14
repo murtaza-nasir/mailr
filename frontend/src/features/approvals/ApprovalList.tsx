@@ -29,9 +29,11 @@ interface Props {
   focusedNote?: (p: PendingApproval) => ReactNode
   /** Each card's top line says when the request expires (Settings). */
   withExpiry?: boolean
+  /** After a card's heading opened its item in place (the bell closes). */
+  onOpenItem?: () => void
 }
 
-export function ApprovalList({ items, onStatus, onDecided, focusedId = null, focusedNote, withExpiry }: Props) {
+export function ApprovalList({ items, onStatus, onDecided, focusedId = null, focusedNote, withExpiry, onOpenItem }: Props) {
   const segs = segments(items, requesterKey)
   const card = (p: PendingApproval) => {
     const focused = focusedId === p.id
@@ -39,7 +41,7 @@ export function ApprovalList({ items, onStatus, onDecided, focusedId = null, foc
       <div key={p.id} className={`approvals-item${focused ? ' focused' : ''}`} data-item-id={p.id} data-focused={focused || undefined}>
         {focused && focusedNote?.(p)}
         <ApprovalCard a={toRef(p)} actorName={actorLabel(p)} sessionLabel={sessionLabelFor(p)} requester={actorLabel(p)}
-          askedAt={p.created_at} expiresAt={withExpiry ? p.expires_at : null} onStatus={onStatus} onDecided={onDecided} />
+          askedAt={p.created_at} expiresAt={withExpiry ? p.expires_at : null} onStatus={onStatus} onDecided={onDecided} onOpenItem={onOpenItem} />
       </div>
     )
   }

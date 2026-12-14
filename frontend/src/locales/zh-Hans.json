@@ -1237,7 +1237,8 @@
     "you": "您",
     "youSuffix": " （您）",
     "yourName": "您的姓名",
-    "yourPicture": "您的头像"
+    "yourPicture": "您的头像",
+    "pickATimeInTheFuture": "请选择将来的时间。"
   },
   "components": {
     "bits": {
@@ -2596,7 +2597,6 @@
       "newLabel3": "新建标签",
       "noLabelsMatch": "没有匹配的标签",
       "parentLabel": "父标签",
-      "pickATimeInThe": "请选择将来的时间。",
       "pickDateTime": "选择日期和时间",
       "pickDateTime2": "选择日期和时间…",
       "pleaseEnterANewLabel": "新标签名称：",
@@ -2612,7 +2612,8 @@
       "snoozeUntil2": "延后至…",
       "snoozedUntil": "已延后至 {{optionTime}}",
       "newFolderIn": "在 {{address}} 中新建文件夹",
-      "newFolderHint": "创建为该账户下的标签，并作为该账户服务器上的文件夹。"
+      "newFolderHint": "创建为该账户下的标签，并作为该账户服务器上的文件夹。",
+      "quickPicks": "快速选择"
     },
     "nudgeChip": {
       "comesBackIfNobodyReplies": "如果 {{at}} 前无人回复，则返回",
@@ -3402,7 +3403,6 @@
     "remind": {
       "pickADateAndTime": "选择日期和时间",
       "pickADateAndTime2": "选择日期和时间…",
-      "pickATimeThatHas": "请选择一个未过去的时间。",
       "reminder": "提醒：{{remindLabel}}",
       "reminderRemoved": "已移除提醒",
       "remindersRemoved_other": "已移除提醒",
@@ -4410,13 +4410,11 @@
       "completion": "完成度",
       "couldNotDeleteThe": "无法删除{{what}}",
       "couldNotDoThat": "操作失败",
-      "couldNotSaveTheEvent": "无法保存活动",
       "couldNotSaveTheTask": "无法保存任务",
       "deleted": "{{what}}{{what2}}已删除",
       "done": "已完成：{{title}}",
       "due": "截止时间：{{moment}}",
       "editTask": "编辑任务",
-      "editThisOccurrence": "编辑此实例",
       "eventDeleted": "活动已删除",
       "going": "参加",
       "moveTo": "移动到",
@@ -4436,7 +4434,10 @@
       "taskAddedFromTheEmail": "已从邮件添加任务",
       "taskDeleted": "任务已删除",
       "theDueDate": "截止日期",
-      "yourPhoneRemindsYou": "手机上的提醒 {{offsetLabel}}"
+      "yourPhoneRemindsYou": "手机上的提醒 {{offsetLabel}}",
+      "dueDateAndTime": "截止日期和时间",
+      "reminderDate": "提醒日期",
+      "reminderTime": "提醒时间"
     },
     "searchGlance": {
       "due": "截止于 {{when}}",
@@ -4706,7 +4707,8 @@
       "customBeforeItStarts": "自定义，在活动开始前",
       "fromNow": "从现在开始",
       "pickDateTime": "选择日期和时间…",
-      "remindsYou": "在{{value}}提醒您"
+      "remindsYou": "在{{value}}提醒您",
+      "dateAndTime": "日期和时间"
     }
   },
   "search": {

@@ -1,5 +1,5 @@
-// The quick-action sheet on the web (surface web.sheet), and the task and
-// event editors (web.editor). Same actions, presets and undo as Android; a popover here.
+// The quick-action sheet on the web (surface web.sheet), and the task editor (web.editor; events
+// open in the Calendar app's editor). Same actions, presets and undo as Android; a popover here.
 
 import { useQueryClient } from '@tanstack/react-query'
 import { AlarmClockPlus, ArrowLeft, CalendarClock, Check, Mail, Pencil, Trash2, X } from 'lucide-react'
@@ -7,6 +7,10 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../../api/client'
 import type { CalendarEvent, Task } from '../../api/types'
+import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/fields'
+import { gridInstant } from '../calendar/geometry'
+import { useFieldPrefs } from '../calendar/prefs'
+import { addDaysISO, todayISO } from '../../lib/dates'
 import { Dialog } from '../../components/Dialog'
 import { Popover } from '../../components/Popover'
 import { describeMoment, offsetLabel, offsets, OFFSETS, type Choice } from '../../lib/quickChoices'
@@ -42,7 +46,8 @@ function useRefresh() {
   }
 }
 
-/** The when picker on the web: preset chips, then a day and a time; "No time" for tasks. */
+/** The when picker on the web: preset chips, then the calendar's date and time fields; "No time"
+ *  for tasks. */
 function WhenPicker({ initial, presets, confirm, allowNoTime, initiallyDateOnly, onPick, onBack }: {
   initial: Date; presets: Choice[]; confirm: string; allowNoTime: boolean; initiallyDateOnly: boolean
   onPick: (at: Date, dateOnly: boolean) => void
@@ -50,10 +55,11 @@ function WhenPicker({ initial, presets, confirm, allowNoTime, initiallyDateOnly,
   onBack?: () => void
 }) {
   const now = new Date()
-  const [day, setDay] = useState(localDate(initial))
-  const [time, setTime] = useState(localIso(initial).slice(11, 16))
+  const prefs = useFieldPrefs()
+  const [value, setValue] = useState<DayTime>(() => dayTimeOf(initial, prefs.zone))
   const [dateOnly, setDateOnly] = useState(initiallyDateOnly)
-  const at = new Date(`${day}T${time}:00`)
+  // A day alone is noon of that day: the date is the same in any zone near this one.
+  const at = dateOnly ? gridInstant(value.day!, 720, prefs.zone) : instantOf(value, prefs.zone)!
   return (
     <div className="qs-picker">
       {presets.length > 0 && <div className="qs-chips">
@@ -64,8 +70,7 @@ function WhenPicker({ initial, presets, confirm, allowNoTime, initiallyDateOnly,
         ))}
       </div>}
       <div className="qs-when">
-        <input type="date" className="input" value={day} min={localDate(now)} onChange={(e) => e.target.value && setDay(e.target.value)} aria-label={t('common.day')} />
-        <input type="time" className="input" step={300} value={time} disabled={dateOnly} onChange={(e) => e.target.value && setTime(e.target.value)} aria-label={t('common.time')} />
+        <DateTimeField value={value} onChange={setValue} label={t('common.when')} dateOnly={dateOnly} prefs={prefs} now={now} />
         {allowNoTime && (
           <label className="qs-notime"><input type="checkbox" className="checkbox" checked={dateOnly} onChange={(e) => setDateOnly(e.target.checked)} />{' '}{t('rail.quickSheet.noTime')}</label>
         )}
@@ -74,7 +79,7 @@ function WhenPicker({ initial, presets, confirm, allowNoTime, initiallyDateOnly,
       <div className="ws-foot">
         {onBack && <button type="button" className="btn text" onClick={onBack}>{t('rail.quickSheet.backToPresets')}</button>}
         <span className="ws-foot-gap" />
-        <button type="button" className="btn filled" disabled={Number.isNaN(at.getTime())} onClick={() => onPick(at, dateOnly)}>{confirm}</button>
+        <button type="button" className="btn filled" onClick={() => onPick(at, dateOnly)}>{confirm}</button>
       </div>
     </div>
   )
@@ -261,8 +266,11 @@ export function TaskEditor({ task: t0, onClose, seed, conversationId, heading, s
   const defaults = useTaskDefaults().data
   const [summary, setSummary] = useState(task?.summary ?? seed?.summary ?? '')
   const [notes, setNotes] = useState(task?.notes ?? seed?.notes ?? '')
-  const [day, setDay] = useState(task?.due ? task.due.slice(0, 10) : seed?.due ? seed.due.slice(0, 10) : '')
-  const [time, setTime] = useState(task?.due && !isDateOnly(task.due) ? localIso(new Date(task.due)).slice(11, 16) : '')
+  const prefs = useFieldPrefs()
+  // The due: a day and a time, a day alone, or nothing.
+  const [when, setWhen] = useState<DayTime>(() => task?.due
+    ? (isDateOnly(task.due) ? { day: task.due, minutes: null } : dayTimeOf(new Date(task.due), prefs.zone))
+    : { day: seed?.due ? seed.due.slice(0, 10) : null, minutes: null })
   const [priority, setPriority] = useState(task?.priority ?? 0)
   const [reminders, setReminders] = useState<number[]>(task?.reminders ?? [])
   const [remindAt, setRemindAt] = useState<string[]>(task?.reminders_at ?? [])
@@ -271,8 +279,8 @@ export function TaskEditor({ task: t0, onClose, seed, conversationId, heading, s
   const [repeatFrom, setRepeatFrom] = useState<string>(task?.repeat_from ?? 'due')
   const [busy, setBusy] = useState(false)
   const listValue = list || defaults?.task_list || lists[0]?.id || ''
-  const anchorDay = day || localDate(new Date())
-  const due = day ? (time ? localIso(new Date(`${day}T${time}:00`)) : day) : rrule ? anchorDay : null
+  const anchorDay = when.day || localDate(new Date())
+  const due = when.day ? (when.minutes != null ? localIso(instantOf(when, prefs.zone)!) : when.day) : rrule ? anchorDay : null
   const save = async () => {
     setBusy(true)
     try {
@@ -324,8 +332,8 @@ export function TaskEditor({ task: t0, onClose, seed, conversationId, heading, s
       <div className="qs-form">
         <label>{t('common.title')}<input className="input" autoFocus value={summary} onChange={(e) => setSummary(e.target.value)} /></label>
         <div className="qs-row">
-          <label>{t('common.due')}<input type="date" className="input" value={day} onChange={(e) => setDay(e.target.value)} /></label>
-          <label>{t('common.time')}<input type="time" className="input" step={300} value={time} disabled={!day} onChange={(e) => setTime(e.target.value)} /></label>
+          <DateTimeField value={when} onChange={setWhen} label={t('rail.quickSheet.dueDateAndTime')} dateLabel={t('common.due')} timeLabel={t('common.time')}
+            dateOptional timeOptional timePlaceholder={t('rail.quickSheet.noTime')} captions prefs={prefs} />
           <label>{t('common.priority')}
             <select className="input" value={priority} onChange={(e) => setPriority(Number(e.target.value))}>
               <option value={0}>{t('common.none')}</option><option value={1}>{t('common.high')}</option><option value={5}>{t('common.medium')}</option><option value={9}>{t('common.low')}</option>
@@ -364,84 +372,38 @@ export function TaskEditor({ task: t0, onClose, seed, conversationId, heading, s
 
 /** ACT task.remind_at at a moment: absolute reminders (reminders_at), with or without a due. */
 function RemindAtField({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
-  const [at, setAt] = useState('')
+  const prefs = useFieldPrefs()
+  const { morningHour } = useReminderPrefs()
   const now = new Date()
+  const tomorrow = (): DayTime => ({ day: addDaysISO(todayISO(prefs.zone, new Date()), 1), minutes: morningHour * 60 })
+  const [at, setAt] = useState<DayTime>(tomorrow)
+  const ahead = isAhead(at, prefs.zone, now)
   const add = () => {
-    const d = new Date(at)
-    if (Number.isNaN(d.getTime())) return
+    const d = instantOf(at, prefs.zone)
+    if (!d || !ahead) return
     const iso = d.toISOString()
     if (!value.includes(iso)) onChange([...value, iso].sort())
-    setAt('')
+    setAt(tomorrow())
   }
   return (
     <fieldset className="qs-reminders">
       <legend>{t('rail.quickSheet.remindersAtASetTime')}</legend>
-      <div className="qs-chips">
-        {value.map((v) => (
-          <span key={v} className="chip" data-testid="remind-at">
-            {describeMoment(new Date(v), now)}
-            <button type="button" className="icon-btn xs" aria-label={t('rail.quickSheet.removeTheReminderAt', { moment: describeMoment(new Date(v), now) })} onClick={() => onChange(value.filter((x) => x !== v))}><X size={12} /></button>
-          </span>
-        ))}
-        <input type="datetime-local" className="input" step={300} value={at} aria-label={t('common.remindMeAt')} onChange={(e) => setAt(e.target.value)} />
-        <button type="button" className="btn text sm" disabled={!at} onClick={add}>{t('common.add')}</button>
+      {value.length > 0 && (
+        <div className="qs-chips">
+          {value.map((v) => (
+            <span key={v} className="chip" data-testid="remind-at">
+              {describeMoment(new Date(v), now)}
+              <button type="button" className="icon-btn xs" aria-label={t('rail.quickSheet.removeTheReminderAt', { moment: describeMoment(new Date(v), now) })} onClick={() => onChange(value.filter((x) => x !== v))}><X size={12} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="qs-remind-at">
+        <DateTimeField value={at} onChange={setAt} label={t('common.remindMeAt')} dateLabel={t('rail.quickSheet.reminderDate')} timeLabel={t('rail.quickSheet.reminderTime')}
+          prefs={prefs} now={now} future={t('common.pickATimeInTheFuture')} />
+        <button type="button" className="btn text sm" disabled={!ahead} onClick={add}>{t('common.add')}</button>
       </div>
     </fieldset>
-  )
-}
-
-/** web.editor for events: ACT event.edit @web.sheet @web.editor, ACT event.reschedule (this occurrence for a repeating event). */
-export function EventEditor({ event, onClose }: { event: CalendarEvent; onClose: () => void }) {
-  const refresh = useRefresh()
-  const s0 = new Date(event.start)
-  const e0 = event.end ? new Date(event.end) : new Date(s0.getTime() + 3_600_000)
-  const [summary, setSummary] = useState(event.summary)
-  const [location, setLocation] = useState(event.location ?? '')
-  const [description, setDescription] = useState(event.description ?? '')
-  const [start, setStart] = useState(localIso(s0).slice(0, 16))
-  const [end, setEnd] = useState(localIso(e0).slice(0, 16))
-  const [reminders, setReminders] = useState<number[]>(event.reminders ?? [])
-  const [busy, setBusy] = useState(false)
-  const save = async () => {
-    setBusy(true)
-    try {
-      await api.patch(`/calendar/events/${enc(event.uid)}`, {
-        summary, location, description, reminders,
-        ...(event.all_day ? {} : { start: localIso(new Date(start)), end: localIso(new Date(end)) }),
-        ...(event.recurring ? { scope: 'this', occurrence: event.recurrence_id ?? event.start } : {}),
-      })
-      refresh()
-      onClose()
-    } catch (e) {
-      toastError(e, t('rail.quickSheet.couldNotSaveTheEvent'))
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <Dialog open onClose={onClose} title={event.recurring ? t('rail.quickSheet.editThisOccurrence') : t('common.editEvent')}
-      footer={<><DeleteButton what={event.recurring ? 'occurrence' : 'event'} onDone={() => { refresh(); onClose() }}
-          onDelete={() => api.del(`/calendar/events/${enc(event.uid)}` +
-            (event.recurring ? `?scope=this&occurrence=${enc(event.recurrence_id ?? event.start)}` : ''))} />
-        <button type="button" className="btn text" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="btn filled" disabled={!summary.trim() || busy} onClick={() => void save()}>{t('common.save')}</button></>}>
-      <div className="qs-form">
-        <label>{t('common.title')}<input className="input" autoFocus value={summary} onChange={(e) => setSummary(e.target.value)} /></label>
-        {!event.all_day && (
-          <div className="qs-row">
-            <label>{t('common.starts')}<input type="datetime-local" className="input" step={300} value={start} onChange={(e) => {
-              const len = new Date(end).getTime() - new Date(start).getTime()
-              setStart(e.target.value)
-              setEnd(localIso(new Date(new Date(e.target.value).getTime() + len)).slice(0, 16))
-            }} /></label>
-            <label>{t('common.ends')}<input type="datetime-local" className="input" step={300} value={end} min={start} onChange={(e) => setEnd(e.target.value)} /></label>
-          </div>
-        )}
-        <label>{t('common.location')}<input className="input" value={location} onChange={(e) => setLocation(e.target.value)} /></label>
-        <ReminderChips value={reminders} onChange={setReminders} anchorLabel="start" />
-        <label>{t('common.notes')}<textarea className="textarea" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-      </div>
-    </Dialog>
   )
 }
 

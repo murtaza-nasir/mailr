@@ -208,21 +208,6 @@
   display: grid;
   gap: 10px;
 }
-.ws-pick-fields {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 8px;
-}
-.ws-pick-fields label {
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
-  color: var(--text-2);
-}
-.ws-pick-fields .input {
-  width: 100%;
-}
-
 /* The first level of the quick-action sheet: the primary actions as equal tiles, then one tidy secondary row. */
 .ws-acts {
   display: grid;

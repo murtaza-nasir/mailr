@@ -119,7 +119,7 @@ function WaitingBody({ target, reminders, failed, empty, onOpenReminder, onLeave
       <ReminderBanner />
       <div className="wb-scroll">
         <Suspense fallback={null}>
-          <ApprovalsSection target={target} />
+          <ApprovalsSection target={target} onLeave={onLeave} />
         </Suspense>
         <NotSentSection rows={failed} onOutbox={() => go(mailPath('outbox'))} />
         <RemindersSection items={reminders} onOpen={onOpenReminder} onLeave={onLeave} />

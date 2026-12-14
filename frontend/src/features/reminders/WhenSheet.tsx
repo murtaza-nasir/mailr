@@ -14,6 +14,8 @@ import {
 import './whenSheet.css'
 import { t as tr, appLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
+import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/fields'
+import { useFieldPrefs } from '../calendar/prefs'
 
 export interface WhenSheetProps {
   spec: SheetSpec
@@ -170,30 +172,24 @@ function tileTime(t: Tile, now: Date, time?: (d: Date) => string): string {
   return days === 0 ? clock : `${day}, ${clock}`
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-const dayValue = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-
-/** "Pick date & time…" for a snooze or an event: a day and a time, the live result, Back and the verb. */
+/** "Pick date & time…" for a snooze or an event: the calendar's date and time fields, the live
+ *  result, Back and the verb. */
 export function FullPicker({ initial, now, confirm, time, onBack, onPick }: {
   initial: Date; now: Date; confirm: string; time?: (d: Date) => string
   onBack: () => void; onPick: (at: Date) => void
 }) {
-  const [day, setDay] = useState(dayValue(initial))
-  const [hm, setHm] = useState(`${pad(initial.getHours())}:${pad(initial.getMinutes() - (initial.getMinutes() % 5))}`)
-  const at = new Date(`${day}T${hm}:00`)
-  const bad = Number.isNaN(at.getTime())
-  const past = !bad && at.getTime() <= now.getTime()
+  const prefs = useFieldPrefs()
+  const [value, setValue] = useState<DayTime>(() => dayTimeOf(initial, prefs.zone))
+  const at = instantOf(value, prefs.zone)!
+  const past = !isAhead(value, prefs.zone, now)
   return (
     <div className="ws-pick" data-testid="when-full">
-      <div className="ws-pick-fields">
-        <label>{tr('common.day')}<input type="date" className="input" value={day} min={dayValue(now)} onChange={(e) => e.target.value && setDay(e.target.value)} /></label>
-        <label>{tr('common.time')}<input type="time" className="input" step={300} value={hm} onChange={(e) => e.target.value && setHm(e.target.value)} /></label>
-      </div>
-      <div className={`ws-result${past ? ' past' : ''}`} aria-live="polite">{bad ? tr('common.notADate') : resultLine(at, now, false, time)}</div>
+      <DateTimeField value={value} onChange={setValue} label={tr('reminders.whenSheet.dateAndTime')} prefs={prefs} now={now} />
+      <div className={`ws-result${past ? ' past' : ''}`} aria-live="polite">{resultLine(at, now, false, time)}</div>
       <div className="ws-foot">
         <button type="button" className="btn text" onClick={onBack}>{tr('reminders.whenSheet.backToPresets')}</button>
         <span className="ws-foot-gap" />
-        <button type="button" className="btn filled" disabled={bad || past} onClick={() => onPick(at)}>{confirm}</button>
+        <button type="button" className="btn filled" disabled={past} onClick={() => onPick(at)}>{confirm}</button>
       </div>
     </div>
   )

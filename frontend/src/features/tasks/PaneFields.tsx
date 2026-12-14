@@ -12,7 +12,9 @@ import { appLinkLabel, appPath } from '../../lib/appLinks'
 import { appNavigate } from '../../lib/appNav'
 import { MenuItem, MenuSep, Popover, useAnchor } from '../../components/Popover'
 import { DAY_CODES, describeRepeat, formatRRule, matchSmartOption, parseRRule, smartOptions, type DayCode, type Freq } from '../../lib/rrule'
-import { WEEKDAY_SHORT, parseISO, type DatePrefs, type ISODate } from '../../lib/dates'
+import { addDaysISO, WEEKDAY_SHORT, parseISO, type DatePrefs, type ISODate } from '../../lib/dates'
+import { DateField } from '../calendar/fields'
+import { useFieldPrefs } from '../calendar/prefs'
 import { describeMoment, offsetLabel } from '../../lib/quickChoices'
 import { taskRequest } from './api'
 import { autoColor } from './colors'
@@ -82,6 +84,7 @@ function CustomRepeat({ initial, anchor, onDone }: { initial: string | null; anc
   const [ends, setEnds] = useState<'never' | 'on' | 'after'>(r0?.count ? 'after' : r0?.until ? 'on' : 'never')
   const [until, setUntil] = useState(r0?.until && /^\d{4}-\d{2}-\d{2}$/.test(r0.until) ? r0.until : '')
   const [count, setCount] = useState(r0?.count ?? 5)
+  const fp = useFieldPrefs()
   const value = formatRRule({
     freq, interval: Math.max(1, interval), byDay: freq === 'WEEKLY' && days.length ? days.map((d) => ({ day: d })) : undefined,
     count: ends === 'after' ? count : undefined, until: ends === 'on' && until ? until : undefined,
@@ -108,12 +111,16 @@ function CustomRepeat({ initial, anchor, onDone }: { initial: string | null; anc
       )}
       <div className="tk-row-fields">
         <span>{tr('common.ends')}</span>
-        <select value={ends} aria-label={tr('common.ends')} onChange={(e) => setEnds(e.target.value as 'never')}>
+        <select value={ends} aria-label={tr('common.ends')} onChange={(e) => {
+          const v = e.target.value as typeof ends
+          setEnds(v)
+          if (v === 'on' && !until) setUntil(addDaysISO(anchor, 90))
+        }}>
           <option value="never">{tr('common.never')}</option>
           <option value="on">{tr('tasks.paneFields.onADate')}</option>
           <option value="after">{tr('tasks.paneFields.after2')}</option>
         </select>
-        {ends === 'on' && <input type="date" value={until} aria-label={tr('tasks.paneFields.until')} onChange={(e) => setUntil(e.target.value)} />}
+        {ends === 'on' && <DateField value={until || addDaysISO(anchor, 90)} onChange={setUntil} label={tr('tasks.paneFields.until')} now={new Date()} zone={fp.zone} weekStart={fp.weekStart} />}
         {ends === 'after' && <><input type="number" min={1} value={count} aria-label={tr('tasks.paneFields.times')} onChange={(e) => setCount(Number(e.target.value) || 1)} /><span>{tr('tasks.paneFields.times2')}</span></>}
       </div>
       <div className="tk-when-result">{describeRepeat(value, anchor)}</div>

@@ -1836,3 +1836,17 @@ a.chat-file:focus-visible {
 .review-count {
   white-space: nowrap;
 }
+
+/* A card's heading as a link to its item (ApprovalCard Heading): the heading's own colour with a faint
+   underline (no hover on a phone), the link colour when hovered or focused. */
+.ap-heading .ap-open {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+}
+.ap-heading .ap-open:hover,
+.ap-heading .ap-open:focus-visible {
+  color: var(--primary);
+  text-decoration: underline;
+}

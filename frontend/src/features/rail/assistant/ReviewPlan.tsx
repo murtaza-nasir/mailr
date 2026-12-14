@@ -9,10 +9,10 @@
 
 import { useMemo, useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Filter } from 'lucide-react'
-import type { MouseEvent, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { api } from '../../../api/client'
 import { mailPath } from '../../../lib/views'
-import { useAmbroseNav } from './ambroseNav'
+import { AppLink } from './AppLink'
 import { toast, toastError } from '../../../stores/ui'
 import type { ReviewPreview, ReviewSender } from './useAssistant'
 import { t as tr, appLocale } from '../../../i18n'
@@ -158,17 +158,9 @@ function MoveChip({ value, labels, onChange, disabled, what }: {
   )
 }
 
-/** A subject on the card: a link to its conversation. A plain click opens it in the app (useAmbroseNav);
- *  a click with a modifier key, or the middle button, is left to the browser (a new tab or window). */
+/** A subject on the card: a link to its conversation (AppLink). */
 function ConvLink({ id, children }: { id: number; children: ReactNode }) {
-  const go = useAmbroseNav()
-  const to = mailPath('all', id)
-  const open = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
-    e.preventDefault()
-    go(to)
-  }
-  return <a className="rv-open" href={to} onClick={open} dir="auto">{children}</a>
+  return <AppLink className="rv-open" to={mailPath('all', id)}>{children}</AppLink>
 }
 
 function day(d?: string | null): string {

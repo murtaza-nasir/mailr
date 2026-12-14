@@ -15,6 +15,11 @@ Press `b`, or choose **Snooze** in the toolbar, the reader or the row's menu, an
 | **Next week** | Monday at 8:00 |
 | **Pick date & time** | Any moment you choose |
 
+**Pick date & time** has the same quick picks above a date field and a time field, as in the
+calendar's event editor. You can type a date such as "fri", "dec 20" or "tom", or pick one from the
+month under the field, and pick a time from the list. Save stays off until the time is in the
+future. Schedule send, a follow-up's own date, and reminders on tasks and notes use the same fields.
+
 Snoozed conversations wait in **Snoozed** (`in:snoozed`). Open one and choose **Unsnooze** to bring
 it back now. On the phone, snooze from the reader.
 <!-- covers: mail.snooze -->

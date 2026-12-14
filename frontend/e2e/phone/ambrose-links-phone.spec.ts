@@ -4,7 +4,8 @@
 // under the panel and stay hidden. Now Ambrose steps aside and the item shows; "Back to Ambrose", the
 // Ambrose tab and the back gesture bring the same chat back (no new request, the reply still there).
 // Web links still open in a new tab. A subject on a review card does the same, and the card comes back
-// with the moves changed on it. The model is faked (a canned event stream).
+// with the moves changed on it. The heading of an approval card is a link too: in the chat it does the
+// same, and in the "Waiting for you" bell the bell closes. The model is faked (a canned event stream).
 import type { Page } from '@playwright/test'
 import { connectCalendar, conv, expect, test } from '../fixtures'
 
@@ -186,4 +187,52 @@ test('a subject on a review card opens the email over Ambrose; Back to Ambrose r
   await expect(panel(page)).toBeVisible()
   await expect(panel(page).locator('.approval .rv-changed')).toHaveText('1 changed by you')
   expect(requests()).toBe(1)
+})
+
+test('the heading of an approval card opens its email over Ambrose; Back to Ambrose returns to the card', async ({ page }) => {
+  const c = await conv(page.request, 'E2E Read me')
+  const card = {
+    id: 53, action: 'mail.label', status: 'pending', target: '1 message(s)', expires_at: null,
+    preview: { title: 'Archive 1 message', kind: 'mail', lines: [] },
+    display: { icon: 'archive', title: 'Archive 1 message', fields: [] },
+    head: { kind: 'mail_organise', kind_label: 'Organise mail', name: 'E2E Read me', reason_short: null },
+    open: { kind: 'conversation', id: c.id },
+  }
+  await page.route('**/api/v1/approvals/53', (route) => route.fulfill({ json: card }))
+  const requests = await fakeChat(page, () => [
+    ['session', { session_id: 'e2e-links' }],
+    ['approval_required', { approval_id: 53, approval: card, action: card.action, segment: 0 }],
+    ['final', { segment: 0, content: 'Allow the archive below.', citations: [] }],
+    ['done', {}],
+  ])
+  await ask(page, 'Archive the email I should read')
+  const link = panel(page).locator('.approval').getByTestId('approval-open')
+  await expect(link).toHaveText('E2E Read me')
+  await expect(link).toHaveAttribute('href', /^\/mail\/all\/c?[0-9A-Za-z]+$/)
+  await link.click()
+  await expect(panel(page)).toHaveCount(0)
+  await expect(page.locator('.conv-view').getByText('E2E Read me').first()).toBeVisible()
+  await back(page).click()
+  await expect(panel(page)).toBeVisible()
+  await expect(panel(page).locator('.approval[data-approval-id="53"]')).toBeVisible()
+  expect(requests()).toBe(1)
+})
+
+test('in the bell on a phone, the heading of a request opens its email and the bell closes', async ({ page }) => {
+  const c = await conv(page.request, 'E2E Read me')
+  const tok = await (await page.request.post('/api/v1/tokens', { data: { name: 'claude-code', scopes: ['read', 'label'] } })).json()
+  const r = await page.request.post('/api/v1/conversations/actions', {
+    headers: { Authorization: `Bearer ${tok.token as string}` }, data: { ids: [c.id], action: 'trash' },
+  })
+  expect(r.status(), await r.text()).toBe(202)
+  await page.addInitScript(() => localStorage.setItem('mailr.uiTheme', 'classic'))
+  await page.goto('/mail/inbox')
+  await page.getByTestId('waiting-bell').click()
+  const approvals = page.getByRole('region', { name: 'Approvals' })
+  const link = approvals.getByTestId('approval-open')
+  await expect(link).toBeVisible()
+  await link.click()
+  await expect(approvals).toBeHidden()
+  await expect(page).toHaveURL(/\/mail\/all\/c?[0-9A-Za-z]+$/)
+  await expect(page.locator('.conv-view').getByText('E2E Read me').first()).toBeVisible()
 })

@@ -216,6 +216,8 @@ function OpenPopover({ anchor, onClose, placement = 'bottom-start', children, cl
     }
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
+        // A date or time field with its popup open (data-own-escape) closes that first.
+        if (e.target instanceof Element && e.target.closest('[data-own-escape]')) return
         e.stopPropagation()
         // An open submenu closes first, back to the item that opened it.
         const top = stack.current[stack.current.length - 1]

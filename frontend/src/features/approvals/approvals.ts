@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { AlsoCovers } from './grant'
 import type { CardHead } from './cardHead'
+import type { ApprovalOpen } from './openTarget'
 import type { Display, DisplayField, Outcome } from '../rail/assistant/present/types'
 import { cardToRef } from '../rail/assistant/cardRef'
 import type { ApprovalPreview, ApprovalRef } from '../rail/assistant/useAssistant'
@@ -34,6 +35,8 @@ export interface PendingApproval {
   grants?: boolean | null
   /** The type label, the object's own name and the short reason (agent/present.py card_head). */
   head?: CardHead | null
+  /** The item the card is about, which its heading opens (agent/present.py open_target). */
+  open?: ApprovalOpen | null
 }
 
 export const approvalsKey = (status: string) => ['approvals', status] as const

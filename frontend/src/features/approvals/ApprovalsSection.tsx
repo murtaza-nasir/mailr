@@ -14,9 +14,9 @@ import { t } from '../../i18n'
  * An approval link (/approvals/:id, focus.ts) opens the bell on that approval: scrolled to and
  * outlined, with its outcome when it is already decided, or a notice when it cannot be found.
  * Consecutive requests of one kind from one chat or agent are grouped, with Allow all and Deny all
- * (ApprovalList).
+ * (ApprovalList). A card's heading opens the item it is about; the bell then closes (`onLeave`).
  * ACT approval.approve @web.reader, ACT approval.deny @web.reader (through ApprovalCard) */
-export function ApprovalsSection({ target }: { target: ApprovalFocus | null }) {
+export function ApprovalsSection({ target, onLeave }: { target: ApprovalFocus | null; onLeave?: () => void }) {
   const q = useApprovals('pending')
   const qc = useQueryClient()
   // Cards decided here stay visible with their live outcome (approved → running → done /
@@ -47,7 +47,7 @@ export function ApprovalsSection({ target }: { target: ApprovalFocus | null }) {
       setDecided((d) => {
         const cur = d[id] ?? base
         // The card changes in place to its outcome ("Approved · moved 6 messages to Trash").
-        return cur ? { ...d, [id]: { ...cur, status, ...(card ? { display: card.display ?? cur.display, outcome: card.outcome ?? null } : {}) } } : d
+        return cur ? { ...d, [id]: { ...cur, status, ...(card ? { display: card.display ?? cur.display, outcome: card.outcome ?? null, open: card.open !== undefined ? card.open : cur.open } : {}) } } : d
       })
     },
     [q.data, one.data],
@@ -81,6 +81,7 @@ export function ApprovalsSection({ target }: { target: ApprovalFocus | null }) {
           focusedId={linkedId}
           onStatus={onStatus}
           onDecided={refresh}
+          onOpenItem={onLeave}
           focusedNote={(p) => p.status !== 'pending' && (
             <div className="approvals-meta">
               <b>{STATUS_TEXT[p.status] ?? p.status}</b>

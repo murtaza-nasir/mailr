@@ -41,11 +41,16 @@ _PURCHASE = re.compile(
     r"\b(order (confirmation|confirmed|#|number|receipt)|your order|receipt (for|from)|payment (received|confirmation)|"
     r"has (been )?shipped|shipping confirmation|out for delivery|was delivered|tracking number|your purchase|"
     r"thanks for (your )?(order|purchase)|invoice #|order no\.?)\b", re.I)
-_PROMO = re.compile(
-    r"(\d{1,2}\s?% off|\bsale\b|\bdeals?\b|\bexclusive offer|\bdiscount|\bcoupon|limited[- ]time|shop now|"
-    r"free shipping|\bsave \$|\bbogo\b|black friday|cyber monday|new arrivals|don.t miss|last chance|"
-    r"\bwebinar\b|early bird|\bpromo code|cash ?back|\d{1,2}\s?% back|\bbonus (?:points|miles)|"
+# Marketing phrases. The plain ones mark a sales email wherever they appear in bulk mail; the
+# others also turn up in ordinary notices (a registration discount in a conference acceptance, a
+# webinar in a university newsletter) and count only in the subject or with another phrase.
+_PROMO_PLAIN = re.compile(
+    r"(\d{1,2}\s?% off|\bexclusive offer|shop now|free shipping|\bsave \$|\bbogo\b|black friday|"
+    r"cyber monday|new arrivals|\bpromo code|cash ?back|\d{1,2}\s?% back|\bbonus (?:points|miles)|"
     r"\bearn(?:ing)? \d+(?:x|%| points| miles)|\brewards? (?:offer|bonus))", re.I)
+_PROMO = re.compile(
+    _PROMO_PLAIN.pattern[:-1] + r"|\bsale\b|\bdeals?\b|\bdiscount|\bcoupon|limited[- ]time|don.t miss|last chance|"
+    r"\bwebinar\b|early bird)", re.I)
 _UPDATE = re.compile(
     r"\b(security alert|verification code|one[- ]time (pass)?code|password (reset|changed)|sign[- ]in|"
     r"new login|your (account|statement|bill|subscription|appointment|reservation|booking)|reminder|"
@@ -80,9 +85,24 @@ def heuristic(m: Message, s: Signals) -> CategoryGuess:
         return CategoryGuess("updates", 0.85, f"notification list {lid}")
     if lid and (any(h in hdr for h in FORUM_HEADERS) or "googlegroups" in lid or "groups.io" in lid):
         return CategoryGuess("forums", 0.85, f"discussion list {lid}")
-    marketing = bool(_PROMO.search(text))
-    if (v["esp"] or v["unsubscribe"] or v["bulk"]) and marketing:
-        return CategoryGuess("promotions", 0.85, "bulk mail with marketing language")
+    # In bulk mail, marketing language decides when it is plain: a plain phrase anywhere, any phrase
+    # in the subject, or two different phrases. One ordinary phrase in passing ("register early to
+    # receive a $50 discount" in a conference acceptance) is not enough. The category then comes
+    # from the rules below, at a confidence low enough for your corrections or the model to
+    # overrule it.
+    if v["esp"] or v["unsubscribe"] or v["bulk"]:
+        in_subject = bool(_PROMO.search(m.subject or ""))
+        phrases = {x.group(0).lower() for x in _PROMO.finditer(text)}
+        if in_subject or len(phrases) >= 2 or _PROMO_PLAIN.search(text):
+            return CategoryGuess("promotions", 0.85, "bulk mail with marketing language")
+        if phrases:
+            g = _after_marketing(m, s, lid)
+            return CategoryGuess(g.category, min(g.confidence, 0.6), g.reason, g.source)
+    return _after_marketing(m, s, lid)
+
+
+def _after_marketing(m: Message, s: Signals, lid: str) -> CategoryGuess:
+    v, hdr = s.values, s.headers
     if _UPDATE.search(m.subject or "") and (v["noreply"] or v["auto_submitted"] or v["esp"] or not v["known_sender"]):
         return CategoryGuess("updates", 0.8, "automated account or service notice")
     if v["esp"] and v["unsubscribe"]:

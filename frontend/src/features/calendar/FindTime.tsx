@@ -17,15 +17,12 @@ import { isMissingRoute, useNormalized, useRange } from './data'
 import { findSlots, rangeDays, type Slot } from './findtime'
 import { chosenBusy, guestsInHousehold, useHousehold, type HouseholdPerson } from './household'
 import './household.css'
+import { DateField, TimeField } from './fields'
 import { formatDuration } from './geometry'
 import { useCalUI } from './store'
 import { t } from '../../i18n'
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
-const fromHHMM = (s: string) => {
-  const [h, m] = s.split(':').map(Number)
-  return h * 60 + (m || 0)
-}
 
 export function FindTimePanel({ duration: initial, guests = [], onPick, exclude }: {
   duration: number; guests?: { email: string; name?: string }[]; onPick: (s: Slot) => void; exclude?: string
@@ -98,14 +95,14 @@ export function FindTimePanel({ duration: initial, guests = [], onPick, exclude 
             <option value="pick">{t('calendar.findTime.pick2')}</option>
           </select>
         </label>
-        {range === 'pick' && <input type="date" className="input" value={pickFrom} onChange={(e) => e.target.value && setPickFrom(e.target.value)} aria-label={t('common.from')} />}
-        <label className="cal-field inline"><span>{t('calendar.findTime.workingHours')}</span>
+        {range === 'pick' && <DateField value={pickFrom} onChange={setPickFrom} label={t('common.from')} now={cal.now} zone={prefs.zone} weekStart={prefs.weekStart} />}
+        <div className="cal-field inline" role="group" aria-label={t('calendar.findTime.workingHours')}><span aria-hidden>{t('calendar.findTime.workingHours')}</span>
           <span className="cal-ft-hours">
-            <input type="time" className="input" step={900} value={hhmm(work.start)} onChange={(e) => e.target.value && setWork({ ...work, start: fromHHMM(e.target.value) })} aria-label={t('calendar.findTime.workingHoursStart')} />
+            <TimeField value={work.start} onChange={(m) => setWork({ ...work, start: m })} label={t('calendar.findTime.workingHoursStart')} step={15} hour12={prefs.hour12} />
             –
-            <input type="time" className="input" step={900} value={hhmm(work.end)} onChange={(e) => e.target.value && setWork({ ...work, end: fromHHMM(e.target.value) })} aria-label={t('calendar.findTime.workingHoursEnd')} />
+            <TimeField value={work.end} onChange={(m) => setWork({ ...work, end: m })} label={t('calendar.findTime.workingHoursEnd')} step={15} hour12={prefs.hour12} />
           </span>
-        </label>
+        </div>
         <label className="cal-check"><input type="checkbox" className="checkbox" checked={avoid} onChange={(e) => setAvoid(e.target.checked)} />{' '}{t('calendar.findTime.avoidBefore1000After')}</label>
         <label className="cal-field inline"><span>{t('calendar.findTime.buffer')}</span>
           <select className="input" value={buffer} onChange={(e) => setBuffer(Number(e.target.value))}>

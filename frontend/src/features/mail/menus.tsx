@@ -12,7 +12,9 @@ import { useActions, useLabelMutations, useLabelList } from '../../api/hooks'
 import type { ConversationSummary, Label, MailAccount } from '../../api/types'
 import { Dialog } from '../../components/Dialog'
 import { MenuHeader, MenuItem, MenuSep, Popover } from '../../components/Popover'
-import { followUpOptions, formatOptionTime, snoozeOptions, toLocalInput } from '../../lib/snooze'
+import { followUpOptions, formatOptionTime, snoozeOptions, type TimeOption } from '../../lib/snooze'
+import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/fields'
+import { useFieldPrefs } from '../calendar/prefs'
 import { useUI } from '../../stores/ui'
 import { t } from '../../i18n'
 import { viewLabelOf } from '../../lib/views'
@@ -312,7 +314,7 @@ export function SnoozeMenu({ anchor, open, onClose, ids, onDone }: MenuBase) {
 }
 
 export function SnoozeDialog({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (d: Date) => void }) {
-  return <DateTimeDialog open={open} title={t('mail.menus.pickDateTime')} confirmLabel={t('common.save')} onClose={onClose} onPick={onPick} />
+  return <DateTimeDialog open={open} title={t('mail.menus.pickDateTime')} confirmLabel={t('common.save')} presets={snoozeOptions} onClose={onClose} onPick={onPick} />
 }
 
 // ---------- Remind me if no reply ----------
@@ -369,13 +371,33 @@ export function FollowUpMenu({ anchor, open, onClose, ids, current }: MenuBase &
 }
 
 export function FollowUpDialog({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (d: Date) => void }) {
-  return <DateTimeDialog open={open} title={t('mail.menus.remindMeIfNobodyReplies2')} confirmLabel={t('mail.menus.setReminder')} onClose={onClose} onPick={onPick} />
+  return <DateTimeDialog open={open} title={t('mail.menus.remindMeIfNobodyReplies2')} confirmLabel={t('mail.menus.setReminder')} presets={followUpOptions} onClose={onClose} onPick={onPick} />
 }
 
-export function DateTimeDialog({ open, title, confirmLabel, onClose, onPick }: { open: boolean; title: string; confirmLabel: string; onClose: () => void; onPick: (d: Date) => void }) {
-  const [value, setValue] = useState(() => toLocalInput(new Date(Date.now() + 3600_000)))
-  const d = new Date(value)
-  const valid = !Number.isNaN(d.getTime()) && d.getTime() > Date.now()
+/** The first moment the dialog offers: an hour from now, rounded up to the quarter hour. */
+function anHourAhead(now: Date): Date {
+  const q = 15 * 60_000
+  return new Date(Math.ceil((now.getTime() + 3600_000) / q) * q)
+}
+
+/** "Pick date & time" for snooze, a follow-up reminder and schedule send: quick picks (the same
+ *  presets as the menu that opened it), then the date and time fields of the calendar's editor.
+ *  Save stays off until the moment is ahead. */
+export function DateTimeDialog({ open, title, confirmLabel, presets, onClose, onPick }: {
+  open: boolean; title: string; confirmLabel: string
+  /** The quick picks: the menu's own presets (snoozeOptions, followUpOptions, scheduleOptions). */
+  presets?: (now: Date) => TimeOption[]
+  onClose: () => void; onPick: (d: Date) => void
+}) {
+  const prefs = useFieldPrefs()
+  const [value, setValue] = useState<DayTime>(() => dayTimeOf(anHourAhead(new Date()), prefs.zone))
+  useEffect(() => {
+    if (open) setValue(dayTimeOf(anHourAhead(new Date()), prefs.zone))
+  }, [open, prefs.zone])
+  const now = new Date()
+  const picks = presets ? presets(now) : []
+  const at = instantOf(value, prefs.zone)
+  const valid = !!at && isAhead(value, prefs.zone, now)
   return (
     <Dialog
       open={open}
@@ -386,17 +408,26 @@ export function DateTimeDialog({ open, title, confirmLabel, onClose, onPick }: {
           <button type="button" className="btn text" onClick={onClose}>
             {t('common.cancel')}
           </button>
-          <button type="button" className="btn filled" disabled={!valid} onClick={() => onPick(d)}>
+          <button type="button" className="btn filled" disabled={!valid} onClick={() => at && onPick(at)}>
             {confirmLabel}
           </button>
         </>
       }
     >
-      <div className="field">
-        <label htmlFor="dt-pick">{t('mail.menus.dateAndTime')}</label>
-        <input id="dt-pick" type="datetime-local" className="input" value={value} min={toLocalInput(new Date())} onChange={(e) => setValue(e.target.value)} />
-        {!valid && <span className="error">{t('mail.menus.pickATimeInThe')}</span>}
-      </div>
+      {picks.length > 0 && (
+        <div className="dt-picks" role="group" aria-label={t('mail.menus.quickPicks')}>
+          {picks.map((o) => {
+            const on = !!at && at.getTime() === o.at.getTime()
+            return (
+              <button key={o.id} type="button" className={`chip dt-pick${on ? ' on' : ''}`} aria-pressed={on} onClick={() => setValue(dayTimeOf(o.at, prefs.zone))}>
+                <b>{o.label}</b>
+                <span>{formatOptionTime(o.at, now)}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <DateTimeField value={value} onChange={setValue} label={t('mail.menus.dateAndTime')} prefs={prefs} now={now} future={t('common.pickATimeInTheFuture')} />
     </Dialog>
   )
 }

@@ -31521,6 +31521,11 @@
    "state": "model",
    "text": "Personen"
   },
+  "web:common.pickATimeInTheFuture": {
+   "sha": "be44b4bb2cc55856",
+   "state": "manual",
+   "text": "Wähle einen Zeitpunkt in der Zukunft."
+  },
   "web:common.pin": {
    "sha": "0f360267a24214fa",
    "state": "model",
@@ -38263,6 +38268,11 @@
    "sha": "a7f4c28d4c12863f",
    "state": "model",
    "text": "Übergeordnetes Label auswählen…"
+  },
+  "web:mail.menus.quickPicks": {
+   "sha": "22347a372ca58ba0",
+   "state": "manual",
+   "text": "Schnellauswahl"
   },
   "web:mail.menus.remindMeIfNoReply": {
    "sha": "19decf8c0b0298e7",
@@ -46639,6 +46649,11 @@
    "state": "model",
    "text": "Fällig {{moment}}"
   },
+  "web:rail.quickSheet.dueDateAndTime": {
+   "sha": "19766096fabf45eb",
+   "state": "manual",
+   "text": "Fälligkeitsdatum und -uhrzeit"
+  },
   "web:rail.quickSheet.editTask": {
    "sha": "ab0d25401062dd17",
    "state": "model",
@@ -46693,6 +46708,16 @@
    "sha": "f9293cbac7347aad",
    "state": "model",
    "text": "Erinnere mich vor Beginn"
+  },
+  "web:rail.quickSheet.reminderDate": {
+   "sha": "811325304324273a",
+   "state": "manual",
+   "text": "Datum der Erinnerung"
+  },
+  "web:rail.quickSheet.reminderTime": {
+   "sha": "f575ace74c2476f8",
+   "state": "manual",
+   "text": "Uhrzeit der Erinnerung"
   },
   "web:rail.quickSheet.reminders": {
    "sha": "7970f6c2cda33bff",
@@ -47947,6 +47972,11 @@
    "sha": "ce371ba02a14282a",
    "state": "model",
    "text": "Benutzerdefiniert, vor Beginn"
+  },
+  "web:reminders.whenSheet.dateAndTime": {
+   "sha": "0a8fe0523ecce622",
+   "state": "manual",
+   "text": "Datum und Uhrzeit"
   },
   "web:reminders.whenSheet.fromNow": {
    "sha": "e2d5b9c5fe4c4950",

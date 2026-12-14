@@ -1,13 +1,14 @@
 // The editor's inputs: typed date and time fields (the quick-add grammar, arrow keys, a
-// mini-month or time list popup), the repeat options (smart options, Custom… with a live
+// mini-month or time list popup; DateTimeField puts the two side by side for pickers outside the
+// editor: snooze, schedule send, follow-ups, task and note reminders), the repeat options (smart options, Custom… with a live
 // summary), the guest field (a token field with People autocomplete), reminder chips (offsets
 // before the start) and the colour palette.
 
 import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { useMe, usePeople } from '../../api/hooks'
 import {
-  addDaysISO, addMonthsISO, formatDate, isISODate, monthGrid, parseISODate, startOfMonthISO, todayISO, WEEKDAY_SHORT,
+  addDaysISO, addMonthsISO, formatDate, isISODate, minutesOfDay, monthGrid, parseISODate, startOfMonthISO, todayISO, toISODate, WEEKDAY_SHORT,
   type ISODate, type Weekday,
 } from '../../lib/dates'
 import { OFFSETS, offsetLabel } from '../../lib/quickChoices'
@@ -18,10 +19,59 @@ import { useSearchAnswer } from '../people/searchAnswer'
 import { GroupChip, GroupOption } from '../people/GroupChip'
 import { addGroup, groupOptions, partition, prune, removeGroup, type Expanded } from '../people/groupChips'
 import { SWATCHES } from './colour'
-import { formatDuration, parseTimeText, timeSlots } from './geometry'
+import { formatDuration, gridInstant, parseTimeText, timeSlots } from './geometry'
 import { orgDomains, outsideWarning } from './guests'
 import { t as tr } from '../../i18n'
-import { arrowStep } from '../../lib/rtl'
+import { arrowStep, isRtl } from '../../lib/rtl'
+import { useFieldPrefs, type FieldPrefs } from './prefs'
+
+// ---------- popups ----------
+
+/** Places a field's popup under its input, or above it when there is more room there, in fixed
+ *  coordinates: a dialog's or a menu's scrolling body does not clip it, and on a phone it stays on
+ *  the screen. It follows the input when the page scrolls or resizes. */
+function usePopPlace(open: boolean, wrap: RefObject<HTMLElement | null>, pop: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    if (!open) return
+    const place = () => {
+      const el = pop.current
+      const a = (wrap.current?.querySelector('input') ?? wrap.current)?.getBoundingClientRect()
+      if (!el || !a) return
+      el.style.maxHeight = ''
+      const vw = document.documentElement.clientWidth || window.innerWidth
+      const vh = window.innerHeight
+      const w = el.offsetWidth
+      const below = vh - a.bottom - 12
+      const above = a.top - 12
+      let h = el.offsetHeight
+      const under = h <= below || below >= above
+      if (h > (under ? below : above)) {
+        h = Math.max(120, under ? below : above)
+        el.style.maxHeight = `${h}px`
+      }
+      const left = Math.max(8, Math.min(isRtl() ? a.right - w : a.left, vw - w - 8))
+      const top = under ? a.bottom + 4 : a.top - 4 - h
+      // rtl-ok: screen coordinates from getBoundingClientRect; the start side is chosen above.
+      el.style.left = `${left}px`
+      el.style.top = `${top}px`
+      // A transformed ancestor (a sheet sliding in) makes it the containing block: correct by the offset.
+      const r = el.getBoundingClientRect()
+      // rtl-ok: the same screen coordinates.
+      if (Math.abs(r.left - left) > 0.5) el.style.left = `${2 * left - r.left}px`
+      if (Math.abs(r.top - top) > 0.5) el.style.top = `${2 * top - r.top}px`
+    }
+    place()
+    const onScroll = (e: Event) => {
+      if (!(e.target instanceof Node && pop.current?.contains(e.target))) place()
+    }
+    window.addEventListener('resize', place)
+    document.addEventListener('scroll', onScroll, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      document.removeEventListener('scroll', onScroll, true)
+    }
+  }, [open, wrap, pop])
+}
 
 // ---------- date ----------
 
@@ -35,20 +85,34 @@ export function parseDateText(text: string, now: Date, zone: string): ISODate | 
   return r.due.slice(0, 10)
 }
 
-export function DateField({ value, onChange, label, now, zone, weekStart, invalid: outerInvalid }: {
-  value: ISODate; onChange: (d: ISODate) => void; label: string; now: Date; zone: string; weekStart: Weekday; invalid?: boolean
+export function DateField({ value, onChange, label, now, zone, weekStart, invalid: outerInvalid, onClear, placeholder }: {
+  /** Null: no date yet (only with onClear). */
+  value: ISODate | null; onChange: (d: ISODate) => void; label: string; now: Date; zone: string; weekStart: Weekday; invalid?: boolean
+  /** The date may be left empty: an emptied field calls it. */
+  onClear?: () => void
+  placeholder?: string
 }) {
-  const [text, setText] = useState(formatDate(value, 'dayYear'))
+  const shown = (d: ISODate | null) => (d ? formatDate(d, 'dayYear') : '')
+  const [text, setText] = useState(shown(value))
   const [editing, setEditing] = useState(false)
   const [bad, setBad] = useState(false)
   const [open, setOpen] = useState(false)
-  const [cursor, setCursor] = useState(value)
+  const [cursor, setCursor] = useState(value ?? todayISO(zone, now))
   const wrap = useRef<HTMLDivElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  usePopPlace(open, wrap, pop)
   useEffect(() => {
-    if (!editing) setText(formatDate(value, 'dayYear'))
-    setCursor(value)
+    if (!editing) setText(shown(value))
+    setCursor(value ?? todayISO(zone, now))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, editing])
   const commit = () => {
+    if (!text.trim() && onClear) {
+      setBad(false)
+      setEditing(false)
+      if (value) onClear()
+      return true
+    }
     const d = parseDateText(text, now, zone)
     if (d) {
       setBad(false)
@@ -61,7 +125,8 @@ export function DateField({ value, onChange, label, now, zone, weekStart, invali
     return false
   }
   const step = (n: number, unit: 'day' | 'month') => {
-    const d = unit === 'day' ? addDaysISO(value, n) : addMonthsISO(value, n)
+    const from = value ?? todayISO(zone, now)
+    const d = unit === 'day' ? addDaysISO(from, n) : addMonthsISO(from, n)
     onChange(d)
     setEditing(false)
     setBad(false)
@@ -69,6 +134,7 @@ export function DateField({ value, onChange, label, now, zone, weekStart, invali
   const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
       e.preventDefault()
+      e.stopPropagation()
       const dir = e.key === 'ArrowUp' ? -1 : 1
       if (open) {
         // Arrows move the focused day in the popup; Enter picks it.
@@ -95,7 +161,7 @@ export function DateField({ value, onChange, label, now, zone, weekStart, invali
       if (open || editing) {
         e.preventDefault()
         e.stopPropagation()
-        setText(formatDate(value, 'dayYear'))
+        setText(shown(value))
         setEditing(false)
         setBad(false)
         setOpen(false)
@@ -103,18 +169,23 @@ export function DateField({ value, onChange, label, now, zone, weekStart, invali
     }
   }
   return (
-    <div className="cal-datefield" ref={wrap} onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node)) { if (editing) commit(); setOpen(false) } }}>
+    // While the popup is open or a date is half typed, Escape belongs to the field (data-own-escape):
+    // a dialog or a menu around it stays open.
+    <div className="cal-datefield" ref={wrap} data-own-escape={open || editing || undefined} onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node)) { if (editing) commit(); setOpen(false) } }}>
       <input
         className={`input cal-when-input${bad || outerInvalid ? ' invalid' : ''}`}
         value={text}
+        placeholder={placeholder}
         aria-label={label}
-        aria-invalid={bad || undefined}
+        aria-invalid={bad || outerInvalid || undefined}
+        aria-expanded={open}
+        aria-haspopup="dialog"
         onFocus={(e) => { e.currentTarget.select(); setOpen(true) }}
         onChange={(e) => { setText(e.target.value); setEditing(true); setBad(false) }}
         onKeyDown={onKey}
       />
       {open && (
-        <div className="cal-pop-under cal-datepop" role="dialog" aria-label={tr('calendar.fields.pickADate', { label })}>
+        <div className="cal-pop-under cal-datepop" ref={pop} role="dialog" aria-label={tr('calendar.fields.pickADate', { label })}>
           <div className="cal-datepop-presets">
             {[[tr('common.today'), todayISO(zone, now)], [tr('common.tomorrow'), addDaysISO(todayISO(zone, now), 1)], [tr('common.nextWeek'), addDaysISO(todayISO(zone, now), 7)]].map(([l, d]) => (
               <button key={l} type="button" tabIndex={-1} onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange(d); setOpen(false) }}>{l}</button>
@@ -128,7 +199,7 @@ export function DateField({ value, onChange, label, now, zone, weekStart, invali
 }
 
 function MiniPicker({ value, cursor, today, weekStart, onPick, onCursor }: {
-  value: ISODate; cursor: ISODate; today: ISODate; weekStart: Weekday; onPick: (d: ISODate) => void; onCursor: (d: ISODate) => void
+  value: ISODate | null; cursor: ISODate; today: ISODate; weekStart: Weekday; onPick: (d: ISODate) => void; onCursor: (d: ISODate) => void
 }) {
   const month = startOfMonthISO(cursor)
   const weeks = useMemo(() => monthGrid(month, weekStart), [month, weekStart])
@@ -154,12 +225,18 @@ function MiniPicker({ value, cursor, today, weekStart, onPick, onCursor }: {
 
 // ---------- time ----------
 
-export function TimeField({ value, onChange, label, step, hour12, durationFrom, invalid }: {
-  value: number; onChange: (m: number) => void; label: string; step: number; hour12: boolean
+export function TimeField({ value, onChange, label, step, hour12, durationFrom, invalid, onClear, placeholder, disabled }: {
+  /** Minutes from midnight; null: no time (only with onClear). */
+  value: number | null; onChange: (m: number) => void; label: string; step: number; hour12: boolean
   /** For the end field: the start, so the list shows durations ("4:30 PM (1 h 30 min)"). */
   durationFrom?: number; invalid?: boolean
+  /** The time may be left empty: an emptied field calls it. */
+  onClear?: () => void
+  placeholder?: string
+  disabled?: boolean
 }) {
-  const show = (m: number) => {
+  const show = (m: number | null) => {
+    if (m == null) return ''
     const h = Math.floor(m / 60) % 24
     const mm = String(m % 60).padStart(2, '0')
     return hour12 ? `${h % 12 || 12}:${mm} ${h < 12 ? 'AM' : 'PM'}` : `${String(h).padStart(2, '0')}:${mm}`
@@ -170,14 +247,27 @@ export function TimeField({ value, onChange, label, step, hour12, durationFrom, 
   const [open, setOpen] = useState(false)
   const list = useRef<HTMLDivElement>(null)
   const wrap = useRef<HTMLDivElement>(null)
+  usePopPlace(open, wrap, list)
   useEffect(() => {
     if (!editing) setText(show(value))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, editing, hour12])
   useEffect(() => {
-    if (open) list.current?.querySelector('.current')?.scrollIntoView({ block: 'center' })
+    // The chosen time (else 9:00) in the middle of the list; only the list scrolls, not the page.
+    const el = list.current
+    if (!open || !el) return
+    const near = (value ?? 540) % 1440
+    const item = el.querySelector<HTMLElement>('.current') ?? el.querySelector<HTMLElement>(`[data-m="${near - (near % 15)}"]`)
+    if (item) el.scrollTop = item.offsetTop - el.clientHeight / 2 + item.offsetHeight / 2
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
   const commit = () => {
+    if (!text.trim() && onClear) {
+      setBad(false)
+      setEditing(false)
+      if (value != null) onClear()
+      return true
+    }
     const m = parseTimeText(text)
     if (m == null) {
       setBad(true)
@@ -193,19 +283,24 @@ export function TimeField({ value, onChange, label, step, hour12, durationFrom, 
     return durationFrom == null ? all : all.map((m) => (m <= durationFrom ? m + 1440 : m)).sort((a, b) => a - b).filter((m) => m > durationFrom && m - durationFrom <= 1440)
   }, [durationFrom])
   return (
-    <div className="cal-timefield" ref={wrap} onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node)) { if (editing) commit(); setOpen(false) } }}>
+    <div className="cal-timefield" ref={wrap} data-own-escape={open || editing || undefined} onBlur={(e) => { if (!wrap.current?.contains(e.relatedTarget as Node)) { if (editing) commit(); setOpen(false) } }}>
       <input
         className={`input cal-when-input time${bad || invalid ? ' invalid' : ''}`}
         value={text}
+        placeholder={placeholder}
+        disabled={disabled}
         aria-label={label}
-        aria-invalid={bad || undefined}
+        aria-invalid={bad || invalid || undefined}
+        aria-expanded={open}
+        aria-haspopup="listbox"
         onFocus={(e) => { e.currentTarget.select(); setOpen(true) }}
         onChange={(e) => { setText(e.target.value); setEditing(true); setBad(false) }}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
             e.preventDefault()
+            e.stopPropagation()
             const d = (e.key === 'ArrowUp' ? -1 : 1) * (e.shiftKey ? 60 : step)
-            onChange(value + d)
+            onChange((value ?? 540) + d)
             setEditing(false)
           } else if (e.key === 'Enter') {
             e.preventDefault()
@@ -220,16 +315,93 @@ export function TimeField({ value, onChange, label, step, hour12, durationFrom, 
           }
         }}
       />
-      {open && (
+      {open && !disabled && (
         <div className="cal-pop-under cal-timepop" ref={list} role="listbox" aria-label={label} onMouseDown={(e) => e.preventDefault()}>
           {slots.map((m) => (
-            <button key={m} type="button" tabIndex={-1} role="option" aria-selected={m % 1440 === value % 1440} className={m % 1440 === value % 1440 ? 'current' : ''} onClick={() => { onChange(durationFrom != null && m >= 1440 ? m : m % 1440); setOpen(false); setEditing(false) }}>
+            <button key={m} type="button" tabIndex={-1} role="option" data-m={m % 1440} aria-selected={value != null && m % 1440 === value % 1440} className={value != null && m % 1440 === value % 1440 ? 'current' : ''} onClick={() => { onChange(durationFrom != null && m >= 1440 ? m : m % 1440); setOpen(false); setEditing(false) }}>
               {show(m % 1440)}
               {durationFrom != null && <span className="muted"> ({formatDuration(m - durationFrom)})</span>}
             </button>
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+// ---------- date and time ----------
+
+/** A day and a time of day in the user's zone. A null day: nothing picked yet (dateOptional); null
+ *  minutes: the day alone (timeOptional, a due date with no time). */
+export interface DayTime {
+  day: ISODate | null
+  minutes: number | null
+}
+
+export function dayTimeOf(d: Date, zone: string): DayTime {
+  return { day: toISODate(d, zone), minutes: minutesOfDay(d, zone) }
+}
+
+/** The instant a DayTime names (a day alone: its start); null without a day. A time in the
+ *  spring-forward gap moves forward. */
+export function instantOf(v: DayTime, zone: string): Date | null {
+  return v.day ? gridInstant(v.day, v.minutes ?? 0, zone) : null
+}
+
+/** Still ahead of now: a moment after now, or a day alone that is today or later. */
+export function isAhead(v: DayTime, zone: string, now: Date): boolean {
+  if (!v.day) return false
+  if (v.minutes == null) return v.day >= todayISO(zone, now)
+  return instantOf(v, zone)!.getTime() > now.getTime()
+}
+
+/**
+ * The date field and the time field side by side, as in the event editor: you can type a date
+ * ("fri", "dec 20", "tom") or pick one from a month, and pick a time from a list or type one. Week
+ * start, clock, time step and zone come from the account's settings (useFieldPrefs).
+ * `future` is the message shown, and the fields marked, while the moment has passed.
+ */
+export function DateTimeField({ value, onChange, label, dateLabel, timeLabel, now, prefs, dateOnly, dateOptional, timeOptional, future, timePlaceholder, captions }: {
+  value: DayTime
+  onChange: (v: DayTime) => void
+  /** The group's name for screen readers ("Snooze until"). */
+  label: string
+  dateLabel?: string
+  timeLabel?: string
+  now?: Date
+  prefs?: FieldPrefs
+  /** No time field: the day alone. */
+  dateOnly?: boolean
+  /** The date may be emptied (it clears the time too). */
+  dateOptional?: boolean
+  /** The time may be emptied: the day alone. */
+  timeOptional?: boolean
+  future?: string
+  timePlaceholder?: string
+  /** The date and time labels shown above the fields, as in a form of labelled fields. */
+  captions?: boolean
+}) {
+  const own = useFieldPrefs()
+  const p = prefs ?? own
+  const at = now ?? new Date()
+  const past = !!future && !!value.day && !isAhead(dateOnly ? { ...value, minutes: null } : value, p.zone, at)
+  const dl = dateLabel ?? tr('common.date')
+  const tl = timeLabel ?? tr('common.time')
+  // The captions repeat the fields' own labels for the eye; screen readers have the labels.
+  const cap = (text: string, field: ReactNode) => captions ? <div className="dt-cap"><span aria-hidden>{text}</span>{field}</div> : field
+  return (
+    <div className="dt-field" role="group" aria-label={label}>
+      <div className="dt-field-row">
+        {cap(dl, <DateField value={value.day} label={dl} now={at} zone={p.zone} weekStart={p.weekStart} invalid={past}
+          onChange={(day) => onChange({ day, minutes: value.minutes ?? (timeOptional || dateOnly ? null : 540) })}
+          onClear={dateOptional ? () => onChange({ day: null, minutes: null }) : undefined} />)}
+        {!dateOnly && cap(tl, (
+          <TimeField value={value.minutes} label={tl} step={p.snap} hour12={p.hour12} invalid={past} disabled={!value.day}
+            placeholder={timePlaceholder} onChange={(minutes) => onChange({ ...value, minutes })}
+            onClear={timeOptional ? () => onChange({ ...value, minutes: null }) : undefined} />
+        ))}
+      </div>
+      {past && <p className="dt-field-error" role="alert">{future}</p>}
     </div>
   )
 }
@@ -275,6 +447,7 @@ function CustomRepeat({ value, onChange, date }: { value: string; onChange: (r: 
   const wd = DAY_CODES[new Date(`${date}T12:00:00Z`).getUTCDay()]
   const nth = Math.ceil(day / 7)
   const ends = rule.until ? 'on' : rule.count ? 'after' : 'never'
+  const fp = useFieldPrefs()
   return (
     <div className="cal-custom-repeat">
       <div className="cal-row-inline">
@@ -313,9 +486,8 @@ function CustomRepeat({ value, onChange, date }: { value: string; onChange: (r: 
       <div className="cal-ends" role="radiogroup" aria-label={tr('common.ends')}>
         <span>{tr('common.ends')}</span>
         <label className="cal-radio"><input type="radio" checked={ends === 'never'} onChange={() => set({ until: undefined, count: undefined })} />{' '}{tr('common.never')}</label>
-        <label className="cal-radio"><input type="radio" checked={ends === 'on'} onChange={() => set({ until: addDaysISO(date, 90), count: undefined })} />{' '}{tr('calendar.fields.on')}
-          {ends === 'on' && <input type="date" className="input" value={untilISO(rule.until)} onChange={(e) => e.target.value && set({ until: e.target.value })} aria-label={tr('calendar.fields.endDate')} />}
-        </label>
+        <label className="cal-radio"><input type="radio" checked={ends === 'on'} onChange={() => set({ until: addDaysISO(date, 90), count: undefined })} />{' '}{tr('calendar.fields.on')}</label>
+        {ends === 'on' && <DateField value={untilISO(rule.until)} onChange={(d) => set({ until: d })} label={tr('calendar.fields.endDate')} now={new Date()} zone={fp.zone} weekStart={fp.weekStart} />}
         <label className="cal-radio"><input type="radio" checked={ends === 'after'} onChange={() => set({ count: 10, until: undefined })} />{' '}{tr('calendar.fields.after')}
           {ends === 'after' && <><input type="number" min={1} max={999} className="input num" value={rule.count ?? 10} onChange={(e) => set({ count: Math.max(1, Number(e.target.value) || 1) })} aria-label={tr('calendar.fields.occurrences')} />{' '}{tr('calendar.fields.times')}</>}
         </label>
@@ -324,8 +496,8 @@ function CustomRepeat({ value, onChange, date }: { value: string; onChange: (r: 
   )
 }
 
-function untilISO(u: string | undefined): string {
-  if (!u) return ''
+function untilISO(u: string | undefined): ISODate | null {
+  if (!u) return null
   return isISODate(u) ? u : `${u.slice(0, 4)}-${u.slice(4, 6)}-${u.slice(6, 8)}`
 }
 

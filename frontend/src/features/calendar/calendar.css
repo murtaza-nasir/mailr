@@ -2560,6 +2560,15 @@ body.cal-no-drop * {
   box-shadow: var(--shadow-3);
   animation: pop-in 120ms var(--ease);
 }
+/* The date and time popups are placed in screen coordinates (usePopPlace in fields.tsx), so a
+   dialog's or a menu's scrolling body does not clip them. */
+.cal-datepop,
+.cal-timepop {
+  position: fixed;
+  inset-inline-start: auto;
+  z-index: 95;
+  overflow-y: auto;
+}
 .cal-datepop {
   display: flex;
   gap: 8px;
@@ -2586,6 +2595,66 @@ body.cal-no-drop * {
 }
 .cal-minipick {
   width: 224px;
+}
+.cal-datepop .cal-minipick {
+  overflow-y: auto;
+}
+/* Phone widths: the presets above the month. */
+@media (max-width: 420px) {
+  .cal-datepop {
+    flex-direction: column;
+  }
+  .cal-datepop-presets {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding-inline-end: 0;
+    padding-block-end: 6px;
+    border-inline-end: 0;
+    border-block-end: 1px solid var(--divider);
+  }
+}
+
+/* DateTimeField: the date and time fields side by side, outside the event editor. */
+.dt-field .cal-when-input {
+  width: 168px;
+}
+.dt-field .cal-when-input.time {
+  width: 112px;
+}
+.dt-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dt-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-block-end: 14px;
+}
+.dt-pick {
+  gap: 6px;
+}
+.dt-pick b {
+  font-weight: 500;
+}
+.dt-pick span {
+  color: var(--text-2);
+}
+.dt-pick.on span {
+  color: inherit;
+}
+.dt-cap {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.dt-field-error {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--danger);
 }
 .cal-timepop {
   display: flex;

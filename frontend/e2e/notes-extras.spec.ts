@@ -57,7 +57,11 @@ test('a reminder on a note: set from the editor and a card, listed under Reminde
   await card(page, 'E2E No reminder').hover()
   await card(page, 'E2E No reminder').getByRole('button', { name: 'Remind me' }).click()
   await page.getByRole('menuitem', { name: 'Pick a date and time…' }).click()
-  await page.getByLabel('Remind me at').fill('2031-05-04T08:30')
+  const when = page.getByRole('group', { name: 'Remind me at' })
+  await when.getByRole('textbox', { name: 'Date', exact: true }).fill('2031-05-04')
+  await when.getByRole('textbox', { name: 'Date', exact: true }).press('Enter')
+  await when.getByRole('textbox', { name: 'Time', exact: true }).fill('8:30')
+  await when.getByRole('textbox', { name: 'Time', exact: true }).press('Enter')
   await page.getByRole('button', { name: 'Set reminder' }).click()
   await expect(card(page, 'E2E No reminder').getByTestId('card-reminder')).toContainText('4 May')
   // × on the editor's chip removes it; Undo puts it back.

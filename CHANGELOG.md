@@ -4,6 +4,18 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.61
+
+- On the web, picking a date and time for snooze, follow-up reminders, scheduled sending, task and
+  note reminders and Find a time now uses the same fields as the calendar: you can type a date such
+  as "fri" or pick one from a month, and pick a time from a list.
+- Bulk mail that mentions a discount, a webinar or a deal once in passing, such as a conference
+  acceptance with an early-registration discount, is no longer put in Promotions on that word
+  alone. Clear sales mail ("30% off", "shop now", a sales word in the subject) still is.
+- On the web, when an approval card is about one email, draft, task, event or note, its title is a
+  link: you can open that item from the card, before or after you decide. A draft opens in a
+  compose window.
+
 ## 0.40.59
 
 - On the web, on a review card in the Ambrose chat, every email's subject is a link: it opens that email

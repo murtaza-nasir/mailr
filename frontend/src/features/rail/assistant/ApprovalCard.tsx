@@ -23,6 +23,9 @@ import { formatRelative } from '../../../lib/format'
 import { alsoLabel, scopeHelp } from '../../approvals/grant'
 import { headingOf, kindLabel, reasonOf, splitFields } from '../../approvals/cardHead'
 import { postDecision, type Scope } from '../../approvals/decide'
+import { openPath, type ApprovalOpen } from '../../approvals/openTarget'
+import { AppLink } from './AppLink'
+import { openDraftById } from './openDraft'
 import { openAsk } from '../../ask/askStore'
 import { ApprovalDisplay, Fact } from './present/ApprovalDisplay'
 import { ReviewPlan, type MoveKey } from './ReviewPlan'
@@ -153,12 +156,15 @@ function ThingPreview({ p }: { p: ApprovalPreview }) {
   return null
 }
 
-/** The heading: the object's own title, two lines at most, with "more" when it is longer. */
-function Heading({ text, decided }: { text: string; decided: boolean }) {
+/** The heading: the object's own title, two lines at most, with "more" when it is longer. When the
+ *  card is about one item (`open`: a conversation, a draft, a task, an event or a note), the title is
+ *  a link to it, before and after the decision. */
+function Heading({ text, decided, open, onOpen }: { text: string; decided: boolean; open?: ApprovalOpen | null; onOpen?: () => void }) {
   const ref = useRef<HTMLParagraphElement>(null)
   const id = useId()
   const [all, setAll] = useState(false)
   const [clamped, setClamped] = useState(false)
+  const to = openPath(open)
   useLayoutEffect(() => {
     const el = ref.current
     if (!el || all) return
@@ -170,7 +176,14 @@ function Heading({ text, decided }: { text: string; decided: boolean }) {
   }, [text, all])
   return (
     <div className="ap-heading-row">
-      <p ref={ref} id={id} className={`ap-heading${all ? '' : ' clamp'}${decided ? ' decided' : ''}`} dir="auto">{text}</p>
+      <p ref={ref} id={id} className={`ap-heading${all ? '' : ' clamp'}${decided ? ' decided' : ''}`} dir="auto">
+        {to ? (
+          <AppLink className="ap-open" to={to} onOpen={onOpen} testId="approval-open"
+            onActivate={open?.kind === 'draft' && typeof open.id === 'number' ? () => void openDraftById(open.id as number, open.conversation_id ?? null) : undefined}>
+            {text}
+          </AppLink>
+        ) : text}
+      </p>
       {(clamped || all) && (
         <button type="button" className="pv-link ap-heading-more" aria-expanded={all} aria-controls={id} onClick={() => setAll(!all)}>
           {all ? tr('rail.assistant.present.approvalDisplay.showLess') : tr('approvals.cards.more')}
@@ -220,9 +233,11 @@ interface Props {
   askedAt?: string | null
   /** When the request expires, on the top line too (Settings). */
   expiresAt?: string | null
+  /** After the heading's link opened its item in place (the bell closes). */
+  onOpenItem?: () => void
 }
 
-export function ApprovalCard({ a, onStatus, onDecided, actorName = assistantNameNow(), sessionLabel = tr('rail.assistant.approvalCard.allowForThisChat'), requester, askedAt, expiresAt }: Props) {
+export function ApprovalCard({ a, onStatus, onDecided, actorName = assistantNameNow(), sessionLabel = tr('rail.assistant.approvalCard.allowForThisChat'), requester, askedAt, expiresAt, onOpenItem }: Props) {
   const [busy, setBusy] = useState(false)
   const [always, setAlways] = useState(false)
   const [err, setErr] = useState<string | null>(null)
@@ -328,7 +343,7 @@ export function ApprovalCard({ a, onStatus, onDecided, actorName = assistantName
           </span>
         )}
       </div>
-      <Heading text={heading} decided={!pending} />
+      <Heading text={heading} decided={!pending} open={a.open} onOpen={onOpenItem} />
       {danger && pending && (
         <div className="ap-warning">
           <AlertTriangle size={14} />{' '}{tr('rail.assistant.approvalCard.thisCantBeUndoneFrom')}

@@ -1298,7 +1298,8 @@
     "you": "Você",
     "youSuffix": " (você)",
     "yourName": "Seu nome",
-    "yourPicture": "Sua foto"
+    "yourPicture": "Sua foto",
+    "pickATimeInTheFuture": "Escolha um horário no futuro."
   },
   "components": {
     "bits": {
@@ -2709,7 +2710,6 @@
       "newLabel3": "Novo marcador",
       "noLabelsMatch": "Nenhum marcador corresponde",
       "parentLabel": "Marcador pai",
-      "pickATimeInThe": "Escolha um horário no futuro.",
       "pickDateTime": "Escolher data e hora",
       "pickDateTime2": "Escolher data e hora…",
       "pleaseEnterANewLabel": "Nome do novo marcador:",
@@ -2725,7 +2725,8 @@
       "snoozeUntil2": "Adiar até…",
       "snoozedUntil": "Adiado até {{optionTime}}",
       "newFolderIn": "Nova pasta em {{address}}",
-      "newFolderHint": "Criado como um marcador sob esta conta e como uma pasta no servidor da conta."
+      "newFolderHint": "Criado como um marcador sob esta conta e como uma pasta no servidor da conta.",
+      "quickPicks": "Opções rápidas"
     },
     "nudgeChip": {
       "comesBackIfNobodyReplies": "Volta {{at}} se ninguém responder",
@@ -3580,7 +3581,6 @@
     "remind": {
       "pickADateAndTime": "Escolha uma data e hora",
       "pickADateAndTime2": "Escolha uma data e hora…",
-      "pickATimeThatHas": "Escolha uma hora que ainda não passou.",
       "reminder": "Lembrete: {{remindLabel}}",
       "reminderRemoved": "Lembrete removido",
       "remindersRemoved_one": "Lembrete removido",
@@ -4618,13 +4618,11 @@
       "completion": "conclusão",
       "couldNotDeleteThe": "Não foi possível excluir o {{what}}",
       "couldNotDoThat": "Não foi possível fazer isso",
-      "couldNotSaveTheEvent": "Não foi possível salvar o evento",
       "couldNotSaveTheTask": "Não foi possível salvar a tarefa",
       "deleted": "{{what}}{{what2}} excluído",
       "done": "Concluído: {{title}}",
       "due": "Vence em {{moment}}",
       "editTask": "Editar tarefa",
-      "editThisOccurrence": "Editar esta ocorrência",
       "eventDeleted": "Evento excluído",
       "going": "Vou participar",
       "moveTo": "Mover para",
@@ -4644,7 +4642,10 @@
       "taskAddedFromTheEmail": "Tarefa adicionada do e-mail",
       "taskDeleted": "Tarefa excluída",
       "theDueDate": "a data de vencimento",
-      "yourPhoneRemindsYou": "Lembrete no seu celular {{offsetLabel}}"
+      "yourPhoneRemindsYou": "Lembrete no seu celular {{offsetLabel}}",
+      "dueDateAndTime": "Data e hora de vencimento",
+      "reminderDate": "Data do lembrete",
+      "reminderTime": "Hora do lembrete"
     },
     "searchGlance": {
       "due": "Vence em {{when}}",
@@ -4922,7 +4923,8 @@
       "customBeforeItStarts": "Personalizado, antes de começar",
       "fromNow": "A partir de agora",
       "pickDateTime": "Escolher data e hora…",
-      "remindsYou": "Lembra você {{value}}"
+      "remindsYou": "Lembra você {{value}}",
+      "dateAndTime": "Data e hora"
     }
   },
   "search": {

@@ -154,7 +154,8 @@ test('task.create in the calendar: Create → Task opens the task editor for the
   await page.getByRole('navigation', { name: 'Calendar navigation' }).getByRole('button', { name: 'Create', exact: true }).click()
   await page.getByRole('menuitem', { name: 'Task' }).click()
   const editor = page.getByRole('dialog', { name: 'New task' })
-  await expect(editor.getByLabel('Due')).toHaveValue(day)
+  // The day in view, written out ("Sun 13 Dec 2026").
+  await expect(editor.getByRole('textbox', { name: 'Due', exact: true })).toHaveValue(new RegExp(`\\b${Number(day.slice(8))}\\b`))
   await editor.getByLabel('Title').fill('E2E Calendar task')
   await editor.getByLabel('List').selectOption({ label: 'E2E Errands' })
   await editor.getByRole('button', { name: 'Add task' }).click()

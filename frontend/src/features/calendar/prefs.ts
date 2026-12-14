@@ -135,6 +135,15 @@ export function useCalPrefs(): CalPrefs {
   return useMemo(() => resolveCalPrefs(settings, { displayZone, secondaryZone }), [settings, displayZone, secondaryZone])
 }
 
+/** What the date and time fields need (fields.tsx), anywhere in the app: the account's home zone
+ *  (not the zone Calendar's zone chip shows), week start, clock and time step. */
+export type FieldPrefs = Pick<CalPrefs, 'zone' | 'weekStart' | 'hour12' | 'snap'>
+
+export function useFieldPrefs(): FieldPrefs {
+  const p = useCalPrefs()
+  return useMemo(() => ({ zone: p.homeZone, weekStart: p.weekStart, hour12: p.hour12, snap: p.snap }), [p])
+}
+
 export type { Weekday }
 
 /** The view Calendar opens on: the account's choice (setting calendar_view, any device), else this

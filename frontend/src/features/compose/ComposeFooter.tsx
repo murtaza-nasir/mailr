@@ -103,7 +103,7 @@ export function ComposeFooter(props: Props) {
           onSend(at, true)
         }}
       />
-      <DateTimeDialog open={pickTime} title={tr('compose.composeFooter.pickDateTime')} confirmLabel={tr('compose.composeFooter.scheduleSend')} onClose={() => setPickTime(false)} onPick={(d) => { setPickTime(false); onSend(d) }} />
+      <DateTimeDialog open={pickTime} title={tr('compose.composeFooter.pickDateTime')} confirmLabel={tr('compose.composeFooter.scheduleSend')} presets={scheduleOptions} onClose={() => setPickTime(false)} onPick={(d) => { setPickTime(false); onSend(d) }} />
       <button type="button" className={`icon-btn${showFormat ? ' active' : ''}`} aria-label={tr('compose.composeFooter.formattingOptions')} data-tip={tr('compose.composeFooter.formattingOptions')} aria-pressed={showFormat} onClick={onToggleFormat}>
         <Type />
       </button>

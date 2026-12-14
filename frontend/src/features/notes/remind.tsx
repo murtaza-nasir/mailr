@@ -1,6 +1,6 @@
 // Reminders on notes: absolute times only, on the shared reminder
 // contract (key n|<id>|abs|<instant>). The menu offers the presets (Later today,
-// Tomorrow, Next week) and Pick… (a date and a time). A reminder is the viewer's own: a sharee's
+// Tomorrow, Next week) and Pick… (the calendar's date and time fields). A reminder is the viewer's own: a sharee's
 // reminder reminds only them. Snooze and Dismiss happen in the reminder tray, as for events and tasks.
 
 import { useQueryClient } from '@tanstack/react-query'
@@ -9,6 +9,8 @@ import { useMemo, useState } from 'react'
 import { useSettings } from '../../api/hooks'
 import { MenuHeader, MenuItem, MenuSep } from '../../components/Popover'
 import { addDaysISO, formatDate, formatTime, fromZoned, parseISODate, resolveDatePrefs, todayISO, toISODate, weekdayOf, zoneParts, type DatePrefs } from '../../lib/dates'
+import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/fields'
+import { useFieldPrefs } from '../calendar/prefs'
 import { setReminders } from './actions'
 import type { Note, NoteReminder } from './types'
 import { t } from '../../i18n'
@@ -62,19 +64,6 @@ export function reminderChip(r: NoteReminder, now: Date, p: Pick<DatePrefs, 'zon
   return remindLabel(r.at, now, p)
 }
 
-/** The value of a datetime-local input, read in the user's zone. */
-export function fromLocalInput(v: string, zone: string): Date | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(v)
-  if (!m) return null
-  return fromZoned({ year: +m[1], month: +m[2], day: +m[3], hour: +m[4], minute: +m[5] }, zone)
-}
-
-export function toLocalInput(d: Date, zone: string): string {
-  const z = zoneParts(d, zone)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${z.year}-${pad(z.month)}-${pad(z.day)}T${pad(z.hour)}:${pad(z.minute)}`
-}
-
 /** The Reminder menu of a note (the editor's toolbar, a card's ⋮ menu): presets, Pick…, Remove.
  *  ACT note.remind @web.note @web.notes */
 export function RemindMenu({ note, onDone }: { note: Pick<Note, 'id' | 'reminders'>; onDone: () => void }) {
@@ -83,25 +72,22 @@ export function RemindMenu({ note, onDone }: { note: Pick<Note, 'id' | 'reminder
   const now = new Date()
   const [pick, setPick] = useState(false)
   const presets = remindPresets(now, p)
-  const [v, setV] = useState(() => toLocalInput(presets.find((x) => x.id === 'tomorrow')!.at, p.zone))
+  const fp = useFieldPrefs()
+  const [v, setV] = useState<DayTime>(() => dayTimeOf(presets.find((x) => x.id === 'tomorrow')!.at, fp.zone))
   const current = note.reminders ?? []
   const set = (d: Date) => {
     onDone()
     void setReminders(qc, note.id, [d.toISOString()], t('notes.remind.reminder', { remindLabel: remindLabel(d.toISOString(), now, p) }))
   }
-  const chosen = fromLocalInput(v, p.zone)
-  const past = !chosen || chosen.getTime() <= Date.now()
+  const chosen = instantOf(v, fp.zone)
+  const past = !chosen || !isAhead(v, fp.zone, new Date())
   if (pick) {
     return (
       <form className="nt-remind-pick" aria-label={t('notes.remind.pickADateAndTime')} onSubmit={(e) => {
         e.preventDefault()
         if (chosen && !past) set(chosen)
       }}>
-        <label className="field">
-          <span>{t('common.remindMeAt')}</span>
-          <input type="datetime-local" value={v} data-autofocus onChange={(e) => setV(e.target.value)} />
-        </label>
-        {past && <p className="muted nt-small" role="alert">{t('notes.remind.pickATimeThatHas')}</p>}
+        <DateTimeField value={v} onChange={setV} label={t('common.remindMeAt')} prefs={fp} future={t('common.pickATimeInTheFuture')} />
         <div className="nt-remind-actions">
           <button type="button" className="btn text sm" onClick={() => setPick(false)}>{t('common.back')}</button>
           <button type="submit" className="btn filled sm" disabled={past}>{t('notes.remind.setReminder')}</button>

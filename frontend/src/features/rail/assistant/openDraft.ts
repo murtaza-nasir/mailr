@@ -22,13 +22,20 @@ export async function openAssistantDraft(card: DraftToOpen, conversationId: numb
     return
   }
   // ACT draft.open @web.panel
-  if (st.windows.some((w) => w.draftId === card.draftId) || focusOpen('draft', card.draftId)) {
-    st.open({ draftId: card.draftId })
+  await openDraftById(card.draftId, conversationId)
+}
+
+/** A saved draft by its id, in a compose window (also from an approval card's heading); a window or
+ *  reply that has it open comes forward instead. */
+export async function openDraftById(draftId: number, conversationId: number | null): Promise<void> {
+  const st = useCompose.getState()
+  if (st.windows.some((w) => w.draftId === draftId) || focusOpen('draft', draftId)) {
+    st.open({ draftId })
     return
   }
   try {
-    const got = await api.get<{ payload: ComposePayload; version?: number | null }>(`/drafts/${card.draftId}`)
-    st.open({ draftId: card.draftId, payload: got.payload, version: got.version ?? null, conversationId })
+    const got = await api.get<{ payload: ComposePayload; version?: number | null }>(`/drafts/${draftId}`)
+    st.open({ draftId, payload: got.payload, version: got.version ?? null, conversationId })
   } catch (e) {
     toastError(e, tr('rail.assistant.assistantPanel.couldNotOpenTheDraft'))
   }

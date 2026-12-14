@@ -1298,7 +1298,8 @@
     "you": "Vous",
     "youSuffix": " (vous)",
     "yourName": "Votre nom",
-    "yourPicture": "Votre photo"
+    "yourPicture": "Votre photo",
+    "pickATimeInTheFuture": "Choisissez une date et une heure futures."
   },
   "components": {
     "bits": {
@@ -2709,7 +2710,6 @@
       "newLabel3": "Nouveau libellé",
       "noLabelsMatch": "Aucun libellé ne correspond",
       "parentLabel": "Libellé parent",
-      "pickATimeInThe": "Choisissez une date et une heure futures.",
       "pickDateTime": "Choisir la date et l'heure",
       "pickDateTime2": "Choisir la date et l'heure…",
       "pleaseEnterANewLabel": "Nom du nouveau libellé :",
@@ -2725,7 +2725,8 @@
       "snoozeUntil2": "Mettre en attente jusqu'au…",
       "snoozedUntil": "En attente jusqu'au {{optionTime}}",
       "newFolderIn": "Nouveau dossier dans {{address}}",
-      "newFolderHint": "Créé en tant que libellé sous ce compte et en tant que dossier sur le serveur du compte."
+      "newFolderHint": "Créé en tant que libellé sous ce compte et en tant que dossier sur le serveur du compte.",
+      "quickPicks": "Choix rapides"
     },
     "nudgeChip": {
       "comesBackIfNobodyReplies": "Revient {{at}} si personne ne répond",
@@ -3580,7 +3581,6 @@
     "remind": {
       "pickADateAndTime": "Choisir une date et une heure",
       "pickADateAndTime2": "Choisir une date et une heure…",
-      "pickATimeThatHas": "Choisissez une heure qui n'est pas passée.",
       "reminder": "Rappel : {{remindLabel}}",
       "reminderRemoved": "Rappel supprimé",
       "remindersRemoved_one": "Rappel supprimé",
@@ -4618,13 +4618,11 @@
       "completion": "achèvement",
       "couldNotDeleteThe": "Impossible de supprimer {{what}}",
       "couldNotDoThat": "Opération impossible",
-      "couldNotSaveTheEvent": "Impossible d'enregistrer l'événement",
       "couldNotSaveTheTask": "Impossible d'enregistrer la tâche",
       "deleted": "{{what}}{{what2}} supprimé",
       "done": "Terminé : {{title}}",
       "due": "Échéance {{moment}}",
       "editTask": "Modifier la tâche",
-      "editThisOccurrence": "Modifier cette occurrence",
       "eventDeleted": "Événement supprimé",
       "going": "Participe",
       "moveTo": "Déplacer vers",
@@ -4644,7 +4642,10 @@
       "taskAddedFromTheEmail": "Tâche ajoutée depuis l'e-mail",
       "taskDeleted": "Tâche supprimée",
       "theDueDate": "l'échéance",
-      "yourPhoneRemindsYou": "Rappel sur votre téléphone {{offsetLabel}}"
+      "yourPhoneRemindsYou": "Rappel sur votre téléphone {{offsetLabel}}",
+      "dueDateAndTime": "Date et heure d’échéance",
+      "reminderDate": "Date du rappel",
+      "reminderTime": "Heure du rappel"
     },
     "searchGlance": {
       "due": "Échéance {{when}}",
@@ -4922,7 +4923,8 @@
       "customBeforeItStarts": "Personnalisé, avant le début",
       "fromNow": "À partir de maintenant",
       "pickDateTime": "Choisir la date et l'heure…",
-      "remindsYou": "Vous rappelle {{value}}"
+      "remindsYou": "Vous rappelle {{value}}",
+      "dateAndTime": "Date et heure"
     }
   },
   "search": {

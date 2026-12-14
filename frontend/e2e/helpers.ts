@@ -2,7 +2,7 @@
 // make a task or a note through the API. Fixtures (the seeded user, ingest, apiSettled) stay in
 // fixtures.ts.
 import type { APIRequestContext, Locator, Page } from '@playwright/test'
-import { expect } from './fixtures'
+import { backend, expect } from './fixtures'
 
 /** Opens `path`, optionally in a theme (the page fixture starts in classic) and a colour scheme
  *  (reduced motion with it, as the theme specs use), and waits for `ready` when given. */
@@ -40,4 +40,31 @@ export async function getNote<N = { id: string }>(request: APIRequestContext, id
   const r = await request.get(`/api/v1/notes/${id}`)
   expect(r.ok(), await r.text()).toBeTruthy()
   return (await r.json()) as N
+}
+
+/** The worker's approval.execute job for this user, run here (the e2e servers run no worker). */
+export function runApprovals(email: string) {
+  const script = [
+    'import asyncio, sys',
+    'from sqlalchemy import select',
+    'from mailr.core.jobs import _HANDLERS',
+    'import mailr.main  # noqa: F401  (the executors need the app\'s import order)',
+    'import mailr.core.permissions',
+    'from mailr.db import sessionmaker',
+    'from mailr.models import Job, User',
+    'async def main(email):',
+    '    async with sessionmaker()() as db:',
+    '        uid = (await db.execute(select(User.id).where(User.email == email))).scalar_one()',
+    "        jobs = list((await db.execute(select(Job).where(Job.user_id == uid, Job.kind == 'approval.execute',",
+    "                                                        Job.status == 'queued'))).scalars())",
+    '        payloads = [j.payload for j in jobs]',
+    '        for j in jobs:',
+    "            j.status = 'done'",
+    '        await db.commit()',
+    '    for pl in payloads:',
+    "        await _HANDLERS['approval.execute'](pl, None)",
+    '    print(len(payloads))',
+    'asyncio.run(main(*sys.argv[1:]))',
+  ].join('\n')
+  return backend(['-c', script, email], { python: true }).trim()
 }

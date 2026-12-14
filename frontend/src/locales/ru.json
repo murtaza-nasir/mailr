@@ -1420,7 +1420,8 @@
     "you": "Вы",
     "youSuffix": " (вы)",
     "yourName": "Ваше имя",
-    "yourPicture": "Ваше фото"
+    "yourPicture": "Ваше фото",
+    "pickATimeInTheFuture": "Выберите время в будущем."
   },
   "components": {
     "bits": {
@@ -2935,7 +2936,6 @@
       "newLabel3": "Новый ярлык",
       "noLabelsMatch": "Нет совпадений",
       "parentLabel": "Родительский ярлык",
-      "pickATimeInThe": "Выберите время в будущем.",
       "pickDateTime": "Выбрать дату и время",
       "pickDateTime2": "Выбрать дату и время…",
       "pleaseEnterANewLabel": "Имя нового ярлыка:",
@@ -2951,7 +2951,8 @@
       "snoozeUntil2": "Отложить до…",
       "snoozedUntil": "Отложено до {{optionTime}}",
       "newFolderIn": "Новая папка в {{address}}",
-      "newFolderHint": "Создаётся как ярлык для этой учётной записи и как папка на сервере учётной записи."
+      "newFolderHint": "Создаётся как ярлык для этой учётной записи и как папка на сервере учётной записи.",
+      "quickPicks": "Быстрый выбор"
     },
     "nudgeChip": {
       "comesBackIfNobodyReplies": "Вернётся {{at}}, если никто не ответит",
@@ -3936,7 +3937,6 @@
     "remind": {
       "pickADateAndTime": "Выберите дату и время",
       "pickADateAndTime2": "Выберите дату и время…",
-      "pickATimeThatHas": "Выберите время, которое еще не наступило.",
       "reminder": "Напоминание: {{remindLabel}}",
       "reminderRemoved": "Напоминание удалено",
       "remindersRemoved_one": "Напоминание удалено",
@@ -5034,13 +5034,11 @@
       "completion": "выполнение",
       "couldNotDeleteThe": "Не удалось удалить {{what}}",
       "couldNotDoThat": "Не удалось выполнить действие",
-      "couldNotSaveTheEvent": "Не удалось сохранить мероприятие",
       "couldNotSaveTheTask": "Не удалось сохранить задачу",
       "deleted": "{{what}}{{what2}} удалено",
       "done": "Выполнено: {{title}}",
       "due": "Срок: {{moment}}",
       "editTask": "Изменить задачу",
-      "editThisOccurrence": "Изменить это событие",
       "eventDeleted": "Мероприятие удалено",
       "going": "Пойду",
       "moveTo": "Переместить в",
@@ -5060,7 +5058,10 @@
       "taskAddedFromTheEmail": "Задача добавлена из письма",
       "taskDeleted": "Задача удалена",
       "theDueDate": "срок",
-      "yourPhoneRemindsYou": "Напоминание на телефоне {{offsetLabel}}"
+      "yourPhoneRemindsYou": "Напоминание на телефоне {{offsetLabel}}",
+      "dueDateAndTime": "Срок: дата и время",
+      "reminderDate": "Дата напоминания",
+      "reminderTime": "Время напоминания"
     },
     "searchGlance": {
       "due": "Срок: {{when}}",
@@ -5354,7 +5355,8 @@
       "customBeforeItStarts": "Настроить, до начала",
       "fromNow": "От текущего момента",
       "pickDateTime": "Выбрать дату и время…",
-      "remindsYou": "Напомнить через {{value}}"
+      "remindsYou": "Напомнить через {{value}}",
+      "dateAndTime": "Дата и время"
     }
   },
   "search": {

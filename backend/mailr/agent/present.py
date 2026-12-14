@@ -1345,9 +1345,173 @@ async def approval_card(db: AsyncSession, pa, *, covers: bool = False) -> dict[s
     out["display"] = pv["display"]
     out["outcome"] = outcome(pa.action, pa.status, pa.payload, pa.result, pv["display"])
     out["head"] = card_head(pa, pv)
+    out["open"] = await open_target(db, pa)
     if covers and pa.status == "pending":
         out["also_covers"] = await would_cover(db, pa)
     return out
+
+
+# ---------------------------------------------------------------- open target
+
+# What a card is about, for its heading's link: {"kind", "id"}. The field names no route; each
+# client builds its own link. Kinds: conversation (id: the conversation), draft (id: the draft's
+# message, with its `conversation_id`), task and event (id: the iCalendar UID; an event may have
+# `occurrence`) and note (id: the note's public id). Null when nothing can be opened: a request over
+# many items, a setting, an item not made yet (a new task before approval), or one that is gone.
+# Conversation and message ids are ConvId/MsgId, so the HTTP edge gives them out as public ids.
+
+_MAIL_ONE = ("mail.label", "mail.trash", "mail.spam", "mail.delete")
+_CAL = ("calendar.create", "calendar.update", "calendar.delete", "calendar.cancel", "calendar.invite",
+        "calendar.rsvp")
+_TASK = ("tasks.create", "tasks.update", "tasks.complete", "tasks.delete")
+_NOTES = ("notes.create", "notes.edit", "notes.delete", "notes.labels")
+
+
+def _pos(v: Any) -> int | None:
+    if isinstance(v, bool):
+        return None
+    try:
+        n = int(v)
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
+def _only(vals: list[Any]) -> Any:
+    """The one value of a list (empty values left out), or None when there are none or several."""
+    s = {v for v in vals if v}
+    return next(iter(s)) if len(s) == 1 else None
+
+
+async def _conv_open(db: AsyncSession, uid: int, cid: Any) -> dict[str, Any] | None:
+    from mailr.core.publicid import ConvId
+    from mailr.models import Conversation
+
+    n = _pos(cid)
+    c = await db.get(Conversation, n) if n else None
+    if c is None or c.user_id != uid:
+        return None
+    return {"kind": "conversation", "id": ConvId(c.id)}
+
+
+async def _conv_of_messages(db: AsyncSession, uid: int, ids: list[Any]) -> int | None:
+    """The one conversation the messages are in, or None (none left, or several)."""
+    from mailr.models import Message
+
+    ns = [n for n in (_pos(i) for i in ids) if n]
+    if not ns:
+        return None
+    rows = (await db.execute(select(Message.conversation_id).where(
+        Message.user_id == uid, Message.id.in_(ns[:500]), Message.deleted.is_(False),
+        Message.conversation_id.is_not(None)).distinct().limit(2))).scalars().all()
+    return rows[0] if len(rows) == 1 else None
+
+
+async def _draft_open(db: AsyncSession, uid: int, did: int, conv: Any) -> dict[str, Any] | None:
+    """The draft while it is still a draft; after it was sent, its conversation."""
+    from mailr.core.publicid import ConvId, MsgId
+    from mailr.models import Message
+
+    m = await db.get(Message, did)
+    if m is not None and m.user_id == uid and m.draft and not m.deleted:
+        return {"kind": "draft", "id": MsgId(m.id),
+                "conversation_id": ConvId(m.conversation_id) if m.conversation_id else None}
+    return await _conv_open(db, uid, conv)
+
+
+async def _send_open(db: AsyncSession, uid: int, outbox_id: Any) -> dict[str, Any] | None:
+    """The conversation of a send: the one it replies to or the draft's, else, once sent, the
+    conversation of the sent copy."""
+    from mailr.models import Message, Outbox
+
+    n = _pos(outbox_id)
+    ob = await db.get(Outbox, n) if n else None
+    if ob is None or ob.user_id != uid:
+        return None
+    if ob.conversation_id:
+        return await _conv_open(db, uid, ob.conversation_id)
+    if ob.status == "sent" and ob.mime_message_id:
+        cid = (await db.execute(select(Message.conversation_id).where(
+            Message.user_id == uid, Message.message_id_hdr == ob.mime_message_id,
+            Message.deleted.is_(False)).limit(1))).scalar()
+        return await _conv_open(db, uid, cid)
+    return None
+
+
+async def _cal_open(db: AsyncSession, uid: int, obj_uid: Any, kind: str,
+                    occurrence: Any = None) -> dict[str, Any] | None:
+    from mailr.models import CalObject
+
+    if not isinstance(obj_uid, str) or not obj_uid:
+        return None
+    found = (await db.execute(select(CalObject.id).where(
+        CalObject.user_id == uid, CalObject.uid == obj_uid, CalObject.kind == kind,
+        CalObject.deleted_at.is_(None)).limit(1))).first()
+    if found is None:
+        return None
+    out: dict[str, Any] = {"kind": kind, "id": obj_uid}
+    if kind == "event" and isinstance(occurrence, str) and occurrence:
+        out["occurrence"] = occurrence
+    return out
+
+
+async def _note_open(db: AsyncSession, pid: Any) -> dict[str, Any] | None:
+    from mailr.notes.models import Note
+
+    if not isinstance(pid, str) or not pid:
+        return None
+    found = (await db.execute(select(Note.id).where(Note.pid == pid, Note.deleted_at.is_(None)).limit(1))).first()
+    return {"kind": "note", "id": pid} if found is not None else None
+
+
+async def open_target(db: AsyncSession, pa) -> dict[str, Any] | None:
+    """What the card is about, when it can be opened (see above). Never raises."""
+    try:
+        return await _open_target(db, pa.user_id, pa.action, pa.payload or {},
+                                  pa.result if pa.status == "executed" and isinstance(pa.result, dict) else {})
+    except Exception:
+        import logging
+
+        logging.getLogger("mailr.agent").warning("approval open target failed for %s", pa.action, exc_info=True)
+        return None
+
+
+async def _open_target(db: AsyncSession, uid: int, action: str, pl: dict[str, Any],
+                       res: dict[str, Any]) -> dict[str, Any] | None:
+    """`res`: the result of an executed request ({} before it ran). A new draft, task or event has
+    its id only there."""
+    if action == "mail.draft":
+        if pl.get("op") != "save":
+            return None
+        did = _pos(res.get("draft_id")) or _pos(pl.get("draft_id"))
+        if did:
+            return await _draft_open(db, uid, did, res.get("conversation_id"))
+        # A new reply or forward, not saved yet: the conversation it answers.
+        inner = pl.get("payload")
+        inner = inner if isinstance(inner, dict) else {}
+        parent = inner.get("in_reply_to_message_id") or inner.get("forward_of_message_id")
+        return await _conv_open(db, uid, await _conv_of_messages(db, uid, [parent]))
+    if action == "mail.send":
+        return await _send_open(db, uid, pl.get("outbox_id"))
+    if action in _MAIL_ONE and pl.get("action") and pl.get("op") not in ("cleanup", "review"):
+        ids = pl.get("message_ids")
+        return await _conv_open(db, uid, await _conv_of_messages(db, uid, ids if isinstance(ids, list) else []))
+    if action == "mail.unsubscribe":
+        return await _conv_open(db, uid, await _conv_of_messages(db, uid, [pl.get("message_id")]))
+    if action in _CAL:
+        obj_uid = res.get("uid") or pl.get("uid") or pl.get("event_uid")
+        if obj_uid:
+            return await _cal_open(db, uid, obj_uid, "event", pl.get("occurrence"))
+        if action == "calendar.rsvp":  # an invitation not in the calendar yet: its email
+            return await _conv_open(db, uid, await _conv_of_messages(db, uid, [pl.get("message_id")]))
+        return None
+    if action in _TASK:
+        return await _cal_open(db, uid, res.get("uid") or pl.get("uid"), "task")
+    if action in _NOTES:
+        made = [r.get("note") for r in res.get("results") or [] if isinstance(r, dict)]
+        asked = [o.get("note") for o in pl.get("ops") or [] if isinstance(o, dict)]
+        return await _note_open(db, _only(made + asked))
+    return None
 
 
 # ---------------------------------------------------------------- tool steps

@@ -1104,6 +1104,12 @@ a.chip[aria-current='page'] {
 .qs-when .input {
   width: auto;
 }
+.qs-remind-at {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
 .qs-notime {
   display: inline-flex;
   gap: 6px;

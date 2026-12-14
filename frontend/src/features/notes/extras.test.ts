@@ -1,6 +1,6 @@
 // ACT-SURFACES: web.note web.notes web.table web.panel
 // Notes on the web: the reminder presets and labels of note.remind (Later today,
-// Tomorrow, Next week), the datetime-local round trip, the template
+// Tomorrow, Next week), the template
 // previews of note.from_template, note.save_template, note.delete_template and table.save_template,
 // the one undo of a batch on several selected cards (offerUndoAll), and note.from_answer (the
 // assistant panel's Save to note: the answer, its sources, and a link per cited record).
@@ -8,7 +8,7 @@ import { QueryClient } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { answerNote, answerTitle } from './fromAnswer'
 import type { Citation } from '../rail/assistant/citations'
-import { fromLocalInput, reminderChip, remindLabel, remindPresets, toLocalInput } from './remind'
+import { reminderChip, remindLabel, remindPresets } from './remind'
 import { templatePreview } from './templates'
 
 const P = { zone: 'America/Chicago', hour12: true, morningHour: 9 }
@@ -43,13 +43,6 @@ describe('note.remind presets', () => {
     expect(remindLabel('2026-10-12T14:00:00Z', now, P)).toBe('Mon 12 Oct, 9:00 AM')
     expect(reminderChip({ key: 'n|n1|abs|x', at: '2026-10-06T23:00:00+00:00', state: 'snoozed', snoozed_until: '2026-10-07T14:00:00+00:00' }, now, P))
       .toBe('Snoozed until Tomorrow, 9:00 AM')
-  })
-
-  it('reads and writes the picker value in the user zone', () => {
-    const d = fromLocalInput('2026-10-07T09:30', P.zone)!
-    expect(d.toISOString()).toBe('2026-10-07T14:30:00.000Z')
-    expect(toLocalInput(d, P.zone)).toBe('2026-10-07T09:30')
-    expect(fromLocalInput('nope', P.zone)).toBeNull()
   })
 })
 

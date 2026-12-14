@@ -5,7 +5,8 @@
 // adds data-modal-drawer, and global shortcuts stand down while one is open.
 //
 // Options: `escape: false` leaves Escape to the element's own key handler (the note editor's
-// fields use Escape first). `inert: true` makes the rest of the page inert while open.
+// fields use Escape first). A field inside marked data-own-escape (a date or time field with its
+// popup open) takes Escape first in any case. `inert: true` makes the rest of the page inert while open.
 // `focusSelf` moves the focus to the element itself, not its first control (no on-screen
 // keyboard on a phone); focus already inside stays where it is.
 import { useEffect, useRef, type RefObject } from 'react'
@@ -82,6 +83,8 @@ export function useModalFocus(
       if (document.querySelector('.popover')) return
       if (e.key === 'Escape') {
         if (!escape) return
+        // A field with its own popup open (a date or time field) closes that first.
+        if (e.target instanceof Element && e.target.closest('[data-own-escape]')) return
         e.stopPropagation()
         e.preventDefault()
         onCloseRef.current()

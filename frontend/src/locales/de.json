@@ -1298,7 +1298,8 @@
     "you": "Du",
     "youSuffix": " (du)",
     "yourName": "Dein Name",
-    "yourPicture": "Dein Bild"
+    "yourPicture": "Dein Bild",
+    "pickATimeInTheFuture": "Wähle einen Zeitpunkt in der Zukunft."
   },
   "components": {
     "bits": {
@@ -2709,7 +2710,6 @@
       "newLabel3": "Neues Label",
       "noLabelsMatch": "Keine Labels gefunden",
       "parentLabel": "Übergeordnetes Label",
-      "pickATimeInThe": "Wähle einen Zeitpunkt in der Zukunft.",
       "pickDateTime": "Datum & Uhrzeit wählen",
       "pickDateTime2": "Datum & Uhrzeit wählen…",
       "pleaseEnterANewLabel": "Name des neuen Labels:",
@@ -2725,7 +2725,8 @@
       "snoozeUntil2": "Zurückstellen bis…",
       "snoozedUntil": "Zurückgestellt bis {{optionTime}}",
       "newFolderIn": "Neuer Ordner in {{address}}",
-      "newFolderHint": "Wird als Label unter diesem Konto und als Ordner auf dem Server des Kontos erstellt."
+      "newFolderHint": "Wird als Label unter diesem Konto und als Ordner auf dem Server des Kontos erstellt.",
+      "quickPicks": "Schnellauswahl"
     },
     "nudgeChip": {
       "comesBackIfNobodyReplies": "Kommt {{at}} zurück, wenn niemand antwortet",
@@ -3580,7 +3581,6 @@
     "remind": {
       "pickADateAndTime": "Datum und Uhrzeit auswählen",
       "pickADateAndTime2": "Datum und Uhrzeit auswählen…",
-      "pickATimeThatHas": "Wähle eine Uhrzeit in der Zukunft.",
       "reminder": "Erinnerung: {{remindLabel}}",
       "reminderRemoved": "Erinnerung entfernt",
       "remindersRemoved_one": "Erinnerung entfernt",
@@ -4618,13 +4618,11 @@
       "completion": "Abschluss",
       "couldNotDeleteThe": "{{what}} konnte nicht gelöscht werden",
       "couldNotDoThat": "Das konnte nicht ausgeführt werden",
-      "couldNotSaveTheEvent": "Termin konnte nicht gespeichert werden",
       "couldNotSaveTheTask": "Aufgabe konnte nicht gespeichert werden",
       "deleted": "{{what}}{{what2}} gelöscht",
       "done": "Erledigt: {{title}}",
       "due": "Fällig {{moment}}",
       "editTask": "Aufgabe bearbeiten",
-      "editThisOccurrence": "Diesen Termin bearbeiten",
       "eventDeleted": "Termin gelöscht",
       "going": "Zugesagt",
       "moveTo": "Verschieben nach",
@@ -4644,7 +4642,10 @@
       "taskAddedFromTheEmail": "Aufgabe aus E-Mail hinzugefügt",
       "taskDeleted": "Aufgabe gelöscht",
       "theDueDate": "das Fälligkeitsdatum",
-      "yourPhoneRemindsYou": "Erinnerung auf deinem Telefon {{offsetLabel}}"
+      "yourPhoneRemindsYou": "Erinnerung auf deinem Telefon {{offsetLabel}}",
+      "dueDateAndTime": "Fälligkeitsdatum und -uhrzeit",
+      "reminderDate": "Datum der Erinnerung",
+      "reminderTime": "Uhrzeit der Erinnerung"
     },
     "searchGlance": {
       "due": "Fällig {{when}}",
@@ -4922,7 +4923,8 @@
       "customBeforeItStarts": "Benutzerdefiniert, vor Beginn",
       "fromNow": "Ab jetzt",
       "pickDateTime": "Datum & Uhrzeit wählen…",
-      "remindsYou": "Erinnert dich {{value}}"
+      "remindsYou": "Erinnert dich {{value}}",
+      "dateAndTime": "Datum und Uhrzeit"
     }
   },
   "search": {

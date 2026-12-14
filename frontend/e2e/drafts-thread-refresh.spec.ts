@@ -9,7 +9,8 @@
 // overwrite. The agent is an API token calling update_draft, the same server path as Ambrose's.
 // Covers: draft.live_update, draft.resume, draft.resolve_conflict.
 import { request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
-import { apiSettled, backend, conv, expect, test } from './fixtures'
+import { apiSettled, conv, expect, test } from './fixtures'
+import { runApprovals } from './helpers'
 
 const P = (...xs: string[]) => xs.map((x) => `<p>${x}</p>`).join('')
 const BASE = process.env.E2E_BASE ?? 'http://localhost:5175'
@@ -41,33 +42,6 @@ async function updateDraft(a: APIRequestContext, args: Record<string, unknown>) 
   const r = await a.post('/api/v1/agent/tools/update_draft', { data: args })
   expect(r.ok(), await r.text()).toBeTruthy()
   return (await r.json()).result as { version?: number; status?: string; approval_id?: number | string }
-}
-
-/** The worker's approval.execute job for this user, run here (the e2e servers run no worker). */
-function runApprovals(email: string) {
-  const script = [
-    'import asyncio, sys',
-    'from sqlalchemy import select',
-    'from mailr.core.jobs import _HANDLERS',
-    'import mailr.main  # noqa: F401  (the executors need the app\'s import order)',
-    'import mailr.core.permissions',
-    'from mailr.db import sessionmaker',
-    'from mailr.models import Job, User',
-    'async def main(email):',
-    '    async with sessionmaker()() as db:',
-    '        uid = (await db.execute(select(User.id).where(User.email == email))).scalar_one()',
-    "        jobs = list((await db.execute(select(Job).where(Job.user_id == uid, Job.kind == 'approval.execute',",
-    "                                                        Job.status == 'queued'))).scalars())",
-    '        payloads = [j.payload for j in jobs]',
-    '        for j in jobs:',
-    "            j.status = 'done'",
-    '        await db.commit()',
-    '    for pl in payloads:',
-    "        await _HANDLERS['approval.execute'](pl, None)",
-    '    print(len(payloads))',
-    'asyncio.run(main(*sys.argv[1:]))',
-  ].join('\n')
-  return backend(['-c', script, email], { python: true }).trim()
 }
 
 const card = (page: Page, id: number) => page.locator(`.msg[data-message-id="${id}"]`)

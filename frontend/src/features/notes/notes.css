@@ -744,7 +744,7 @@ body:has(.nt-overlay) .side-panel { position: relative; z-index: 59; }
 .nt-remind-chip.fired { border-color: color-mix(in srgb, var(--warning) 50%, var(--border)); }
 .nt-label-chip.nt-remind-chip { gap: 4px; }
 .nt-label-chip.nt-remind-chip.fired { background: color-mix(in srgb, var(--warning) 18%, transparent); }
-.nt-remind-pick { display: grid; gap: 8px; padding: 12px; width: 280px; }
+.nt-remind-pick { display: grid; gap: 8px; padding: 12px; width: max-content; max-width: calc(100vw - 32px); }
 .nt-remind-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .nt-capture-remind { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; }
 .nt-capture-remind select { font: inherit; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); padding: 2px 4px; }

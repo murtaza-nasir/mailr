@@ -8,6 +8,7 @@
 
 import type { RememberItem } from './MemoryReview'
 import type { CardHead } from '../../approvals/cardHead'
+import type { ApprovalOpen } from '../../approvals/openTarget'
 import { msgText } from './present/serverText'
 import { CHATS_KEY, withTitle, type ChatSummary } from './chatList'
 import { cardToRef } from './cardRef'
@@ -52,6 +53,8 @@ export interface ApprovalRef {
   grants?: boolean | null
   /** The type label, the object's own name and the short reason (agent/present.py card_head). */
   head?: CardHead | null
+  /** The item the card is about, which its heading opens (agent/present.py open_target). */
+  open?: ApprovalOpen | null
 }
 
 export { cardToRef }
@@ -69,6 +72,7 @@ export interface ApprovalCardData {
   also_covers?: AlsoCovers | null
   grants?: boolean | null
   head?: CardHead | null
+  open?: ApprovalOpen | null
 }
 
 
@@ -250,7 +254,7 @@ export function withApproval(list: Turn[], id: number, status: string, card?: Ap
           ...t,
           approvals: t.approvals.map((a) =>
             a.id === id
-              ? { ...a, status, ...(card ? { display: card.display ?? a.display, outcome: card.outcome ?? null } : status !== a.outcome?.state ? { outcome: null } : {}) }
+              ? { ...a, status, ...(card ? { display: card.display ?? a.display, outcome: card.outcome ?? null, open: card.open !== undefined ? card.open : a.open } : status !== a.outcome?.state ? { outcome: null } : {}) }
               : a,
           ),
           // The step that asked says what happened to the request ("approved", "denied").

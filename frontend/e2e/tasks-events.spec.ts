@@ -89,8 +89,10 @@ test('web.editor: task reschedule and delete', async ({ page, seeded }) => {
   }
   const later = localDay(5)
   let editor = await openEditor()
-  await editor.getByLabel('Due').fill(later)
-  await editor.getByLabel('Time').fill('14:30')
+  await editor.getByRole('textbox', { name: 'Due', exact: true }).fill(later)
+  await editor.getByRole('textbox', { name: 'Due', exact: true }).press('Enter')
+  await editor.getByRole('textbox', { name: 'Time', exact: true }).fill('14:30')
+  await editor.getByRole('textbox', { name: 'Time', exact: true }).press('Enter')
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect.poll(async () => (await tasks(page.request)).find((t) => t.summary === 'E2E Editor task')?.due ?? '').toContain(later)
 
@@ -160,7 +162,8 @@ test('web.reader: mail.to_task and mail.to_event from the message menu', async (
   // The suggestion (model or heuristic) fills the title; replace it with a known one.
   await expect(dialog.getByLabel('Title')).not.toHaveValue('')
   await dialog.getByLabel('Title').fill('E2E Task from mail')
-  await dialog.getByLabel('Due').fill(tomorrow())
+  await dialog.getByRole('textbox', { name: 'Due', exact: true }).fill(tomorrow())
+  await dialog.getByRole('textbox', { name: 'Due', exact: true }).press('Enter')
   await dialog.getByRole('button', { name: 'Add task' }).click()
   await expect.poll(async () => (await tasks(page.request)).find((t) => t.summary === 'E2E Task from mail')?.conversation_id).toBe(source.id)
 

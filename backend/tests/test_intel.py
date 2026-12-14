@@ -104,6 +104,39 @@ def test_category_heuristics():
     assert g.category == "primary" and g.confidence >= 0.8
 
 
+
+def test_one_marketing_phrase_in_passing_is_not_a_promotion():
+    # A conference acceptance from an abstracts service, with one "$50 discount" for early
+    # registration: not Promotions on the word alone, and not sure enough
+    # to stop your corrections or the model from deciding.
+    to_me = [{"email": "me@example.com", "name": ""}]
+    body = ("Dear author, I am pleased to inform you that your paper 67 has been accepted for "
+            "presentation. Please register for the conference by Mar. 6 to receive a $50 discount. "
+            "Please follow the final submission requirements.")
+    acc = _msg(subject="Acceptance for Presentation at the 2027 Conference", from_email="no-reply@abstracts.example",
+               to=to_me, body_text=body)
+    g = categories.heuristic(acc, _sig(acc, {"feedback-id": "1:abstracts"}, received=3))
+    assert g.confidence < 0.65
+    # The same phrase in the subject is a plain offer.
+    sub = _msg(subject="Register now and get a $50 discount", from_email="no-reply@abstracts.example", to=to_me,
+               body_text="The conference programme is online.")
+    g = categories.heuristic(sub, _sig(sub, {"feedback-id": "1:abstracts"}))
+    assert (g.category, g.confidence) == ("promotions", 0.85)
+    # Two different phrases in the body: a sales email.
+    two = _msg(subject="This week at the shop", from_email="news@shop.example", list_unsubscribe="<mailto:u@shop.example>",
+               body_text="New arrivals are in. Use promo code WINTER at checkout.")
+    g = categories.heuristic(two, _sig(two, {"x-mailchimp-id": "1"}))
+    assert (g.category, g.confidence) == ("promotions", 0.85)
+    # A plain sales phrase decides on its own, even only in the body.
+    plain = _msg(subject="Our bestselling gifts", from_email="hello@shop.example", list_unsubscribe="<mailto:u@shop.example>",
+                 body_text="Everything in the gift guide is 30% off until Sunday.")
+    g = categories.heuristic(plain, _sig(plain, {"x-mailchimp-id": "1"}))
+    assert (g.category, g.confidence) == ("promotions", 0.85)
+    # The same phrase twice is still one phrase.
+    rep = _msg(subject="Membership renewal", from_email="no-reply@society.example", to=to_me,
+               body_text="Renew by May for a discount. Members renewing early keep the discount.")
+    assert categories.heuristic(rep, _sig(rep, {"feedback-id": "1:soc"})).confidence < 0.65
+
 def test_importance_prior_ordering():
     to_me = [{"email": "me@example.com", "name": ""}]
     friend = _msg(from_email="alice@example.org", from_name="Alice", to=to_me, body_text="Can you review this?")

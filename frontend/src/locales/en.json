@@ -1298,7 +1298,8 @@
     "you": "You",
     "youSuffix": " (you)",
     "yourName": "Your name",
-    "yourPicture": "Your picture"
+    "yourPicture": "Your picture",
+    "pickATimeInTheFuture": "Pick a time in the future."
   },
   "components": {
     "bits": {
@@ -2709,7 +2710,6 @@
       "newLabel3": "New label",
       "noLabelsMatch": "No labels match",
       "parentLabel": "Parent label",
-      "pickATimeInThe": "Pick a time in the future.",
       "pickDateTime": "Pick date & time",
       "pickDateTime2": "Pick date & time…",
       "pleaseEnterANewLabel": "New label name:",
@@ -2725,7 +2725,8 @@
       "snoozeUntil2": "Snooze until…",
       "snoozedUntil": "Snoozed until {{optionTime}}",
       "newFolderIn": "New folder in {{address}}",
-      "newFolderHint": "Created as a label under this account and as a folder on the account's server."
+      "newFolderHint": "Created as a label under this account and as a folder on the account's server.",
+      "quickPicks": "Quick picks"
     },
     "nudgeChip": {
       "comesBackIfNobodyReplies": "Comes back {{at}} if nobody replies",
@@ -3580,7 +3581,6 @@
     "remind": {
       "pickADateAndTime": "Pick a date and time",
       "pickADateAndTime2": "Pick a date and time…",
-      "pickATimeThatHas": "Pick a time that has not passed.",
       "reminder": "Reminder: {{remindLabel}}",
       "reminderRemoved": "Reminder removed",
       "remindersRemoved_one": "Reminder removed",
@@ -4618,13 +4618,11 @@
       "completion": "completion",
       "couldNotDeleteThe": "Couldn't delete the {{what}}",
       "couldNotDoThat": "Couldn't do that",
-      "couldNotSaveTheEvent": "Couldn't save the event",
       "couldNotSaveTheTask": "Couldn't save the task",
       "deleted": "{{what}}{{what2}} deleted",
       "done": "Done: {{title}}",
       "due": "Due {{moment}}",
       "editTask": "Edit task",
-      "editThisOccurrence": "Edit this occurrence",
       "eventDeleted": "Event deleted",
       "going": "Going",
       "moveTo": "Move to",
@@ -4644,7 +4642,10 @@
       "taskAddedFromTheEmail": "Task added from the email",
       "taskDeleted": "Task deleted",
       "theDueDate": "the due date",
-      "yourPhoneRemindsYou": "Reminder on your phone {{offsetLabel}}"
+      "yourPhoneRemindsYou": "Reminder on your phone {{offsetLabel}}",
+      "dueDateAndTime": "Due date and time",
+      "reminderDate": "Reminder date",
+      "reminderTime": "Reminder time"
     },
     "searchGlance": {
       "due": "Due {{when}}",
@@ -4922,7 +4923,8 @@
       "customBeforeItStarts": "Custom, before it starts",
       "fromNow": "From now",
       "pickDateTime": "Pick date & time…",
-      "remindsYou": "Reminds you {{value}}"
+      "remindsYou": "Reminds you {{value}}",
+      "dateAndTime": "Date and time"
     }
   },
   "search": {

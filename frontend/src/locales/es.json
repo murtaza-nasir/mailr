@@ -1298,7 +1298,8 @@
     "you": "Tú",
     "youSuffix": " (tú)",
     "yourName": "Tu nombre",
-    "yourPicture": "Tu foto"
+    "yourPicture": "Tu foto",
+    "pickATimeInTheFuture": "Elige una hora futura."
   },
   "components": {
     "bits": {
@@ -2709,7 +2710,6 @@
       "newLabel3": "Nueva etiqueta",
       "noLabelsMatch": "No hay etiquetas coincidentes",
       "parentLabel": "Etiqueta principal",
-      "pickATimeInThe": "Elige una hora futura.",
       "pickDateTime": "Elegir fecha y hora",
       "pickDateTime2": "Elegir fecha y hora…",
       "pleaseEnterANewLabel": "Nombre de la nueva etiqueta:",
@@ -2725,7 +2725,8 @@
       "snoozeUntil2": "Posponer hasta…",
       "snoozedUntil": "Pospuesto hasta {{optionTime}}",
       "newFolderIn": "Nueva carpeta en {{address}}",
-      "newFolderHint": "Se crea como una etiqueta bajo esta cuenta y como una carpeta en el servidor de la cuenta."
+      "newFolderHint": "Se crea como una etiqueta bajo esta cuenta y como una carpeta en el servidor de la cuenta.",
+      "quickPicks": "Opciones rápidas"
     },
     "nudgeChip": {
       "comesBackIfNobodyReplies": "Vuelve {{at}} si nadie responde",
@@ -3580,7 +3581,6 @@
     "remind": {
       "pickADateAndTime": "Elige una fecha y hora",
       "pickADateAndTime2": "Elige una fecha y hora…",
-      "pickATimeThatHas": "Elige una hora que no haya pasado.",
       "reminder": "Recordatorio: {{remindLabel}}",
       "reminderRemoved": "Recordatorio eliminado",
       "remindersRemoved_one": "Recordatorio eliminado",
@@ -4618,13 +4618,11 @@
       "completion": "finalización",
       "couldNotDeleteThe": "No se pudo eliminar {{what}}",
       "couldNotDoThat": "No se pudo realizar esa acción",
-      "couldNotSaveTheEvent": "No se pudo guardar el evento",
       "couldNotSaveTheTask": "No se pudo guardar la tarea",
       "deleted": "{{what}}{{what2}} eliminado",
       "done": "Hecho: {{title}}",
       "due": "Vence {{moment}}",
       "editTask": "Editar tarea",
-      "editThisOccurrence": "Editar esta ocurrencia",
       "eventDeleted": "Evento eliminado",
       "going": "Asistiré",
       "moveTo": "Mover a",
@@ -4644,7 +4642,10 @@
       "taskAddedFromTheEmail": "Tarea añadida desde el correo",
       "taskDeleted": "Tarea eliminada",
       "theDueDate": "la fecha de vencimiento",
-      "yourPhoneRemindsYou": "Recordatorio en tu teléfono {{offsetLabel}}"
+      "yourPhoneRemindsYou": "Recordatorio en tu teléfono {{offsetLabel}}",
+      "dueDateAndTime": "Fecha y hora de vencimiento",
+      "reminderDate": "Fecha del recordatorio",
+      "reminderTime": "Hora del recordatorio"
     },
     "searchGlance": {
       "due": "Vence {{when}}",
@@ -4922,7 +4923,8 @@
       "customBeforeItStarts": "Personalizado, antes de que empiece",
       "fromNow": "Desde ahora",
       "pickDateTime": "Elegir fecha y hora…",
-      "remindsYou": "Te recuerda {{value}}"
+      "remindsYou": "Te recuerda {{value}}",
+      "dateAndTime": "Fecha y hora"
     }
   },
   "search": {
