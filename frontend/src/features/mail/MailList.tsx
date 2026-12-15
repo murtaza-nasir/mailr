@@ -21,7 +21,8 @@ import { RowSkeleton, type RowHandlers } from './ConversationRow'
 import { ListToolbar, listKey } from './ListToolbar'
 import { SectionHead, type SectionTarget } from './SectionHead'
 import { SnoozeMenu } from './menus'
-import { usePagedList, type PagedList } from './usePagedList'
+import { usePagedList, useShownList, type PagedList } from './usePagedList'
+import { pointerLeftList, pointerMovedInList, SPARE_ROWS } from './listRows'
 import { SearchChips } from '../search/SearchChips'
 import { SearchGlance, useGlance } from '../rail/SearchGlance'
 import { glanceOrder, useSearchResults } from '../search/scope'
@@ -175,6 +176,7 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
     { view: 'inbox', layout: lay?.id, tab: tab?.id, sec: mainSec?.id, limit: settings.page_size },
     !!(lay && tab && mainSec),
     `mailr.pages.layout.${lay?.id}.${tab?.id}${focusSec ? `.${focusSec.id}` : ''}`,
+    'ahead',
   )
   const plain = usePagedList({ view: apiView(view), q: q || undefined, limit: settings.page_size }, !inboxHome && !((baseView(view) === 'scheduled' || view === 'outbox') && !q),
     `mailr.pages.${view}`)
@@ -194,7 +196,8 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
       aheadFor.current.set(key, seen)
       const m = mainIndexOf(t.sections)
       t.sections.forEach((sec, i) => {
-        const limit = i === m ? pageSize : (sec.limit ?? SECTION_PREVIEW)
+        // The same request the section makes: a capped section asks for its spares too (listRows.ts).
+        const limit = i === m ? pageSize : sectionFetchLimit(sec)
         void qc.prefetchQuery({ ...conversationsQuery({ view: 'inbox', layout: lay.id, tab: t.id, sec: sec.id, limit, cursor: null }), staleTime: 30_000 })
       })
     }
@@ -254,19 +257,23 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
     },
     [held],
   )
-  const plainHeld = useMemo(() => ({ ...plain, items: hold('plain', plain.items) }), [plain, hold])
-  const mainHeld = useMemo(() => ({ ...main, items: hold(mainKey, main.items) }), [main, hold, mainKey])
+  // The held row goes in before the rows on screen are counted off, so it takes a spare's place
+  // and the list keeps its length (listRows.ts); Older starts after the rows then on screen.
+  const heldId = held?.id ?? null
+  const plainHeld = useShownList(plain, useMemo(() => hold('plain', plain.pool), [hold, plain.pool]), heldId)
+  const mainHeld = useShownList(main, useMemo(() => hold(mainKey, main.pool), [hold, mainKey, main.pool]), heldId)
 
   const plainEntries = useMemo(() => arrange(plainHeld.items), [arrange, plainHeld.items])
   const mainEntries = useMemo(() => arrange(mainHeld.items), [arrange, mainHeld.items])
+  // Rows shown as gone (listRows.ts) are not among them: no keyboard, selection or count reaches them.
   const allItems = useMemo(() => {
-    if (!lay) return plainEntries ? rowsOf(plainEntries) : plainHeld.items
-    if (!sectioned) return mainEntries ? rowsOf(mainEntries) : mainHeld.items
+    if (!lay) return plainEntries ? liveRows(rowsOf(plainEntries), plainHeld.gone) : plainHeld.live
+    if (!sectioned) return mainEntries ? liveRows(rowsOf(mainEntries), mainHeld.gone) : mainHeld.live
     const seen = new Set<number>()
     const out: ConversationSummary[] = []
     for (const sec of secs) for (const c of sectionItems[`${tab?.id}:${sec.id}`] ?? []) if (!seen.has(c.id)) { seen.add(c.id); out.push(c) }
     return out
-  }, [lay, sectioned, secs, tab?.id, plainHeld.items, mainHeld.items, sectionItems, plainEntries, mainEntries])
+  }, [lay, sectioned, secs, tab?.id, plainHeld.live, plainHeld.gone, mainHeld.live, mainHeld.gone, sectionItems, plainEntries, mainEntries])
 
   useEffect(() => {
     const meta: Record<number, { unread: boolean; starred: boolean }> = {}
@@ -344,19 +351,19 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   matchIds.current = matchItems ? new Set(matchItems.map((c) => c.id)) : null
 
   // * x: select all in the section of the focused conversation (or the first section).
-  const sectionsRef = useRef({ secs, tabId: tab?.id, layId: lay?.id, sectionItems, main, mainId: mainSec?.id })
-  sectionsRef.current = { secs, tabId: tab?.id, layId: lay?.id, sectionItems, main, mainId: mainSec?.id }
+  const sectionsRef = useRef({ secs, tabId: tab?.id, layId: lay?.id, sectionItems, main: mainHeld, mainId: mainSec?.id })
+  sectionsRef.current = { secs, tabId: tab?.id, layId: lay?.id, sectionItems, main: mainHeld, mainId: mainSec?.id }
   useEffect(() => {
     const onSelectSection = () => {
       const { secs: ss, tabId, layId, sectionItems: si, main: m, mainId } = sectionsRef.current
       if (!layId || !tabId || !ss.length) return
       const fid = useUI.getState().focusedId
       const one = ss.length === 1
-      const rowsOf = (id: string) => (one ? m.items : si[`${tabId}:${id}`] ?? [])
+      const rowsOf = (id: string) => (one ? m.live : si[`${tabId}:${id}`] ?? [])
       const sec = ss.find((x) => fid != null && rowsOf(x.id).some((c) => c.id === fid)) ?? ss[0]
       const rows = rowsOf(sec.id)
       const total = one || sec.id === mainId ? m.total
-        : (qc.getQueryData<{ total: number }>(qk.conversationList({ view: 'inbox', layout: layId, tab: tabId, sec: sec.id, limit: sec.limit ?? SECTION_PREVIEW, cursor: null }))?.total ?? rows.length)
+        : (qc.getQueryData<{ total: number }>(qk.conversationList({ view: 'inbox', layout: layId, tab: tabId, sec: sec.id, limit: sectionFetchLimit(sec), cursor: null }))?.total ?? rows.length)
       const lq = { view: 'inbox', q: '', total: Math.max(total, rows.length), layout: layId, tab: tabId, sec: sec.id, name: sec.title }
       useUI.getState().setAllMatching(listKey(lq), lq)
       setSelected(new Set(rows.map((c) => c.id)))
@@ -481,6 +488,8 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   const prefetch = usePrefetchConversation(view)
   const hoverTimer = useMemo(() => delayed((id) => prefetch(id)), [prefetch])
   useEffect(() => () => hoverTimer.cancel(), [hoverTimer])
+  // A list that closes leaves no change waiting for a pointer that is no longer over it.
+  useEffect(() => () => pointerLeftList(), [])
   const onRowPointerOver = (e: React.PointerEvent) => {
     if (e.pointerType !== 'mouse') return
     const row = (e.target as HTMLElement).closest<HTMLElement>('[data-id]')
@@ -561,7 +570,7 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   }
   // With several sections on screen, the main section pages from its own head (Section `pager`):
   // a toolbar pager there would change rows that may be out of view.
-  const pager = lay ? (sectioned ? null : main) : plain
+  const pager = lay ? (sectioned ? null : mainHeld) : plainHeld
   const refreshing = !pager ? false : pager.query.isFetching && !pager.query.isLoading
 
   const rowProps = {
@@ -665,7 +674,11 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
         onClickCapture={onRowClickCapture}
         onContextMenu={onRowContextMenu}
         onPointerOver={onRowPointerOver}
-        onPointerLeave={() => hoverTimer.cancel()}
+        onPointerMove={(e) => pointerMovedInList(e.pointerType)}
+        onPointerLeave={() => {
+          hoverTimer.cancel()
+          pointerLeftList()
+        }}
         {...drag.props}
       >
         {pres.tabsPlacement === 'inside' && layoutTabs}
@@ -682,7 +695,7 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
           {/* Tabs of one section show its name like the multi-section tabs do, so flicking
               between tabs keeps the same top; there is nothing to collapse. */}
           {headed && <SectionHead title={secs[0].title} total={main.total} target={{ layout: lay.id, tab: tab.id, sec: secs[0].id }}
-            items={mainHeld.items} loading={main.loading} capped={main.capped} onBack={focusSec ? () => setFocus(null) : undefined} backLabel={tab.name} />}
+            items={mainHeld.live} loading={main.loading} capped={main.capped} onBack={focusSec ? () => setFocus(null) : undefined} backLabel={tab.name} />}
           <PlainList list={mainHeld} entries={mainEntries} rowProps={rowProps} label={tab.name} expected={counts.data?.[tab.id]?.all} empty={tab.id === lay.tabs[0]?.id ? empty : { icon: layoutIcon(tab.icon), title: tr('mail.mailList.nothingIn', { tabName: tab.name }) }} />
           </>
         ) : lay && tab ? (
@@ -702,6 +715,7 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
                   paged={isMain}
                   pageSize={settings.page_size}
                   hold={hold}
+                  heldId={heldId}
                   onFocus={() => setFocus(sec.id)}
                   onItems={report}
                   rowProps={rowProps}
@@ -762,7 +776,17 @@ interface RowProps {
   draggable: boolean
   /** The grid's one tab stop (set per grid by RowGrid's owner). */
   stopId?: number | null
+  /** Rows a waiting change removes (listRows.ts): they keep their place, shown as gone. */
+  gone?: ReadonlySet<number>
 }
+
+/** `rows` without the gone ones. */
+function liveRows(rows: ConversationSummary[], gone: ReadonlySet<number>): ConversationSummary[] {
+  return gone.size ? rows.filter((c) => !gone.has(c.id)) : rows
+}
+
+/** What a gone row does on a click, a key or its buttons: nothing. */
+const GONE_HANDLERS: RowHandlers = { onOpen: () => {}, onToggleSelect: () => {}, onAction: () => {}, onSnooze: () => {} }
 
 function rowsOf(entries: ListEntry[]): ConversationSummary[] {
   const out: ConversationSummary[] = []
@@ -773,9 +797,11 @@ function rowsOf(entries: ListEntry[]): ConversationSummary[] {
 /** The rows of one list (a page, or one inbox section) as a grid: rows and group headings
  *  only; tabs, section heads, skeletons, empty states and the pager sit outside it. Rows hold
  *  buttons, so this is a grid of rows, not a listbox of options. */
-function RowGrid({ label, count, children, style }: { label: string; count: number; children: ReactNode; style?: CSSProperties }) {
+function RowGrid({ label, count, children, style, spares = 0 }: { label: string; count: number; children: ReactNode; style?: CSSProperties;
+  /** Hidden rows ready to take the place of rows that leave (lib/motion.ts keeps the grid's height for them). */
+  spares?: number }) {
   return (
-    <div role="grid" aria-label={label} aria-multiselectable="true" aria-rowcount={count} style={style}>
+    <div role="grid" aria-label={label} aria-multiselectable="true" aria-rowcount={count} style={style} data-spares={spares || undefined}>
       {children}
     </div>
   )
@@ -807,24 +833,28 @@ function Rows({ items, rowProps, start = 0 }: { items: ConversationSummary[]; ro
   const Row = rowProps.pres.Row
   return (
     <>
-      {items.map((c, i) => (
-        <Row
-          key={c.id}
-          c={c}
-          labelsById={rowProps.labelsById}
-          selected={rowProps.selected.has(c.id)}
-          focused={rowProps.focusedId === c.id}
-          tabStop={rowProps.stopId === c.id}
-          rowIndex={start + i + 1}
-          view={rowProps.view}
-          markers={rowProps.markers}
-          showChips={rowProps.showChips}
-          narrow={rowProps.narrow}
-          hideLabelId={rowProps.hideLabelId}
-          draggable={rowProps.draggable}
-          {...rowProps.handlers}
-        />
-      ))}
+      {items.map((c, i) => {
+        const gone = !!rowProps.gone?.has(c.id)
+        return (
+          <Row
+            key={c.id}
+            c={c}
+            labelsById={rowProps.labelsById}
+            selected={!gone && rowProps.selected.has(c.id)}
+            focused={!gone && rowProps.focusedId === c.id}
+            tabStop={!gone && rowProps.stopId === c.id}
+            rowIndex={start + i + 1}
+            view={rowProps.view}
+            markers={rowProps.markers}
+            showChips={rowProps.showChips}
+            narrow={rowProps.narrow}
+            hideLabelId={rowProps.hideLabelId}
+            draggable={!gone && rowProps.draggable}
+            gone={gone || undefined}
+            {...(gone ? GONE_HANDLERS : rowProps.handlers)}
+          />
+        )
+      })}
     </>
   )
 }
@@ -891,8 +921,8 @@ function PlainList({ list, entries, rowProps, empty, label = tr('mail.mailList.c
       </EmptyState>
     )
 
-  const ids = entries ? rowsOf(entries).map((c) => c.id) : items.map((c) => c.id)
-  const gridProps = { ...rowProps, stopId: tabStopOf(ids, rowProps.focusedId) }
+  const ids = liveRows(entries ? rowsOf(entries) : items, list.gone).map((c) => c.id)
+  const gridProps = { ...rowProps, gone: list.gone, stopId: tabStopOf(ids, rowProps.focusedId) }
   // Small pages render directly (no virtualisation overhead, exact heights).
   if (count <= 60) {
     return (
@@ -946,6 +976,10 @@ function ListFooter({ list }: { list: PagedList }) {
 
 /** Conversations shown per small custom section before "View all". */
 const SECTION_PREVIEW = 10
+/** The rows a capped section asks for: the ones it shows and its spares (listRows.ts). */
+function sectionFetchLimit(sec: LayoutSection): number {
+  return (sec.limit ?? SECTION_PREVIEW) + SPARE_ROWS
+}
 /** A list that loads faster than this shows no skeleton at all. */
 const SKELETON_DELAY = 300
 
@@ -970,6 +1004,7 @@ function Section({
   emptyText,
   exclude,
   hold,
+  heldId,
   target,
   allMail,
   hideEmpty = false,
@@ -999,6 +1034,8 @@ function Section({
   arrange: (items: ConversationSummary[]) => ListEntry[] | null
   emptyText: string
   hold?: (key: string, items: ConversationSummary[]) => ConversationSummary[]
+  /** The held row (shown in its place on purpose, never as gone). */
+  heldId?: number | null
 }) {
   const storageKey = `mailr.section.${storageId}`
   const [collapsed, setCollapsed] = useState(() => {
@@ -1011,20 +1048,31 @@ function Section({
   // A capped section expands in place ("Show N more") up to a page, and folds back ("Show fewer").
   const [expanded, setExpanded] = useState(false)
   const cap = params.limit
-  const own = usePagedList(expanded ? { ...params, limit: Math.max(cap, pageSize) } : params, !external)
+  const own = usePagedList(expanded ? { ...params, limit: Math.max(cap, pageSize) } : params, !external, undefined, 'tail')
   const list = external ?? own
   const ref = useRef<HTMLElement>(null)
   // Paging the main section from its head brings the head to the top of the list once the new
   // page's rows are there, so they are in view (the page loads after the click).
   const toTop = useRef(false)
+  const excludeKey = exclude ? [...exclude].join(',') : ''
+  // The held row and the left-out rows first, then the rows on screen: the spares behind them
+  // fill the places of rows that left (listRows.ts), and only the rows on screen count (the
+  // header's numbers and actions, Select all, the keyboard), not the ones shown as gone.
+  const pool = useMemo(() => {
+    const own = hold ? hold(sectionKey, list.pool) : list.pool
+    return excludeKey ? own.filter((c) => !excludeKey.split(',').includes(String(c.id))) : own
+  }, [list.pool, excludeKey, hold, sectionKey])
+  const shown = useShownList(list, pool, heldId)
+  const items = shown.items
+  const spareCount = pool.length - items.length
   const pager = useMemo(() => {
     if (!paged || !external) return undefined
     return {
-      rangeText: external.rangeText, canPrev: external.canPrev, canNext: external.canNext,
+      rangeText: external.rangeText, canPrev: external.canPrev, canNext: shown.canNext,
       prev: () => { toTop.current = true; external.prev() },
-      next: () => { toTop.current = true; external.next() },
+      next: () => { toTop.current = true; shown.next() },
     }
-  }, [paged, external])
+  }, [paged, external, shown])
   const pageRows = external?.items
   const pageLoading = external?.loading
   useEffect(() => {
@@ -1037,14 +1085,9 @@ function Section({
       scroller.scrollTop += head.getBoundingClientRect().top - scroller.getBoundingClientRect().top
     })
   }, [pageRows, pageLoading])
-  const excludeKey = exclude ? [...exclude].join(',') : ''
-  const items = useMemo(() => {
-    const own = hold ? hold(sectionKey, list.items) : list.items
-    return excludeKey ? own.filter((c) => !excludeKey.split(',').includes(String(c.id))) : own
-  }, [list.items, excludeKey, hold, sectionKey])
   const entries = useMemo(() => (collapsed ? null : arrange(items)), [collapsed, items, arrange])
-  const visible = useMemo(() => (collapsed ? [] : entries ? rowsOf(entries) : items), [collapsed, items, entries])
-  const gridProps = { ...rowProps, stopId: tabStopOf(visible.map((c) => c.id), rowProps.focusedId) }
+  const visible = useMemo(() => (collapsed ? [] : liveRows(entries ? rowsOf(entries) : items, shown.gone)), [collapsed, items, entries, shown.gone])
+  const gridProps = { ...rowProps, gone: shown.gone, stopId: tabStopOf(visible.map((c) => c.id), rowProps.focusedId) }
   useEffect(() => {
     onItems(sectionKey, visible)
   }, [sectionKey, visible, onItems])
@@ -1063,7 +1106,7 @@ function Section({
 
   return (
     <section className="section" aria-label={title} ref={ref}>
-      <SectionHead title={title} total={list.total} collapsed={collapsed} onToggle={toggle} target={target} items={items}
+      <SectionHead title={title} total={list.total} collapsed={collapsed} onToggle={toggle} target={target} items={shown.live}
         loading={list.loading} capped={list.capped} allMail={allMail} pager={pager} onFocus={onFocus} />
       {!collapsed &&
         (list.error && !items.length ? (
@@ -1078,7 +1121,7 @@ function Section({
           <div className="section-empty"><span className="section-empty-text">{emptyText}</span></div>
         ) : (
           <>
-            <RowGrid label={title} count={entries ? entries.length : items.length}>
+            <RowGrid label={title} count={entries ? entries.length : items.length} spares={spareCount}>
               {entries
                 ? entries.map((e, i) => <EntryView key={entryKey(e, i)} entry={e} rowProps={gridProps} index={i} />)
                 : <Rows items={items} rowProps={gridProps} />}

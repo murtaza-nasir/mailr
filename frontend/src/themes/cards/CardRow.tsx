@@ -14,9 +14,9 @@ import { useArchiveSlot } from '../../lib/rowArchive'
 import { RowAccounts } from '../../features/layout/accounts'
 
 /** A conversation as a rounded card: big avatar (tap it to select), sender, subject, two lines of preview. */
-function CardRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, view, markers, showChips, hideLabelId, draggable, onOpen, onToggleSelect, onAction, onSnooze }: ListRowProps) {
+function CardRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, gone, view, markers, showChips, hideLabelId, draggable, onOpen, onToggleSelect, onAction, onSnooze }: ListRowProps) {
   const unread = c.unread_count > 0
-  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
+  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, gone, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
   const snoozeRef = useRef<HTMLButtonElement>(null)
   const other = [...c.participants].reverse().find((p) => !p.me) ?? c.participants[0]
   const sender = rowSender(c).replace(/ \d+$/, '')

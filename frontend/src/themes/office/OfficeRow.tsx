@@ -28,9 +28,9 @@ export function openInTab(c: ConversationSummary, view: string) {
 }
 
 /** Two-line message item: sender, subject with time, one line of preview. */
-function OfficeRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, view, markers, onOpen, onToggleSelect, onAction, hideLabelId, draggable }: ListRowProps) {
+function OfficeRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, gone, view, markers, onOpen, onToggleSelect, onAction, hideLabelId, draggable }: ListRowProps) {
   const unread = c.unread_count > 0
-  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
+  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, gone, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
   const other = [...c.participants].reverse().find((p) => !p.me) ?? c.participants[0]
   const sender = rowSender(c).replace(/ \d+$/, '')
   const draftOnly = c.draft_count > 0 && c.message_count === 0

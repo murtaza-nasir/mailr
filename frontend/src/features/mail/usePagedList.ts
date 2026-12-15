@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { conversationsQuery, useConversations, type ListParams } from '../../api/hooks'
 import { formatRange } from '../../lib/format'
+import type { ConversationSummary } from '../../api/types'
+import { NONE, SPARE_ROWS, cursorAfter, goneBut, shownRows, useSteadyRows, withSpares } from './listRows'
 
 function readStack(storageKey: string | undefined, key: string): (string | null)[] {
   if (!storageKey) return [null]
@@ -40,8 +42,17 @@ function writeStack(storageKey: string | undefined, key: string, stack: (string 
   With `storageKey`, the page position survives leaving the list (opening a conversation and
   coming back), for the browser session. While a different list's data is still showing as a
   placeholder (a view or search change that is loading or failed), `items` is empty and
-  `loading` is true, so rows from another view never appear under the new one. */
-export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true, storageKey?: string) {
+  `loading` is true, so rows from another view never appear under the new one.
+
+  `spares` (listRows.ts): the list holds rows beyond the `limit` it shows, and they take the place
+  of rows that leave until the refetch. 'tail' fetches them in the same request (limit + spares);
+  the server's next cursor then points past the spares, so such a list does not page (a capped
+  inbox section). 'ahead' fetches them as a small list of its own from the page's next cursor, so
+  the page's request, its cursor and the cursor stack stay as they were (a paged list). `items`
+  is what the list shows; `pool` adds the spares, for callers that insert the held row first. */
+export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true, storageKey?: string, spares: 'tail' | 'ahead' | null = null) {
+  const show = params.limit ?? 50
+  const fetchParams = spares === 'tail' ? { ...params, limit: show + SPARE_ROWS } : params
   const key = JSON.stringify(params)
   const [state, setState] = useState<{ key: string; stack: (string | null)[] }>(() => ({ key, stack: readStack(storageKey, key) }))
   // Reset when the params change (derived state instead of an effect).
@@ -57,15 +68,15 @@ export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true,
   )
 
   const cursor = stack[stack.length - 1]
-  const query = useConversations({ ...params, cursor }, enabled)
+  const query = useConversations({ ...fetchParams, cursor }, enabled)
   // Which list the data on screen belongs to (placeholder data may be another view's).
   const shownKey = useRef<string | null>(null)
   if (query.data && !query.isPlaceholderData) shownKey.current = key
   const foreign = query.isPlaceholderData && shownKey.current !== key
   const data = foreign ? undefined : query.data
-  const items = useMemo(() => data?.items ?? [], [data])
+  const pageItems = useMemo(() => data?.items ?? [], [data])
   const page = stack.length - 1
-  const limit = params.limit ?? 50
+  const limit = show
   // The range counts the rows on screen: while the next page loads, those are still the page
   // before it ("11–20 of 25" over page 1's rows let Select all take page 1's rows, 28 Nov 2026).
   const shownPage = useRef(0)
@@ -76,10 +87,31 @@ export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true,
   // While a page loads, the rows on screen are the previous page's (placeholder data), and so is
   // their next cursor: a second Older then would add that cursor again and count a page that is
   // not there ("51–56 of 56" on a list of 46, 28 Nov 2026). Older waits for the page's own answer.
-  const nextCursor = query.isPlaceholderData ? null : (data?.next_cursor ?? null)
+  const pageNext = query.isPlaceholderData ? null : (data?.next_cursor ?? null)
+  // The spares of a paged list: the first rows of the next page, from the page's own cursor. Only
+  // their own answer counts (placeholder rows may be another list's or another page's).
+  const ahead = useConversations({ ...params, cursor: pageNext, limit: SPARE_ROWS }, enabled && spares === 'ahead' && !!pageNext)
+  const spareItems = useMemo(
+    () => (spares === 'ahead' && pageNext && ahead.data && !ahead.isPlaceholderData ? ahead.data.items : []),
+    [spares, pageNext, ahead.data, ahead.isPlaceholderData],
+  )
+  // The rows as they show (listRows.ts useSteadyRows: a change waits while the pointer moves over
+  // the list, and the rows it removes show as gone), then the ones on screen. The rows of the page
+  // before, shown while a page loads, are another list: the page's own rows replace them at once,
+  // also under the pointer (Older was clicked there), and Older never counts from them.
+  const steady = useSteadyRows(`${key}\u0000${cursor ?? ''}${query.isPlaceholderData ? '\u0000before' : ''}`, useMemo(() => withSpares(pageItems, spareItems), [pageItems, spareItems]))
+  const pool = steady.rows
+  const items = useMemo(() => shownRows(pool, show), [pool, show])
+  const live = useMemo(() => (steady.gone.size ? items.filter((c) => !steady.gone.has(c.id)) : items), [items, steady.gone])
+  // Older starts right after the rows on screen (listRows.ts cursorAfter): spares that took the
+  // places of rows that left are on this page, not the next one. The rows a caller shows (the
+  // held row put in) get their own cursor from shownList. A list of 'tail' spares does not page.
+  const pageCursor = spares === 'tail' ? null : pageNext
+  const push = useCallback((c: string) => set([...stack, c]), [stack, set])
+  const nextCursor = useMemo(() => cursorAfter(items, pageCursor), [items, pageCursor])
   const next = useCallback(() => {
-    if (nextCursor) set([...stack, nextCursor])
-  }, [nextCursor, stack, set])
+    if (nextCursor) push(nextCursor)
+  }, [nextCursor, push])
   const prev = useCallback(() => {
     if (stack.length > 1) set(stack.slice(0, -1))
   }, [stack, set])
@@ -87,7 +119,7 @@ export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true,
   // A later page whose rows are all gone (deleted, archived, moved to another tab, or a saved
   // position that no longer holds anything) goes back a page instead of showing an empty list
   // under "0 of 59" (28 Nov 2026). Only once its own answer is in, not while it loads.
-  const emptied = page > 0 && !!data && !query.isPlaceholderData && !query.isFetching && items.length === 0
+  const emptied = page > 0 && !!data && !query.isPlaceholderData && !query.isFetching && pageItems.length === 0
   useEffect(() => {
     if (emptied) set(stack.slice(0, -1))
   }, [emptied, stack, set])
@@ -114,7 +146,7 @@ export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true,
     void (async () => {
       const fresh: (string | null)[] = [null]
       for (let k = 1; k <= page; k++) {
-        const prevPage = await qc.fetchQuery({ ...conversationsQuery({ ...params, cursor: fresh[k - 1] }), staleTime: 0 })
+        const prevPage = await qc.fetchQuery({ ...conversationsQuery({ ...fetchParams, cursor: fresh[k - 1] }), staleTime: 0 })
         if (!prevPage.next_cursor) break
         fresh.push(prevPage.next_cursor)
       }
@@ -129,7 +161,26 @@ export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true,
 
   return {
     query,
+    /** The rows on screen (at most `show`). */
     items,
+    /** The rows on screen and the spares behind them. */
+    pool,
+    /** Rows on screen that a waiting change removes (listRows.ts): shown as gone. */
+    gone: steady.gone,
+    /** The rows on screen that are not gone: the ones Select all, the keyboard and counts use. */
+    live,
+    /** The page's own next cursor (null for a list that does not page), and a step to a cursor:
+     *  for shownList. */
+    pageCursor,
+    push,
+    /** The cursor of the page on screen (null on the first page). */
+    cursor,
+    /** The list pages (not a capped section with its spares in the same request). */
+    pages: spares !== 'tail',
+    /** The rows are the page's own answer (not another page's, shown while it loads). */
+    settled: !!data && !query.isPlaceholderData,
+    /** How many rows the list shows. */
+    show,
     total,
     /** The total stopped at the server's cap (the list holds more). */
     capped: !!data?.total_capped,
@@ -150,3 +201,26 @@ export function usePagedList(params: Omit<ListParams, 'cursor'>, enabled = true,
 }
 
 export type PagedList = ReturnType<typeof usePagedList>
+
+/** `list` as it shows `pool` (its rows with the held row put in): the rows on screen, the gone
+ *  ones among them (not `keep`, the held row) and Older from the last of them (listRows.ts
+ *  cursorAfter). Rows the held row pushed off screen start the next page. Each part stays the
+ *  same while its inputs do. */
+export function useShownList(list: PagedList, pool: ConversationSummary[], keep?: number | null): PagedList {
+  const { show, gone: listGone, pageCursor, pages, push, settled } = list
+  const items = useMemo(() => shownRows(pool, show), [pool, show])
+  const gone = useMemo(() => (listGone.size ? goneBut(listGone, keep) : NONE), [listGone, keep])
+  const live = useMemo(() => (gone.size ? items.filter((c) => !gone.has(c.id)) : items), [items, gone])
+  const here = list.cursor
+  const cursor = useMemo(() => {
+    // Rows of the page itself off screen (the held row took a place) only matter on its own
+    // answer: rows past the server's last one are spares, and placeholder rows another page's.
+    const c = cursorAfter(items, pageCursor, pages && settled && pool.length > items.length)
+    // Never the page on screen again (rows of another page still showing): the server's cursor.
+    return c && here && placeOf(c) === placeOf(here) ? pageCursor : c
+  }, [items, pageCursor, pages, settled, pool.length, here])
+  const next = useCallback(() => {
+    if (cursor) push(cursor)
+  }, [cursor, push])
+  return { ...list, items, gone, live, canNext: !!cursor, next }
+}

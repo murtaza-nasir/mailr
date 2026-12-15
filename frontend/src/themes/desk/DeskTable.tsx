@@ -32,9 +32,9 @@ function tableDate(iso: string | null): string {
 /** One table row: star, attachment, from, subject, labels, message count, date. The quick actions
  *  (RowQuickActions) sit over the Date cell on hover and keyboard focus: no column for them, so
  *  nothing moves. The two-line narrow row has none (a swipe, a long press or right-click instead). */
-function DeskRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, view, narrow, markers, hideLabelId, draggable, onOpen, onToggleSelect, onAction, onSnooze }: ListRowProps) {
+function DeskRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, gone, view, narrow, markers, hideLabelId, draggable, onOpen, onToggleSelect, onAction, onSnooze }: ListRowProps) {
   const unread = c.unread_count > 0
-  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
+  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, gone, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
   const outgoing = baseView(view) === 'sent' || baseView(view) === 'drafts' || baseView(view) === 'scheduled'
   const sender = outgoing
     ? c.participants.filter((p) => !p.me).map((p) => p.name || p.email).join(', ') || rowSender(c)

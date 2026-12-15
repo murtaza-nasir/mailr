@@ -118,11 +118,14 @@ export function RowSignals({ c }: { c: ConversationSummary }) {
 }
 
 /** Role, selection, position, tab stop and focus for a list row. Spread the result on the row. */
-export function useRowA11y({ focused, selected, tabStop, rowIndex, onOpen, name }: {
+export function useRowA11y({ focused, selected, tabStop, rowIndex, gone = false, onOpen, name }: {
   focused: boolean
   selected: boolean
   tabStop?: boolean
   rowIndex?: number
+  /** The row is gone (features/mail/listRows.ts): aria-disabled, out of the tab order, and its
+   *  buttons and box inert, so neither a click nor a key reaches them. */
+  gone?: boolean
   onOpen: () => void
   /** The row's accessible name (rowAccessibleName): unread, sender, subject, count, date. */
   name?: string
@@ -138,14 +141,21 @@ export function useRowA11y({ focused, selected, tabStop, rowIndex, onOpen, name 
     const free = !active || active === document.body || !!active.closest?.('[data-mail-list]')
     if (free && active !== el && !el.contains(active)) el.focus({ preventScroll: true })
   }, [focused])
+  // After every render: a part the row draws anew while gone is inert too.
+  useEffect(() => {
+    for (const part of ref.current?.children ?? []) if ((part as HTMLElement).inert !== gone) (part as HTMLElement).inert = gone
+  })
   return {
     ref,
     role: 'row' as const,
     'aria-selected': selected,
     'aria-rowindex': rowIndex,
     'aria-label': name,
-    tabIndex: (tabStop ?? focused) ? 0 : -1,
+    'aria-disabled': gone || undefined,
+    'data-gone': gone || undefined,
+    tabIndex: !gone && (tabStop ?? focused) ? 0 : -1,
     onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
+      if (gone) return
       if (e.key !== 'Enter' || e.target !== e.currentTarget) return
       e.preventDefault() // the global Enter (open) would open it a second time
       onOpen()

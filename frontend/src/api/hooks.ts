@@ -36,6 +36,7 @@ import { closeConversationNotifications } from '../lib/serviceWorker'
 import { t as tr } from '../i18n'
 import { viewLabelOf } from '../lib/views'
 import { filedFromOtherAccount } from '../lib/accountFolders'
+import { beginUserChange } from '../lib/userChange'
 import { sidebarCountsKey, type SidebarCounts } from '../features/layout/sidebarCounts'
 
 // ---------- keys ----------
@@ -564,10 +565,41 @@ function cachedSummary(lists: [unknown, unknown][], details: readonly (readonly 
   return undefined
 }
 
+/** Resolves once no conversation list is loading any more (at most `maxMs` later). */
+function listsSettled(qc: QueryClient, maxMs = 10_000): Promise<void> {
+  return new Promise((resolve) => {
+    if (!qc.isFetching({ queryKey: qk.conversations })) return resolve()
+    const stop = () => {
+      clearTimeout(timer)
+      unsubscribe()
+      resolve()
+    }
+    const timer = setTimeout(stop, maxMs)
+    const unsubscribe = qc.getQueryCache().subscribe(() => {
+      if (!qc.isFetching({ queryKey: qk.conversations })) stop()
+    })
+  })
+}
+
+/** Runs `act` as a change of the user's own (lib/userChange.ts) until the lists it refetches
+ *  have their answers: the change and that refetch show at once, also under the pointer. */
+async function asUserChange<T>(qc: QueryClient, act: () => Promise<T>): Promise<T> {
+  const end = beginUserChange()
+  try {
+    return await act()
+  } finally {
+    void listsSettled(qc).finally(end)
+  }
+}
+
 export function useActions() {
   const qc = useQueryClient()
 
-  async function run(req: ActionRequest, opts: RunActionOptions = {}): Promise<ActionResponse | null> {
+  function run(req: ActionRequest, opts: RunActionOptions = {}): Promise<ActionResponse | null> {
+    return asUserChange(qc, () => act(req, opts))
+  }
+
+  async function act(req: ActionRequest, opts: RunActionOptions = {}): Promise<ActionResponse | null> {
     const scope = opts.scope ?? 'conversations'
     // "All N conversations in this list" is selected and the action is for the selection (from
     // any button, menu, ribbon or shortcut): run it on the whole list on the server, not just
@@ -777,9 +809,11 @@ async function followJob(qc: QueryClient, job: number, total: number, text: Bulk
 /** An action on a whole list (ActionRequest.query); large lists run on the server as a job,
  *  followed here until it finishes. */
 export async function runOnQuery(qc: QueryClient, req: ActionRequest, total: number, text: BulkText = {}): Promise<void> {
-  const res = await api.post<BulkResult>(
-    '/conversations/actions', req as unknown as Record<string, unknown>, { idempotencyKey: newIdempotencyKey() })
-  await followBulkResult(qc, res, total, text)
+  return asUserChange(qc, async () => {
+    const res = await api.post<BulkResult>(
+      '/conversations/actions', req as unknown as Record<string, unknown>, { idempotencyKey: newIdempotencyKey() })
+    await followBulkResult(qc, res, total, text)
+  })
 }
 
 /** What an action on many conversations answers: the result with its Undo (run at once), or a job. */

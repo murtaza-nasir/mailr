@@ -80,11 +80,40 @@ function emptiedSections(rows: HTMLElement[], ids: number[]): Map<HTMLElement, n
   for (const el of rows) {
     const grid = el.closest<HTMLElement>('[role="grid"]')
     const section = grid?.parentElement
-    if (!grid || !section?.matches('section.section') || out.has(grid)) continue
+    // A grid with spare rows behind it does not empty: the spares take the rows' places.
+    if (!grid || !section?.matches('section.section') || out.has(grid) || grid.dataset.spares) continue
     const all = [...grid.querySelectorAll<HTMLElement>('[data-id]')].every((r) => leaving.has(r.dataset.id ?? ''))
     if (all) out.set(grid, emptyDelta(section))
   }
   return out
+}
+
+// How long a grid keeps its height after the exit: long enough for the list to draw the spare
+// rows that take the leaving rows' places, also on a busy page.
+const HOLD_AFTER_MS = 250
+const holds = new WeakMap<HTMLElement, number>()
+
+/** Keeps the height of each section grid with spare rows behind it (features/mail/listRows.ts)
+ *  while its rows leave: the rows below the leaving ones slide up, the spares appear at the
+ *  bottom in the space kept for them, and the sections below never move (15 Dec 2026). Returns
+ *  the function that lets the grids go back to their own height. */
+function holdHeights(rows: HTMLElement[]): () => void {
+  const grids = new Set<HTMLElement>()
+  for (const el of rows) {
+    const grid = el.closest<HTMLElement>('[role="grid"]')
+    if (grid?.dataset.spares && !el.parentElement?.hasAttribute('data-index')) grids.add(grid)
+  }
+  for (const g of grids) {
+    if (!holds.get(g)) g.style.minHeight = `${g.getBoundingClientRect().height}px`
+    holds.set(g, (holds.get(g) ?? 0) + 1)
+  }
+  return () => {
+    for (const g of grids) {
+      const n = (holds.get(g) ?? 1) - 1
+      holds.set(g, n)
+      if (n <= 0) g.style.minHeight = ''
+    }
+  }
 }
 
 function rowsFor(ids: number[]): HTMLElement[] {
@@ -111,6 +140,7 @@ export function animateOut(ids: number[], action: ActionRequest['action']): Prom
   // header and then grow again, moving everything below twice). Rows taller or shorter than the
   // empty state glide to its height instead.
   const emptied = reduced ? new Map<HTMLElement, number>() : emptiedSections(rows, ids)
+  const release = holdHeights(rows)
   const grids = [...emptied].map(([grid, delta]) => {
     grid.animate([{ opacity: 1 }, { opacity: 0 }], { duration: EXIT_MS, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' })
     if (Math.abs(delta) < 0.5) return Promise.resolve()
@@ -144,7 +174,9 @@ export function animateOut(ids: number[], action: ActionRequest['action']): Prom
   })
   // Never hold the list hostage: resolve after the longest planned time even if a promise stalls.
   const longest = (reduced ? 120 : EXIT_MS + COLLAPSE_MS) + Math.min(rows.length, 10) * STAGGER_MS
-  return Promise.race([Promise.all([...plays, ...grids]).then(() => undefined), new Promise<void>((r) => setTimeout(r, longest + 80))]).catch(() => undefined)
+  const done = Promise.race([Promise.all([...plays, ...grids]).then(() => undefined), new Promise<void>((r) => setTimeout(r, longest + 80))]).catch(() => undefined)
+  void done.then(() => setTimeout(release, HOLD_AFTER_MS))
+  return done
 }
 
 /** Rows coming back (undo) slide into place from where they left. */

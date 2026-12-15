@@ -122,6 +122,9 @@ def _encode_cursor(c: Conversation, total: int | None = None, capped: bool = Fal
     # conversations the instance holds. It also carries the list's total from the first page
     # (the same number the answer shows), so a later page need not count, and `seen`, a keyed tag
     # of the change cursor that total was counted at (_seen_tag): no count, no change number.
+    # The web builds cursors in this format too, from a row's `last_date` and `id` as the list
+    # answer has them (frontend features/mail/listRows.ts cursorAfter, 15 Dec 2026), so the first
+    # two parts stay exactly those values (tests/test_list_cursor_from_row.py).
     raw: list[Any] = [c.last_date.isoformat() if c.last_date else None, publicid.encode("conversation", c.id)]
     if total is not None:
         raw += [total, capped] + ([seen] if seen else [])

@@ -12,9 +12,9 @@ import { useArchiveSlot } from '../../lib/rowArchive'
 import { RowAccounts } from '../../features/layout/accounts'
 
 /** One quiet line per conversation: who, what, when. Actions and their keys on hover. */
-function FocusRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, view, narrow, markers, hideLabelId, draggable, onOpen, onToggleSelect, onAction, onSnooze }: ListRowProps) {
+function FocusRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, gone, view, narrow, markers, hideLabelId, draggable, onOpen, onToggleSelect, onAction, onSnooze }: ListRowProps) {
   const unread = c.unread_count > 0
-  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
+  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, gone, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
   const snoozeRef = useRef<HTMLButtonElement>(null)
   const sender = rowSender(c).replace(/ \d+$/, '')
   const stop = (e: MouseEvent) => e.stopPropagation()

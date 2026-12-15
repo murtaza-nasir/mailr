@@ -606,6 +606,19 @@
   width: 3px;
   background: var(--row-focused-bar);
 }
+/* A row that a change waiting under the pointer removes (features/mail/listRows.ts, every
+   theme): it keeps its place, faded, its sender and subject struck through, and takes no pointer
+   until the list closes up. */
+[role='row'][data-gone] {
+  opacity: 0.45;
+  pointer-events: none;
+  box-shadow: none;
+  transition: opacity var(--dur) var(--ease);
+}
+[role='row'][data-gone] :is(.sender, .subject, .c-sender, .c-subject-text, .o-sender, .o-subject, .d-from-name, .d-subject-text, .f-sender, .f-subject) {
+  text-decoration: line-through;
+  text-decoration-color: var(--text-3);
+}
 .conv-row.with-chips {
   height: var(--row-h-chips);
   align-items: flex-start;

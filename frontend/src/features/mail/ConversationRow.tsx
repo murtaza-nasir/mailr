@@ -24,9 +24,9 @@ export interface RowHandlers {
 
 type RowProps = ListRowProps
 
-function RowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, view, markers, showChips, narrow, hideLabelId, draggable, onOpen, onToggleSelect, onAction, onSnooze, onContextMenu }: RowProps) {
+function RowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, gone, view, markers, showChips, narrow, hideLabelId, draggable, onOpen, onToggleSelect, onAction, onSnooze, onContextMenu }: RowProps) {
   const unread = c.unread_count > 0
-  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
+  const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, gone, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
   const chips = rowLabels(c, labelsById, hideLabelId)
   const atts = rowAttachments(c, showChips, 3)
   // The main action goes on the chip line under the subject (as in Gmail), clear of the hover buttons.

@@ -24,6 +24,9 @@ export interface ListRowProps extends RowHandlers {
   rowIndex?: number
   /** The row can be dragged onto the nav (desktop pointer). */
   draggable?: boolean
+  /** A change that waits under the pointer removes the row (features/mail/listRows.ts): it keeps
+   *  its place, faded and struck through, and does nothing (useRowA11y). */
+  gone?: boolean
 }
 
 /** A group heading inside a list (date buckets, sender bundles). */

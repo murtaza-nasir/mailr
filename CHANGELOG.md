@@ -4,6 +4,13 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.62
+
+- On the web, when you delete, archive or move mail in an inbox section, the next email takes its
+  place at once, so the rows below no longer jump a second later. While your pointer is over the
+  list, new mail waits to appear until you move away or pause, and mail removed on another device
+  stays in its place, faded, until then.
+
 ## 0.40.61
 
 - On the web, picking a date and time for snooze, follow-up reminders, scheduled sending, task and
