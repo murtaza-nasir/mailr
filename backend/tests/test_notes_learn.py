@@ -272,3 +272,28 @@ async def test_check_logs_the_tap(client):
         row = (await db.execute(select(CheckitemCheck).where(CheckitemCheck.item_id == it["id"]))).scalar_one()
     assert row.key == "milk" and row.section_id == n["sections"][0]["id"] and row.qty["amount"] == "2"
     assert row.device_at == datetime(2026, 9, 30, 8, 0, tzinfo=UTC)
+
+
+async def test_item_writes_answer_with_the_learned_rank(client):
+    """A check, an uncheck and a move in a learned section answer with the item's rank. Phones keep
+    the answer's copy; without the rank the item fell to the end of its group until the next read,
+    and the row jumped and came back (17 Dec 2026)."""
+    n = await _list(client, "Costco:\nyogurt\nmilk\nwipers")
+    costco = n["sections"][0]["id"]
+    rows = []
+    for day in range(2):
+        rows += [(t, costco, at(day * 1440 + k)) for k, t in enumerate(["yogurt", "milk", "wipers"])]
+    await _log(n["id"], rows)
+    got = await _note(client, n["id"])
+    milk = next(i for i in got["items"] if i["text"] == "milk")
+    assert milk["rank"] == 0.5
+    url = f"{API}/notes/{n['id']}/items/{milk['id']}"
+    t = datetime.now(UTC)
+    r = await client.patch(url, json={"checked": True, "device_at": t.isoformat()})
+    assert r.status_code == 200, r.text
+    assert r.json()["item"]["checked"] and r.json()["item"]["rank"] == 0.5
+    r = await client.patch(url, json={"checked": False, "device_at": (t + timedelta(seconds=5)).isoformat()})
+    assert r.json()["item"]["rank"] == 0.5
+    r = await client.post(f"{url}/move", json={"direction": "up"})
+    assert r.status_code == 200, r.text
+    assert r.json()["item"]["rank"] is not None and r.json()["item"]["rank"] < 0.5

@@ -124,7 +124,26 @@ data class NotesHostCallbacks(
     val drawerExtras: List<Pair<String, () -> Unit>> = emptyList(),
     /** Hand a file's text to another app (the share sheet): Export of a note (Markdown) or a table (CSV); null hides them. */
     val share: ((fileName: String, text: String, mime: String) -> Unit)? = null,
+    /** "Add to app shortcuts" on a note or list (the app icon's long-press menu), or null to hide it. */
+    val appShortcuts: AppShortcuts? = null,
 )
+
+/**
+ * The notes in the app icon's long-press menu ([ids]) and the work of the menu entry ([toggle]: in or
+ * out), which answers with the line to show (17 Dec 2026).
+ */
+class AppShortcuts(val ids: kotlinx.coroutines.flow.StateFlow<Set<String>>, val toggle: suspend (noteId: String) -> String)
+
+/** "Add to app shortcuts" or "Remove from app shortcuts" for [noteId], or nothing when the host has none. */
+@Composable
+internal fun AppShortcutMenuItem(vm: NotesViewModel, host: NotesHostCallbacks, noteId: String, close: () -> Unit) {
+    val sc = host.appShortcuts ?: return
+    if (noteId.startsWith("local-")) return
+    val inMenu = sc.ids.collectAsStateWithLifecycle().value.contains(noteId)
+    // ACT note.add_to_app_shortcuts @android.notes: in or out of the app icon's long-press menu.
+    DropdownMenuItem({ Text(stringResource(if (inMenu) R.string.notes_remove_from_app_shortcuts else R.string.notes_add_to_app_shortcuts)) },
+        { close(); vm.run { vm.say(sc.toggle(noteId)) } })
+}
 
 /**
  * The Notes destination (`android.notes`): the grid with its drawer, a note, a table, a row form or
@@ -472,6 +491,7 @@ private fun CardView(vm: NotesViewModel, card: Card, state: GridState, view: Not
                     menu = false
                     vm.act { vm.repo.setState(card.id, after = state.cards[idx + 1].id, label = AppText.get(R.string.notes_op_moved)) }
                 })
+                if (!isTable) AppShortcutMenuItem(vm, host, card.id) { menu = false }
                 host.addToHome?.let { add ->
                     // ACT note.add_to_home @android.notes @android.notesapp: a pinned launcher shortcut for this card.
                     DropdownMenuItem({ Text(stringResource(R.string.notes_add_to_home_screen)) }, { menu = false; add(if (isTable) "table" else "note", card.id) })

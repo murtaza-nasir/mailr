@@ -46,8 +46,8 @@ android {
         applicationId = MailrIds.MAILR
         minSdk = 29
         targetSdk = 36
-        versionCode = 147
-        versionName = "0.40.62"
+        versionCode = 148
+        versionName = "0.40.63"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // AppAuth receives the OIDC redirect on this scheme (io.github.murtazanasir.mailr:/oauth2redirect).
         manifestPlaceholders["appAuthRedirectScheme"] = MailrIds.MAILR

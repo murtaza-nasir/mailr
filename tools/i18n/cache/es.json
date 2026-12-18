@@ -15896,10 +15896,20 @@
    "state": "model",
    "text": "Añadir personas o grupos"
   },
+  "android:notes-core:notes_add_to_app_shortcuts": {
+   "sha": "93ad9cccfe636d5a",
+   "state": "manual",
+   "text": "Añadir a los accesos directos de la app"
+  },
   "android:notes-core:notes_add_to_home_screen": {
    "sha": "e3038429efe15d6c",
    "state": "model",
    "text": "Añadir a la pantalla de inicio"
+  },
+  "android:notes-core:notes_added_to_app_shortcuts": {
+   "sha": "dc005d0881d8b3a9",
+   "state": "manual",
+   "text": "Añadida a los accesos directos de la app"
   },
   "android:notes-core:notes_already_on_list": {
    "sha": "134be06a858680f3",
@@ -15910,6 +15920,11 @@
    "sha": "0c734d6891788564",
    "state": "model",
    "text": "Cantidad"
+  },
+  "android:notes-core:notes_app_shortcuts_full": {
+   "sha": "54265596947af9d3",
+   "state": "manual",
+   "text": "Los accesos directos de la app están llenos. Quita primero una nota."
   },
   "android:notes-core:notes_archive": {
    "sha": "5183923a757424d6",
@@ -17220,6 +17235,11 @@
    "state": "model",
    "text": "Quitar"
   },
+  "android:notes-core:notes_remove_from_app_shortcuts": {
+   "sha": "e03d74e42751e914",
+   "state": "manual",
+   "text": "Quitar de los accesos directos de la app"
+  },
   "android:notes-core:notes_remove_from_my_notes": {
    "sha": "cddba3631d1d08d8",
    "state": "model",
@@ -17234,6 +17254,11 @@
    "sha": "a7e2c20d812122ff",
    "state": "model",
    "text": "Quitar recordatorio de %1$s"
+  },
+  "android:notes-core:notes_removed_from_app_shortcuts": {
+   "sha": "87fc7c9fcb75ec45",
+   "state": "manual",
+   "text": "Quitada de los accesos directos de la app"
   },
   "android:notes-core:notes_removed_from_your_notes": {
    "sha": "a143da4a288fe2e3",
@@ -17515,6 +17540,21 @@
    "sha": "ce7f843833218389",
    "state": "model",
    "text": "Vuelve a intentarlo una vez que se guarde la nota"
+  },
+  "android:notes-core:notes_shortcut_note_archived": {
+   "sha": "cdf14a1410f99566",
+   "state": "manual",
+   "text": "La nota está archivada"
+  },
+  "android:notes-core:notes_shortcut_note_gone": {
+   "sha": "e9d2afc8f80a40d5",
+   "state": "manual",
+   "text": "La nota ya no está disponible"
+  },
+  "android:notes-core:notes_shortcut_note_in_trash": {
+   "sha": "450f7e8e0bd7f790",
+   "state": "manual",
+   "text": "La nota está en Papelera"
   },
   "android:notes-core:notes_shortcut_unsupported": {
    "sha": "e5d8b843d853037e",

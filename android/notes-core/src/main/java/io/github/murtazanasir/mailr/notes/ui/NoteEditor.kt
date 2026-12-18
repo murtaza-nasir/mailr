@@ -1033,6 +1033,7 @@ private fun NoteMenu(vm: NotesViewModel, note: Note, open: Boolean, close: () ->
         DropdownMenuItem({ Text(stringResource(R.string.notes_share)) }, { close(); onShare() })
         // ACT note.open_app @android.notes @android.notesapp: "Open in Notes app" when the Notes app is installed ("Open in mailr" there).
         if (host.notesAppInstalled) DropdownMenuItem({ Text(host.otherAppLabel) }, { close(); host.openInNotesApp("note", note.id) })
+        if (note.deletedAt == null) AppShortcutMenuItem(vm, host, note.id, close)
         host.addToHome?.let { add ->
             // ACT note.add_to_home @android.notes @android.notesapp: a pinned launcher shortcut with the kind's icon and the note's colour.
             DropdownMenuItem({ Text(stringResource(R.string.notes_add_to_home_screen)) }, { close(); add("note", note.id) })

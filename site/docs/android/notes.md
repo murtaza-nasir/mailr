@@ -48,7 +48,12 @@ Notes app**. Widgets, recent-note shortcuts and sharing to notes are in the Note
   templates have a delete button; the starters stay.
 - Tap **Add to home screen** to put the note on the home screen. Tap it there to open the note in
   Mailr.
-<!-- covers: note.export note.save_template note.delete_template note.add_to_home -->
+- Tap **Add to app shortcuts** to put the note in the menu that opens when you touch and hold the
+  Mailr icon, after Ask and Dictate. A note card's long-press menu has it too, and **Remove from app
+  shortcuts** takes the note out again. When the menu is full, Mailr says so.
+- A note's shortcuts show its current title. While the note is archived or in Trash, it leaves the
+  app's menu and its home-screen shortcut is turned off.
+<!-- covers: note.export note.save_template note.delete_template note.add_to_home note.add_to_app_shortcuts -->
 
 ### Repeating lists, Local models only and list presence
 

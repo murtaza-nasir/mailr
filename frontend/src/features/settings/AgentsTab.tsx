@@ -53,6 +53,9 @@ export function AuditPart() {
   return useAgentTools() ? <AuditSection /> : null
 }
 
+/** Recent decisions shown at first; each "Show more" adds twice as many. */
+const HISTORY_STEP = 5
+
 export function ApprovalsSection() {
   const qc = useQueryClient()
   const pending = useApprovals('pending', { refetchInterval: 20_000 })
@@ -62,6 +65,11 @@ export function ApprovalsSection() {
     void qc.invalidateQueries({ queryKey: ['outbox'] })
   }
   const list = pending.data ?? []
+  // The latest few decisions show; the rest (up to 30, older ones are in the audit log) open on
+  // request, so the history no longer pushes the sections below it a few screens down (17 Dec 2026).
+  const [shown, setShown] = useState(HISTORY_STEP)
+  const decided = history.data ?? []
+  const rows = decided.slice(0, shown)
   return (
     <Section title={tr('common.approvals')} desc={tr('settings.agentsTab.actionsAgentsAskedToTake')}>
       {pending.isLoading ? (
@@ -75,7 +83,7 @@ export function ApprovalsSection() {
           <ApprovalList items={list} onStatus={refresh} onDecided={refresh} withExpiry />
         </div>
       )}
-      {(history.data ?? []).length > 0 && (
+      {decided.length > 0 && (
         <>
           <h3 className="sub-h">{tr('settings.agentsTab.recentDecisions')}</h3>
           <div className="table-wrap">
@@ -89,7 +97,7 @@ export function ApprovalsSection() {
                 </tr>
               </thead>
               <tbody>
-                {(history.data ?? []).map((p) => (
+                {rows.map((p) => (
                   <tr key={p.id}>
                     <td>
                       <b>{p.display?.title || p.preview?.title || ACTION_LABELS[p.action] || p.action}</b>
@@ -108,6 +116,20 @@ export function ApprovalsSection() {
               </tbody>
             </table>
           </div>
+          {(decided.length > HISTORY_STEP) && (
+            <div className="row" style={{ gap: 8, marginTop: 8 }}>
+              {decided.length > rows.length && (
+                <button type="button" className="btn text sm" data-testid="decisions-more" onClick={() => setShown((n) => n + HISTORY_STEP * 2)}>
+                  {tr('mail.mailList.showMore', { count: Math.min(HISTORY_STEP * 2, decided.length - rows.length) })}
+                </button>
+              )}
+              {rows.length > HISTORY_STEP && (
+                <button type="button" className="btn text sm" data-testid="decisions-fewer" onClick={() => setShown(HISTORY_STEP)}>
+                  {tr('mail.mailList.showFewer')}
+                </button>
+              )}
+            </div>
+          )}
         </>
       )}
     </Section>

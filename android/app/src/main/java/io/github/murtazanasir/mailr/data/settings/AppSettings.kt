@@ -142,6 +142,9 @@ data class Prefs(
     val selfSendLabels: List<Long> = emptyList(),
     /** Labels picked on Send to self cards, most recent first: the first quick chips. */
     val selfSendRecentLabels: List<Long> = emptyList(),
+    // Launcher
+    /** The notes in the app icon's long-press menu, in the order they were added (ui/notes/NoteShortcuts.kt). */
+    val noteShortcuts: List<String> = emptyList(),
 ) {
     /** Where the colours come from: the user's pick, or the look's own. */
     val colourSource: ColourSource get() = colourChoice ?: look.defaultColours
@@ -230,6 +233,7 @@ class AppSettings(private val context: Context) {
         val hideSensitive = booleanPreferencesKey("hide_sensitive")
         val selfSendLabels = stringPreferencesKey("self_send_labels")
         val selfSendRecent = stringPreferencesKey("self_send_recent_labels")
+        val noteShortcuts = stringPreferencesKey("note_shortcuts")
     }
 
     private fun ids(s: String?): List<Long> = s?.split(',')?.mapNotNull { it.trim().toLongOrNull() }.orEmpty()
@@ -292,6 +296,7 @@ class AppSettings(private val context: Context) {
         hideSensitive = p[K.hideSensitive] ?: true,
         selfSendLabels = ids(p[K.selfSendLabels]),
         selfSendRecentLabels = ids(p[K.selfSendRecent]),
+        noteShortcuts = p[K.noteShortcuts]?.split('\u0001')?.filter { it.isNotBlank() }.orEmpty(),
     )
 
     suspend fun update(block: (Prefs) -> Prefs) {
@@ -346,13 +351,14 @@ class AppSettings(private val context: Context) {
             p[K.hideSensitive] = n.hideSensitive
             p[K.selfSendLabels] = n.selfSendLabels.distinct().joinToString(",")
             p[K.selfSendRecent] = n.selfSendRecentLabels.distinct().take(RECENT_LABELS).joinToString(",")
+            p[K.noteShortcuts] = n.noteShortcuts.distinct().joinToString("\u0001")
         }
     }
 
-    /** Sign-out: forget what the settings hold about the account's mail (recent searches, labels). */
+    /** Sign-out: forget what the settings hold about the account (recent searches, labels, the notes in app shortcuts). */
     suspend fun forgetContent() {
         update { it.copy(recentSearches = emptyList(), assistantBlocked = "", selfSendLabels = emptyList(),
-            selfSendRecentLabels = emptyList()) }
+            selfSendRecentLabels = emptyList(), noteShortcuts = emptyList()) }
     }
 
     /** A Send to self went with [labels]: the next card starts with them, and they lead the quick chips. */

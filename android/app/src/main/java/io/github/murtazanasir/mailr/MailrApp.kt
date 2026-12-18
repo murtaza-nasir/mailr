@@ -139,6 +139,10 @@ class AppGraph(
         io.github.murtazanasir.mailr.notes.NotesModule(io.github.murtazanasir.mailr.data.api.NotesTransport(client), db, scope,
             scheduleDrain = { notesDrain?.invoke() }, drainAtOnce = !inMemoryDb, time = notesTime)
     }
+    /** Notes in the app icon's long-press menu and pinned notes kept in step (ui/notes/NoteShortcuts.kt). */
+    val noteShortcuts by lazy {
+        io.github.murtazanasir.mailr.ui.notes.NoteShortcutKeeper(this.context, settings, sessions.session, { notes.repo }, scope)
+    }
     private var pushSet: io.github.murtazanasir.mailr.data.push.PushRegistrar? = null
     /** Push through the user's UnifiedPush distributor (data/push); tests swap in fakes. */
     var push: io.github.murtazanasir.mailr.data.push.PushRegistrar
@@ -446,6 +450,8 @@ class MailrApp : Application(), Configuration.Provider, io.github.murtazanasir.m
                     if (first) io.github.murtazanasir.mailr.ui.ask.AssistantSurfaces.publishShortcuts(this@MailrApp)
                     val s = g.sessions.session.value ?: return@launch
                     if (first) SelfShareShortcut.publish(this@MailrApp, s.email)
+                    // The notes in the long-press menu, published again and kept in step from here on.
+                    if (first) g.noteShortcuts.start()
                     kotlinx.coroutines.withContext(Dispatchers.Main) { foregroundSignedIn(g, first) }
                 }
             }
@@ -484,6 +490,7 @@ class MailrApp : Application(), Configuration.Provider, io.github.murtazanasir.m
                     // Register with the push app (ntfy or another UnifiedPush distributor), if there is one.
                     catching { g.push.start() }
                     SelfShareShortcut.publish(this@MailrApp, s.email)
+                    g.noteShortcuts.start()
                     g.scope.launch { g.refreshAssistantName() }
                     g.startCalendarWork()
                     catching { g.phoneCalendars.follow() }
@@ -494,6 +501,7 @@ class MailrApp : Application(), Configuration.Provider, io.github.murtazanasir.m
                     Work.cancelAll(this@MailrApp)
                     catching { g.push.forget() }
                     SelfShareShortcut.remove(this@MailrApp)
+                    io.github.murtazanasir.mailr.ui.notes.NoteShortcutKeeper.signedOut(this@MailrApp)
                     catching { g.reminders.clear() }
                     catching { g.calendar.clear() }
                     catching { g.phoneCalendars.follow() }

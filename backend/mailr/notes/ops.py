@@ -410,7 +410,7 @@ async def _to_task(db, p, note, args):
                     target_key=f"task:{uid}", title=title[:300], created_by=p.user.id))
     await db.flush()
     v = await core.commit_item(db, note, item)
-    return {"task_uid": uid, "task": res, "item": core.item_out(item, {}, v),
+    return {"task_uid": uid, "task": res, "item": core.item_out(item, {}, v, await learn.ranks_of(db, note)),
             "undo": actions.undo("DELETE", f"/notes/{note.pid}/items/{item.id}/task", None, "Task created")}
 
 

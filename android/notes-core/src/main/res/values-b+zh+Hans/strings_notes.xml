@@ -167,6 +167,14 @@
     <string name="notes_untitled_note">未命名笔记</string>
     <string name="notes_shortcut_not_saved">请在笔记保存后重试</string>
     <string name="notes_shortcut_unsupported">此主屏幕不支持快捷方式</string>
+    <string name="notes_add_to_app_shortcuts">添加到应用快捷方式</string>
+    <string name="notes_remove_from_app_shortcuts">从应用快捷方式中移除</string>
+    <string name="notes_added_to_app_shortcuts">已添加到应用快捷方式</string>
+    <string name="notes_removed_from_app_shortcuts">已从应用快捷方式中移除</string>
+    <string name="notes_app_shortcuts_full">应用快捷方式已满。请先移除一条笔记。</string>
+    <string name="notes_shortcut_note_in_trash">笔记在回收站中</string>
+    <string name="notes_shortcut_note_archived">笔记已归档</string>
+    <string name="notes_shortcut_note_gone">笔记不再可用</string>
     <string name="notes_share">分享</string>
     <string name="notes_remind_me">提醒我</string>
     <string name="notes_more_options">更多选项</string>

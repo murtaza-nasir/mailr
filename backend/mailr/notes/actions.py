@@ -791,7 +791,8 @@ async def add_items(db: AsyncSession, user: User, note: Note, cands: list[Cand],
         ops.append({"op": "delete_sections", "ids": [s.id for s in made_secs]})
     n = len(created) + len(merged) + len(rechecked)
     lbl = label or (f"Added {n} item{'s' if n != 1 else ''}" if n != 1 or not created else f"Added {created[0].text}")
-    return {"items": [core.item_out(i, nm, vers.get(i.id)) for i in created + list(changed.values())],
+    ranks = await learn.ranks_of(db, note)
+    return {"items": [core.item_out(i, nm, vers.get(i.id), ranks) for i in created + list(changed.values())],
             "merged": merged, "rechecked": rechecked, "duplicates": duplicates,
             "new_sections": [{"id": s.id, "name": s.name} for s in made_secs],
             "undo": revert_undo(note, ops, lbl) if n or made_secs else None}
@@ -905,7 +906,9 @@ async def patch_item(db: AsyncSession, user: User, note: Note, item_id: str, bod
     nm = await core.names(db, {item.added_by, item.checked_by})
     if result_undo is None:
         result_undo = revert_undo(note, ops, label)
-    return {"item": core.item_out(item, nm, v), "ignored": ignored, "undo": result_undo}
+    # With the item's learned rank: a phone keeps this copy, and an item without its rank fell to the
+    # end of a learned group until the next read (the row jumped and came back, 17 Dec 2026).
+    return {"item": core.item_out(item, nm, v, await learn.ranks_of(db, note)), "ignored": ignored, "undo": result_undo}
 
 
 async def _queue_learn(db: AsyncSession, note: Note, sid: str | None, dev: datetime) -> None:
@@ -964,17 +967,17 @@ async def move_item(db: AsyncSession, user: User, note: Note, item_id: str, body
         cur = await _display_index(db, note, item)
         if direction == "up":
             if cur <= 0:
-                return {"item": core.item_out(item, {}, None), "undo": None}
+                return {"item": core.item_out(item, {}, None, await learn.ranks_of(db, note)), "undo": None}
             before_id = rows[cur - 1].id
         else:
             if cur >= len(rows):
-                return {"item": core.item_out(item, {}, None), "undo": None}
+                return {"item": core.item_out(item, {}, None, await learn.ranks_of(db, note)), "undo": None}
             after_id = rows[cur].id
     elif direction in ("prev_section", "next_section"):
         k = secids.index(item.section_id) if item.section_id in secids else 0
         k += -1 if direction == "prev_section" else 1
         if k < 0 or k >= len(secids):
-            return {"item": core.item_out(item, {}, None), "undo": None}
+            return {"item": core.item_out(item, {}, None, await learn.ranks_of(db, note)), "undo": None}
         target = secids[k]
     elif direction:
         raise HTTPException(422, "direction must be up, down, prev_section or next_section")
@@ -1016,7 +1019,7 @@ async def move_item(db: AsyncSession, user: User, note: Note, item_id: str, body
     core.stamp(note, user)
     await core.snapshot(db, note, user)
     nm = await core.names(db, {item.added_by})
-    return {"item": core.item_out(item, nm, v), "undo": revert_undo(note, ops, f"Moved {item.text}")}
+    return {"item": core.item_out(item, nm, v, await learn.ranks_of(db, note)), "undo": revert_undo(note, ops, f"Moved {item.text}")}
 
 
 async def _display_index(db: AsyncSession, note: Note, item: NoteItem) -> int:

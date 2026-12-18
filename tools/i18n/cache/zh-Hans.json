@@ -15668,10 +15668,20 @@
    "state": "model",
    "text": "添加人员或群组"
   },
+  "android:notes-core:notes_add_to_app_shortcuts": {
+   "sha": "93ad9cccfe636d5a",
+   "state": "manual",
+   "text": "添加到应用快捷方式"
+  },
   "android:notes-core:notes_add_to_home_screen": {
    "sha": "e3038429efe15d6c",
    "state": "model",
    "text": "添加到主屏幕"
+  },
+  "android:notes-core:notes_added_to_app_shortcuts": {
+   "sha": "dc005d0881d8b3a9",
+   "state": "manual",
+   "text": "已添加到应用快捷方式"
   },
   "android:notes-core:notes_already_on_list": {
    "sha": "134be06a858680f3",
@@ -15682,6 +15692,11 @@
    "sha": "0c734d6891788564",
    "state": "model",
    "text": "数量"
+  },
+  "android:notes-core:notes_app_shortcuts_full": {
+   "sha": "54265596947af9d3",
+   "state": "manual",
+   "text": "应用快捷方式已满。请先移除一条笔记。"
   },
   "android:notes-core:notes_archive": {
    "sha": "5183923a757424d6",
@@ -16979,6 +16994,11 @@
    "state": "model",
    "text": "移除"
   },
+  "android:notes-core:notes_remove_from_app_shortcuts": {
+   "sha": "e03d74e42751e914",
+   "state": "manual",
+   "text": "从应用快捷方式中移除"
+  },
   "android:notes-core:notes_remove_from_my_notes": {
    "sha": "cddba3631d1d08d8",
    "state": "model",
@@ -16993,6 +17013,11 @@
    "sha": "a7e2c20d812122ff",
    "state": "model",
    "text": "移除 %1$s 的提醒"
+  },
+  "android:notes-core:notes_removed_from_app_shortcuts": {
+   "sha": "87fc7c9fcb75ec45",
+   "state": "manual",
+   "text": "已从应用快捷方式中移除"
   },
   "android:notes-core:notes_removed_from_your_notes": {
    "sha": "a143da4a288fe2e3",
@@ -17267,6 +17292,21 @@
    "sha": "ce7f843833218389",
    "state": "model",
    "text": "请在笔记保存后重试"
+  },
+  "android:notes-core:notes_shortcut_note_archived": {
+   "sha": "cdf14a1410f99566",
+   "state": "manual",
+   "text": "笔记已归档"
+  },
+  "android:notes-core:notes_shortcut_note_gone": {
+   "sha": "e9d2afc8f80a40d5",
+   "state": "manual",
+   "text": "笔记不再可用"
+  },
+  "android:notes-core:notes_shortcut_note_in_trash": {
+   "sha": "450f7e8e0bd7f790",
+   "state": "manual",
+   "text": "笔记在回收站中"
   },
   "android:notes-core:notes_shortcut_unsupported": {
    "sha": "e5d8b843d853037e",

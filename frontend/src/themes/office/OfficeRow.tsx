@@ -28,7 +28,7 @@ export function openInTab(c: ConversationSummary, view: string) {
 }
 
 /** Two-line message item: sender, subject with time, one line of preview. */
-function OfficeRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, gone, view, markers, onOpen, onToggleSelect, onAction, hideLabelId, draggable }: ListRowProps) {
+function OfficeRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, gone, view, markers, onOpen, onToggleSelect, onAction, hideLabelId, draggable, showChips }: ListRowProps) {
   const unread = c.unread_count > 0
   const a11y = useRowA11y({ focused, selected, tabStop, rowIndex, gone, onOpen: () => onOpen(c), name: rowAccessibleName(c, view) })
   const other = [...c.participants].reverse().find((p) => !p.me) ?? c.participants[0]
@@ -68,6 +68,12 @@ function OfficeRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, go
             {sender}
             {c.draft_count > 0 && <span className="o-draft">{t('themes.office.officeRow.draft', { value: sender ? ' ' : '' })}</span>}
           </span>
+          {/* Compact density hides the preview line, so its label tags show here instead (17 Dec 2026). */}
+          {!showChips && chips.length > 0 && (
+            <span className="o-tags" data-testid="row-tags-compact">
+              <RowLabelChips labels={chips} max={2} />
+            </span>
+          )}
           <span className="o-icons">
             <RowAccounts c={c} />
             <RowMuted c={c} />
@@ -109,7 +115,7 @@ function OfficeRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, go
           </span>
         </div>
         <div className="o-line o-preview">
-          <RowLabelChips labels={chips} max={2} />
+          {showChips && <RowLabelChips labels={chips} max={2} />}
           <span className="o-snippet" dir="auto">{c.snippet || t('themes.office.officeRow.noPreviewIsAvailable')}</span>
           <ActionChip action={c.primary_action} withFact={false} />
         </div>

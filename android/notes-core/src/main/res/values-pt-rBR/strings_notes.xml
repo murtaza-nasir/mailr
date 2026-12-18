@@ -183,6 +183,14 @@
     <string name="notes_untitled_note">Nota sem título</string>
     <string name="notes_shortcut_not_saved">Tente novamente quando a nota for salva</string>
     <string name="notes_shortcut_unsupported">Atalhos não são compatíveis com esta tela inicial</string>
+    <string name="notes_add_to_app_shortcuts">Adicionar aos atalhos do app</string>
+    <string name="notes_remove_from_app_shortcuts">Remover dos atalhos do app</string>
+    <string name="notes_added_to_app_shortcuts">Adicionada aos atalhos do app</string>
+    <string name="notes_removed_from_app_shortcuts">Removida dos atalhos do app</string>
+    <string name="notes_app_shortcuts_full">Os atalhos do app estão cheios. Remova uma nota primeiro.</string>
+    <string name="notes_shortcut_note_in_trash">A nota está na Lixeira</string>
+    <string name="notes_shortcut_note_archived">A nota está arquivada</string>
+    <string name="notes_shortcut_note_gone">Nota não disponível</string>
     <string name="notes_share">Compartilhar</string>
     <string name="notes_remind_me">Lembrar-me</string>
     <string name="notes_more_options">Mais opções</string>

@@ -183,6 +183,14 @@
     <string name="notes_untitled_note">Unbenannte Notiz</string>
     <string name="notes_shortcut_not_saved">Versuche es erneut, nachdem die Notiz gespeichert wurde</string>
     <string name="notes_shortcut_unsupported">Verknüpfungen werden auf diesem Startbildschirm nicht unterstützt</string>
+    <string name="notes_add_to_app_shortcuts">Zu App-Verknüpfungen hinzufügen</string>
+    <string name="notes_remove_from_app_shortcuts">Aus App-Verknüpfungen entfernen</string>
+    <string name="notes_added_to_app_shortcuts">Zu App-Verknüpfungen hinzugefügt</string>
+    <string name="notes_removed_from_app_shortcuts">Aus App-Verknüpfungen entfernt</string>
+    <string name="notes_app_shortcuts_full">Die App-Verknüpfungen sind voll. Entferne zuerst eine Notiz daraus.</string>
+    <string name="notes_shortcut_note_in_trash">Notiz ist im Papierkorb</string>
+    <string name="notes_shortcut_note_archived">Notiz ist archiviert</string>
+    <string name="notes_shortcut_note_gone">Notiz nicht mehr verfügbar</string>
     <string name="notes_share">Teilen</string>
     <string name="notes_remind_me">Erinnern</string>
     <string name="notes_more_options">Weitere Optionen</string>

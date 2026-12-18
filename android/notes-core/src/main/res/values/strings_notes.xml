@@ -194,6 +194,14 @@
     <string name="notes_untitled_note">Untitled note</string>
     <string name="notes_shortcut_not_saved">Try again once the note is saved</string>
     <string name="notes_shortcut_unsupported">Shortcuts aren\'t supported on this home screen</string>
+    <string name="notes_add_to_app_shortcuts">Add to app shortcuts</string>
+    <string name="notes_remove_from_app_shortcuts">Remove from app shortcuts</string>
+    <string name="notes_added_to_app_shortcuts">Added to app shortcuts</string>
+    <string name="notes_removed_from_app_shortcuts">Removed from app shortcuts</string>
+    <string name="notes_app_shortcuts_full">App shortcuts are full. Remove a note from them first.</string>
+    <string name="notes_shortcut_note_in_trash">Note is in Trash</string>
+    <string name="notes_shortcut_note_archived">Note is archived</string>
+    <string name="notes_shortcut_note_gone">Note no longer available</string>
 
     <!-- Note editor (NoteEditor.kt) -->
     <string name="notes_share">Share</string>

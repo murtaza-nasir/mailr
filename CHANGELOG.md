@@ -4,6 +4,19 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.63
+
+- On Android, a note or list can be added to the app's long-press menu from its menu, beside Ask and
+  Dictate. The shortcut opens the note in Mailr and shows its current title, as does a note added to
+  the home screen. While a note is archived or in Trash, it leaves the long-press menu and its
+  home-screen shortcut is turned off.
+- On Android, checking or unchecking an item in a store group of a checklist no longer makes the
+  item jump for a moment.
+- On the web, in the Workspace look with compact rows, an email's labels show as small tags beside
+  the account dots. They used to be hidden with the preview line.
+- Settings → Agents & API shows the five latest approval decisions, with "Show more" for the rest,
+  so the sections below the list are no longer pushed far down.
+
 ## 0.40.62
 
 - On the web, when you delete, archive or move mail in an inbox section, the next email takes its

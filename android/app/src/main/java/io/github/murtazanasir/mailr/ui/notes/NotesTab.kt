@@ -15,7 +15,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.murtazanasir.mailr.AppGraph
 import io.github.murtazanasir.mailr.data.agent.AskAbout
+import androidx.core.content.pm.ShortcutManagerCompat
 import io.github.murtazanasir.mailr.notes.HomeShortcuts
+import io.github.murtazanasir.mailr.notes.ui.AppShortcuts
 import io.github.murtazanasir.mailr.notes.ui.NotesHostCallbacks
 import io.github.murtazanasir.mailr.notes.ui.NotesPage
 import io.github.murtazanasir.mailr.notes.ui.NotesRoute
@@ -29,7 +31,8 @@ import io.github.murtazanasir.mailr.ui.ask.AskIntents
  * The Notes tab of the mailr app (`android.notes`): the shared module's screens (android/notes-core)
  * with this app's links. A link chip opens the conversation in Mail or the task in Tasks; "Open in
  * Notes app" shows when the Notes app is installed (it answers `mailr-notes://`). Export, Export CSV
- * and "Add to home screen" work as in the Notes app; a pinned shortcut opens the item here. Widgets,
+ * and "Add to home screen" work as in the Notes app; a pinned shortcut opens the item here. "Add to
+ * app shortcuts" puts a note in the app icon's long-press menu (NoteShortcuts.kt). Widgets,
  * recent-item shortcuts and the share target for notes are the Notes app's.
  */
 @Composable
@@ -66,8 +69,13 @@ fun notesHost(ctx: Context, g: AppGraph, notesAppInstalled: Boolean, meId: Long?
     // ACT agent.ask_about @android.notes: the ask capture with the note attached; Send opens the chat.
     ask = { n -> ctx.startActivity(AskIntents.capture(ctx, AskAbout.Note(n.id, n.title.ifBlank { ctx.getString(if (n.isList) R.string.askui_note_chip_list else R.string.askui_note_chip_note) }), from = "note")) },
     meId = meId,
-    // ACT note.add_to_home @android.notes: a pinned shortcut that opens the note or table in this app's Notes tab.
-    addToHome = { kind, id -> HomeShortcuts.pinToHome(ctx, g.notes.repo, g.scope, kind, id) { k, i -> mailrNoteIntent(ctx, k, i) } },
+    // ACT note.add_to_home @android.notes: a pinned shortcut that opens the note or table in this app's Notes tab;
+    // hidden where the home screen cannot pin (17 Dec 2026).
+    addToHome = if (!ShortcutManagerCompat.isRequestPinShortcutSupported(ctx)) null else { kind, id ->
+        HomeShortcuts.pinToHome(ctx, g.notes.repo, g.scope, kind, id) { k, i -> mailrNoteIntent(ctx, k, i) }
+    },
+    // ACT note.add_to_app_shortcuts @android.notes: the note in the app icon's long-press menu (NoteShortcuts.kt).
+    appShortcuts = AppShortcuts(g.noteShortcuts.chosen) { id -> g.noteShortcuts.toggle(id) },
     // ACT note.export @android.notes, ACT table.export_csv @android.notes: the text through the share sheet.
     share = { name, text, _ -> shareText(ctx, name, text) },
 )

@@ -183,6 +183,14 @@
     <string name="notes_untitled_note">Nota sin título</string>
     <string name="notes_shortcut_not_saved">Vuelve a intentarlo una vez que se guarde la nota</string>
     <string name="notes_shortcut_unsupported">Los accesos directos no son compatibles con esta pantalla de inicio</string>
+    <string name="notes_add_to_app_shortcuts">Añadir a los accesos directos de la app</string>
+    <string name="notes_remove_from_app_shortcuts">Quitar de los accesos directos de la app</string>
+    <string name="notes_added_to_app_shortcuts">Añadida a los accesos directos de la app</string>
+    <string name="notes_removed_from_app_shortcuts">Quitada de los accesos directos de la app</string>
+    <string name="notes_app_shortcuts_full">Los accesos directos de la app están llenos. Quita primero una nota.</string>
+    <string name="notes_shortcut_note_in_trash">La nota está en Papelera</string>
+    <string name="notes_shortcut_note_archived">La nota está archivada</string>
+    <string name="notes_shortcut_note_gone">La nota ya no está disponible</string>
     <string name="notes_share">Compartir</string>
     <string name="notes_remind_me">Recordarme</string>
     <string name="notes_more_options">Más opciones</string>

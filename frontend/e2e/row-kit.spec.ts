@@ -51,3 +51,28 @@ test('P7: list and reader show a nested label by its last part, with the path as
   await expect(chip).toHaveText(/^Lumen Coffee/)
   await expect(chip).toHaveAttribute('title', 'Clients/Lumen Coffee')
 })
+
+// Workspace in compact density hides the preview line, where the label tags are; they show on the
+// sender line beside the account dots instead (17 Dec 2026).
+test('office theme, compact density: label tags show on the sender line', async ({ page, seeded }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.addInitScript(() => localStorage.setItem('mailr.uiTheme', 'office'))
+  const labelId = Object.values(seeded.labels)[0]
+  const labelName = Object.keys(seeded.labels)[0].split('/').pop()!
+  const labelled = await conv(page.request, 'E2E Label me')
+  expect((await page.request.post('/api/v1/conversations/actions', { data: { ids: [labelled.id], action: 'add_labels', label_ids: [labelId] } })).ok()).toBeTruthy()
+  expect((await page.request.patch('/api/v1/me/settings', { data: { density: 'compact' } })).ok()).toBeTruthy()
+  await page.goto('/mail/all')
+  const row = page.locator('[data-mail-list] [data-id]').filter({ hasText: 'E2E Label me' }).first()
+  const tag = row.getByTestId('row-tags-compact').locator('.label-chip').filter({ hasText: labelName })
+  await expect(tag).toBeVisible()
+  // On the same line as the sender, and the row stays one compact line high.
+  const [t, s] = [await tag.boundingBox(), await row.locator('.o-sender').boundingBox()]
+  expect(Math.abs((t!.y + t!.height / 2) - (s!.y + s!.height / 2))).toBeLessThan(4)
+
+  // Comfortable density: the tags stay on the preview line, once.
+  expect((await page.request.patch('/api/v1/me/settings', { data: { density: 'comfortable' } })).ok()).toBeTruthy()
+  await page.reload()
+  await expect(row.getByTestId('row-tags-compact')).toHaveCount(0)
+  await expect(row.locator('.o-preview .label-chip').filter({ hasText: labelName })).toBeVisible()
+})

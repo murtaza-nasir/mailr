@@ -822,6 +822,25 @@
   border-radius: 2px;
   flex: none;
 }
+/* Label tags on the sender line: compact density only, where the preview line is hidden. */
+.office-app .o-tags {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.office-app .o-tags .label-chip {
+  height: 15px;
+  line-height: 15px;
+  font-size: 10.5px;
+  padding: 0 4px;
+  border-radius: 2px;
+  max-width: 80px;
+  flex: 0 1 auto;
+  min-width: 0;
+}
 .office-app .o-snippet {
   flex: 1;
   min-width: 0;

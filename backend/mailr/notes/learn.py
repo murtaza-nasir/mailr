@@ -161,7 +161,10 @@ async def learn_note(db: AsyncSession, note: Note, now: datetime | None = None) 
 
 async def ranks_of(db: AsyncSession, note: Note) -> dict[tuple[str, str], tuple[float, int]]:
     """(section key, item key) → (rank, trips)."""
-    rows = (await db.execute(select(CheckitemRank).where(CheckitemRank.note_id == note.id))).scalars()
+    # Columns, not entities: a rank just written with an upsert (drag) shows, where an entity already
+    # in the session would keep its old values (17 Dec 2026).
+    rows = (await db.execute(select(CheckitemRank.section_key, CheckitemRank.key, CheckitemRank.rank, CheckitemRank.trips)
+                             .where(CheckitemRank.note_id == note.id))).all()
     return {(r.section_key, r.key): (r.rank, r.trips) for r in rows}
 
 
