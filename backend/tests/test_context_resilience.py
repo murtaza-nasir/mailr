@@ -70,7 +70,7 @@ async def test_a_long_thread_reads_its_newest_messages_and_fits_the_budget(user,
     root = f"<long-{uuid.uuid4().hex[:8]}@example.org>"
     ids = []
     for i in range(12):
-        mid, conv = await _ingest(user, raw(f"Re: Long thread {i}", frm="Dana <dana@example.org>", body="word " * 400,
+        mid, conv = await _ingest(user, raw("Re: Long thread", frm="Dana <dana@example.org>", body="word " * 400,
                                             msgid=root if i == 0 else None, irt=None if i == 0 else root,
                                             date=f"Mon, {10 + i} Mar 2025 09:00:00 +0000"), roles=["inbox"])
         ids.append(mid)

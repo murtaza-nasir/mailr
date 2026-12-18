@@ -237,10 +237,10 @@ async def _rethread(email: str) -> None:
     print(f"rethreaded {n} messages")
 
 
-async def _rethread_automated(who: str, dry_run: bool, sample: int) -> None:
+async def _rethread_split(who: str, dry_run: bool, sample: int) -> None:
     from sqlalchemy import func, select
 
-    from mailr.core import rethread_automated
+    from mailr.core import rethread_split
     from mailr.db import sessionmaker
     from mailr.models import User
 
@@ -250,8 +250,8 @@ async def _rethread_automated(who: str, dry_run: bool, sample: int) -> None:
         u = (await db.execute(q)).scalar_one_or_none()
         if u is None:
             sys.exit(f"no user {who}")
-    report = await rethread_automated.run(u.id, dry_run=dry_run)
-    print(rethread_automated.describe(report, dry_run=dry_run, sample=sample))
+    report = await rethread_split.run(u.id, dry_run=dry_run)
+    print(rethread_split.describe(report, dry_run=dry_run, sample=sample))
 
 
 async def _reembed(email: str | None, inline: bool) -> None:
@@ -1071,8 +1071,8 @@ def main() -> None:
                                                          "instance"))
     rt = sub.add_parser("rethread", help="rebuild conversations for a user")
     rt.add_argument("email")
-    ra = sub.add_parser("rethread-automated",
-                        help="split conversations that group separate automated emails by subject")
+    ra = sub.add_parser("rethread-split",
+                        help="split conversations whose messages are not linked by reply headers")
     ra.add_argument("user", help="email or user id")
     ra.add_argument("--dry-run", action="store_true", help="only count and list them")
     ra.add_argument("--sample", type=int, default=10, help="how many to list")
@@ -1312,8 +1312,8 @@ def main() -> None:
         _app_publish(a.app, a.rollback, a.allow_older)
     elif a.cmd == "rethread":
         _run(_rethread(a.email))
-    elif a.cmd == "rethread-automated":
-        _run(_rethread_automated(a.user, a.dry_run, a.sample))
+    elif a.cmd == "rethread-split":
+        _run(_rethread_split(a.user, a.dry_run, a.sample))
     elif a.cmd == "reembed":
         _run(_reembed(a.email, a.inline))
     elif a.cmd == "langid-backfill":

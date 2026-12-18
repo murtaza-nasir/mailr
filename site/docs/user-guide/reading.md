@@ -4,6 +4,14 @@ Open a conversation from the list to read it. Older messages are folded into one
 to expand it, or use **Expand all**. Quoted history is trimmed: click **Show trimmed content** to bring
 it back.
 
+A conversation is made up of emails that reply to each other. An email is added to a conversation
+when its reply headers name a message in it and its subject is the same, apart from prefixes such
+as "Re:", "Fwd:" and "Accepted:". Some mail programs leave the reply headers out: an email whose
+subject starts with "Re:" is then added to the conversation with the same subject in which its
+sender took part in the previous 45 days. Emails with one subject from one sender that are not
+replies, such as card alerts or shipping notices, are separate conversations, and a reply with a
+new subject starts a new conversation.
+
 ![A conversation open in the reader](../assets/shots/mail-reader.png)
 
 ## Moving around

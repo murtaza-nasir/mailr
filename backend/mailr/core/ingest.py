@@ -24,7 +24,6 @@ from mailr.core import delivery, people, rules, threading
 from mailr.core.jobs import enqueue
 from mailr.core.mime import content_hash, norm_subject, parse, semantic_digest
 from mailr.core.store import UserStore
-from mailr.intel.features import header_map
 from mailr.models import Connector, Conversation, Identity, Label, LabelDecision, Message, User
 
 log = logging.getLogger("mailr.ingest")
@@ -188,7 +187,7 @@ async def ingest_raw(db: AsyncSession, store: UserStore, raw: bytes, opts: Inges
     db.add(m)
     await db.flush()
 
-    conv_id = await threading.assign(db, m, refresh_now=False, headers=header_map(raw))
+    conv_id = await threading.assign(db, m, refresh_now=False)
     conv = await db.get(Conversation, conv_id)
 
     plan: dict[str, Any] = {}
@@ -781,7 +780,7 @@ async def index_stored(db: AsyncSession, store: UserStore, email: dict[str, Any]
         if "jmap_id" not in str(e.orig):
             raise
         return None
-    conv_id = await threading.assign(db, m, headers=header_map(raw))
+    conv_id = await threading.assign(db, m)
     # A reply saved by a phone inherits the data class of its conversation, so quoting local-only
     # mail never makes that text visible to hosted agents or models. Mail that arrived through an
     # account and is indexed from the store (after a database restore, the store sync adds

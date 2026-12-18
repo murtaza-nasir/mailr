@@ -1,23 +1,24 @@
 """mailr's conversation overlay.
 
-Order of evidence when a message arrives:
-1. Header links: its In-Reply-To/References name a known message, or a known message
-   names it (children that arrived first). Several matching conversations are merged,
-   unless a conversation is pinned by a manual split.
-2. A provider thread id (Gmail X-GM-THRID, M365 conversationId) shared with a known message.
-3. Fallback for messages without usable headers: same normalised subject, overlapping
-   participants, within 45 days.
-4. Otherwise a new conversation.
+Two messages share a conversation only when one names the other in its reply headers
+(In-Reply-To or References), in either order of arrival, and both have the same subject once
+reply prefixes ("Re:", "Fwd:", "[list]" tags) are removed. A reply that changes the subject
+starts a new conversation. Several matching conversations are merged, unless a conversation is
+pinned by a manual split. Otherwise the message starts a new conversation.
 
-Automated mail (lists, bulk senders, no-reply addresses, auto-submitted mail; the same header
-rules as intel/features.is_bulk) threads only by its reply headers. Without In-Reply-To or
-References it skips steps 2 and 3, and step 3 never attaches a person's message to a
-conversation made only of such mail: alerts with a recurring subject ("8 New Jobs") are separate
-emails, even when the provider grouped them.
+Nothing else groups mail: not a shared subject and sender, and not a provider's thread id
+(Gmail X-GM-THRID, M365 conversationId). This is the rule Gmail has used since 2019 and Fastmail
+uses: separate alerts with one recurring subject ("Your Card may not have been present for a
+purchase") stay separate emails. The cost is that a reply from a program that drops reply headers
+starts its own conversation, which can be joined to its thread by hand (merge). One exception
+limits that cost: a reply by its subject ("Re: ...") whose reply headers name no message mailr has
+joins the conversation with the same subject that its correspondent is in, within 45 days
+(_reply_by_subject). Calendar answers ("Accepted: ...") count as the invitation's subject.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -25,139 +26,119 @@ from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core.events import record_change
-from mailr.intel.features import is_automated
+from mailr.core.mime import norm_subject
 from mailr.models import Conversation, Message
-
-FALLBACK_WINDOW = timedelta(days=45)
-GENERIC_SUBJECTS = {"", "hi", "hello", "hey", "question", "thanks", "thank you", "meeting", "update",
-                    "(no subject)", "no subject", "test", "fyi", "info", "request"}
-
-
-def _participants(m: Message) -> set[str]:
-    s = {m.from_email}
-    s.update(a["email"] for a in (m.to or []) + (m.cc or []))
-    s.discard("")
-    return s
-
-
-# The columns the automated-mail check and reply_ids read (a light row instead of the message).
-_AUTO_COLS = (Message.id, Message.sent_by_me, Message.list_id, Message.list_unsubscribe, Message.from_email,
-              Message.in_reply_to, Message.references, Message.draft)
 
 
 def reply_ids(m) -> list[str]:
     return [x for x in ([m.in_reply_to] + list(m.references or [])) if x]
 
 
-async def _all_automated_unlinked(db: AsyncSession, conv_id: int) -> bool:
-    """True when every message of the conversation is automated mail without reply headers
-    (so it was put together only by subject or provider thread id)."""
-    rows = (await db.execute(select(*_AUTO_COLS).where(
-        Message.conversation_id == conv_id, Message.deleted.is_(False)).limit(200))).all()
-    return bool(rows) and all(is_automated(x) and not reply_ids(x) and not x.draft for x in rows)
+# One exception for replies whose program dropped the reply headers: a subject that starts with a
+# reply prefix ("Re:", "AW:", "SV:"...) joins the conversation with the same subject that this
+# correspondent is in, within REPLY_WINDOW. Alerts and notices do not start with "Re:".
+REPLY_PREFIX = re.compile(r"^\s*(re|aw|sv|vs|antw|rif|r|odp|res|回复|答复|回覆)\s*(\[\d+\])?\s*[:：]", re.IGNORECASE)
+REPLY_WINDOW = timedelta(days=45)
 
 
-async def assign(db: AsyncSession, m: Message, *, refresh_now: bool = True,
-                 headers: dict[str, str] | None = None) -> int:
+# Prefixes that do not change what a message is about, beyond the reply prefixes the stored
+# normalised subject already drops (mime.norm_subject): calendar answers ("Accepted: Lunch"),
+# automatic replies, and reply and forward prefixes in Chinese and Italian ("回复:", "I:").
+EXTRA_PREFIX = re.compile(
+    r"^\s*((accepted|declined|tentative|tentatively accepted|accepted with note|updated invitation|invitation"
+    r"|canceled|cancelled|automatic reply|auto reply|autoreply|out of office)( event)?\s*:\s*"
+    r"|(回复|答复|回覆|转发|轉寄|i)\s*[:：]\s*)", re.IGNORECASE)
+
+
+def topic(norm: str | None) -> str:
+    """A normalised subject without those prefixes: the part two messages must share."""
+    s = norm or ""
+    while True:
+        t = norm_subject(EXTRA_PREFIX.sub("", s))
+        if t == s:
+            return s
+        s = t
+
+
+def correspondents(m, self_addrs: set[str]) -> set[str]:
+    """Who m is with, the user aside: its sender, or for mail the user sent, its recipients."""
+    if (m.from_email or "").lower() in self_addrs or getattr(m, "sent_by_me", False):
+        s = {(a.get("email") or "").lower() for a in (m.to or []) + (m.cc or [])}
+    else:
+        s = {(m.from_email or "").lower()}
+    return s - self_addrs - {a.lower() for a in (m.delivered_to or [])} - {""}
+
+
+def participants(m) -> set[str]:
+    s = {(m.from_email or "").lower()}
+    s.update((a.get("email") or "").lower() for a in (m.to or []) + (m.cc or []))
+    s.discard("")
+    return s
+
+
+def reply_by_subject(m) -> bool:
+    """A reply by its subject ("Re: ..."): the exception above applies when its reply headers,
+    if any, name no message mailr has."""
+    return bool(topic(m.norm_subject)) and bool(REPLY_PREFIX.match(m.subject or ""))
+
+
+def same_topic(a: str | None, b: str | None) -> bool:
+    """Normalised subjects that may share a conversation: equal apart from calendar-answer
+    prefixes, or one of them empty (a reply sent without a subject keeps its thread)."""
+    return not a or not b or topic(a) == topic(b)
+
+
+async def assign(db: AsyncSession, m: Message, *, refresh_now: bool = True) -> int:
     """Attach message m (already flushed, has id) to a conversation and return its id.
 
     With refresh_now=False the caller refreshes the conversation itself (ingest does, once,
-    after rules and labels are final). `headers` (lower-case names, features.header_map) adds
-    the header-only bulk signals (Precedence, Auto-Submitted, ESP headers) to the automated-mail
-    check; without them it uses the fields stored on the message."""
+    after rules and labels are final)."""
     uid = m.user_id
     linked_ids = reply_ids(m)
-    # Automated mail without reply headers is never grouped by anything but headers.
-    loose_automated = not linked_ids and is_automated(m, headers)
     candidates: set[int] = set()
 
     if linked_ids:
         rows = await db.execute(
-            select(Message.conversation_id).where(
+            select(Message.conversation_id, Message.norm_subject).where(
                 Message.user_id == uid,
                 Message.message_id_hdr.in_(linked_ids),
                 Message.conversation_id.is_not(None),
                 Message.id != m.id,
             )
         )
-        candidates.update(r[0] for r in rows)
+        candidates.update(c for c, ns in rows if c is not None and same_topic(ns, m.norm_subject))
+        # Replies to the same message that is not here (a list post sent before the account was
+        # connected, or one deleted for good) still meet through the id they both name.
+        rows = await db.execute(
+            text(
+                "SELECT conversation_id, norm_subject FROM messages WHERE user_id=:u AND id<>:id "
+                "AND conversation_id IS NOT NULL AND \"references\" && CAST(:ids AS varchar[]) "
+                "UNION "
+                "SELECT conversation_id, norm_subject FROM messages WHERE user_id=:u AND id<>:id "
+                "AND conversation_id IS NOT NULL AND in_reply_to = ANY(CAST(:ids AS varchar[]))"
+            ),
+            {"u": uid, "id": m.id, "ids": linked_ids},
+        )
+        candidates.update(c for c, ns in rows if c is not None and same_topic(ns, m.norm_subject))
 
     if m.message_id_hdr:
         # Two index-backed lookups (btree on (user_id, in_reply_to), GIN on references);
         # an OR or `= ANY(array)` would force a scan of every message of the user.
         rows = await db.execute(
             text(
-                "SELECT conversation_id FROM messages WHERE user_id=:u AND in_reply_to=:mid "
+                "SELECT conversation_id, norm_subject FROM messages WHERE user_id=:u AND in_reply_to=:mid "
                 "AND id<>:id AND conversation_id IS NOT NULL "
                 "UNION "
-                "SELECT conversation_id FROM messages WHERE \"references\" @> ARRAY[CAST(:mid AS varchar)] "
+                "SELECT conversation_id, norm_subject FROM messages "
+                "WHERE \"references\" @> ARRAY[CAST(:mid AS varchar)] "
                 "AND user_id=:u AND id<>:id AND conversation_id IS NOT NULL"
             ),
             {"u": uid, "id": m.id, "mid": m.message_id_hdr},
         )
-        candidates.update(r[0] for r in rows)
+        candidates.update(c for c, ns in rows if c is not None and same_topic(ns, m.norm_subject))
 
-    thrid = (m.upstream or {}).get("thread_key")
-    if not candidates and thrid and not loose_automated:
-        rows = await db.execute(
-            text(
-                "SELECT DISTINCT conversation_id FROM messages WHERE user_id=:u AND id<>:id "
-                "AND conversation_id IS NOT NULL AND upstream->>'thread_key' = :t"
-            ),
-            {"u": uid, "id": m.id, "t": thrid},
-        )
-        candidates.update(r[0] for r in rows)
-
-    if (not candidates and not linked_ids and not loose_automated and m.norm_subject not in GENERIC_SUBJECTS
-            and m.date):
-        rows = (
-            await db.execute(
-                select(Conversation).where(
-                    Conversation.user_id == uid,
-                    Conversation.norm_subject == m.norm_subject,
-                    Conversation.last_date >= m.date - FALLBACK_WINDOW,
-                    # Anchor the start too, so recurring automated subjects ("Your order has
-                    # shipped") do not chain into one ever-growing conversation.
-                    Conversation.first_date >= m.date - FALLBACK_WINDOW,
-                    Conversation.first_date <= m.date + FALLBACK_WINDOW,
-                )
-                .order_by(Conversation.last_date.desc())
-                .limit(5)
-            )
-        ).scalars()
-        # The user's own addresses (identities, and wherever mail was delivered, e.g. a
-        # forwarding mailbox) are in every conversation, so they never count as a shared
-        # correspondent: two strangers writing to you with the same subject are not a thread.
-        from mailr.core.ingest import my_addresses
-        from mailr.models import Label, User
-
-        user = await db.get(User, uid)
-        self_addrs = set(await my_addresses(db, user)) | {a.lower() for a in (m.delivered_to or [])}
-        hidden = set((await db.execute(select(Label.id).where(
-            Label.user_id == uid, Label.role.in_(("junk", "trash"))))).scalars())
-        mine = _participants(m) - self_addrs
-        for conv in rows:
-            if conv.label_ids and set(conv.label_ids) <= hidden:
-                continue  # never attach by subject to a conversation that is all Spam/Trash
-            if await _all_automated_unlinked(db, conv.id):
-                continue  # nor to a run of alerts or newsletters
-            others = {p["email"] for p in conv.participants or []}
-            # Recipients of the conversation's messages too.
-            rec = await db.execute(
-                text(
-                    "SELECT DISTINCT e FROM messages, LATERAL (SELECT from_email AS e UNION ALL "
-                    "SELECT x->>'email' FROM jsonb_array_elements(\"to\" || cc) x) s "
-                    "WHERE conversation_id=:c"
-                ),
-                {"c": conv.id},
-            )
-            others.update(r[0] for r in rec if r[0])
-            delivered = await db.execute(text(
-                "SELECT DISTINCT lower(d) FROM messages, unnest(delivered_to) d WHERE conversation_id=:c"), {"c": conv.id})
-            others -= self_addrs | {r[0] for r in delivered}
-            if len(mine & others) >= 2 or (mine & others and len(mine) <= 2):
-                candidates.add(conv.id)
-                break
+    if not candidates and reply_by_subject(m) and m.date:
+        candidates.update(await _reply_by_subject(db, m))
 
     if not candidates:
         conv = Conversation(user_id=uid, subject=m.subject, norm_subject=m.norm_subject)
@@ -180,6 +161,32 @@ async def assign(db: AsyncSession, m: Message, *, refresh_now: bool = True,
     if refresh_now:
         await refresh(db, uid, [target])
     return target
+
+
+async def _reply_by_subject(db: AsyncSession, m: Message) -> set[int]:
+    """The conversation a reply by subject belongs to: same subject, a message in the
+    REPLY_WINDOW before it, and the reply's correspondent (its sender; for the user's own reply, a
+    recipient) is that message's sender or recipient."""
+    from mailr.core.ingest import my_addresses
+    from mailr.models import User
+
+    user = await db.get(User, m.user_id)
+    if user is None or m.date is None:
+        return set()
+    mine = correspondents(m, await my_addresses(db, user))
+    if not mine:
+        return set()
+    rows = (await db.execute(
+        select(Message.conversation_id, Message.from_email, Message.to, Message.cc).join(
+            Conversation, Conversation.id == Message.conversation_id).where(
+            Message.user_id == m.user_id, Message.id != m.id, Message.deleted.is_(False),
+            Message.norm_subject.in_({m.norm_subject or "", topic(m.norm_subject)}),
+            Message.date >= m.date - REPLY_WINDOW, Message.date <= m.date,
+        ).order_by(Message.date.desc()).limit(50))).all()
+    for r in rows:
+        if r.conversation_id is not None and participants(r) & mine:
+            return {r.conversation_id}
+    return set()
 
 
 async def merge_into(db: AsyncSession, uid: int, target: int, sources: list[int]) -> None:

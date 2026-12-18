@@ -4,6 +4,19 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.64
+
+- Emails are grouped into one conversation only when they reply to each other. Separate emails with
+  the same subject from one sender, such as card alerts, receipts and shipping notices, are now
+  separate conversations, so a new alert no longer brings earlier archived ones back into the
+  Inbox. A reply with a new subject starts a new conversation. A reply whose mail program left out
+  the reply headers still joins its thread when its subject starts with "Re:" and its sender took
+  part in the conversation in the previous 45 days, and calendar answers such as "Accepted:" stay
+  with the invitation.
+- For administrators: `mailr rethread-split` (previously `mailr rethread-automated`) separates
+  conversations that were grouped by subject alone under the earlier rules. Conversations split or
+  merged by hand are left alone.
+
 ## 0.40.63
 
 - On Android, a note or list can be added to the app's long-press menu from its menu, beside Ask and
