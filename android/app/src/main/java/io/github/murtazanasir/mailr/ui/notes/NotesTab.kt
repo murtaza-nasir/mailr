@@ -32,7 +32,8 @@ import io.github.murtazanasir.mailr.ui.ask.AskIntents
  * with this app's links. A link chip opens the conversation in Mail or the task in Tasks; "Open in
  * Notes app" shows when the Notes app is installed (it answers `mailr-notes://`). Export, Export CSV
  * and "Add to home screen" work as in the Notes app; a pinned shortcut opens the item here. "Add to
- * app shortcuts" puts a note in the app icon's long-press menu (NoteShortcuts.kt). Widgets,
+ * app shortcuts" puts a note in the app icon's long-press menu (NoteShortcuts.kt); the grid's ⋮ does
+ * the same for the Notes screen itself (ScreenShortcuts.kt). Widgets,
  * recent-item shortcuts and the share target for notes are the Notes app's.
  */
 @Composable
@@ -76,6 +77,8 @@ fun notesHost(ctx: Context, g: AppGraph, notesAppInstalled: Boolean, meId: Long?
     },
     // ACT note.add_to_app_shortcuts @android.notes: the note in the app icon's long-press menu (NoteShortcuts.kt).
     appShortcuts = AppShortcuts(g.noteShortcuts.chosen) { id -> g.noteShortcuts.toggle(id) },
+    // The Notes screen itself in the launcher, from the grid's ⋮ (ScreenShortcuts.kt).
+    screenShortcut = g.noteShortcuts.screen(ScreenShortcuts.NOTES),
     // ACT note.export @android.notes, ACT table.export_csv @android.notes: the text through the share sheet.
     share = { name, text, _ -> shareText(ctx, name, text) },
 )

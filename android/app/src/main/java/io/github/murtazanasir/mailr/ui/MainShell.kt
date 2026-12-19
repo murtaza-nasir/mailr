@@ -143,7 +143,8 @@ internal fun MainShell(
                 // the chat (ACT agent.ask_about).
                 askAssistant = { e ->
                     ctx.startActivity(io.github.murtazanasir.mailr.ui.ask.AskIntents.capture(ctx, AskAbout.Event(e.uid, e.occurrence, e.summary), from = "event"))
-                })
+                },
+                screenShortcut = androidx.compose.runtime.remember(g) { g.noteShortcuts.screen(io.github.murtazanasir.mailr.ui.notes.ScreenShortcuts.CALENDAR) })
             Tab.NOTES -> io.github.murtazanasir.mailr.ui.notes.NotesTab(g, notesRequest, clearNotesRequest,
                 openConversation = { id -> openConversation(Destination.Conversation(id)) },
                 openTask = { uid -> requestTask(uid); setTab(Tab.TASKS) })
@@ -154,6 +155,7 @@ internal fun MainShell(
                 askAssistant = { t ->
                     ctx.startActivity(io.github.murtazanasir.mailr.ui.ask.AskIntents.capture(ctx, AskAbout.Task(t.uid, t.summary), from = "task"))
                 },
+                screenShortcut = androidx.compose.runtime.remember(g) { g.noteShortcuts.screen(io.github.murtazanasir.mailr.ui.notes.ScreenShortcuts.TASKS) },
                 // ACT task.reply_email @android.editor: a reply to the last message of the task's email.
                 replyEmail = { id ->
                     shellScope.launch {

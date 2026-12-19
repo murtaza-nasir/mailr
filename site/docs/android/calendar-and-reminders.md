@@ -42,6 +42,10 @@ Nothing is sent from the phone for calendars set to **Off** or **Show on this ph
 A phone event that is also in Mailr's calendar, at the same time and with the same title, is shown and counted once, from Mailr's calendar. A meeting declined or cancelled in Mailr is therefore not shown or sent from the phone, even when it is still marked busy in the phone's calendar. An event whose title starts with **Canceled:** is not shown or sent either.
 <!-- covers: calendar.phone_sync -->
 
+The Calendar ⋮ menu has **Add to home screen** and **Add to app shortcuts**, as the Tasks and Notes
+menus do. Tap the shortcut to open Mailr on Calendar. See
+[Screen shortcuts](assistant-and-sharing.md#screen-shortcuts).
+
 ## Tasks
 
 On the Tasks tab, tasks are grouped by due date, from Overdue to Completed, with subtasks under their parent. Smart lists (Today, Upcoming, All) and custom lists are in the drawer.
@@ -50,6 +54,7 @@ On the Tasks tab, tasks are grouped by due date, from Overdue to Completed, with
 - Long-press to select several tasks and complete, reschedule, move, tag or delete them together.
 - In a list in manual order, drag a task by its handle to move it, or drag it to the side to make it a subtask of the task above or a task of its own again. Tap **Undo** in the message to put it back where it was. **Undo** is also offered when you untick a done task or subtask.
 - Type a whole task in one line with [quick add](../user-guide/quick-add.md): `Call Dana fri 3pm !! #Work @phone every week`. The quick-add bar is at the bottom of the list, above the tab bar, as in Notes and Ambrose. Its chips, such as **Today ×**, are shown above the line.
+- The ⋮ menu has **Add to home screen** and **Add to app shortcuts** for the Tasks screen. Tap the shortcut to open Mailr on Tasks. See [Screen shortcuts](assistant-and-sharing.md#screen-shortcuts).
 
 ![Today's tasks on Android, with quick add](../assets/shots/android-tasks-today.png)
 

@@ -154,7 +154,9 @@ fun CalendarRoute(vm: CalendarViewModel, morningHour: Int, defaultReminder: Int?
                   /** Opens the composer: to (comma-separated), subject, body. */
                   compose: ((String, String, String) -> Unit)? = null,
                   /** Opens the assistant about [CalendarEvent]. */
-                  askAssistant: ((CalendarEvent) -> Unit)? = null) {
+                  askAssistant: ((CalendarEvent) -> Unit)? = null,
+                  /** The Calendar screen in the launcher (the ⋮ menu's Add to home screen and app shortcuts), or null. */
+                  screenShortcut: io.github.murtazanasir.mailr.notes.ui.ScreenShortcut? = null) {
     val view by vm.view.collectAsStateWithLifecycle()
     val anchor by vm.anchor.collectAsStateWithLifecycle()
     val range by vm.range.collectAsStateWithLifecycle()
@@ -303,6 +305,12 @@ fun CalendarRoute(vm: CalendarViewModel, morningHour: Int, defaultReminder: Int?
                         DropdownMenu(more, { more = false }) {
                             // ACT calendar.sync @android.calendar
                             DropdownMenuItem({ Text(stringResource(R.string.cal_refresh)) }, { more = false; vm.refresh() })
+                            // ACT nav.screen_to_home @android.calendar, ACT nav.screen_to_app_shortcuts @android.calendar: the Calendar screen in the launcher.
+                            screenShortcut?.let { sc ->
+                                io.github.murtazanasir.mailr.notes.ui.ScreenShortcutMenuItems(sc, { more = false }) { work ->
+                                    scope.launch { snackbar.showSnackbar(work()) }
+                                }
+                            }
                         }
                     }
                 },

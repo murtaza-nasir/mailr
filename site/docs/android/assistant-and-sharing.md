@@ -116,7 +116,7 @@ You can give Ambrose an instruction without opening the app:
 |---|---|
 | **Home-screen widgets** | Add the **Talk to Ambrose** widget (1×1), the **Today** widget or the **Agenda** widget. Tap the microphone to open Ambrose already listening. |
 | **Quick Settings tiles** | Add the **Talk to Ambrose** tile to the Quick Settings panel and tap it to open Ambrose listening. Tap the **New task** tile to open an empty task. |
-| **Launcher shortcuts** | Long-press the Mailr icon and choose **Ask Ambrose** (type) or **Dictate** (speak). |
+| **Launcher shortcuts** | Long-press the Mailr icon and choose **Ask Ambrose** (type) or **Dictate** (speak). The Notes, Tasks and Calendar screens can be added there too ([Screen shortcuts](#screen-shortcuts)). |
 | **Reminders** | With **Ask button on reminders** on, reminders carry an **Ask** button for telling Ambrose what to do with that event or task. |
 
 <!-- covers: android:widget android:launcher android:widget:ask android:tile:ask android:shortcut:ask android:shortcut:dictate android:tile:new_task -->
@@ -130,6 +130,23 @@ The ask box is opened over the current screen. The words are sent to Ambrose as 
 <!-- covers: android:ask -->
 
 ![The Ask box over a task reminder, with a request typed](../assets/shots/android-ask-capture.png)
+
+### Screen shortcuts
+
+The Notes, Tasks and Calendar screens can each have a shortcut of their own. Open the screen's ⋮
+menu; on Notes, it is the ⋮ at the top of the grid.
+
+- Tap **Add to home screen** to put the screen on the home screen, with its tab's icon. This entry is
+  shown only when the home screen can take shortcuts.
+- Tap **Add to app shortcuts** to put the screen in the menu that opens when you touch and hold the
+  Mailr icon. Screens come after Ask and Dictate and before any notes there. **Remove from app
+  shortcuts** takes the screen out again.
+- Screens and notes share the places in that menu. When it is full, a message is shown; remove a
+  note or a screen first.
+- Tap a screen shortcut to open Mailr on that tab. When you are signed out, the sign-in screen is
+  shown first and the tab after it. After you sign out, the screens are no longer in the Mailr icon's
+  menu.
+<!-- covers: nav.screen_to_home nav.screen_to_app_shortcuts -->
 
 ## Dictation
 

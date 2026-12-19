@@ -126,7 +126,33 @@ data class NotesHostCallbacks(
     val share: ((fileName: String, text: String, mime: String) -> Unit)? = null,
     /** "Add to app shortcuts" on a note or list (the app icon's long-press menu), or null to hide it. */
     val appShortcuts: AppShortcuts? = null,
+    /** The Notes screen itself in the launcher (the grid's ⋮), or null: no ⋮ on the grid. */
+    val screenShortcut: ScreenShortcut? = null,
 )
+
+/**
+ * A whole screen (Notes, Tasks, Calendar) in the launcher (18 Dec 2026): whether it is in the app
+ * icon's long-press menu ([inMenu]), the work of that menu entry ([toggle]: in or out, answering with
+ * the line to show), and "Add to home screen" ([addToHome]; null where the home screen cannot pin).
+ */
+class ScreenShortcut(val inMenu: kotlinx.coroutines.flow.StateFlow<Boolean>, val toggle: suspend () -> String,
+                     val addToHome: (() -> Unit)?)
+
+/**
+ * A screen's ⋮ entries for [sc]: "Add to home screen", then "Add to app shortcuts" or "Remove from app
+ * shortcuts". [act] runs the toggle where it outlives the closed menu and shows its line.
+ */
+@Composable
+fun ScreenShortcutMenuItems(sc: ScreenShortcut, close: () -> Unit, act: (suspend () -> String) -> Unit) {
+    val inMenu = sc.inMenu.collectAsStateWithLifecycle().value
+    sc.addToHome?.let { add ->
+        // A pinned shortcut that opens this screen (nav.screen_to_home).
+        DropdownMenuItem({ Text(stringResource(R.string.notes_add_to_home_screen)) }, { close(); add() })
+    }
+    // In or out of the app icon's long-press menu (nav.screen_to_app_shortcuts).
+    DropdownMenuItem({ Text(stringResource(if (inMenu) R.string.notes_remove_from_app_shortcuts else R.string.notes_add_to_app_shortcuts)) },
+        { close(); act(sc.toggle) })
+}
 
 /**
  * The notes in the app icon's long-press menu ([ids]) and the work of the menu entry ([toggle]: in or
@@ -191,6 +217,7 @@ fun NotesHome(vm: NotesViewModel, host: NotesHostCallbacks) {
     var newTable by remember { mutableStateOf(false) }
     var confirmEmpty by remember { mutableStateOf(false) }
     var templates by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     BackHandler(searching) { searching = false; vm.search("") }
 
@@ -217,6 +244,15 @@ fun NotesHome(vm: NotesViewModel, host: NotesHostCallbacks) {
                         if (searching) IconButton(onClick = { searching = false; vm.search("") }) { Icon(Icons.Filled.Close, stringResource(R.string.notes_close_search)) }
                         else IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, stringResource(R.string.notes_search_notes)) }
                         if (view == NotesView.Trash && state.cards.isNotEmpty()) TextButton(onClick = { confirmEmpty = true }) { Text(stringResource(R.string.notes_empty_trash)) }
+                        host.screenShortcut?.let { sc ->
+                            Box {
+                                IconButton(onClick = { more = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.notes_more_options)) }
+                                DropdownMenu(more, { more = false }) {
+                                    // ACT nav.screen_to_home @android.notes, ACT nav.screen_to_app_shortcuts @android.notes: the Notes screen in the launcher.
+                                    ScreenShortcutMenuItems(sc, { more = false }) { work -> vm.run { vm.say(work()) } }
+                                }
+                            }
+                        }
                     },
                 )
             },

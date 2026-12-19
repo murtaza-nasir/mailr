@@ -145,6 +145,8 @@ data class Prefs(
     // Launcher
     /** The notes in the app icon's long-press menu, in the order they were added (ui/notes/NoteShortcuts.kt). */
     val noteShortcuts: List<String> = emptyList(),
+    /** The screens in that menu ("notes", "tasks", "calendar"), in the order they were added (ui/notes/ScreenShortcuts.kt). */
+    val screenShortcuts: List<String> = emptyList(),
 ) {
     /** Where the colours come from: the user's pick, or the look's own. */
     val colourSource: ColourSource get() = colourChoice ?: look.defaultColours
@@ -234,6 +236,7 @@ class AppSettings(private val context: Context) {
         val selfSendLabels = stringPreferencesKey("self_send_labels")
         val selfSendRecent = stringPreferencesKey("self_send_recent_labels")
         val noteShortcuts = stringPreferencesKey("note_shortcuts")
+        val screenShortcuts = stringPreferencesKey("screen_shortcuts")
     }
 
     private fun ids(s: String?): List<Long> = s?.split(',')?.mapNotNull { it.trim().toLongOrNull() }.orEmpty()
@@ -297,6 +300,7 @@ class AppSettings(private val context: Context) {
         selfSendLabels = ids(p[K.selfSendLabels]),
         selfSendRecentLabels = ids(p[K.selfSendRecent]),
         noteShortcuts = p[K.noteShortcuts]?.split('\u0001')?.filter { it.isNotBlank() }.orEmpty(),
+        screenShortcuts = p[K.screenShortcuts]?.split(',')?.map { it.trim() }?.filter { it.isNotBlank() }.orEmpty(),
     )
 
     suspend fun update(block: (Prefs) -> Prefs) {
@@ -352,13 +356,14 @@ class AppSettings(private val context: Context) {
             p[K.selfSendLabels] = n.selfSendLabels.distinct().joinToString(",")
             p[K.selfSendRecent] = n.selfSendRecentLabels.distinct().take(RECENT_LABELS).joinToString(",")
             p[K.noteShortcuts] = n.noteShortcuts.distinct().joinToString("\u0001")
+            p[K.screenShortcuts] = n.screenShortcuts.distinct().joinToString(",")
         }
     }
 
-    /** Sign-out: forget what the settings hold about the account (recent searches, labels, the notes in app shortcuts). */
+    /** Sign-out: forget what the settings hold about the account (recent searches, labels, the notes and screens in app shortcuts). */
     suspend fun forgetContent() {
         update { it.copy(recentSearches = emptyList(), assistantBlocked = "", selfSendLabels = emptyList(),
-            selfSendRecentLabels = emptyList(), noteShortcuts = emptyList()) }
+            selfSendRecentLabels = emptyList(), noteShortcuts = emptyList(), screenShortcuts = emptyList()) }
     }
 
     /** A Send to self went with [labels]: the next card starts with them, and they lead the quick chips. */

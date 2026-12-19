@@ -165,7 +165,9 @@ const val TASK_VIEW_PREFIX = "\u0000view:"
 fun TasksRoute(vm: TasksViewModel, morningHour: Int, request: String?, consumed: () -> Unit, openEmail: (Long) -> Unit = {},
                replyEmail: ((Long) -> Unit)? = null,
                /** Opens the assistant about a task (context.focused_task). */
-               askAssistant: ((TaskItem) -> Unit)? = null) {
+               askAssistant: ((TaskItem) -> Unit)? = null,
+               /** The Tasks screen in the launcher (the ⋮ menu's Add to home screen and app shortcuts), or null. */
+               screenShortcut: io.github.murtazanasir.mailr.notes.ui.ScreenShortcut? = null) {
     val view by vm.view.collectAsStateWithLifecycle()
     val groups by vm.groups.collectAsStateWithLifecycle()
     val tasks by vm.tasks.collectAsStateWithLifecycle()
@@ -362,6 +364,12 @@ fun TasksRoute(vm: TasksViewModel, morningHour: Int, request: String?, consumed:
                                     DropdownMenuItem({ Text(stringResource(R.string.cal_tasks_edit_lists)) }, { more = false; sheet = TaskSheet.Lists(false) })
                                     DropdownMenuItem({ Text(stringResource(R.string.cal_tasks_swipe_actions)) }, { more = false; sheet = TaskSheet.Swipes })
                                     DropdownMenuItem({ Text(stringResource(R.string.cal_refresh)) }, { more = false; vm.refresh() })
+                                    // ACT nav.screen_to_home @android.tasks, ACT nav.screen_to_app_shortcuts @android.tasks: the Tasks screen in the launcher.
+                                    screenShortcut?.let { sc ->
+                                        io.github.murtazanasir.mailr.notes.ui.ScreenShortcutMenuItems(sc, { more = false }) { work ->
+                                            scope.launch { snackbar.showSnackbar(work()) }
+                                        }
+                                    }
                                 }
                             }
                         },

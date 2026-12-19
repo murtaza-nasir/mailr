@@ -4,6 +4,13 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.65
+
+- On Android, the Notes, Tasks and Calendar screens can be added to the home screen or to the menu
+  that opens when you touch and hold the Mailr icon, from each screen's ⋮ menu. A tap on the
+  shortcut opens Mailr on that screen. In the Mailr icon's menu, screens come after Ask and Dictate
+  and before your notes.
+
 ## 0.40.64
 
 - Emails are grouped into one conversation only when they reply to each other. Separate emails with

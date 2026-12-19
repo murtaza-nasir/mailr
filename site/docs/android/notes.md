@@ -14,6 +14,10 @@ Tap **Edit** next to Labels to rename, recolour, reorder or delete labels.
   Delete. With TalkBack, Pin, Move earlier and Move later are offered as actions on the card.
 - Tap **New** for a new note, a new list, a new table, or one made from a template.
 - Pull down to sync now. Tap the search icon to search titles, text, items and table rows.
+- The grid's ⋮ menu has **Add to home screen** and **Add to app shortcuts** for the Notes screen
+  itself. Tap the shortcut to open Mailr on Notes. See
+  [Screen shortcuts](assistant-and-sharing.md#screen-shortcuts).
+<!-- covers: nav.screen_to_home nav.screen_to_app_shortcuts -->
 
 ## Lists
 
@@ -49,8 +53,8 @@ Notes app**. Widgets, recent-note shortcuts and sharing to notes are in the Note
 - Tap **Add to home screen** to put the note on the home screen. Tap it there to open the note in
   Mailr.
 - Tap **Add to app shortcuts** to put the note in the menu that opens when you touch and hold the
-  Mailr icon, after Ask and Dictate. A note card's long-press menu has it too, and **Remove from app
-  shortcuts** takes the note out again. When the menu is full, Mailr says so.
+  Mailr icon, after Ask, Dictate and any screens there. A note card's long-press menu has it too, and
+  **Remove from app shortcuts** takes the note out again. When the menu is full, Mailr says so.
 - A note's shortcuts show its current title. While the note is archived or in Trash, it leaves the
   app's menu and its home-screen shortcut is turned off.
 <!-- covers: note.export note.save_template note.delete_template note.add_to_home note.add_to_app_shortcuts -->
