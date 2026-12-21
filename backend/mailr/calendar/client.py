@@ -135,7 +135,9 @@ async def defaults(db: AsyncSession, user_id: int, p=None) -> dict[str, Any]:
             .order_by(Connector.id))).scalars().all()
         conf_cal = [r.config.get("default_calendar") for r in rows if (r.config or {}).get("default_calendar")]
         conf_lst = [r.config.get("default_tasklist") for r in rows if (r.config or {}).get("default_tasklist")]
-        cal = cal or next((u for u in conf_cal if u in by_url and by_url[u]["events"]), None)
+        # The connect-time default is the first calendar the server listed, chosen before anyone
+        # knew which calendars are read-only: a read-only one is passed over here.
+        cal = cal or next((u for u in conf_cal if u in by_url and by_url[u]["events"] and not by_url[u].get("read_only")), None)
         lst = lst or next((u for u in conf_lst if u in by_url and by_url[u]["tasks"]), None)
     # A read-only calendar (a calendar link, a phone calendar's busy times) is the default only
     # when nothing else takes events.

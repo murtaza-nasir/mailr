@@ -326,6 +326,13 @@ async def test_e2e_seed_extras(app):
         r = await c.post(f"{API}/calendar/events", json={"summary": "x", "start": mon.isoformat(),
                                                          "calendar": ex["read_only_calendar"]})
         assert r.status_code == 400 and "read-only" in r.text
+        # Without a calendar named, the event goes to the default, never the read-only calendar:
+        # the connect-time default is the first calendar listed, and the read-only one is
+        # created last (the dev Radicale on tmpfs lists the newest first, 20 Dec 2026).
+        r = await c.post(f"{API}/calendar/events", json={"summary": "default", "start": mon.isoformat()})
+        assert r.status_code < 300, r.text
+        defaults = (await c.get(f"{API}/calendar/defaults")).json()
+        assert defaults["calendar"] != ex["read_only_calendar"]
 
         people = {p["email"]: p["name"] for p in (await c.get(f"{API}/people", params={"limit": 50})).json()}
         assert people.get("priya@example.org") == "Priya Natarajan" and people.get("omar@example.net") == "Omar Haddad"

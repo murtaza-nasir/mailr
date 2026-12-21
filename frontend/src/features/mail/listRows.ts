@@ -21,8 +21,31 @@
 // server's page ended with: a spare that took a deleted row's place, the open conversation held
 // in its place, a row another device removed that waits under the pointer. The cursor is built
 // here from the last of them, in the server's own format (15 Dec 2026).
+//
+// The row under the pointer stays put (20 Dec 2026). Deleting with a row's Delete button near the
+// end of a scrolled list, the rows sometimes moved down after the delete, and the next click fell
+// on the row above. Measured in the browser: the list got shorter (no spare could take the place:
+// the end of a section or of the list; or the spare was shorter than the row that left, a row
+// with chips is 64 px and a plain one 40), and a scroller at its end then scrolls back by what the
+// list lost, so every row moves down. Now, while a mouse is over the list
+// (useStillUnderPointer):
+// - The list never gets shorter: its content keeps the tallest height it had (a min-height on
+//   .list-grid), and the space left at the end stays empty. It closes when the pointer leaves the
+//   list, or when another list or page shows. Unlike a waiting change it does not close when the
+//   pointer rests: the user who clicks Delete again and again without moving the mouse is the
+//   one it is for.
+// - Nothing above the pointer moves it: the bottom edge of the nearest block wholly above the
+//   pointer (a row, a section head, a heading) is the anchor. When blocks above change height or
+//   leave (a date heading over a deleted row, a section above losing its "Show more" line), the
+//   list scrolls by as much, on the frame of the change. Rows below the pointer still slide up
+//   into a deleted row's place.
+// Touch and pens are left alone (a swipe moves the row itself), and so is the keyboard, whose
+// cursor row scrolls into view on its own.
+//
+// Quick runs of actions: see api/inFlight.ts. A list answer that comes in while actions are on
+// their way keeps them applied, and the lists refetch once, after the last of them.
 
-import { useMemo, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useSyncExternalStore, type RefObject } from 'react'
 import type { ConversationSummary } from '../../api/types'
 import { userChanging } from '../../lib/userChange'
 
@@ -204,4 +227,145 @@ export function useSteadyRows(key: string, rows: Row[]): { rows: Row[]; gone: Re
   if (!prev || prev.key !== key || prev.rows !== rows || prev.out !== out) last.current = { key, rows, out }
   const gone = useMemo(() => goneIds(out, rows), [out, rows])
   return useMemo(() => ({ rows: out, gone }), [out, gone])
+}
+
+// ---------- the row under the pointer stays put ----------
+
+/** A block of the list above the pointer when last measured: its top and height in the scroller's
+ *  content (scrolling does not change them). */
+export interface Above {
+  top: number
+  height: number
+}
+
+/** How far to scroll so that what is under the pointer stays where it was. `was`: the blocks
+ *  above the pointer, nearest first, as last measured; `now`: the same blocks now (null when one
+ *  left the list). The anchor is the bottom edge of the nearest block still there: it moved by
+ *  the change above it, and the blocks between it and the pointer that left took their heights
+ *  with them. Rows below the pointer may move (one slides up into a deleted row's place). */
+export function anchorShift(was: Above[], now: (Above | null)[]): number {
+  let left = 0
+  for (let i = 0; i < was.length; i++) {
+    const n = now[i]
+    if (!n) {
+      left += was[i].height
+      continue
+    }
+    return n.top + n.height - (was[i].top + was[i].height) - left
+  }
+  return left ? -left : 0
+}
+
+/** The blocks the anchor is chosen from: rows, section heads and the lines between them, and the
+ *  theme's group headings (drawn inside a heading row without a box of its own). Sticky ones are
+ *  left out when measured. */
+const BLOCKS = '[data-id], .section-head, .section-more-row, .section-empty, .list-footer, .grid-contents > .grid-contents > *'
+/** How many blocks above the pointer are followed (more than one: the nearest may leave too). */
+const CHAIN = 4
+
+interface Link extends Above {
+  id: string | null
+  el: Element
+}
+
+/** While a mouse is over the list (`scrollRef`, the list's scroller), the row under the pointer
+ *  stays where it is through any change to the list (20 Dec 2026): see the header. The space that
+ *  keeps the list's height is given back when the pointer leaves the list, or when another list
+ *  (`key`) shows. Touch and pens are left alone, and so is the keyboard. */
+export function useStillUnderPointer(scrollRef: RefObject<HTMLElement | null>, key: string) {
+  useEffect(() => {
+    const s = scrollRef.current
+    if (!s) return
+    let inside = false
+    let y = 0
+    let moved = false
+    let raf = 0
+    let top = 0
+    let floor = 0
+    let held: HTMLElement | null = null
+    let chain: Link[] = []
+
+    const box = (el: Element, base: number): Above => {
+      const r = el.getBoundingClientRect()
+      return { top: r.top - base + s.scrollTop, height: r.height }
+    }
+    const find = (l: Link): Element | null => (l.id ? s.querySelector(`[data-id="${l.id}"]`) : l.el.isConnected ? l.el : null)
+    // The blocks wholly above the pointer, nearest first.
+    const measure = () => {
+      const base = s.getBoundingClientRect().top
+      const out: (Link & { bottom: number })[] = []
+      for (const el of s.querySelectorAll(BLOCKS)) {
+        const r = el.getBoundingClientRect()
+        if (r.height <= 0 || r.bottom > y + 0.5) continue
+        // A sticky head stays at the top while the rows move under it: never an anchor.
+        if (!el.hasAttribute('data-id') && getComputedStyle(el).position === 'sticky') continue
+        out.push({ id: el.getAttribute('data-id'), el, top: r.top - base + s.scrollTop, height: r.height, bottom: r.bottom })
+      }
+      out.sort((a, b) => b.bottom - a.bottom)
+      chain = out.slice(0, CHAIN)
+      top = s.scrollTop
+    }
+    const release = () => {
+      if (held) held.style.minHeight = ''
+      held = null
+      floor = 0
+    }
+    const frame = () => {
+      raf = 0
+      if (!inside) return
+      // The list never gets shorter under the pointer: a scroller at its end would scroll back by
+      // what the list lost, and every row would move.
+      const grid = s.querySelector<HTMLElement>('.list-grid')
+      if (grid !== held) release()
+      if (grid) {
+        const h = grid.offsetHeight
+        if (h > floor + 0.5) {
+          floor = h
+          grid.style.minHeight = `${h}px`
+          held = grid
+        }
+      }
+      if (moved || Math.abs(s.scrollTop - top) > 0.5) {
+        // The pointer moved, or the user scrolled: the blocks above the pointer are measured anew.
+        moved = false
+        measure()
+      } else if (chain.length) {
+        const base = s.getBoundingClientRect().top
+        const now = chain.map((l) => {
+          const el = find(l)
+          return el ? box(el, base) : null
+        })
+        const changed = now.some((n, i) => !n || Math.abs(n.top - chain[i].top) > 0.5 || Math.abs(n.height - chain[i].height) > 0.5)
+        if (changed) {
+          const shift = anchorShift(chain, now)
+          if (Math.abs(shift) >= 0.5) s.scrollTop += shift
+          measure()
+        }
+      }
+      raf = requestAnimationFrame(frame)
+    }
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      inside = true
+      y = e.clientY
+      moved = true
+      if (!raf) raf = requestAnimationFrame(frame)
+    }
+    const onLeave = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      inside = false
+      cancelAnimationFrame(raf)
+      raf = 0
+      chain = []
+      release()
+    }
+    s.addEventListener('pointermove', onMove)
+    s.addEventListener('pointerleave', onLeave)
+    return () => {
+      s.removeEventListener('pointermove', onMove)
+      s.removeEventListener('pointerleave', onLeave)
+      cancelAnimationFrame(raf)
+      release()
+    }
+  }, [scrollRef, key])
 }

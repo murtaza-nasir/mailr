@@ -54,8 +54,13 @@ defined in that file.
 ```sh
 docker compose -f deploy/dev/docker-compose.yml up -d
 docker run -d --name mailr-dev-pg -e POSTGRES_USER=mailr -e POSTGRES_PASSWORD=mailr \
-  -e POSTGRES_DB=mailr -p 15432:5432 pgvector/pgvector:pg17
+  -e POSTGRES_DB=mailr -p 15432:5432 pgvector/pgvector:pg17 \
+  -c fsync=off -c synchronous_commit=off -c full_page_writes=off
 ```
+
+The last line turns off crash safety: the test suites rewrite tens of gigabytes a day, and a dev
+database lost to a power cut is rebuilt by the migrations. An existing container takes the same
+settings with `ALTER SYSTEM SET fsync = off` (and the other two) plus `SELECT pg_reload_conf()`.
 
 Settings come from the environment (`deploy/.env.example` lists every variable). For development,
 a `backend/.env` along these lines is enough:

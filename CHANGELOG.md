@@ -4,6 +4,19 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.66
+
+- On the web, when you delete or archive mail with the pointer over the list, the email under the
+  pointer stays where it is, even at the end of the list. The list closes up when you move the
+  pointer away from it.
+- On the web, when you delete several emails quickly, each next email opens in order, and an email
+  you have just deleted no longer comes back for a moment while the others are being deleted.
+- A new event made without choosing a calendar no longer goes to a read-only calendar when that
+  calendar was listed first while the calendar account was connected.
+- On the web, the menu you open by right-clicking an email no longer grows a moment after it opens.
+  "Remind me if no reply" is always in it, dimmed when you have not written in the conversation,
+  so the item under your pointer stays the one you aimed at.
+
 ## 0.40.65
 
 - On Android, the Notes, Tasks and Calendar screens can be added to the home screen or to the menu

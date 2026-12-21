@@ -22,7 +22,7 @@ import { ListToolbar, listKey } from './ListToolbar'
 import { SectionHead, type SectionTarget } from './SectionHead'
 import { SnoozeMenu } from './menus'
 import { usePagedList, useShownList, type PagedList } from './usePagedList'
-import { pointerLeftList, pointerMovedInList, SPARE_ROWS } from './listRows'
+import { pointerLeftList, pointerMovedInList, SPARE_ROWS, useStillUnderPointer } from './listRows'
 import { SearchChips } from '../search/SearchChips'
 import { SearchGlance, useGlance } from '../rail/SearchGlance'
 import { glanceOrder, useSearchResults } from '../search/scope'
@@ -525,6 +525,9 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   // Touch screens: swipe a row for its swipe action (Settings → Mail → Reading), hold it for its menu,
   // pull the list down to refresh (features/pwa/useTouchList.ts).
   const scrollRef = useRef<HTMLDivElement>(null)
+  // A mouse over the list keeps the row under it where it is, also when the list gets shorter
+  // (listRows.ts useStillUnderPointer); another list or page starts afresh.
+  useStillUnderPointer(scrollRef, JSON.stringify([view, q, tab?.id ?? '', focusSec?.id ?? '', pageNow]))
   const itemsRef = useRef(allItems)
   itemsRef.current = allItems
   const swipeView = q ? 'search' : view

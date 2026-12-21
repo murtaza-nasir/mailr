@@ -154,9 +154,11 @@ export function FollowUpSubMenu({ convId, onClose, onCustom }: { convId: number;
   const det = useConversation(convId)
   const messages = det.data?.messages ?? []
   const lastMine = [...messages].reverse().find((m) => m.sent_by_me && !m.draft) ?? null
-  if (!lastMine) return null
+  // Always there, dimmed until it applies (while the conversation loads, or when nothing in it is
+  // mine): an item that appeared once the conversation had loaded made the menu grow under the
+  // pointer, and a menu opened upward then moved every item above it (20 Dec 2026).
   return (
-    <SubMenu icon={<BellRing />} label={tr('mail.convMenus.remindMeIfNoReply')} minWidth={280}>
+    <SubMenu icon={<BellRing />} label={tr('mail.convMenus.remindMeIfNoReply')} minWidth={280} disabled={!lastMine}>
       <FollowUpChoices ids={[convId]} current={det.data?.conversation.follow_up_at} onClose={onClose} onCustom={onCustom} />
     </SubMenu>
   )

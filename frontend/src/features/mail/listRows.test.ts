@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ConversationSummary } from '../../api/types'
 import { beginUserChange, userChanging, USER_CHANGE_GRACE_MS } from '../../lib/userChange'
-import { changeWaits, cursorAfter, goneBut, goneIds, NONE, shownRows, steadyRows, withSpares, type Steady } from './listRows'
+import { anchorShift, changeWaits, cursorAfter, goneBut, goneIds, NONE, shownRows, steadyRows, withSpares, type Steady } from './listRows'
 
 const row = (id: number, extra: Partial<ConversationSummary> = {}) => ({ id, unread_count: 0, starred: false, ...extra }) as ConversationSummary
 const ids = (rows: ConversationSummary[]) => rows.map((c) => c.id)
@@ -174,5 +174,33 @@ describe('rows shown as gone', () => {
     expect(ids(out)).toEqual([1, 2, 3])
     expect([...goneIds(out, fresh)]).toEqual([2])
     expect(goneIds(steadyRows({ key: 'a', rows: before, out: before }, 'a', fresh, false), fresh)).toBe(NONE)
+  })
+})
+
+describe('the row under the pointer', () => {
+  // Blocks above the pointer, nearest first: a row at 400 (40 tall), a row at 360, a head at 328.
+  const was = [{ top: 400, height: 40 }, { top: 360, height: 40 }, { top: 328, height: 32 }]
+  it('stays when nothing above the pointer changes (a row below it slides up)', () => {
+    expect(anchorShift(was, [...was])).toBe(0)
+  })
+  it('stays when a block above grows or shrinks: the list scrolls by as much', () => {
+    // The head grows by 24: everything below it is 24 lower; scroll down 24.
+    expect(anchorShift(was, [{ top: 424, height: 40 }, { top: 384, height: 40 }, { top: 328, height: 56 }])).toBe(24)
+    // The nearest row loses its chips (64 to 40 would be -24).
+    expect(anchorShift(was, [{ top: 400, height: 16 }, was[1], was[2]])).toBe(-24)
+  })
+  it('stays when the block just above it leaves: the list scrolls back by its height', () => {
+    // A date heading over the deleted row, gone with it.
+    expect(anchorShift(was, [null, was[1], was[2]])).toBe(-40)
+    expect(anchorShift(was, [null, null, was[2]])).toBe(-80)
+  })
+  it('adds a change further up to the blocks that left', () => {
+    expect(anchorShift(was, [null, { top: 340, height: 40 }, { top: 328, height: 12 }])).toBe(-60)
+  })
+  it('with every block above gone, scrolls back by all of them', () => {
+    expect(anchorShift(was, [null, null, null])).toBe(-112)
+  })
+  it('with nothing above the pointer, never scrolls', () => {
+    expect(anchorShift([], [])).toBe(0)
   })
 })

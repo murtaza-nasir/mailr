@@ -67,8 +67,9 @@ interface UIState {
   held: HeldRow | null
   // A reading pane is showing next to the list (split right/below, or Office's reader).
   paneVisible: boolean
-  // The last action that took conversations out of the list, with the list order just before
-  // it: the list moves the reading pane on when the open conversation was one of them.
+  // The last action that took conversations out of the list, with the list order when the user
+  // acted (not after a refetch that came in during the exit): the list moves the reading pane on
+  // when the open conversation was one of them.
   removed: { ids: number[]; order: number[]; seq: number } | null
 
   setSelected: (ids: Set<number>) => void
@@ -90,7 +91,8 @@ interface UIState {
   toggleExcluded: (id: number) => void
   setHeld: (h: HeldRow | null) => void
   setPaneVisible: (v: boolean) => void
-  noteRemoved: (ids: number[]) => void
+  /** `order`: the list as it was when the user acted (else the list now). */
+  noteRemoved: (ids: number[], order?: number[]) => void
   toast: (t: Omit<Toast, 'id'>) => number
   dismissToast: (id: number) => void
   /** Hold every toast's timer while the pointer or the focus is on the toasts. */
@@ -176,7 +178,7 @@ export const useUI = create<UIState>((set, get) => ({
   setContextLabel: (id) => set({ contextLabelId: id }),
   setHeld: (h) => set({ held: h }),
   setPaneVisible: (v) => set({ paneVisible: v }),
-  noteRemoved: (ids) => set((st) => ({ removed: { ids, order: st.visibleIds, seq: (st.removed?.seq ?? 0) + 1 } })),
+  noteRemoved: (ids, order) => set((st) => ({ removed: { ids, order: order ?? st.visibleIds, seq: (st.removed?.seq ?? 0) + 1 } })),
   setAllMatching: (key, query = null) => set({ allMatching: key, allMatchingQuery: key ? query : null, excluded: new Set() }),
   toggleExcluded: (id) => set((st) => {
     const next = new Set(st.excluded)

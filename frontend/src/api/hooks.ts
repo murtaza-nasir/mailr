@@ -37,6 +37,7 @@ import { t as tr } from '../i18n'
 import { viewLabelOf } from '../lib/views'
 import { filedFromOtherAccount } from '../lib/accountFolders'
 import { beginUserChange } from '../lib/userChange'
+import { beginFlight, flightRequests } from './inFlight'
 import { sidebarCountsKey, type SidebarCounts } from '../features/layout/sidebarCounts'
 
 // ---------- keys ----------
@@ -256,12 +257,14 @@ export function useConversations(p: ListParams, enabled = true) {
 export function conversationsQuery(p: ListParams) {
   return {
     queryKey: qk.conversationList(p),
-    queryFn: ({ signal }: { signal: AbortSignal }) =>
-      api.get<Page<ConversationSummary>>(
+    // Actions still on their way stay applied over the answer (api/inFlight.ts): a row deleted a
+    // moment ago never comes back while its delete is under way.
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      overlayRequests(await api.get<Page<ConversationSummary>>(
         '/conversations',
         { view: p.view, section: p.section, sections: p.sections, q: p.q, layout: p.layout, tab: p.tab, sec: p.sec, cursor: p.cursor ?? undefined, limit: p.limit ?? 50 },
         signal,
-      ),
+      ), p, flightRequests()),
     staleTime: 10_000,
   }
 }
@@ -415,18 +418,23 @@ export function shouldRemove(params: ListParams | undefined, req: ActionRequest)
 
 /** A list page with the waiting offline changes applied (rows they remove are left out). */
 export function overlayPage(page: Page<ConversationSummary>, params: ListParams, ops: PendingOp[]): Page<ConversationSummary> {
-  const queued = ops.filter((o) => o.state === 'queued')
-  if (!queued.length || !page?.items) return page
+  return overlayRequests(page, params, ops.filter((o) => o.state === 'queued').map((o) => o.req))
+}
+
+/** A list page with these changes applied (rows they remove are left out, the total with them).
+ *  The same page when they change nothing in it. */
+export function overlayRequests(page: Page<ConversationSummary>, params: ListParams, reqs: ActionRequest[]): Page<ConversationSummary> {
+  if (!reqs.length || !page?.items) return page
   let removed = 0
   const items = page.items.flatMap((c) => {
     let cur = c
-    for (const o of queued) {
-      if (!o.req.ids.includes(c.id)) continue
-      if (shouldRemove(params, o.req)) {
+    for (const req of reqs) {
+      if (!req.ids.includes(c.id)) continue
+      if (shouldRemove(params, req)) {
         removed++
         return []
       }
-      cur = patchSummary(cur, o.req)
+      cur = patchSummary(cur, req)
     }
     return [cur]
   })
@@ -479,7 +487,9 @@ const MOVES_TO: Partial<Record<ActionRequest['action'], string>> = {
   trash: 'trash', spam: 'spam', archive: 'archive', untrash: 'inbox', not_spam: 'inbox', inbox: 'inbox',
 }
 
-function applyOptimistic(qc: QueryClient, ids: number[], req: ActionRequest) {
+/** `order`: the conversations the list showed when the user acted (the reading pane opens the
+ *  next of them, UIState.removed). */
+function applyOptimistic(qc: QueryClient, ids: number[], req: ActionRequest, order?: number[]) {
   const idSet = new Set(ids)
   const held = useUI.getState().held
   if (held && idSet.has(held.id)) useUI.getState().setHeld(REMOVES.has(req.action) ? null : { ...held, c: patchSummary(held.c, req) })
@@ -508,7 +518,7 @@ function applyOptimistic(qc: QueryClient, ids: number[], req: ActionRequest) {
     }
   }
   if (gone.size) {
-    useUI.getState().noteRemoved(ids)
+    useUI.getState().noteRemoved(ids, order)
     // A conversation that left the list leaves the selection too, whichever button, menu or key
     // removed it (the reader's Delete used to leave it selected and out of sight: the toolbar's
     // Archive and the e key then acted on it again, 3 Oct 2026).
@@ -601,6 +611,9 @@ export function useActions() {
 
   async function act(req: ActionRequest, opts: RunActionOptions = {}): Promise<ActionResponse | null> {
     const scope = opts.scope ?? 'conversations'
+    // The list as the user saw it when acting: the reading pane moves on to the next of these
+    // rows, never to one a refetch put there in the meantime (stores/ui.ts noteRemoved).
+    const order = useUI.getState().visibleIds
     // "All N conversations in this list" is selected and the action is for the selection (from
     // any button, menu, ribbon or shortcut): run it on the whole list on the server, not just
     // on the rows loaded on this page.
@@ -666,7 +679,7 @@ export function useActions() {
     }
     if (canQueue && typeof navigator !== 'undefined' && navigator.onLine === false) {
       if (leavesVisibleList(qc, convIds, req)) await animateOut(convIds, req.action)
-      applyOptimistic(qc, convIds, req)
+      applyOptimistic(qc, convIds, req, order)
       return queueIt()
     }
     // The request starts now; rows the visible list will drop first play their exit.
@@ -676,13 +689,18 @@ export function useActions() {
     post.catch(() => undefined) // awaited below; this only stops an early "unhandled" warning
     const staysIn = req.action === 'archive' && scope === 'conversations' ? allMailSectionHolding(qc, convIds) : null
     let appliedAt = Date.now()
-    if (convIds.length && scope === 'conversations') {
+    const shown = convIds.length > 0 && scope === 'conversations'
+    if (shown) {
       if (leavesVisibleList(qc, convIds, req)) await animateOut(convIds, req.action)
-      applyOptimistic(qc, convIds, req)
+      applyOptimistic(qc, convIds, req, order)
       appliedAt = Date.now()
       if (req.action === 'star' || req.action === 'unstar') requestAnimationFrame(() => pop(convIds, 'star'))
       if (req.action === 'important' || req.action === 'not_important') requestAnimationFrame(() => pop(convIds, 'important'))
     }
+    // Until its answer, list answers keep the change applied, and the lists wait to refetch until
+    // the last action of a quick run has its answer (api/inFlight.ts).
+    const flight = beginFlight(shown ? req : null)
+    let failed = false
     try {
       const res = await post
       if (!opts.silent) {
@@ -721,6 +739,7 @@ export function useActions() {
       if (scope === 'conversations' && CLOSES_NOTIFICATION.has(req.action)) void closeConversationNotifications(convIds)
       return res
     } catch (e) {
+      failed = true
       // The network failed (not a refusal): keep the change on screen and send it later.
       if (canQueue && (e as ApiError).status === 0) return queueIt()
       // Back to the snapshot, but only where nothing else (a live change, another action) has
@@ -731,8 +750,12 @@ export function useActions() {
       toastError(e, tr('common.actionFailed'))
       return null
     } finally {
-      qc.invalidateQueries({ queryKey: qk.conversations })
-      qc.invalidateQueries({ queryKey: qk.labels })
+      // The last action of a run refetches the lists for all of them; a failed one at once, so its
+      // rows come back.
+      if (flight.end() || failed) {
+        qc.invalidateQueries({ queryKey: qk.conversations })
+        qc.invalidateQueries({ queryKey: qk.labels })
+      }
       for (const id of convIds) qc.invalidateQueries({ queryKey: qk.conversation(id) })
     }
   }

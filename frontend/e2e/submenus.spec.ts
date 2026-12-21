@@ -32,7 +32,15 @@ async function rightClick(page: Page, subject: string, at?: { x: number; y: numb
 }
 
 async function hover(page: Page, l: Locator) {
-  const b = (await l.boundingBox())!
+  // The menu can still move as it settles (it is placed again once its size is known): aim at the
+  // item only once its box has stayed the same for two frames.
+  let b = (await l.boundingBox())!
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(50)
+    const c = (await l.boundingBox())!
+    if (c.x === b.x && c.y === b.y) break
+    b = c
+  }
   await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 })
 }
 

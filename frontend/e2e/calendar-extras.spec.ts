@@ -176,6 +176,8 @@ test('calendar menu: Set as default and Refresh (ACT calendar.set_default, ACT c
   await connectCalendar(page.request, seeded)
   const x = seeded.extras!
   await page.request.get('/api/v1/calendar/calendars', { params: { refresh: '1' } })
+  // Personal first, so E2E Work is not already the default (its menu then has no Set as default).
+  expect((await page.request.put('/api/v1/calendar/defaults', { data: { calendar: x.calendar } })).ok()).toBeTruthy()
   await openIn(page, 'classic', '/calendar/week')
   await page.getByRole('button', { name: 'Options for E2E Work' }).click()
   await page.getByRole('menuitem', { name: 'Set as default' }).click()

@@ -50,8 +50,12 @@ services:
       - "12143:143"
       - "12993:993"
   # CalDAV server for calendar/task tests.
+  # Its data lives in RAM: the tests rewrite the same few megabytes constantly (tens of GB a day
+  # on disk). Calendars reset whenever the container restarts; `mailr.dev.demo` seeds them again.
   radicale:
     image: tomsquest/docker-radicale
+    tmpfs:
+      - /data:size=512m,uid=2999,gid=2999,mode=0770
     ports:
       - "15232:5232"
 volumes:
