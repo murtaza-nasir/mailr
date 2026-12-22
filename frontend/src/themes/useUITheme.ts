@@ -1,11 +1,11 @@
-import { useMemo } from 'react'
+import { use, useEffect, useLayoutEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import { useSettings, useUpdateSettings } from '../api/hooks'
 import type { Settings } from '../api/types'
 import { useMediaQuery } from '../hooks/useMediaQuery'
-import { THEMES, isThemeId } from './registry'
+import { THEME_META, isThemeId, loadTheme, useThemeCode } from './registry'
 import { parseChoice, resolveChoice, type AccentChoice, type Resolved } from '../lib/colour/choice'
-import type { ThemeDef, ThemeId } from './types'
+import type { ThemeDef, ThemeId, ThemeMeta } from './types'
 
 /** localStorage: a per-device theme that wins over the account setting. */
 export const DEVICE_THEME_KEY = 'mailr.uiTheme'
@@ -53,16 +53,55 @@ export const useDeviceTheme = create<DeviceState>((set) => {
   }
 })
 
-/** The active theme id: this device's choice, else the account setting, else Classic. */
-export function useThemeId(): ThemeId {
+/** The chosen theme: this device's choice, else the account setting, else Classic. */
+export function useChosenThemeId(): ThemeId {
   const device = useDeviceTheme((s) => s.theme)
   const account = useSettings().ui_theme
   if (device) return device
   return isThemeId(account) ? account : 'classic'
 }
 
+/** The theme on screen: the chosen one once its code has loaded. Until then the theme shown
+ *  before stays (a switch in progress); with nothing shown yet, the chosen one (AppShell then
+ *  shows the start-up frame, useThemeReady). A theme whose code failed to load gives way to
+ *  the last one shown, else Classic. */
+export function useThemeId(): ThemeId {
+  const chosen = useChosenThemeId()
+  const ready = useThemeCode((s) => !!s.defs[chosen])
+  const failed = useThemeCode((s) => !!s.failed[chosen])
+  const shown = useThemeCode((s) => s.shown)
+  if (ready) return chosen
+  if (shown) return shown
+  return failed ? 'classic' : chosen
+}
+
+/** The theme on screen, code included. Only below AppShell's wait (useThemeReady); elsewhere a
+ *  theme still loading suspends. */
 export function useThemeDef(): ThemeDef {
-  return THEMES[useThemeId()]
+  const id = useThemeId()
+  const def = useThemeCode((s) => s.defs[id])
+  return def ?? use(loadTheme(id))
+}
+
+/** The theme on screen, without its code: words and the settings it forces. Usable anywhere. */
+export function useThemeMeta(): ThemeMeta {
+  return THEME_META[useThemeId()]
+}
+
+/** Loads the chosen theme's code and says when the screen may draw a theme (AppShell). Mount once. */
+export function useThemeReady(): boolean {
+  const chosen = useChosenThemeId()
+  const id = useThemeId()
+  const ready = useThemeCode((s) => !!s.defs[id])
+  const loaded = useThemeCode((s) => !!s.defs[chosen])
+  useEffect(() => {
+    if (!loaded) loadTheme(chosen).catch(() => undefined)
+  }, [chosen, loaded])
+  // Before paint, so a later switch keeps this theme on screen while the next one loads.
+  useLayoutEffect(() => {
+    if (ready && useThemeCode.getState().shown !== id) useThemeCode.setState({ shown: id })
+  }, [ready, id])
+  return ready
 }
 
 /** The colour choice in force: this device's (with a device-only theme), else the account's. */
@@ -115,7 +154,7 @@ export function useSetAccent() {
  */
 export function useThemedSettings(): Settings {
   const settings = useSettings()
-  const def = useThemeDef()
+  const def = useThemeMeta()
   const wide = useMediaQuery('(min-width: 1200px)')
   return useMemo(() => {
     const out = { ...settings, ...(def.overrides ?? {}) }

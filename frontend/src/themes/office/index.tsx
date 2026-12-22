@@ -1,18 +1,12 @@
-import { OfficePreview } from '../previews'
+// Workspace (Office) code and styles, loaded on first use (registry.ts).
 import { arrangeByDate } from '../shared/grouping'
-import type { ThemeDef } from '../types'
+import type { ThemeParts } from '../types'
 import { OfficeGroupHead, OfficeRow } from './OfficeRow'
 import { OfficeShell } from './OfficeShell'
-import { t } from '../../i18n'
+import './office.css'
 
-export const officeTheme: ThemeDef = {
-  id: 'office',
-  name: t('themes.office.index.workspace'),
-  tagline: t('themes.office.index.threePanesARibbonAnd'),
-  description: t('themes.office.index.folderTreeARibbonOf'),
-  Preview: OfficePreview,
+const parts: ThemeParts = {
   Shell: OfficeShell,
-  apps: { eventDetail: 'pane', taskDetail: 'pane', noteDetail: 'pane', taskList: 'list' },
   list: {
     Row: OfficeRow,
     rowHeight: () => 76,
@@ -21,7 +15,5 @@ export const officeTheme: ThemeDef = {
     toolbar: 'minimal',
     tabsPlacement: 'top',
   },
-  // The reading pane is the shell's own (tabbed); on phones conversations open full screen.
-  readingPane: () => 'right',
-  externalReader: true,
 }
+export default parts

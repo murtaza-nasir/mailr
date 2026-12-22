@@ -54,7 +54,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core.jobs import Retry, enqueue, handler
 from mailr.db import session_scope
-from mailr.models import Message, MessagePassage, User
+from mailr.models import Message, MessageEmbedding, MessagePassage, User
 
 log = logging.getLogger("mailr.purge")
 
@@ -80,8 +80,8 @@ _CLEAR = {
     "subject": "", "norm_subject": "", "from_name": "", "to": [], "cc": [], "bcc": [], "reply_to": [],
     "delivered_to": [], "list_id": None, "list_unsubscribe": None, "unsub_method": None, "primary_action": None,
     "snippet": "", "body_text": "", "attached_text": None, "lang": None, "lang_confidence": None,
-    "has_attachments": False, "attachments": [], "auth_results": {}, "screened_key": None, "embedding": None,
-    "embed_model": None, "intel_state": PURGED,
+    "has_attachments": False, "attachments": [], "auth_results": {}, "screened_key": None,
+    "intel_state": PURGED,
 }
 
 
@@ -105,6 +105,7 @@ async def scrub(db: AsyncSession, user_id: int, ids: list[int]) -> dict[str, Any
                          .execution_options(synchronize_session=False))
     await db.execute(delete(MessagePassage).where(MessagePassage.user_id == user_id,  # ix_passage_user_msg
                                                   MessagePassage.message_id.in_(mids)))
+    await db.execute(delete(MessageEmbedding).where(MessageEmbedding.message_id.in_(mids)))
     params = {"u": user_id, "ids": mids, "tids": [str(i) for i in mids]}
     await db.execute(text("UPDATE label_decisions SET reason = '' WHERE message_id = ANY(:ids) AND reason <> ''"),
                      {"ids": mids})
@@ -235,7 +236,7 @@ async def _unscrubbed(db: AsyncSession, user_id: int) -> list[int]:
     that read the message just before it was deleted)."""
     return list((await db.execute(text(
         "SELECT id FROM messages m WHERE m.user_id = :u AND m.deleted AND (m.intel_state <> :p "
-        "OR m.embedding IS NOT NULL OR m.body_text <> '' OR m.subject <> '' "
+        "OR EXISTS (SELECT 1 FROM message_embeddings e WHERE e.message_id = m.id) OR m.body_text <> '' OR m.subject <> '' "
         "OR EXISTS (SELECT 1 FROM message_passages p WHERE p.user_id = :u AND p.message_id = m.id)) ORDER BY m.id"),
         {"u": user_id, "p": PURGED})).scalars())
 

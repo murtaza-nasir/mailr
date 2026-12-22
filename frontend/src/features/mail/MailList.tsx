@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { Link, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
-import { conversationsQuery, qk, useActions, useActiveLayout, useConversations, useLabelList, useLayoutCounts } from '../../api/hooks'
+import { conversationsAheadQuery, qk, useActions, useActiveLayout, useConversations, useLabelList, useLayoutCounts } from '../../api/hooks'
 import { isSectionedLayout, viewLabelId } from './rowText'
 import type { ComposePayload, ConversationDetail, ConversationSummary, InboxLayout, Label, LayoutSection, LayoutTab } from '../../api/types'
 import { EmptyState } from '../../components/bits'
@@ -184,6 +184,7 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   // a skeleton (6 Oct 2026). Each tab once, then again only when its own counts change (new mail
   // there), not every tab after every change (14 Oct 2026: one new mail fetched every section of
   // every tab). A tab whose pages went stale otherwise refetches when it opens, over its old rows.
+  // The tabs asked for together go in one request (api/listBatch.ts).
   const pageSize = settings.page_size
   const aheadFor = useRef(new Map<string, string>())
   useEffect(() => {
@@ -198,7 +199,7 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
       t.sections.forEach((sec, i) => {
         // The same request the section makes: a capped section asks for its spares too (listRows.ts).
         const limit = i === m ? pageSize : sectionFetchLimit(sec)
-        void qc.prefetchQuery({ ...conversationsQuery({ view: 'inbox', layout: lay.id, tab: t.id, sec: sec.id, limit, cursor: null }), staleTime: 30_000 })
+        void qc.prefetchQuery({ ...conversationsAheadQuery({ view: 'inbox', layout: lay.id, tab: t.id, sec: sec.id, limit, cursor: null }), staleTime: 30_000 })
       })
     }
   }, [lay, tab?.id, pageSize, counts.data, qc])

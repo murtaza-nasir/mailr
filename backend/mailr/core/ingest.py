@@ -2,7 +2,7 @@
 
 Connectors, imports, and sent mail all call `ingest_raw`. Order:
 parse → dedupe → index row → thread → rules/blocked senders → mute/spam handling → sender
-screener → Stalwart import with final labels → people → decisions → queue model work + notifications.
+screener → Stalwart import with final labels → decisions → queue model work + notifications → people.
 The index row and the Stalwart import commit together; if the import fails, nothing is kept.
 """
 
@@ -42,6 +42,20 @@ def shared_origin(p) -> str | None:
     only lowers trust (Message.own_words), so a forged header from outside does no harm."""
     v = (p.headers.get("X-Mailr-Origin") or "").strip().lower()
     return v if v in UNTRUSTED_ORIGINS else None
+
+
+# A Date header further ahead of the message's arrival than this is not believed: the message is
+# dated when it arrived. A wrong clock or spam dated a year ahead otherwise stayed at the top of
+# the inbox until that date (Dec 2026).
+FUTURE_DATE_SKEW = timedelta(hours=1)
+
+
+def believable_date(header: datetime | None, received: datetime | None) -> datetime | None:
+    """A message's date: its Date header, or its arrival time when the header is missing or too
+    far in the future (FUTURE_DATE_SKEW)."""
+    if header is not None and received is not None and header > received + FUTURE_DATE_SKEW:
+        return received
+    return header or received
 
 
 # Mail the store holds that mailr indexes later (core/storesync.py) and that is older than this is
@@ -166,6 +180,7 @@ async def ingest_raw(db: AsyncSession, store: UserStore, raw: bytes, opts: Inges
     upstream_spam = any(_SPAM_HDR.match(p.headers.get(h, "")) for h in ("X-Spam-Status",)) or \
         p.headers.get("X-Spam-Flag", "").lower().startswith("yes")
 
+    arrived = opts.received_at or datetime.now(UTC)
     m = Message(
         user_id=uid, connector_id=opts.connector.id if opts.connector else None,
         local_only=bool(opts.connector and opts.connector.data_class == "local_only"),
@@ -175,8 +190,8 @@ async def ingest_raw(db: AsyncSession, store: UserStore, raw: bytes, opts: Inges
         references=p.references, subject=p.subject, norm_subject=norm_subject(p.subject),
         from_email=p.from_email, from_name=p.from_name, to=p.to, cc=p.cc, bcc=p.bcc,
         reply_to=p.reply_to, delivered_to=p.delivered_to, list_id=p.list_id,
-        list_unsubscribe=p.list_unsubscribe, date=p.date or opts.received_at or datetime.now(UTC),
-        received_at=opts.received_at or datetime.now(UTC), size=p.size, snippet=p.snippet,
+        list_unsubscribe=p.list_unsubscribe, date=believable_date(p.date, arrived),
+        received_at=arrived, size=p.size, snippet=p.snippet,
         body_text=p.body_text, attached_text=p.attached_text or None, lang=p.lang, lang_confidence=p.lang_confidence,
         has_attachments=bool([a for a in p.attachments if not a.get("inline")]),
         attachments=p.attachments, auth_results=p.auth_results, sent_by_me=sent_by_me,
@@ -187,7 +202,7 @@ async def ingest_raw(db: AsyncSession, store: UserStore, raw: bytes, opts: Inges
     db.add(m)
     await db.flush()
 
-    conv_id = await threading.assign(db, m, refresh_now=False)
+    conv_id = await threading.assign(db, m, refresh_now=False, self_addrs=mine)
     conv = await db.get(Conversation, conv_id)
 
     plan: dict[str, Any] = {}
@@ -219,13 +234,19 @@ async def ingest_raw(db: AsyncSession, store: UserStore, raw: bytes, opts: Inges
         brand = spamrules.claimed_brand(p.from_name, p.from_email)
         score = spamrules.upstream_score(p.headers)
         limit = spamrules.upstream_unknown_threshold(user.settings or {})
-        if brand and not await spamrules.known_sender(db, uid, p.from_email):
+        known_cache: bool | None = None
+
+        async def _known() -> bool:
+            nonlocal known_cache
+            if known_cache is None:
+                known_cache = await spamrules.known_sender(db, uid, p.from_email)
+            return known_cache
+
+        if brand and not await _known():
             spam_reason = f"claims to be {brand.title()} but was sent from {p.from_email.rsplit('@', 1)[-1]}"
-        elif score is not None and limit is not None and score >= limit \
-                and not await spamrules.known_sender(db, uid, p.from_email):
+        elif score is not None and limit is not None and score >= limit and not await _known():
             spam_reason = f"provider spam score {score:.1f} (at least {limit:g} for new senders)"
-        elif (learned := await spamintel.learned_reason(db, user, p.from_email)) \
-                and not await spamrules.known_sender(db, uid, p.from_email):
+        elif (learned := await spamintel.learned_reason(db, user, p.from_email)) and not await _known():
             spam_reason = learned  # spam sender domains (intel/spam.py)
         elif conv is not None and m.in_reply_to:
             others = (await db.execute(select(Message.label_ids).where(
@@ -304,7 +325,6 @@ async def ingest_raw(db: AsyncSession, store: UserStore, raw: bytes, opts: Inges
 
         await speakr_mail(db, m)
 
-    await people.record(db, m)
     if sent_by_me and not kw["draft"] and opts.source in ("connector", "send"):
         from mailr.core import screener
 
@@ -322,6 +342,9 @@ async def ingest_raw(db: AsyncSession, store: UserStore, raw: bytes, opts: Inges
     if opts.notify and inbound and in_inbox and not kw["seen"]:
         await enqueue(db, "push.new_mail", {"message_id": m.id}, user_id=uid,
                       run_at=datetime.now(UTC))
+    # Last, so the person rows it takes are held for as short a time as possible; a busy row
+    # never makes ingest wait (core/people.py record).
+    await people.record(db, m)
     return IngestResult(m)
 
 
@@ -408,11 +431,11 @@ async def _find_duplicate(db: AsyncSession, store: UserStore, uid: int, msgid: s
         if (e.subject == p.subject and e.from_email == p.from_email
                 and _norm_text(e.body_text) == _norm_text(p.body_text) and e.body_text and e.blob_id):
             if digest is None:
-                digest = semantic_digest(raw) or ""
+                digest = await asyncio.to_thread(semantic_digest, raw) or ""
             if not digest:
                 continue
             try:
-                theirs = semantic_digest(await store.get_raw(e))
+                theirs = await asyncio.to_thread(semantic_digest, await store.get_raw(e))
             except Exception:  # noqa: BLE001  cannot prove it: keep both
                 continue
             if theirs == digest:
@@ -760,7 +783,7 @@ async def index_stored(db: AsyncSession, store: UserStore, email: dict[str, Any]
         in_reply_to=p.in_reply_to, references=p.references, subject=p.subject,
         norm_subject=norm_subject(p.subject), from_email=p.from_email, from_name=p.from_name, to=p.to,
         cc=p.cc, bcc=p.bcc, reply_to=p.reply_to, delivered_to=p.delivered_to, list_id=p.list_id,
-        list_unsubscribe=p.list_unsubscribe, date=p.date or received, received_at=received or datetime.now(UTC),
+        list_unsubscribe=p.list_unsubscribe, date=believable_date(p.date, received), received_at=received or datetime.now(UTC),
         size=p.size, snippet=p.snippet, body_text=p.body_text, attached_text=p.attached_text or None,
         lang=p.lang, lang_confidence=p.lang_confidence,
         has_attachments=bool([a for a in p.attachments if not a.get("inline")]), attachments=p.attachments,

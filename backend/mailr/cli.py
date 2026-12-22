@@ -980,6 +980,8 @@ async def _db_restore(a: argparse.Namespace) -> int:
         print(f"  NOT CHECKED {name}: newer, but not written by this server (no checksum recorded)")
     for t, (want, got) in out["mismatches"].items():
         print(f"  MISMATCH {t}: dump {want}, restored {got}")
+    for t, n in (out.get("excluded_data") or {}).items():
+        print(f"  {t}: {n} rows left out of the dump (computed again from the mail)")
     if out["mismatches"] or out["missing_manifest"]:
         return 1
     print("every table has the row count of the dump")

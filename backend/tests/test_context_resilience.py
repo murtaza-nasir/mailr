@@ -7,6 +7,7 @@ logged at debug level. It now runs in a savepoint and logs a warning."""
 import logging
 
 from helpers.core_flow import _ingest
+from helpers.passages import set_message_vector
 from sqlalchemy import select
 
 from mailr.agent import context
@@ -27,8 +28,8 @@ async def test_failed_vector_query_leaves_the_transaction_usable(user, raw, monk
     async with sessionmaker()() as db:
         # A vector exists, so the semantic query really runs.
         m = (await db.execute(select(Message).where(Message.user_id == user.id))).scalars().first()
-        m.embedding, m.embed_model = [0.0] * 512, "fake"  # the query's model, so the row is compared
-        await db.flush()
+        # The query's model, so the row is compared.
+        await set_message_vector(db, [m.id], [0.0] * 512, "fake")
         p = Principal(user=await db.get(User, user.id), scopes=set(ALL_SCOPES) - {"admin"})
         with caplog.at_level(logging.WARNING, logger=context.log.name):
             got = await context._related(db, p, ["dana@example.org"], None, "quarter numbers")

@@ -118,7 +118,7 @@ MAINTENANCE_KINDS = ["export.user", "export.calendars", "export.notes", "export.
 # Triage of imported mail and the embedding catch-up work through a mailbox a batch at a time,
 # for hours after a big import or a model change: a lane of their own, so live mail, sends,
 # reminders and snooze wake-ups never wait behind them.
-BACKFILL_KINDS = ["intel.backfill", "intel.embed_pending", "mail.tally_build"]
+BACKFILL_KINDS = ["intel.backfill", "intel.embed_pending", "intel.message_vectors", "mail.tally_build"]
 
 # The lanes other than the main one, by the name enqueue writes to jobs.lane. Every other kind runs
 # in the main lane ("main").
@@ -522,6 +522,7 @@ async def worker_loop(concurrency: int = 4, kinds: list[str] | None = None, excl
 
         dsn = get_settings().database_url.replace("postgresql+asyncpg", "postgresql")
         while True:
+            conn = None
             try:
                 conn = await asyncpg.connect(dsn)
                 await conn.add_listener("mailr_jobs", _on_notify)
@@ -533,6 +534,11 @@ async def worker_loop(concurrency: int = 4, kinds: list[str] | None = None, excl
             except Exception as e:  # noqa: BLE001
                 log.warning("job listener reconnecting: %s", e)
                 await asyncio.sleep(5)
+            finally:
+                # A listener connection that failed is dropped before the next one opens
+                # (terminate: a close could wait on a dead network).
+                if conn is not None:
+                    conn.terminate()
 
     for coro in ((listen(), _heartbeat()) if background else ()):
         t = asyncio.create_task(coro)
@@ -569,6 +575,9 @@ async def _lane(sem: asyncio.Semaphore, wake: asyncio.Event, turns: Lane, backgr
             if background and datetime.now(UTC) - last_reap > timedelta(minutes=5):
                 await reap_stale()
                 last_reap = datetime.now(UTC)
+            # Cleared before the claim: a notification that arrives while the claim runs wakes
+            # the next wait at once (cleared after it, the job waited for the 2 s poll).
+            wake.clear()
             job = await _counted_claim(kinds, exclude, turns)
         except asyncio.CancelledError:
             sem.release()
@@ -591,7 +600,6 @@ async def _lane(sem: asyncio.Semaphore, wake: asyncio.Event, turns: Lane, backgr
             job = None
         if job is None:
             sem.release()
-            wake.clear()
             try:
                 await asyncio.wait_for(wake.wait(), timeout=2.0)
             except TimeoutError:

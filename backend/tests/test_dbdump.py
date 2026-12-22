@@ -192,6 +192,57 @@ async def test_restore_drill(app, tmp_path, monkeypatch):
     await _drop_restore_role()
 
 
+async def test_regenerable_rows_are_left_out_and_gzip_dumps_still_restore(app, user, raw, tmp_path, monkeypatch):
+    """By default (MAILR_DB_DUMP_SKIP_REGENERABLE) the rows of message_embeddings stay out of the
+    dump; the manifest names them and the restored table is empty, which the drill accepts. With
+    the setting off they are in the dump. A dump written with gzip (before 0.40.67) restores as
+    before."""
+    import json
+
+    from helpers.core_flow import _ingest
+
+    from mailr.models import EMBED_DIM
+
+    monkeypatch.setattr(get_settings(), "pg_bin_dir", pg_bin_dir(tmp_path))
+    monkeypatch.setattr(get_settings(), "db_dump_dir", str(tmp_path / "dumps"))
+    mids = [(await _ingest(user, raw(f"Vector {i}")))[0] for i in range(2)]
+    vec = "[" + ",".join(["0.1"] * EMBED_DIM) + "]"
+    async with session_scope() as db:
+        for mid in mids:
+            await db.execute(text("INSERT INTO message_embeddings (message_id, user_id, embedding, embed_model) "
+                                  "VALUES (:m, :u, CAST(:v AS vector), 'test')"), {"m": mid, "u": user.id, "v": vec})
+        # Other tests in this database may have left rows too.
+        n = (await db.execute(text("SELECT count(*) FROM message_embeddings"))).scalar_one()
+    assert n >= 2
+    try:
+        # With the setting off, the rows are in the dump.
+        monkeypatch.setattr(get_settings(), "db_dump_skip_regenerable", False)
+        m = await dbdump.dump("manual")
+        assert m["excluded_data"] == {} and m["tables"]["message_embeddings"] == n
+        assert m["compress"].startswith("zstd")
+
+        monkeypatch.setattr(get_settings(), "db_dump_skip_regenerable", True)
+        m = await dbdump.dump("manual")
+        assert m["excluded_data"] == {"message_embeddings": n} and m["tables"]["message_embeddings"] == 0
+        f = dbdump.list_dumps(tmp_path / "dumps")[-1]
+        assert json.loads((f.parent / (f.name + ".json")).read_text())["excluded_data"] == {"message_embeddings": n}
+        out = await dbdump.restore_check(f)
+        assert out["ok"] is True, out["mismatches"]
+        assert out["tables"]["message_embeddings"] == 0 and out["excluded_data"] == {"message_embeddings": n}
+
+        # The old compression.
+        monkeypatch.setattr(dbdump, "COMPRESS", "6")
+        m = await dbdump.dump("manual")
+        assert m["compress"] == "6"
+        out = await dbdump.restore_check(dbdump.list_dumps(tmp_path / "dumps")[-1])
+        assert out["ok"] is True, out["mismatches"]
+    finally:
+        async with session_scope() as db:
+            await db.execute(text("DELETE FROM message_embeddings WHERE message_id = ANY(:m)"), {"m": mids})
+            await db.execute(text("DELETE FROM instance_settings WHERE key = 'db_restore_check'"))
+        await _drop_restore_role()
+
+
 async def _drop_restore_role():
     """The drill's role is per database: the test databases' ones go with them."""
     import asyncpg

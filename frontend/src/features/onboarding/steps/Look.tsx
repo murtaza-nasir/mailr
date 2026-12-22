@@ -5,7 +5,8 @@ import { Monitor, Moon, Palette, Sun } from 'lucide-react'
 import { useState } from 'react'
 import { useSettings, useUpdateSettings } from '../../../api/hooks'
 import type { Settings } from '../../../api/types'
-import { THEMES } from '../../../themes/registry'
+import { PREVIEWS } from '../../../themes/previews'
+import { THEME_META } from '../../../themes/registry'
 import type { ThemeId } from '../../../themes/types'
 import { useSetTheme, useThemeId } from '../../../themes/useUITheme'
 import { ChoiceCard, StepFrame } from '../guide'
@@ -45,10 +46,11 @@ export function LookStep() {
     <StepFrame icon={<Palette />} title={tr('onboarding.steps.look.chooseYourLook')} lead={tr('onboarding.steps.look.pickWhatFeelsRightYou')} wide>
       <div className="ob-themes" role="radiogroup" aria-label={tr('common.style')}>
         {list.map(({ id, blurb }) => {
-          const t = THEMES[id]
+          const t = THEME_META[id]
+          const Preview = PREVIEWS[id]
           return (
             <ChoiceCard key={id} on={current === id} onSelect={() => setTheme(id, false)} title={t.name} desc={blurb} testId={`ob-theme-${id}`} name={t.name}>
-              <t.Preview />
+              <Preview />
             </ChoiceCard>
           )
         })}

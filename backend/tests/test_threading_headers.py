@@ -1,6 +1,8 @@
 """Mail threads only by reply headers with the same subject (core/threading.py), and
 `mailr rethread-split` splits what the old subject and provider-thread rules grouped."""
 
+from email.utils import parsedate_to_datetime
+
 from conftest import mail_date
 from helpers.core_flow import _ingest
 from sqlalchemy import func, select, text, update
@@ -104,7 +106,9 @@ async def test_a_reply_without_headers_joins_its_correspondents_thread(user, raw
     _, other = await _ingest(user, raw("Re: Wall panels", frm="Eve <eve@elsewhere.example>", to=user.email, date=mail_date(4)))
     assert other != conv
     # ...nor is the vendor's after 45 days, nor a notice without "Re:".
-    _, late = await _ingest(user, raw("Re: Wall panels", frm="Vendor <sales@panels.example>", to=user.email, date=mail_date(60)))
+    # (It arrives then too: a Date far ahead of the arrival is not believed.)
+    _, late = await _ingest(user, raw("Re: Wall panels", frm="Vendor <sales@panels.example>", to=user.email, date=mail_date(60)),
+                            received_at=parsedate_to_datetime(mail_date(60)))
     _, notice = await _ingest(user, raw("Wall panels", frm="Vendor <sales@panels.example>", to=user.email, date=mail_date(5)))
     assert conv not in (late, notice)
 
@@ -236,3 +240,24 @@ async def test_single_message_gets_no_summary(client, user, raw, monkeypatch):
 
 async def _true():
     return True
+
+
+async def test_a_date_far_in_the_future_is_not_believed(user, raw):
+    """Mail dated a year ahead (a wrong clock, or spam) stayed at the top of the inbox until that
+    date. Its date is its arrival time; a clock a few minutes fast is believed."""
+    from datetime import UTC, datetime, timedelta
+    from email.utils import format_datetime
+
+    ahead = format_datetime(datetime.now(UTC) + timedelta(days=400))
+    mid, cid = await _ingest(user, raw("From the future", frm="Fut <fut@example.org>", date=ahead))
+    soon = format_datetime((datetime.now(UTC) + timedelta(minutes=10)).replace(microsecond=0))
+    mid2, _ = await _ingest(user, raw("A fast clock", frm="Fast <fast@example.org>", date=soon))
+    async with sessionmaker()() as db:
+        m = await db.get(Message, mid)
+        conv = await db.get(Conversation, cid)
+        assert m is not None and conv is not None and m.date is not None and conv.last_date is not None
+        assert m.date == m.received_at
+        assert conv.last_date <= datetime.now(UTC) + timedelta(minutes=1)
+        fast = await db.get(Message, mid2)
+        assert fast is not None and fast.date is not None
+        assert fast.date > datetime.now(UTC) + timedelta(minutes=5)

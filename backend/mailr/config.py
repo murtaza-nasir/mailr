@@ -162,6 +162,8 @@ class Settings(BaseSettings):
     # A dump this recent at the current revision (taken just before a deploy) stands in for the
     # dump before migrations, so a start with migrations does not wait for a second one.
     db_dump_fresh_minutes: int = 120
+    # Leave the rows of regenerable tables (dbdump.REGENERABLE: message vectors) out of the dumps.
+    db_dump_skip_regenerable: bool = True
     # Folder of pg_dump and pg_restore when they are not on PATH (the image has them).
     pg_bin_dir: str = ""
     # Free-space check of the readiness endpoint (core/health.py): the data folder, the backup

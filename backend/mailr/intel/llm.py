@@ -357,6 +357,22 @@ def _http(r: Resolved, task: str, *, local_only: bool, **kw: Any) -> httpx.Async
     return outbound.client(outbound.endpoint_service(r.endpoint, task), local_only=local_only, **kw)
 
 
+def _thinking_fields(body: dict[str, Any], base_url: str) -> None:
+    """A request for no thinking, in the form the endpoint reads. Mailr asks with
+    chat_template_kwargs.enable_thinking=False, which local servers (vLLM, llama.cpp, SGLang) pass
+    to the model's chat template. OpenRouter does not accept chat_template_kwargs (absent from its
+    supported parameters, checked 22 Dec 2026) and reads its own reasoning object instead; there,
+    a Qwen model left without one thinks at its default effort ("high"), and its thinking counts
+    against max_tokens. The OpenRouter field is added only for OpenRouter: other hosted APIs may
+    refuse a field they do not know."""
+    kw = body.get("chat_template_kwargs")
+    if not isinstance(kw, dict) or kw.get("enable_thinking") is not False or "reasoning" in body:
+        return
+    host = (httpx.URL(base_url).host or "").lower()
+    if host == "openrouter.ai" or host.endswith(".openrouter.ai"):
+        body["reasoning"] = {"effort": "none"}
+
+
 async def chat(
     db: AsyncSession,
     user: User | None,
@@ -389,6 +405,7 @@ async def chat(
         body["response_format"] = response_format
     if extra:
         body.update(extra)
+    _thinking_fields(body, r.endpoint.base_url)
     from mailr.intel import modelhealth, slots
 
     try:
@@ -535,6 +552,7 @@ async def chat_stream(
         body["tool_choice"] = "auto"
     if extra:
         body.update(extra)
+    _thinking_fields(body, r.endpoint.base_url)
     calls: dict[int, dict[str, Any]] = {}
     finish = None
     think = ThinkSplitter()

@@ -42,3 +42,11 @@ html[data-phone] .sidebar .nav-apps {
 .side-panel-head .side-panel-open {
   white-space: nowrap;
 }
+
+/* The list toolbar's selection count. */
+.toolbar .sel-count {
+  font-size: 13px;
+  color: var(--text-2);
+  padding: 0 8px;
+  white-space: nowrap;
+}

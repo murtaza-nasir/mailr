@@ -418,6 +418,56 @@
         }
       }
     },
+    "/api/v1/conversation-lists": {
+      "get": {
+        "tags": [
+          "mail"
+        ],
+        "summary": "List Conversation Pages",
+        "description": "Several lists' pages in one answer, in the order asked: the web asks for the inbox's other\ntabs this way. Each result is the page GET /conversations would give for that address, or the\nerror it would answer (`status`, `detail`, `code`); one list's error leaves the others alone.",
+        "operationId": "list_conversation_pages_api_v1_conversation_lists_get",
+        "parameters": [
+          {
+            "name": "u",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "minItems": 1,
+              "maxItems": 24,
+              "description": "Each list as the address of its GET /conversations (`/api/v1/conversations?view=inbox&tab=…`).",
+              "title": "U"
+            },
+            "description": "Each list as the address of its GET /conversations (`/api/v1/conversations?view=inbox&tab=…`)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPages"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/conversations": {
       "get": {
         "tags": [
@@ -2142,6 +2192,49 @@
         ],
         "title": "ConversationPage",
         "description": "GET /conversations: one page of a list."
+      },
+      "ConversationPageResult": {
+        "properties": {
+          "page": {
+            "$ref": "#/components/schemas/ConversationPage",
+            "description": "The list's page; absent when it failed."
+          },
+          "status": {
+            "type": "integer",
+            "title": "Status",
+            "description": "The HTTP status GET /conversations would answer; only on an error."
+          },
+          "detail": {
+            "type": "string",
+            "title": "Detail",
+            "description": "The error's text; only on an error."
+          },
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "The error's code, when it has one."
+          }
+        },
+        "type": "object",
+        "title": "ConversationPageResult",
+        "description": "One list of GET /conversation-lists: its page, or the error GET /conversations would answer."
+      },
+      "ConversationPages": {
+        "properties": {
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/ConversationPageResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "results"
+        ],
+        "title": "ConversationPages",
+        "description": "GET /conversation-lists: several lists' pages, in the order asked."
       },
       "ConversationSummary": {
         "properties": {

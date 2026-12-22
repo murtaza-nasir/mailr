@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
@@ -617,10 +618,14 @@ async def upload(file: UploadFile = File(...), p: Principal = Depends(scope("dra
             await prune_unused_uploads(p.user_id)
         if uploads_held(p.user_id) + len(data) > s.uploads_quota_bytes:
             raise ApiError(413, "mail.uploads_full", max=max(1, s.uploads_quota_bytes // 1024**2))
-    path.write_bytes(data)
     meta = {"filename": os.path.basename(file.filename or "attachment")[:200],
             "type": file.content_type or "application/octet-stream", "size": len(data)}
-    (upload_dir(p.user_id) / f"{blob}.json").write_text(json.dumps(meta))
+
+    def _write_upload() -> None:
+        path.write_bytes(data)
+        (upload_dir(p.user_id) / f"{blob}.json").write_text(json.dumps(meta))
+
+    await asyncio.to_thread(_write_upload)
     return {"blob": blob, **meta}
 
 
@@ -632,7 +637,7 @@ async def get_upload_image(blob: str, p: Principal = Depends(scope("draft"))):
 
     from mailr.core.compose import sniff_image
 
-    data, _, _ = read_upload(p.user_id, blob)
+    data, _, _ = await asyncio.to_thread(read_upload, p.user_id, blob)
     ctype = sniff_image(data)
     if ctype is None:
         raise ApiError(415, "mail.inline_image_type")

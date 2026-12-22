@@ -1,23 +1,16 @@
-import { FocusPreview } from '../previews'
-import type { ThemeDef } from '../types'
+// Focus code and styles, loaded on first use (registry.ts).
+import type { ThemeParts } from '../types'
 import { FocusRow } from './FocusRow'
 import { FocusShell } from './FocusShell'
-import { t } from '../../i18n'
+import './focus.css'
 
-export const focusTheme: ThemeDef = {
-  id: 'focus',
-  name: t('themes.focus.index.focus'),
-  tagline: t('themes.focus.index.keyboardFirstOneCalmColumn'),
-  description: t('themes.focus.index.noSidebarGoAnywhereAnd'),
-  Preview: FocusPreview,
+const parts: ThemeParts = {
   Shell: FocusShell,
-  apps: { eventDetail: 'card', taskDetail: 'card', noteDetail: 'card', taskList: 'list' },
   list: {
     Row: FocusRow,
     rowHeight: (narrow) => (narrow ? 76 : 52),
     toolbar: 'full',
     tabsPlacement: 'top',
   },
-  // One column: conversations replace the list.
-  readingPane: () => 'none',
 }
+export default parts

@@ -105,27 +105,37 @@ class RunnerContext(SyncContext):
             await accounthealth.on_status(db, self.connector_id, self.user_id,
                                           (before[0], before[1]) if before else (None, None), status, detail)
 
-    async def known_upstream(self, folder: str, uidvalidity: int, min_uid: int | None = None) -> set[int]:
+    async def known_upstream(self, folder: str, uidvalidity: int, min_uid: int | None = None,
+                             uids: list[int] | None = None) -> set[int]:
         """UIDs of this folder already stored. The primary ref is served by the expression
-        index ix_msg_upstream_ref (and bounded by min_uid on the IDLE hot path); secondary
+        index ix_msg_upstream_ref (bounded by `uids` or `min_uid` on the IDLE hot path); secondary
         copies are only looked up among messages that have copies."""
-        params = {"u": self.user_id, "c": str(self.connector_id), "f": folder, "v": int(uidvalidity),
-                  "min": int(min_uid or 0)}
+        params: dict[str, Any] = {"u": self.user_id, "c": str(self.connector_id), "f": folder, "v": int(uidvalidity)}
+        if uids is not None:
+            if not uids:
+                return set()
+            params["uids"] = [int(x) for x in uids]
+            p_uid = "((upstream->>'uid')::bigint) = ANY(:uids)"
+            c_uid = "(c->>'uid')::bigint = ANY(:uids)"
+        else:
+            params["min"] = int(min_uid or 0)
+            p_uid = "((upstream->>'uid')::bigint) >= :min"
+            c_uid = "(c->>'uid')::bigint >= :min"
         async with session_scope() as db:
             primary = await db.execute(text(
-                """
+                f"""
                 SELECT (upstream->>'uid')::bigint FROM messages
                 WHERE upstream ? 'uid' AND (upstream->>'connector') = :c AND (upstream->>'folder') = :f
-                  AND ((upstream->>'uid')::bigint) >= :min AND user_id = :u AND NOT deleted
+                  AND {p_uid} AND user_id = :u AND NOT deleted
                   AND (upstream->>'uidvalidity')::bigint = :v
                 """), params)
             copies = await db.execute(text(
-                """
+                f"""
                 SELECT (c->>'uid')::bigint FROM messages m,
                   jsonb_array_elements(m.upstream->'copies') c
                 WHERE m.user_id = :u AND m.upstream ? 'copies' AND NOT m.deleted
                   AND c->>'connector' = :c AND c->>'folder' = :f AND (c->>'uidvalidity')::bigint = :v
-                  AND (c->>'uid')::bigint >= :min
+                  AND {c_uid}
                 """), params)
             return {int(r[0]) for r in primary} | {int(r[0]) for r in copies}
 
@@ -154,21 +164,30 @@ class RunnerContext(SyncContext):
             return n
 
     async def _messages_for_uids(self, db, folder: str, uv: int, uids: list[int]) -> list[tuple[Message, int]]:
-        rows = await db.execute(text(
+        if not uids:
+            return []
+        params = {"u": self.user_id, "c": str(self.connector_id), "f": folder, "v": int(uv), "uids": uids}
+        primary = (await db.execute(text(
             """
-            SELECT m.id, (r->>'uid')::bigint AS uid FROM messages m,
-              LATERAL (SELECT m.upstream AS r UNION ALL
-                       SELECT c FROM jsonb_array_elements(coalesce(m.upstream->'copies', '[]'::jsonb)) c) refs
-            WHERE m.user_id = :u AND NOT m.deleted
-                  AND (m.connector_id = :cid OR m.upstream ? 'copies') AND r->>'connector' = :c AND r->>'folder' = :f
-              AND (r->>'uidvalidity')::bigint = :v AND (r->>'uid')::bigint = ANY(:uids)
-            """), {"u": self.user_id, "c": str(self.connector_id), "cid": self.connector_id, "f": folder, "v": int(uv), "uids": uids})
-        out = []
-        for mid, uid in rows:
-            m = await db.get(Message, mid)
-            if m is not None:
-                out.append((m, int(uid)))
-        return out
+            SELECT id, (upstream->>'uid')::bigint AS uid FROM messages
+            WHERE user_id = :u AND NOT deleted AND upstream ? 'uid'
+              AND (upstream->>'connector') = :c AND (upstream->>'folder') = :f
+              AND (upstream->>'uidvalidity')::bigint = :v AND ((upstream->>'uid')::bigint) = ANY(:uids)
+            """), params)).all()
+        copies = (await db.execute(text(
+            """
+            SELECT m.id, (c->>'uid')::bigint AS uid FROM messages m,
+              jsonb_array_elements(m.upstream->'copies') c
+            WHERE m.user_id = :u AND NOT m.deleted AND m.upstream ? 'copies'
+              AND c->>'connector' = :c AND c->>'folder' = :f
+              AND (c->>'uidvalidity')::bigint = :v AND (c->>'uid')::bigint = ANY(:uids)
+            """), params)).all()
+        pairs = list(dict.fromkeys((int(mid), int(uid)) for mid, uid in [*primary, *copies]))
+        if not pairs:
+            return []
+        mids = list({mid for mid, _ in pairs})
+        by_id = {m.id: m for m in (await db.execute(select(Message).where(Message.id.in_(mids)))).scalars()}
+        return [(by_id[mid], uid) for mid, uid in pairs if mid in by_id]
 
     async def apply_remote(self, folder: str, uidvalidity: int, updates: dict[int, dict[str, Any]],
                            since: datetime | None = None) -> None:
@@ -269,9 +288,13 @@ class RunnerContext(SyncContext):
         (never deleted outright)."""
         await self.ensure_lease()
         async with session_scope() as db:
+            # Written as ix_msg_orphan has it (a literal key and `->` path): with bound keys the
+            # planner cannot match the index and scans every message of the user.
             rows = (await db.execute(select(Message).where(
                 Message.user_id == self.user_id, Message.deleted.is_(False),
-                Message.upstream["orphan"]["connector"].astext == str(self.connector_id)))).scalars().all()
+                text("messages.upstream ? 'orphan'"),
+                text("(messages.upstream->'orphan'->>'connector') = :orphan_conn").bindparams(
+                    orphan_conn=str(self.connector_id))))).scalars().all()
             if not rows:
                 return 0
             user = await db.get(User, self.user_id)

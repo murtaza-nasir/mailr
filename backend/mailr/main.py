@@ -438,6 +438,9 @@ def create_app() -> FastAPI:
     # Outermost: ids are translated before anything else sees the request, and after the rest
     # (idempotency replays included) has produced the response.
     app.add_middleware(PublicIdMiddleware)
+    from mailr.core.nulstrip import NulStrip
+
+    app.add_middleware(NulStrip)  # U+0000 out of JSON bodies before anything reads them
 
     from mailr.core import webheaders
 

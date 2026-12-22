@@ -12,7 +12,7 @@ import { useMailCommands, type MailCommand } from '../../features/mail/commands'
 import { useTaskCommands } from '../../features/tasks/commands'
 import { useNoteCommands } from '../../features/notes/commands'
 import { useUI } from '../../stores/ui'
-import { ThemePicker } from '../ThemePicker'
+import { LazyThemePicker, preloadThemePicker } from '../LazyThemePicker'
 import { useOfficeTabs } from './tabs'
 import { t } from '../../i18n'
 
@@ -184,13 +184,13 @@ function ViewOptions() {
         />
       </div>
       <div className="rb-group" data-fold={1}>
-        <button type="button" className="rb-btn" onClick={(e) => layout.toggle(e.currentTarget)} aria-haspopup="dialog" aria-label={t('themes.office.ribbon.layout')}>
+        <button type="button" className="rb-btn" onPointerEnter={preloadThemePicker} onFocus={preloadThemePicker} onClick={(e) => layout.toggle(e.currentTarget)} aria-haspopup="dialog" aria-label={t('themes.office.ribbon.layout')}>
           <LayoutTemplate />
           <span className="lbl">{t('themes.office.ribbon.layout')}</span>
         </button>
         <Popover anchor={layout.anchor} open={layout.open} onClose={layout.close} role="dialog" label={t('themes.office.ribbon.layoutAndStyle')} minWidth={340}>
           <div style={{ padding: 12, width: 340 }}>
-            <ThemePicker compact />
+            <LazyThemePicker compact />
           </div>
         </Popover>
       </div>

@@ -266,19 +266,21 @@ async def restore_category(ctx: ActionContext, msgs: list[Message], rec: dict[st
                                                              LabelDecision.id.in_(made)))).scalars().all()
         targets |= {d.target for d in rows}
         await db.execute(delete(LabelDecision).where(*base, LabelDecision.source == "user", LabelDecision.id.in_(made)))
+    by_status: dict[str, list[int]] = {}
     for did, status in rec.get("rejected") or []:
-        await db.execute(update(LabelDecision).where(*base, LabelDecision.id == int(did),
-                                                     LabelDecision.status == "rejected").values(status=str(status)))
+        by_status.setdefault(str(status), []).append(int(did))
+    for status, dids in by_status.items():
+        await db.execute(update(LabelDecision).where(*base, LabelDecision.id.in_(dids),
+                                                     LabelDecision.status == "rejected").values(status=status))
     for mid, cat in zip(rec.get("message_ids") or [], rec.get("categories") or [], strict=False):
         if int(mid) in mine:
             mine[int(mid)].category = cat
             targets.add(cat or "primary")
     # The conversation's category follows its messages again (threading.refresh keeps an old value
     # when no message has one, so it is cleared first).
-    for cid in {m.conversation_id for m in msgs if m.conversation_id}:
-        conv = await db.get(Conversation, cid)
-        if conv is not None:
-            conv.category = None
+    cids = list({m.conversation_id for m in msgs if m.conversation_id})
+    if cids:
+        await db.execute(update(Conversation).where(Conversation.id.in_(cids)).values(category=None))
     for t in targets:
         await _retrain_soon(ctx, "category", t)
 

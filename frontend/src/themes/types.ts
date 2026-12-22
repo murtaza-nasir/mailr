@@ -113,18 +113,15 @@ export interface AppPresentation {
   taskList: 'list' | 'table'
 }
 
-export interface ThemeDef {
+/** What the app knows about a theme before its code has loaded (meta.ts): the words for the
+ *  picker and the settings the theme forces. Small, in the first page's code. */
+export interface ThemeMeta {
   id: ThemeId
   name: string
   /** One line: the philosophy. */
   tagline: string
   /** Two or three sentences for the picker. */
   description: string
-  /** Small SVG preview of the layout; draws with the page's current tokens. */
-  Preview: ComponentType
-  /** The app frame: navigation, top bar, panels, where compose lives. */
-  Shell: ComponentType<ShellProps>
-  list: ListPresentation
   /** Calendar and Tasks detail presentation. */
   apps: AppPresentation
   overrides?: ThemeOverrides
@@ -136,3 +133,13 @@ export interface ThemeDef {
   /** The shell draws the reader itself (Office: tabs); MailPage then draws only the list. */
   externalReader?: boolean
 }
+
+/** A theme's code: its frame and its list. Each theme but Classic loads it on first use, with its
+ *  stylesheet (registry.ts). */
+export interface ThemeParts {
+  /** The app frame: navigation, top bar, panels, where compose lives. */
+  Shell: ComponentType<ShellProps>
+  list: ListPresentation
+}
+
+export type ThemeDef = ThemeMeta & ThemeParts

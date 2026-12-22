@@ -107,7 +107,8 @@ class SyncContext:
     async def ingest(self, raw: bytes, **kw: Any) -> Any: ...  # noqa: E704
     async def save_state(self, state: dict[str, Any]) -> None: ...  # noqa: E704
     async def set_status(self, status: str, detail: str = "") -> None: ...  # noqa: E704
-    async def known_upstream(self, folder: str, uidvalidity: int) -> set[int]: ...  # noqa: E704
+    async def known_upstream(self, folder: str, uidvalidity: int, min_uid: int | None = None,
+                             uids: list[int] | None = None) -> set[int]: ...  # noqa: E704
 
 
 REGISTRY: dict[str, type[MailConnector]] = {}

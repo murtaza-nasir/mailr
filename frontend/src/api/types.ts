@@ -635,6 +635,7 @@ export type Participant = Api.Participant
 export type PrimaryAction = Api.PrimaryAction
 export type ConversationSummary = Api.ConversationSummary
 export type ConversationPage = Api.ConversationPage
+export type ConversationPages = Api.ConversationPages
 export type EventChange = Api.EventChange
 export type Message = Api.Message
 export type ConversationDetail = Api.ConversationDetail

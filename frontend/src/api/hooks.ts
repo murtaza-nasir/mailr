@@ -8,7 +8,8 @@ import {
 } from '@tanstack/react-query'
 import { liveCounts } from './liveState'
 import { useCallback, useMemo } from 'react'
-import { ApiError, api, asList, newIdempotencyKey, notifyUnauthorized, request } from './client'
+import { ApiError, api, asList, buildUrl, newIdempotencyKey, notifyUnauthorized, request } from './client'
+import { batchedListPage } from './listBatch'
 import {
   DEFAULT_SETTINGS,
   type ActionRequest,
@@ -252,20 +253,30 @@ export function useConversations(p: ListParams, enabled = true) {
   })
 }
 
-/** One page of a conversation list as a query: useConversations reads it, and the inbox
- *  prefetches its other tabs with it, so switching tabs finds the rows already there. */
+/** The query string of GET /conversations for a list. */
+function listQuery(p: ListParams) {
+  return { view: p.view, section: p.section, sections: p.sections, q: p.q, layout: p.layout, tab: p.tab, sec: p.sec, cursor: p.cursor ?? undefined, limit: p.limit ?? 50 }
+}
+
+/** One page of a conversation list as a query: useConversations reads it. */
 export function conversationsQuery(p: ListParams) {
   return {
     queryKey: qk.conversationList(p),
     // Actions still on their way stay applied over the answer (api/inFlight.ts): a row deleted a
     // moment ago never comes back while its delete is under way.
     queryFn: async ({ signal }: { signal: AbortSignal }) =>
-      overlayRequests(await api.get<Page<ConversationSummary>>(
-        '/conversations',
-        { view: p.view, section: p.section, sections: p.sections, q: p.q, layout: p.layout, tab: p.tab, sec: p.sec, cursor: p.cursor ?? undefined, limit: p.limit ?? 50 },
-        signal,
-      ), p, flightRequests()),
+      overlayRequests(await api.get<Page<ConversationSummary>>('/conversations', listQuery(p), signal), p, flightRequests()),
     staleTime: 10_000,
+  }
+}
+
+/** The same page, for fetching ahead (the inbox's other tabs, so switching tabs finds the rows
+ *  already there): lists asked for in the same moment share one request (api/listBatch.ts). The
+ *  cache entry is the one useConversations reads. */
+export function conversationsAheadQuery(p: ListParams) {
+  return {
+    ...conversationsQuery(p),
+    queryFn: async () => overlayRequests(await batchedListPage(buildUrl('/conversations', listQuery(p))), p, flightRequests()),
   }
 }
 

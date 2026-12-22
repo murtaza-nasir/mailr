@@ -155,6 +155,23 @@ export interface ConversationPage {
   total_capped?: boolean
 }
 
+/** One list of GET /conversation-lists: its page, or the error GET /conversations would answer. */
+export interface ConversationPageResult {
+  /** The list's page; absent when it failed. */
+  page?: ConversationPage
+  /** The HTTP status GET /conversations would answer; only on an error. */
+  status?: number
+  /** The error's text; only on an error. */
+  detail?: string
+  /** The error's code, when it has one. */
+  code?: string
+}
+
+/** GET /conversation-lists: several lists' pages, in the order asked. */
+export interface ConversationPages {
+  results: ConversationPageResult[]
+}
+
 /** A conversation as a list row and as a thread's header (api/schemas.conversation_out). */
 export interface ConversationSummary {
   /** An id; conversations, messages and approvals carry their public id. */
@@ -808,6 +825,9 @@ export interface TypedRoutes {
   }
   "/api/v1/connectors/{cid}/migration/{job_id}": {
     get: Record<string, unknown>
+  }
+  "/api/v1/conversation-lists": {
+    get: ConversationPages
   }
   "/api/v1/conversations": {
     get: ConversationPage

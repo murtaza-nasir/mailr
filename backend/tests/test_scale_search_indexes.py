@@ -49,7 +49,7 @@ async def two():
         for uid in (big.id, small.id):
             # The model key the queries ask for (the fixture gives each message its own vector).
             await db.execute(text(
-                "UPDATE messages SET embed_model = :k WHERE user_id = :u AND embedding IS NOT NULL"), {"k": KEY, "u": uid})
+                "UPDATE message_embeddings SET embed_model = :k WHERE user_id = :u"), {"k": KEY, "u": uid})
             # Two passages per message: the first and the second half of the body.
             await db.execute(text("""
                 INSERT INTO message_passages (user_id, message_id, conversation_id, idx, start, "end", text, content_hash)
@@ -60,7 +60,7 @@ async def two():
         await db.commit()
     async with engine().connect() as conn:
         conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
-        for t in ("messages", "message_passages", "people"):
+        for t in ("messages", "message_embeddings", "message_passages", "people"):
             await conn.execute(text(f"VACUUM ANALYZE {t}"))
     yield big, small
 
@@ -120,8 +120,8 @@ async def test_reply_context_gets_neighbours_for_a_small_mailbox(two, monkeypatc
 
     big, small = two
     async with sessionmaker()() as db:
-        vec = (await db.execute(text("SELECT embedding::text FROM messages WHERE user_id = :u AND embedding IS NOT NULL "
-                                     "ORDER BY id LIMIT 1"), {"u": small.id})).scalar_one()
+        vec = (await db.execute(text("SELECT embedding::text FROM message_embeddings WHERE user_id = :u "
+                                     "ORDER BY message_id LIMIT 1"), {"u": small.id})).scalar_one()
     vec = json.loads(vec)
 
     async def fake_embed(*_a, **_k):
@@ -138,8 +138,9 @@ async def test_reply_context_gets_neighbours_for_a_small_mailbox(two, monkeypatc
 
     # The plan: the shared HNSW index. Without the iterative scan its 40 candidates are mostly the
     # big mailbox's, and the user filter leaves almost nothing.
-    sql = ("SELECT conversation_id FROM messages WHERE user_id = $1 AND NOT deleted AND embedding IS NOT NULL "
-           "AND embed_model = $2 ORDER BY embedding <=> $3::vector LIMIT 24")
+    sql = ("SELECT m.conversation_id FROM message_embeddings e JOIN messages m ON m.id = e.message_id "
+           "WHERE e.user_id = $1 AND m.user_id = $1 AND NOT m.deleted AND e.embed_model = $2 "
+           "ORDER BY e.embedding <=> $3::vector LIMIT 24")
     params = (small.id, KEY, json.dumps(vec))
     force = ("SET LOCAL enable_seqscan = off", "SET LOCAL enable_bitmapscan = off", "SET LOCAL enable_sort = off")
     before = await _plan(sql, params, settings=force)
@@ -147,7 +148,7 @@ async def test_reply_context_gets_neighbours_for_a_small_mailbox(two, monkeypatc
                                                "SET LOCAL hnsw.iterative_scan = relaxed_order"))
     print(f"HNSW scan for the small mailbox: default {before['Actual Rows']} rows, "
           f"iterative {after['Actual Rows']} rows (of 24 asked)")
-    assert "ix_msg_embedding" in _indexes(before) and "ix_msg_embedding" in _indexes(after)
+    assert "ix_msg_emb_hnsw" in _indexes(before) and "ix_msg_emb_hnsw" in _indexes(after)
     assert before["Actual Rows"] < 8
     assert after["Actual Rows"] == 24
 
@@ -201,14 +202,40 @@ async def _scalar(sql: str, **params):
 
 async def test_unused_indexes_are_gone_and_people_searches_have_theirs(two):
     names = set(await _all_index_names())
-    assert not names & {"ix_msg_content_hash", "ix_msg_upstream_thread", "ix_change_log_user_id"}
-    assert "ix_people_user_lower_email" in names
-    # The thread-key lookup (core/threading.py) still has its index.
+    assert not names & {"ix_msg_content_hash", "ix_msg_upstream_thread", "ix_change_log_user_id",
+                        "ix_messages_thread_key"}
+    assert {"ix_people_user_lower_email", "ix_people_user_lower_name", "ix_msg_orphan", "ix_msg_retention"} <= names
+
+
+# The three background scans as the app sends them (SQLAlchemy writes `.is_(False)` as `IS false`),
+# planned as a reused prepared statement is (a generic plan, no parameter values). A partial index
+# whose predicate says `NOT deleted` is never chosen for `deleted IS false`: d86906e8's indexes were
+# built that way, and its own plan test, written with NOT, did not notice.
+_GENERIC_SCANS = {
+    "ix_msg_orphan": (
+        "(int, varchar) AS SELECT messages.id FROM messages WHERE messages.user_id = $1 "
+        "AND messages.deleted IS false AND messages.upstream ? 'orphan' "
+        "AND (messages.upstream->'orphan'->>'connector') = $2", "({u}, '1')"),
+    "ix_people_user_lower_name": (
+        "(int, varchar) AS SELECT people.name, people.email FROM people WHERE people.user_id = $1 "
+        "AND people.blocked IS false AND lower(people.name) IN ($2)", "({u}, 'person 12 name')"),
+    "ix_msg_retention": (
+        "(int, bigint, timestamptz) AS SELECT messages.id FROM messages WHERE messages.connector_id = $1 "
+        "AND messages.upstream_deleted_at IS NULL AND messages.id > $2 AND messages.deleted IS false "
+        "AND messages.draft IS false AND messages.jmap_id IS NOT NULL AND messages.blob_id IS NOT NULL "
+        "AND messages.created_at <= $3 ORDER BY messages.id LIMIT 200", "(1, 0, now())"),
+}
+
+
+@pytest.mark.parametrize("index", sorted(_GENERIC_SCANS))
+async def test_background_scans_use_their_indexes_in_a_generic_plan(two, index):
     big, _ = two
-    root = await _plan("SELECT DISTINCT conversation_id FROM messages WHERE user_id=$1 AND id<>$2 "
-                       "AND conversation_id IS NOT NULL AND upstream->>'thread_key' = $3", (big.id, 0, "gm:1"),
-                       settings=("SET LOCAL enable_seqscan = off",))
-    assert "ix_messages_thread_key" in _indexes(root)
+    head, args = _GENERIC_SCANS[index]
+    name = f"scan_{index}_{uuid.uuid4().hex[:8]}"  # a prepared statement outlives the rollback
+    root = await _plan(f"EXECUTE {name}{args.format(u=big.id)}", (),
+                       settings=("SET LOCAL plan_cache_mode = force_generic_plan", "SET LOCAL enable_seqscan = off",
+                                 f"PREPARE {name}{head}"))
+    assert index in _indexes(root)
 
 
 async def test_people_lookup_by_address_uses_its_index(two):

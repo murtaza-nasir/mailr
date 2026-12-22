@@ -34,6 +34,7 @@ SCHEMA_TS = REPO / "frontend/src/api/schema.gen.ts"
 # (route path as declared, its model). Every typed GET route is here (test_every_typed_route_is_listed).
 MODELS: dict[str, Any] = {
     "/api/v1/conversations": mail.ConversationPage,
+    "/api/v1/conversation-lists": mail.ConversationPages,
     "/api/v1/conversations/{cid}": mail.ConversationDetail,
     "/api/v1/messages/{mid}/body": mail.MessageBody,
     "/api/v1/counts": mail.SidebarCounts,
@@ -91,6 +92,9 @@ async def _seed(client, user, raw) -> dict[str, Any]:
 def _requests(s: dict[str, Any]) -> list[tuple[str, str, dict[str, Any]]]:
     return [
         ("/api/v1/conversations", "/api/v1/conversations", {"view": "inbox"}),
+        ("/api/v1/conversation-lists", "/api/v1/conversation-lists",
+         {"u": ["/api/v1/conversations?view=inbox&q=budget",
+                "/api/v1/conversations?view=inbox&layout=nope&tab=x&sec=y"]}),
         ("/api/v1/conversations/{cid}", f"/api/v1/conversations/{s['cid']}", {}),
         ("/api/v1/messages/{mid}/body", f"/api/v1/messages/{s['mid']}/body", {}),
         ("/api/v1/counts", "/api/v1/counts", {}),

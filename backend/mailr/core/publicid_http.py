@@ -103,6 +103,7 @@ class PublicIdMiddleware:
             qs = _rewrite_query(scope.get("query_string", b""))
         except publicid.InvalidId:
             return await _not_found(send)
+        outer = scope
         scope = {**scope, "path": path, "raw_path": path.encode(), "query_string": qs}
 
         # Request body: JSON only, decoded by key (read fully; API bodies are small). Webhook
@@ -186,4 +187,13 @@ class PublicIdMiddleware:
             await send({**start, "headers": hdrs})
             await send({"type": "http.response.body", "body": body})
 
-        await self.app(scope, receive, send_wrapper)
+        try:
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            # The router puts the route on this copy of the scope, and authentication the user
+            # (scope "state"): the outer middleware's slow-request and access lines read them
+            # (core/slowlog.py). Without this every such line said "(no route)".
+            if "route" in scope:
+                outer["route"] = scope["route"]
+            if "state" in scope and "state" not in outer:
+                outer["state"] = scope["state"]

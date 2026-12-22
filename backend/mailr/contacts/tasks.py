@@ -24,6 +24,8 @@ async def contacts_sync(payload: dict[str, Any], ctx) -> None:
 async def people_rescore(payload: dict[str, Any], ctx) -> None:
     from mailr.core import people
 
+    # Shares still waiting would be added on top of the recomputed score.
+    await people.apply_pending()
     async with session_scope() as db:
         await people.rescore(db, int(payload["user_id"]))
 

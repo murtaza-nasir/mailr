@@ -1,9 +1,12 @@
 import { Check } from 'lucide-react'
-import { THEME_LIST } from './registry'
+import { useEffect } from 'react'
+import { PREVIEWS } from './previews'
+import { THEME_LIST, preloadThemes } from './registry'
 import { savedToast } from '../features/settings/save'
 import { AccentPicker } from './AccentPicker'
 import { useDeviceTheme, useSetTheme, useThemeId } from './useUITheme'
 import { t as tr } from '../i18n'
+import './picker.css'
 
 /**
  * Pick the UI theme. Switching applies at once (no save button, no reload). By default the
@@ -16,12 +19,15 @@ export function ThemePicker({ compact, undoable, colours = true }: { compact?: b
   const setDevice = useDeviceTheme((s) => s.setTheme)
   const setTheme = useSetTheme()
   const deviceOnly = device !== null
+  // Each theme's code loads while the picker is open, so a choice shows at once.
+  useEffect(preloadThemes, [])
 
   return (
     <div className={`theme-picker${compact ? ' compact' : ''}`}>
       <div className="theme-grid" role="radiogroup" aria-label={tr('common.style')}>
         {THEME_LIST.map((t) => {
           const on = t.id === current
+          const Preview = PREVIEWS[t.id]
           return (
             <button
               key={t.id}
@@ -39,7 +45,7 @@ export function ThemePicker({ compact, undoable, colours = true }: { compact?: b
               data-tip={compact ? t.tagline : undefined}
             >
               <span className="thumb">
-                <t.Preview />
+                <Preview />
                 {on && (
                   <span className="tick" aria-hidden>
                     <Check />

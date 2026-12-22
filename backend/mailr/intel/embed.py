@@ -20,13 +20,21 @@ import time
 from typing import Any
 
 import numpy as np
-from sqlalchemy import exists, select, update
+from sqlalchemy import exists, select, text
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
 from mailr.core import outbound
 from mailr.intel import llm
-from mailr.models import EMBED_DIM, Connector, Message, MessagePassage, light_message
+from mailr.models import (
+    EMBED_DIM,
+    Connector,
+    Message,
+    MessageEmbedding,
+    MessagePassage,
+    light_message,
+)
 
 log = logging.getLogger("mailr.embed")
 
@@ -196,28 +204,63 @@ async def embed_pending_passages(db: AsyncSession, user_id: int, message_ids: li
             "before": min(p.message_id for p, _ in other) if other else None, "model": key}
 
 
+# Messages whose passages have vectors of the model but that have no message vector: after a
+# restore from a dump that left message_embeddings' rows out. ix_passage_embedded (partial, on
+# message_id) and the primary key of message_embeddings make this an anti-join of two indexes,
+# in message id order, that stops at the limit.
+_MISSING = text(
+    "SELECT DISTINCT p.message_id FROM message_passages p "
+    "WHERE p.embedding IS NOT NULL AND p.embed_model = :k AND p.message_id > :after "
+    "AND NOT EXISTS (SELECT 1 FROM message_embeddings e WHERE e.message_id = p.message_id) "
+    "ORDER BY p.message_id LIMIT :n")
+
+
+async def missing_message_vectors(db: AsyncSession, key: str, *, after: int = 0, limit: int = 1000) -> list[int]:
+    """Ids of messages (above `after`, in id order) whose message vector can be rebuilt from their
+    passages' vectors of model `key` but is missing."""
+    return list((await db.execute(_MISSING, {"k": key, "after": after, "n": limit})).scalars())
+
+
+async def rebuild_message_vectors(db: AsyncSession, *, after: int = 0, limit: int = 1000) -> dict[str, Any]:
+    """Rebuild up to `limit` missing message vectors from their passages' vectors: the mean, as
+    the embedding writes it, so no embedding endpoint is called. Returns {rebuilt, last, more};
+    `last` is the next batch's `after`."""
+    cur = await current(db, sensitive=False)
+    if cur is None:
+        return {"rebuilt": 0, "last": after, "more": False}
+    ids = await missing_message_vectors(db, cur[1], after=after, limit=limit)
+    await update_message_vectors(db, ids, cur[1])
+    return {"rebuilt": len(ids), "last": ids[-1] if ids else after, "more": len(ids) == limit}
+
+
 async def update_message_vectors(db: AsyncSession, message_ids: list[int], key: str) -> None:
     if not message_ids:
         return
-    rows = (await db.execute(select(MessagePassage.message_id, MessagePassage.embedding).where(
+    rows = (await db.execute(select(MessagePassage.message_id, MessagePassage.user_id, MessagePassage.embedding).where(
         MessagePassage.message_id.in_(message_ids), MessagePassage.embed_model == key,
         MessagePassage.embedding.is_not(None)))).all()
     by: dict[int, list] = {}
-    for mid, v in rows:
+    owner: dict[int, int] = {}
+    for mid, uid, v in rows:
         by.setdefault(mid, []).append(np.asarray(_as_list(v), dtype=np.float32))
+        owner[mid] = uid
     vals = []
-    for mid, vs in by.items():
-        mean = np.mean(vs, axis=0)
+    for mid in sorted(by):  # in id order, so two batches lock rows in the same order
+        mean = np.mean(by[mid], axis=0)
         n = float(np.linalg.norm(mean)) or 1.0
-        vals.append({"id": mid, "embedding": (mean / n).tolist(), "embed_model": key})
+        vals.append({"message_id": mid, "user_id": owner[mid], "embedding": (mean / n).tolist(), "embed_model": key})
     if vals:
-        # One executemany by primary key instead of an UPDATE per message.
-        await db.execute(update(Message), vals)
+        # One statement for the batch; the vectors live in message_embeddings, not on the message
+        # row (models.MessageEmbedding).
+        ins = insert(MessageEmbedding).values(vals)
+        await db.execute(ins.on_conflict_do_update(
+            index_elements=[MessageEmbedding.message_id],
+            set_={"embedding": ins.excluded.embedding, "embed_model": ins.excluded.embed_model}))
 
 
 async def backfill_message_models(user_id: int | None = None, batch: int = 1000,
                                   progress=None) -> dict[str, int]:
-    """Give the message vectors stored before messages.embed_model existed the current model's key
+    """Give the message vectors stored before mailr recorded their model the current model's key
     (`mailr embed-model-backfill`). Assumption: those vectors came from the instance's current
     embedding model, the one every vector is meant to come from (llm.resolve_embed). The one
     exception the data shows is skipped: a message with a passage of another model was being
@@ -239,18 +282,19 @@ async def backfill_message_models(user_id: int | None = None, batch: int = 1000,
     while True:
         async with session_scope() as db:
             rows = (await db.execute(text(
-                "SELECT m.id, EXISTS (SELECT 1 FROM message_passages p WHERE p.user_id = m.user_id "
-                "AND p.message_id = m.id AND p.embed_model IS NOT NULL AND p.embed_model <> :k) AS other "
-                "FROM messages m WHERE m.id > :last AND m.embedding IS NOT NULL AND m.embed_model IS NULL "
-                + ("AND m.user_id = :u " if user_id is not None else "")
-                + "ORDER BY m.id LIMIT :n"), {"k": key, "last": last, "u": user_id, "n": batch})).all()
+                "SELECT e.message_id AS id, EXISTS (SELECT 1 FROM message_passages p WHERE p.user_id = e.user_id "
+                "AND p.message_id = e.message_id AND p.embed_model IS NOT NULL AND p.embed_model <> :k) AS other "
+                "FROM message_embeddings e WHERE e.message_id > :last AND e.embed_model IS NULL "
+                + ("AND e.user_id = :u " if user_id is not None else "")
+                + "ORDER BY e.message_id LIMIT :n"), {"k": key, "last": last, "u": user_id, "n": batch})).all()
             if not rows:
                 break
             last = rows[-1].id
             ids = [r.id for r in rows if not r.other]
             if ids:
                 await db.execute(text(
-                    "UPDATE messages SET embed_model = :k WHERE id = ANY(:ids) AND embed_model IS NULL"),
+                    "UPDATE message_embeddings SET embed_model = :k WHERE message_id = ANY(:ids) "
+                    "AND embed_model IS NULL"),
                     {"k": key, "ids": ids})
             st["stamped"] += len(ids)
             st["skipped"] += len(rows) - len(ids)

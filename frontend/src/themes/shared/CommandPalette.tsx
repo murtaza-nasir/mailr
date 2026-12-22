@@ -19,8 +19,8 @@ import { pinsOf } from '../../lib/accountFolders'
 import { appHome } from '../../lib/routes'
 import { displayKeys } from '../../lib/shortcuts'
 import { useUI } from '../../stores/ui'
-import { THEME_LIST } from '../registry'
-import { useDeviceTheme, useSetTheme, useThemeDef, useThemedSettings } from '../useUITheme'
+import { THEME_LIST, preloadThemes } from '../registry'
+import { useDeviceTheme, useSetTheme, useThemeMeta, useThemedSettings } from '../useUITheme'
 import { usePalette } from './paletteStore'
 import { createHint, createMode, usePaletteItems, type PaletteSection } from '../../features/rail/paletteItems'
 import { useRecordingPaletteItems } from '../../features/speakr/palette'
@@ -106,7 +106,9 @@ export function PaletteDialog({ onClose, setNewFolderIn }: { onClose: () => void
   const colour = useTheme()
   const setTheme = useSetTheme()
   const deviceOnly = useDeviceTheme((s) => s.theme) !== null
-  const current = useThemeDef()
+  const current = useThemeMeta()
+  // "Switch layout to …" entries: their themes' code loads while the palette is open.
+  useEffect(preloadThemes, [])
   const setPanel = useUI((s) => s.setPanel)
   // Calendar and Tasks: create with the grammar, go to a date, views, calendars, lists and tags.
   const app = usePaletteItems(q, setQ)

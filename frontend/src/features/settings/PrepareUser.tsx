@@ -11,7 +11,7 @@ import type { AdminUser } from '../../api/types'
 import { Dialog } from '../../components/Dialog'
 import { formatRelative } from '../../lib/format'
 import { toast, toastError } from '../../stores/ui'
-import { THEMES } from '../../themes/registry'
+import { THEME_META } from '../../themes/registry'
 import type { ThemeId } from '../../themes/types'
 import { Check, Radio } from './common'
 import { AccountFields, EMPTY_ACCOUNT, managedBody, useManagedSetting, type AccountFieldsValue, type PresetMailAccount } from './ManagedAccounts'
@@ -38,7 +38,7 @@ const DENSITY: Record<string, string> = { comfortable: tr('common.roomy'), defau
 export function presetSummary(p: Pick<Preset, 'defaults'>): string {
   const d = p.defaults
   const parts = [
-    d.ui_theme && THEMES[d.ui_theme]?.name,
+    d.ui_theme && THEME_META[d.ui_theme]?.name,
     d.theme && SCHEME[d.theme],
     d.density && DENSITY[d.density],
     d.inbox_type && tr('settings.prepareUser.inbox', { inbox: INBOX[d.inbox_type] }),
@@ -235,7 +235,7 @@ function PresetDialog({ preset, onClose }: { preset: Preset | null; onClose: () 
 
 /** The setup defaults a preset or a household invite (InviteMember.tsx) can set. */
 export function PrepareFields({ d, set }: { d: Preset['defaults']; set: (k: keyof Preset['defaults'], v: string | boolean) => void }) {
-  const themes = Object.fromEntries(Object.values(THEMES).map((t) => [t.id, t.name]))
+  const themes = Object.fromEntries(Object.values(THEME_META).map((t) => [t.id, t.name]))
   return (
     <>
         <div className="grid-2">

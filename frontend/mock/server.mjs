@@ -321,6 +321,21 @@ function msgOut(m) {
   return rest
 }
 
+/** One page of GET /conversations for these parameters. */
+function listPage(q) {
+  const view = q.view ?? 'inbox'
+  const order = (q.sections ?? '').split(',').filter(Boolean)
+  const earlier = q.section && order.includes(q.section) ? order.slice(0, order.indexOf(q.section)) : []
+  let list = q.layout ? sectionList(q.layout, q.tab, q.sec) : convs
+    .map((c) => [c, summary(c)])
+    .filter(([c, s]) => matches(c, s, view, q.section, q.q) && !earlier.some((e) => matches(c, s, view, e, q.q)))
+    .map(([, s]) => s)
+  list.sort((a, b) => (b.last_date ?? '').localeCompare(a.last_date ?? ''))
+  const limit = Number(q.limit ?? 50)
+  const start = Number(q.cursor ?? 0)
+  return { items: list.slice(start, start + limit), next_cursor: start + limit < list.length ? String(start + limit) : null, total: list.length }
+}
+
 async function readBody(req) {
   const chunks = []
   for await (const c of req) chunks.push(c)
@@ -387,19 +402,9 @@ const server = http.createServer(async (req, res) => {
     if (method === 'PATCH') { Object.assign(l, body); return send(res, 200, l) }
     if (method === 'DELETE') { labels.splice(labels.indexOf(l), 1); return send(res, 204) }
   }
-  if (p === '/conversations') {
-    const view = q.view ?? 'inbox'
-    const order = (q.sections ?? '').split(',').filter(Boolean)
-    const earlier = q.section && order.includes(q.section) ? order.slice(0, order.indexOf(q.section)) : []
-    let list = q.layout ? sectionList(q.layout, q.tab, q.sec) : convs
-      .map((c) => [c, summary(c)])
-      .filter(([c, s]) => matches(c, s, view, q.section, q.q) && !earlier.some((e) => matches(c, s, view, e, q.q)))
-      .map(([, s]) => s)
-    list.sort((a, b) => (b.last_date ?? '').localeCompare(a.last_date ?? ''))
-    const limit = Number(q.limit ?? 50)
-    const start = Number(q.cursor ?? 0)
-    return send(res, 200, { items: list.slice(start, start + limit), next_cursor: start + limit < list.length ? String(start + limit) : null, total: list.length })
-  }
+  if (p === '/conversations') return send(res, 200, listPage(q))
+  // Several lists at once (api/listBatch.ts): each `u` is a GET /conversations address.
+  if (p === '/conversation-lists') return send(res, 200, { results: url.searchParams.getAll('u').map((u) => ({ page: listPage(Object.fromEntries(new URL(u, 'http://x').searchParams)) })) })
   if ((m = /^\/conversations\/(\d+)$/.exec(p))) {
     const c = convs.find((x) => x.id === Number(m[1]))
     if (!c) return send(res, 404, { detail: 'not found' })

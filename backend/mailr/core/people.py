@@ -8,14 +8,20 @@ passes, so ingest adds to them and nothing has to decay them. `strength_now` tur
 number into today's value (about "recent messages"). Ranking multiplies by 1.5 for two-way
 correspondents (both sent and received), so people I write to and hear from come first.
 `rescore` recomputes every score of a user from the mail (daily, and after the migration).
+
+Ingest never waits long for a person row: when another transaction holds it, the message's
+share waits in people_pending and `apply_pending` adds it within a minute (`record`).
 """
 
 from __future__ import annotations
 
+import logging
 import math
 from datetime import UTC, datetime
+from typing import Any
 
 from sqlalchemy import Float, case, cast, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.models import Message, Person
@@ -27,6 +33,8 @@ T0 = datetime(2020, 1, 1, tzinfo=UTC)
 TAU_DAYS = 180.0
 W_RECEIVED, W_SENT, W_REPLY = 1.0, 3.0, 2.0
 TWO_WAY = 1.5
+
+log = logging.getLogger("mailr.people")
 
 
 def org_from_email(email: str) -> str:
@@ -66,38 +74,81 @@ def fallback_expr():
     return Person.sent_count * 5 + Person.received_count
 
 
-async def _upsert(db: AsyncSession, uid: int, email: str, name: str, when: datetime | None,
-                  received: int, sent: int, score: float = 0.0) -> None:
+_UPSERT = """
+INSERT INTO people (user_id, email, name, organization, received_count, sent_count,
+                    first_seen, last_seen, last_sent, notes, blocked, strength)
+{source}
+ON CONFLICT (user_id, email) DO UPDATE SET
+  name = CASE WHEN EXCLUDED.name <> ''
+              AND coalesce(people.provenance->'name'->>'source', 'mail') = 'mail'
+              THEN EXCLUDED.name ELSE people.name END,
+  received_count = people.received_count + EXCLUDED.received_count,
+  sent_count = people.sent_count + EXCLUDED.sent_count,
+  first_seen = LEAST(people.first_seen, EXCLUDED.first_seen),
+  last_seen = GREATEST(people.last_seen, EXCLUDED.last_seen),
+  last_sent = GREATEST(people.last_sent, EXCLUDED.last_sent),
+  strength = people.strength + EXCLUDED.strength
+"""
+
+# One person's share of one message.
+_ONE = _UPSERT.format(source="""
+VALUES (:u, :e, :n, :o, :r, :s, CAST(:t AS timestamptz), CAST(:t AS timestamptz),
+        CASE WHEN CAST(:s AS int) > 0 THEN CAST(:t AS timestamptz) END, '', false, :w)""")
+
+# The waiting shares of people_pending, summed per person; the rows go in the same statement.
+# Rows are taken in order of (user, email), as record takes them, so two writers never wait on
+# each other in a circle.
+_FROM_PENDING = _UPSERT.format(source="""
+SELECT user_id, email, coalesce(name, ''), organization, r, s, first_t, last_t, last_sent, '', false, w
+  FROM (
+    SELECT d.user_id, d.email,
+           (array_agg(d.name ORDER BY d.id DESC) FILTER (WHERE d.name <> ''))[1] AS name,
+           max(d.organization) AS organization, sum(d.received) AS r, sum(d.sent) AS s,
+           min(d.at) AS first_t, max(d.at) AS last_t, max(d.at) FILTER (WHERE d.sent > 0) AS last_sent,
+           sum(d.strength) AS w
+      FROM taken d GROUP BY d.user_id, d.email
+  ) agg
+ ORDER BY user_id, email""")
+
+_TAKE = """
+WITH taken AS (
+  DELETE FROM people_pending WHERE id IN (
+    SELECT id FROM people_pending ORDER BY id LIMIT :n FOR UPDATE SKIP LOCKED)
+  RETURNING *
+)
+"""
+
+# How long ingest waits for a person row another transaction holds before it leaves the
+# message's share in people_pending. A long ingest transaction (a store sync indexing many
+# messages, a Gmail import) holds the rows it touched until it commits: other mail from the same
+# person waited up to 306 s for it in production (Dec 2026).
+LOCK_WAIT = "100ms"
+# How long the scheduler waits for such a row before it tries again a minute later.
+APPLY_LOCK_WAIT = "2s"
+APPLY_BATCH = 5000
+
+# Lock timeout and deadlock: the row is busy, so the share waits in people_pending.
+_BUSY = {"55P03", "40P01"}
+
+
+def _sqlstate(e: DBAPIError) -> str | None:
+    orig = getattr(e, "orig", None)
+    return getattr(orig, "sqlstate", None) or getattr(getattr(orig, "__cause__", None), "sqlstate", None)
+
+
+def _share(uid: int, email: str, name: str, when: datetime | None, received: int, sent: int,
+           score: float) -> dict[str, Any] | None:
     if not email or "@" not in email:
-        return
-    # The name from mail never replaces a name the user set in their address book or by hand.
-    await db.execute(
-        text(
-            """
-            INSERT INTO people (user_id, email, name, organization, received_count, sent_count,
-                                first_seen, last_seen, last_sent, notes, blocked, strength)
-            VALUES (:u, :e, :n, :o, :r, :s, CAST(:t AS timestamptz), CAST(:t AS timestamptz),
-                    CASE WHEN CAST(:s AS int) > 0 THEN CAST(:t AS timestamptz) END, '', false, :w)
-            ON CONFLICT (user_id, email) DO UPDATE SET
-              name = CASE WHEN EXCLUDED.name <> ''
-                          AND coalesce(people.provenance->'name'->>'source', 'mail') = 'mail'
-                          THEN EXCLUDED.name ELSE people.name END,
-              received_count = people.received_count + EXCLUDED.received_count,
-              sent_count = people.sent_count + EXCLUDED.sent_count,
-              first_seen = LEAST(people.first_seen, EXCLUDED.first_seen),
-              last_seen = GREATEST(people.last_seen, EXCLUDED.last_seen),
-              last_sent = GREATEST(people.last_sent, EXCLUDED.last_sent),
-              strength = people.strength + EXCLUDED.strength
-            """
-        ),
-        {"u": uid, "e": email.lower(), "n": name or "", "o": org_from_email(email), "r": received,
-         "s": sent, "t": when, "w": score},
-    )
+        return None
+    return {"u": uid, "e": email.lower(), "n": name or "", "o": org_from_email(email), "r": received,
+            "s": sent, "t": when, "w": score}
 
 
-async def record(db: AsyncSession, m: Message) -> None:
+async def _shares(db: AsyncSession, m: Message) -> list[dict[str, Any]]:
+    """What message m adds to each person: one entry per address, in address order."""
     when = m.date or m.received_at
     f = decay(when)
+    out: dict[str, dict[str, Any]] = {}
     if m.sent_by_me:
         rcpts = (m.to or []) + (m.cc or []) + (m.bcc or [])
         share = W_SENT / math.sqrt(max(1, len(rcpts)))
@@ -109,10 +160,72 @@ async def record(db: AsyncSession, m: Message) -> None:
         for a in rcpts:
             email = (a.get("email") or "").lower()
             w = 0.0 if m.draft else share * f + (W_REPLY * f if email and email == replied_to else 0.0)
-            await _upsert(db, m.user_id, email, a.get("name", ""), when, 0, 1, w)
+            row = _share(m.user_id, email, a.get("name", ""), when, 0, 1, w)
+            if row is None:
+                continue
+            if row["e"] in out:  # the same address twice (To and Cc): one row, as before
+                prev = out[row["e"]]
+                prev["s"] += 1
+                prev["w"] += w
+                prev["n"] = row["n"] or prev["n"]
+            else:
+                out[row["e"]] = row
     else:
         w = 0.0 if m.list_id else W_RECEIVED * f
-        await _upsert(db, m.user_id, m.from_email, m.from_name, when, 1, 0, w)
+        row = _share(m.user_id, m.from_email, m.from_name, when, 1, 0, w)
+        if row is not None:
+            out[row["e"]] = row
+    return [out[e] for e in sorted(out)]
+
+
+async def record(db: AsyncSession, m: Message) -> None:
+    """Add message m to the counts and strength of its sender (or recipients).
+
+    The rows are updated in place when they are free. When another transaction holds one (it
+    waits at most LOCK_WAIT), the message's shares go to people_pending instead, in this
+    transaction, and apply_pending adds them within a minute. Either way each message counts once,
+    and only when its ingest commits. The name from mail never replaces a name the user set in
+    their address book or by hand."""
+    rows = await _shares(db, m)
+    if not rows:
+        return
+    try:
+        async with db.begin_nested():
+            prev = (await db.execute(text("SELECT current_setting('lock_timeout'), set_config('lock_timeout', :t, true)"),
+                                     {"t": LOCK_WAIT})).scalar()
+            for row in rows:
+                await db.execute(text(_ONE), row)
+            await db.execute(text("SELECT set_config('lock_timeout', :p, true)"), {"p": prev})
+    except DBAPIError as e:
+        if _sqlstate(e) not in _BUSY:
+            raise
+        # The savepoint's rollback also undid the lock_timeout setting.
+        await db.execute(text(
+            "INSERT INTO people_pending (user_id, email, name, organization, received, sent, at, strength) "
+            "VALUES (:u, :e, :n, :o, :r, :s, CAST(:t AS timestamptz), :w)"), rows)
+
+
+async def apply_pending(batch: int = APPLY_BATCH) -> int:
+    """Add the shares waiting in people_pending to `people` and delete them, a batch per short
+    transaction, in one statement each. A batch whose person rows stay busy for APPLY_LOCK_WAIT is
+    left for the next run. Returns the number of shares added."""
+    from mailr.db import session_scope
+
+    sql = text(_TAKE + ", up AS (" + _FROM_PENDING + " RETURNING 1) SELECT count(*) FROM taken")
+    done = 0
+    while True:
+        try:
+            async with session_scope() as db:
+                await db.execute(text("SELECT set_config('lock_timeout', :t, true)"), {"t": APPLY_LOCK_WAIT})
+                n = (await db.execute(sql, {"n": batch})).scalar() or 0
+        except DBAPIError as e:
+            if _sqlstate(e) not in _BUSY:
+                raise
+            log.info("people_pending: person rows busy; trying again at the next run")
+            return done
+        done += n
+        if n < batch:
+            return done
 
 
 _RESCORE = """

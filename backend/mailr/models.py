@@ -27,12 +27,14 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     and_,
+    exists,
     func,
+    select,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Mapped, defer, mapped_column
+from sqlalchemy.orm import Mapped, column_property, defer, mapped_column
 
 from mailr.db import Base
 
@@ -239,6 +241,29 @@ class Conversation(Base):
     )
 
 
+class MessageEmbedding(Base):
+    """A message's vector: the normalised mean of its passage vectors (intel/embed.py), read by the
+    learned classifiers and the similar-mail lookup (agent/context.py).
+
+    In a table of its own, not a column of `messages`: every new version of a messages row (mark
+    read, archive, a label) also went into the HNSW index on the vector, which made those updates
+    many times slower (migration f3b9d2e7a1c4). A message without a vector has no row here.
+    The HNSW index (ix_msg_emb_hnsw) is created in the migrations, as the passages' is."""
+
+    __tablename__ = "message_embeddings"
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), primary_key=True)
+    # The message's user, so the similar-mail lookup filters without reading messages first.
+    user_id: Mapped[int] = mapped_column(Integer)
+    embedding: Mapped[Any] = mapped_column(Vector(EMBED_DIM), nullable=False)
+    # The embedding model key (intel/llm.embed_model_key) of `embedding`, as on passages.
+    # Vector queries compare only vectors of the current model. NULL: a vector stored before
+    # mailr recorded the model (`mailr embed-model-backfill` fills those).
+    embed_model: Mapped[str | None] = mapped_column(String(200))
+    # user_id only: an UPDATE of embed_model alone (the model backfill) can then be a HOT update,
+    # which leaves the HNSW index alone.
+    __table_args__ = (Index("ix_msg_emb_user", "user_id"),)
+
+
 class Message(Base):
     __tablename__ = "messages"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -331,11 +356,13 @@ class Message(Base):
     tsv: Mapped[Any] = mapped_column(TSVECTOR, deferred=True)
     # attached_text as weight D, written by the same trigger; NULL without attached emails.
     attached_tsv: Mapped[Any] = mapped_column(TSVECTOR, nullable=True, deferred=True)
-    embedding: Mapped[Any] = mapped_column(Vector(EMBED_DIM), nullable=True)
-    # The embedding model key (intel/llm.embed_model_key) of `embedding`, as on passages.
-    # Vector queries compare only vectors of the current model. NULL: no vector, or one stored
-    # before the column (`mailr embed-model-backfill` fills those).
-    embed_model: Mapped[str | None] = mapped_column(String(200))
+    # The message's vector from message_embeddings, read only: None without one. Writes go to
+    # MessageEmbedding (intel/embed.update_message_vectors). Filters use has_embedding().
+    # expire_on_flush=False: a change to the message row leaves the vector as it is, and a lazy
+    # reload is impossible in an async session.
+    embedding: Mapped[Any] = column_property(
+        select(MessageEmbedding.embedding).where(MessageEmbedding.message_id == id)
+        .correlate_except(MessageEmbedding).scalar_subquery(), expire_on_flush=False)
     # pending|backfill|done|skipped|purged; backfill: triaged by the batched intel.backfill (an import)
     intel_state: Mapped[str] = mapped_column(String(20), default="pending")
     created_at: Mapped[datetime] = _now()
@@ -367,6 +394,11 @@ class Message(Base):
         Index("ix_msg_intel", "user_id", "intel_state"),
         Index("ix_msg_screened", "user_id", "screened_key", postgresql_where=text("screened_key IS NOT NULL")),
     )
+
+
+def has_embedding():
+    """The message has a vector (a row in message_embeddings), as a filter on Message."""
+    return exists().where(MessageEmbedding.message_id == Message.id)
 
 
 def light_message() -> tuple:
@@ -520,6 +552,23 @@ class Person(Base):
     provenance: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict, server_default="{}")
     signature_checked_id: Mapped[int | None] = mapped_column(Integer)
     __table_args__ = (UniqueConstraint("user_id", "email"),)
+
+
+class PersonPending(Base):
+    """A message's share of a person's counts that could not be added at once, because another
+    transaction held that person's row (core/people.py record). The scheduler adds these to
+    `people` every minute (people.apply_pending) and deletes them in the same transaction."""
+
+    __tablename__ = "people_pending"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    email: Mapped[str] = mapped_column(String(320))
+    name: Mapped[str] = mapped_column(String(300), default="")
+    organization: Mapped[str] = mapped_column(String(300), default="")
+    received: Mapped[int] = mapped_column(Integer, default=0)
+    sent: Mapped[int] = mapped_column(Integer, default=0)
+    at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    strength: Mapped[float] = mapped_column(Float, default=0.0)
 
 
 class PersonGroup(Base):
@@ -1164,6 +1213,9 @@ class MessagePassage(Base):
         Index("ix_passage_tsv", "tsv", postgresql_using="gin"),
         Index("ix_passage_hash", "content_hash", "embed_model"),
         Index("ix_passage_pending", "user_id", postgresql_where="embedding IS NULL"),
+        # Passages with a vector, by message: the hourly check for missing message vectors
+        # (intel/embed.missing_message_vectors) reads this index only.
+        Index("ix_passage_embedded", "message_id", "embed_model", postgresql_where="embedding IS NOT NULL"),
     )
 
 

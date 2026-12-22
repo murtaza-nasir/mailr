@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.intel import learn
 from mailr.intel.features import Signals, compute_batch, is_bulk, learned_vector
-from mailr.models import ClassifierModel, LabelDecision, Message
+from mailr.models import ClassifierModel, LabelDecision, Message, has_embedding
 
 log = logging.getLogger("mailr.intel")
 
@@ -161,7 +161,7 @@ async def retrain(db: AsyncSession, user_id: int) -> dict | None:
         return None
     ids = pos + neg
     msgs = {m.id: m for m in (await db.execute(select(Message).where(
-        Message.id.in_(ids), Message.embedding.is_not(None)))).scalars()}
+        Message.id.in_(ids), has_embedding()))).scalars()}
     order = [i for i in ids if i in msgs]
     if len(order) < 2 * MIN_EACH:
         await _drop_stale(db, user_id)

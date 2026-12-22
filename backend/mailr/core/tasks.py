@@ -431,6 +431,25 @@ async def _intel_backfill_due() -> None:
             await enqueue(db, "intel.backfill", {"user_id": uid}, user_id=uid, dedupe_key=f"intel.backfill:{uid}")
 
 
+async def _people_pending() -> None:
+    """Counts of messages whose person row was busy when they arrived (core/people.py)."""
+    from mailr.core import people
+
+    await people.apply_pending()
+
+
+async def _message_vectors_due() -> None:
+    """The rebuild of missing message vectors (intel.message_vectors), when a message has passage
+    vectors but no message vector: one indexed query that stops at the first such message."""
+    from mailr.intel import embed
+
+    async with session_scope() as db:
+        cur = await embed.current(db, sensitive=False)
+        if cur is None or not await embed.missing_message_vectors(db, cur[1], limit=1):
+            return
+        await enqueue(db, "intel.message_vectors", {}, dedupe_key="intel.message_vectors")
+
+
 async def _calendar_sync_due() -> None:
     """CalDAV connectors whose next sync is due (2 min for active users, else 15 min)."""
     from mailr.calendar.sync import due_syncs
@@ -535,9 +554,11 @@ PERIODIC = [
     (timedelta(minutes=1), _speakr_sync_due),
     (timedelta(minutes=15), _webcal_due),
     (timedelta(minutes=1), _lists_repeat),
+    (timedelta(minutes=1), _people_pending),
     (timedelta(hours=1), _reminders_replan),
     (timedelta(hours=1), _retention),
     (timedelta(hours=1), _intel_backfill_due),
+    (timedelta(hours=1), _message_vectors_due),
     (timedelta(hours=6), _cleanup_uploads),
     (timedelta(hours=6), _cleanup_db),
     (timedelta(hours=24), _exports),

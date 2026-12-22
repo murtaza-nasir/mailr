@@ -3,6 +3,7 @@ import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { hexFromArgb } from '../lib/colour/contrast'
 import type { HueChroma } from '../lib/colour/engine'
 import { t } from '../i18n'
+import './picker.css'
 
 /** The wheel's outer edge, in HCT chroma. Few colours reach further. */
 export const MAX_CHROMA = 120

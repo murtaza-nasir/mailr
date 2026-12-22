@@ -42,3 +42,21 @@ async def test_envelope_names_follow_the_version(monkeypatch, http, names):
     assert not {"envFrom", "envRcptTo", "mailFrom", "rcptTo"} - set(names) & set(req)
     assert req["remoteIp"] == "209.85.220.41"
     sg.forget_version()
+
+
+async def test_a_large_message_is_cut_to_fit_the_request(monkeypatch):
+    """A 13 MB message failed ClassifySpam on every attempt: the store refused the request as
+    larger than its maxSizeRequest (production, Dec 2026). The message sent is cut at a line end."""
+    store = FakeStore({"clientIpSource": "peer"})
+    monkeypatch.setattr(spam, "service_client", lambda: store)
+    m = SimpleNamespace(from_email="bob@gmail.com", delivered_to=["alice@mailr.internal"], to=[])
+    attachment = (b"QUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFB\r\n" * 180_000)
+    big = RAW + attachment
+    assert len(big) > 13_000_000
+    assert await spam.classify(None, m, big) is not None  # type: ignore[arg-type]
+    sent = store.sent[0]["message"]
+    assert len(sent.encode()) <= spam.CLASSIFY_MAX_BYTES
+    assert sent.startswith(RAW.decode()) and sent.endswith("\r\n")
+    sg.forget_version()
+    # A small message goes whole.
+    assert spam.classify_text(RAW) == RAW.decode()

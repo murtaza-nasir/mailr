@@ -10,7 +10,7 @@ import { THEME_COLOURS } from '../../lib/colour/themes'
 import { savedToast } from './save'
 import { ColourWheel, MAX_CHROMA } from '../../themes/ColourWheel'
 import { PresetSwatch } from '../../themes/AccentPicker'
-import { useAccent, useAccentChoice, useSetAccent, useThemeDef } from '../../themes/useUITheme'
+import { useAccent, useAccentChoice, useSetAccent, useThemeMeta } from '../../themes/useUITheme'
 import { t } from '../../i18n'
 
 const TONE_MIN = 20
@@ -37,7 +37,7 @@ export function harmonyName(h: Harmony): string {
  * swatches alone sit under the style picker in quick settings (themes/AccentPicker.tsx).
  */
 export function ColoursPicker({ undoable }: { undoable?: boolean }) {
-  const def = useThemeDef()
+  const def = useThemeMeta()
   const theme = THEME_COLOURS[def.id]
   const resolved = useAccent()
   const choice = useAccentChoice()
@@ -181,7 +181,7 @@ function CustomEditor({ seed, harmony, onChange }: { seed: string; harmony: Harm
  * (selected), buttons, chips and a Due pill, drawn with the theme's own rules.
  */
 export function AccentPreview({ choice }: { choice: AccentChoice | null }) {
-  const def = useThemeDef()
+  const def = useThemeMeta()
   const res = resolveChoice(def.id, choice)
   const vars = useMemo(() => {
     if (res.kind === 'native') return null

@@ -14,7 +14,7 @@ from helpers.agent import (
     _text_turn,
     _tool_turn,
 )
-from helpers.passages import LONG, _process
+from helpers.passages import LONG, _process, set_message_vector
 from sqlalchemy import func, select
 
 from mailr.db import sessionmaker
@@ -218,7 +218,7 @@ async def test_a_conversation_id_cited_as_a_message_finds_the_right_email(user, 
 
 async def test_model_change_reembeds_and_updates_message_vectors(monkeypatch, user, raw):
     """Pending passages come from two queries (no vector first, then another model's), and
-    the message vectors are written in one executemany."""
+    the message vectors are written in one statement."""
     from sqlalchemy import update
 
     async with embedding_endpoint(monkeypatch):
@@ -226,7 +226,7 @@ async def test_model_change_reembeds_and_updates_message_vectors(monkeypatch, us
         await _process(m1)
         async with sessionmaker()() as db:
             await db.execute(update(MessagePassage).where(MessagePassage.message_id == m1).values(embed_model="old-model"))
-            await db.execute(update(Message).where(Message.id == m1).values(embedding=[0.0] * 512))
+            await set_message_vector(db, [m1], [0.0] * 512, "old-model")
             await db.commit()
         async with sessionmaker()() as db:
             got = await embed.embed_pending_passages(db, user.id)

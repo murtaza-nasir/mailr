@@ -1,8 +1,10 @@
-import type { ReactNode } from 'react'
+import type { ComponentType, ReactNode } from 'react'
+import type { ThemeId } from './types'
 import { t } from '../i18n'
+import './picker.css'
 
 // Picker thumbnails: a 160×100 sketch of each theme's layout. Colours come from --tp-* custom
-// properties set per preview class in themes.css (light and dark), so a thumbnail shows its own
+// properties set per preview class in picker.css (light and dark), so a thumbnail shows its own
 // theme's palette whatever theme is active.
 
 const W = 160
@@ -192,4 +194,13 @@ export function CardsPreview() {
       <rect x={126} y={80} width={24} height={10} rx={4} fill="var(--tp-accent)" />
     </Frame>
   )
+}
+
+/** Each theme's thumbnail, for the style pickers (they load with the picker, not the first page). */
+export const PREVIEWS: Record<ThemeId, ComponentType> = {
+  classic: ClassicPreview,
+  office: OfficePreview,
+  focus: FocusPreview,
+  desk: DeskPreview,
+  cards: CardsPreview,
 }

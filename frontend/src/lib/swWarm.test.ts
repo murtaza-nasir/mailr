@@ -21,6 +21,17 @@ describe('bypassedUrls', () => {
     ])
   })
 
+  it('asks for each list of a batch again alone (the worker keeps them one by one)', () => {
+    const qs = new URLSearchParams()
+    qs.append('u', '/api/v1/conversations?view=inbox&layout=default&tab=social&sec=social&limit=50')
+    qs.append('u', '/api/v1/conversations?view=inbox&layout=default&tab=updates&sec=updates&limit=50')
+    qs.append('u', '/api/v1/events')
+    expect(bypassedUrls([e(`/api/v1/conversation-lists?${qs.toString()}`, 100)], O, 500)).toEqual([
+      '/api/v1/conversations?view=inbox&layout=default&tab=social&sec=social&limit=50',
+      '/api/v1/conversations?view=inbox&layout=default&tab=updates&sec=updates&limit=50',
+    ])
+  })
+
   it('leaves out requests made through the worker (started at or after the takeover)', () => {
     expect(bypassedUrls([e('/api/v1/conversations?view=inbox&limit=50', 500), e('/api/v1/labels', 900)], O, 500)).toEqual([])
   })

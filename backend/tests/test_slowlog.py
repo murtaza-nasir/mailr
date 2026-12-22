@@ -10,6 +10,7 @@ import logging
 
 import pytest
 from fastapi import FastAPI
+from helpers.public_ids import pub  # noqa: F401
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import exc as sa_exc
 from sqlalchemy import text
@@ -143,3 +144,25 @@ async def test_the_real_routes_give_their_template(app, client, caplog, monkeypa
     finally:
         monkeypatch.undo()
         app.middleware_stack = app.build_middleware_stack()
+
+
+async def test_the_real_app_logs_the_route_and_user_with_public_ids(pub, user, raw, monkeypatch, caplog):
+    """In production every slow-request line said "(no route)": the public-id middleware routes a
+    copy of the request scope, so the route and the signed-in user were set on the copy, out of the
+    log's sight. The access line carries both."""
+    from helpers.core_flow import _ingest
+
+    from mailr.main import create_app
+
+    monkeypatch.setenv("MAILR_ACCESS_LOG", "true")
+    get_settings.cache_clear()
+    _, cid = await _ingest(user, raw("Route me"))
+    caplog.set_level(logging.INFO, logger="mailr.access")
+    async with AsyncClient(transport=ASGITransport(app=create_app()), base_url="http://test") as c:
+        r = await c.post("/api/v1/auth/login", json={"email": user.email, "password": "test-password-123"})
+        assert r.status_code == 200
+        caplog.clear()
+        assert (await c.get(f"/api/v1/conversations/{pub.encode('conversation', cid)}")).status_code == 200
+    (rec,) = [x for x in caplog.records if x.name == "mailr.access"]
+    assert rec.__dict__["route"] == "/api/v1/conversations/{cid}"
+    assert rec.__dict__["user"] == user.id

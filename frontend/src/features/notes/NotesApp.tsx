@@ -649,12 +649,24 @@ function CaptureBar({ kind, defaultKind, label, myGroups, onKind, onTable, onCre
     if (!t && !b) return
     saving.current = true
     try {
-      const { note: n, undo } = await createNoteWithUndo(qc, {
-        kind: kind === 'list' ? 'checklist' : 'text', title: t,
-        ...(kind === 'list' ? { lines: b } : { body: body.replace(/\s+$/, '') }),
-        ...(label ? { labels: [label] } : {}),
-        ...(g ? { group: g } : {}),
-      }, { quiet: true })
+      let created: Awaited<ReturnType<typeof createNoteWithUndo>>
+      try {
+        created = await createNoteWithUndo(qc, {
+          kind: kind === 'list' ? 'checklist' : 'text', title: t,
+          ...(kind === 'list' ? { lines: b } : { body: body.replace(/\s+$/, '') }),
+          ...(label ? { labels: [label] } : {}),
+          ...(g ? { group: g } : {}),
+        }, { quiet: true })
+      } catch {
+        // Not saved (a note over the length limit, no connection): the card opens again with its
+        // text, so nothing typed or pasted is lost. The error has been shown (notes/api.ts write).
+        onKind(kind)
+        setTitle(title)
+        setBody(body)
+        setGroup(g)
+        return
+      }
+      const { note: n, undo } = created
       const at = remind ? (presets.find((x) => x.id === when) ?? presets[0]).at : null
       // ACT note.remind @web.notes: a note taken in the Reminders view gets the reminder chosen in its footer.
       if (at) await setReminders(qc, n.id, [at.toISOString()], tr('notes.notesApp.reminder', { remindLabel: remindLabel(at.toISOString(), new Date(), rp) }))

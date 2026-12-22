@@ -88,7 +88,8 @@ def same_topic(a: str | None, b: str | None) -> bool:
     return not a or not b or topic(a) == topic(b)
 
 
-async def assign(db: AsyncSession, m: Message, *, refresh_now: bool = True) -> int:
+async def assign(db: AsyncSession, m: Message, *, refresh_now: bool = True,
+                 self_addrs: set[str] | None = None) -> int:
     """Attach message m (already flushed, has id) to a conversation and return its id.
 
     With refresh_now=False the caller refreshes the conversation itself (ingest does, once,
@@ -138,7 +139,7 @@ async def assign(db: AsyncSession, m: Message, *, refresh_now: bool = True) -> i
         candidates.update(c for c, ns in rows if c is not None and same_topic(ns, m.norm_subject))
 
     if not candidates and reply_by_subject(m) and m.date:
-        candidates.update(await _reply_by_subject(db, m))
+        candidates.update(await _reply_by_subject(db, m, self_addrs=self_addrs))
 
     if not candidates:
         conv = Conversation(user_id=uid, subject=m.subject, norm_subject=m.norm_subject)
@@ -163,23 +164,27 @@ async def assign(db: AsyncSession, m: Message, *, refresh_now: bool = True) -> i
     return target
 
 
-async def _reply_by_subject(db: AsyncSession, m: Message) -> set[int]:
+async def _reply_by_subject(db: AsyncSession, m: Message, *, self_addrs: set[str] | None = None) -> set[int]:
     """The conversation a reply by subject belongs to: same subject, a message in the
     REPLY_WINDOW before it, and the reply's correspondent (its sender; for the user's own reply, a
     recipient) is that message's sender or recipient."""
-    from mailr.core.ingest import my_addresses
-    from mailr.models import User
-
-    user = await db.get(User, m.user_id)
-    if user is None or m.date is None:
+    if m.date is None:
         return set()
-    mine = correspondents(m, await my_addresses(db, user))
+    if self_addrs is None:
+        from mailr.core.ingest import my_addresses
+        from mailr.models import User
+
+        user = await db.get(User, m.user_id)
+        if user is None:
+            return set()
+        self_addrs = await my_addresses(db, user)
+    mine = correspondents(m, self_addrs)
     if not mine:
         return set()
     rows = (await db.execute(
-        select(Message.conversation_id, Message.from_email, Message.to, Message.cc).join(
-            Conversation, Conversation.id == Message.conversation_id).where(
+        select(Message.conversation_id, Message.from_email, Message.to, Message.cc).where(
             Message.user_id == m.user_id, Message.id != m.id, Message.deleted.is_(False),
+            Message.conversation_id.is_not(None),
             Message.norm_subject.in_({m.norm_subject or "", topic(m.norm_subject)}),
             Message.date >= m.date - REPLY_WINDOW, Message.date <= m.date,
         ).order_by(Message.date.desc()).limit(50))).all()
@@ -264,6 +269,7 @@ SELECT conversation_id AS cid,
   bool_or(has_attachments) AS has_attachments,
   bool_or(flagged) AS starred,
   bool_or(important) AS important,
+  bool_or(NOT draft AND NOT sent_by_me) AS has_other,
   max(importance_score) AS importance_score,
   min(date) AS first_date,
   max(coalesce(date, received_at)) FILTER (WHERE NOT draft) AS last_visible,
@@ -310,9 +316,7 @@ ORDER BY conversation_id, from_email, draft, coalesce(date, received_at) ASC NUL
 _SOLO_SQL = """
 SELECT conversation_id AS cid, id, draft, sent_by_me, coalesce(date, received_at) AS d, "to", cc, bcc
 FROM messages
-WHERE conversation_id = ANY(:ids) AND NOT deleted {extra}
-  AND conversation_id NOT IN (SELECT conversation_id FROM messages WHERE conversation_id = ANY(:ids)
-                              AND NOT deleted AND NOT draft AND NOT sent_by_me {extra})
+WHERE conversation_id = ANY(:solo_ids) AND NOT deleted {extra}
 """
 # The user's own addresses per conversation: the account address and every identity (aliases
 # included), as core.ingest.my_addresses has them.
@@ -382,6 +386,7 @@ async def aggregate(db: AsyncSession, conv_ids: list[int],
             "category": r["category"], "label_ids": [], "participants": [],
             "primary_action": r["primary_action"],
             "_visible": visible,
+            "_has_other": bool(r["has_other"]),
         }
     lextra = extra.replace("id =", "m.id =")
     for r in (await db.execute(text(_LABELS_SQL.format(extra=lextra)), params)).mappings():
@@ -400,17 +405,20 @@ async def aggregate(db: AsyncSession, conv_ids: list[int],
         out[cid]["participants"] = [{"email": x["from_email"], "name": x["from_name"], "me": x["sent_by_me"],
                                      **({"shared": True} if x["shared"] else {})}
                                     for x in rows[:12]]
+    solo_cids = [cid for cid, v in out.items() if not v.pop("_has_other", False)]
     solo: dict[int, list] = {}
-    for r in (await db.execute(text(_SOLO_SQL.format(extra=extra)), params)).mappings():
-        if r["cid"] in out:
-            solo.setdefault(r["cid"], []).append(r)
+    if solo_cids:
+        for r in (await db.execute(text(_SOLO_SQL.format(extra=extra)),
+                                   {**params, "solo_ids": solo_cids})).mappings():
+            if r["cid"] in out:
+                solo.setdefault(r["cid"], []).append(r)
     mine: dict[int, set[str]] = {}
     if solo:
         for r in (await db.execute(text(_MINE_SQL), {"ids": list(solo)})).mappings():
             if r["a"]:
                 mine.setdefault(r["cid"], set()).add(r["a"])
     for cid, v in out.items():
-        v["to_self"], v["recipients"] = solo_summary(solo.get(cid, []), mine.get(cid, set()))
+        v["to_self"], v["recipients"] = solo_summary(solo.get(cid, []), mine.get(cid, set())) if cid in solo else (False, [])
         v.pop("_visible", None)
     return out
 
@@ -463,6 +471,8 @@ async def refresh(db: AsyncSession, uid: int, conv_ids: list[int]) -> None:
 async def rethread_all(db: AsyncSession, uid: int) -> int:
     """Rebuild the overlay from scratch for a user (after an import). Keeps pinned splits."""
     from mailr.core import tally
+    from mailr.core.ingest import my_addresses
+    from mailr.models import User, light_message
 
     tally.touch(db, (await db.execute(text("SELECT id FROM conversations WHERE user_id=:u AND NOT pinned"),
                                       {"u": uid})).scalars())
@@ -476,15 +486,31 @@ async def rethread_all(db: AsyncSession, uid: int) -> int:
     await db.execute(
         text("DELETE FROM conversations WHERE user_id=:u AND NOT pinned"), {"u": uid}
     )
-    ids = (
+    ids = list((
         await db.execute(
             select(Message.id).where(Message.user_id == uid, Message.conversation_id.is_(None))
             .order_by(Message.date.asc().nulls_first(), Message.id)
         )
-    ).scalars().all()
-    for mid in ids:
-        m = await db.get(Message, mid)
-        await assign(db, m)
+    ).scalars().all())
+    user = await db.get(User, uid)
+    self_addrs = await my_addresses(db, user) if user is not None else set()
+    touched: list[int] = []
+    seen_convs: set[int] = set()
+    for i in range(0, len(ids), 500):
+        chunk = ids[i:i + 500]
+        by_id = {m.id: m for m in (await db.execute(
+            select(Message).options(*light_message()).where(Message.id.in_(chunk))
+        )).scalars()}
+        for mid in chunk:
+            m = by_id.get(mid)
+            if m is None:
+                continue
+            cid = await assign(db, m, refresh_now=False, self_addrs=self_addrs)
+            if cid not in seen_convs:
+                seen_convs.add(cid)
+                touched.append(cid)
+    for i in range(0, len(touched), 500):
+        await refresh(db, uid, touched[i:i + 500])
     return len(ids)
 
 

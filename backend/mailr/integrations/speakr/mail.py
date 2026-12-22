@@ -30,7 +30,8 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from sqlalchemy import Text, select
+from sqlalchemy import Text, cast, func, literal, select
+from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core.jobs import enqueue, handler
@@ -198,6 +199,23 @@ async def mail_job(payload: dict[str, Any], ctx) -> None:
         await db.commit()
 
 
+def _scan_query(host: str):
+    """A full-text prefilter for scan_recent that the search index (ix_msg_tsv) answers: the two
+    notice subjects, or the Speakr host as the text parser splits a link to it ("speakr.example.com"
+    and "speakr.example.com/recordings/5"; "speakr.lan:8899" with a port; "localhost" and an IP
+    address apart from a port: "localhost", "5000/recordings/5"). Every message the ILIKE
+    conditions accept passes it; they still decide. Without it each scan read the body of every
+    message of the last 30 days (production, Dec 2026: 235 ms a scan, 146 scans a day; with it
+    about 10 ms). The host goes in as tsquery literals: to_tsquery would split it into parts."""
+    def lexeme(s: str, prefix: bool) -> str:
+        return "'" + s.replace("\\", "\\\\").replace("'", "''") + "'" + (":*" if prefix else "")
+
+    q = func.to_tsquery("simple", "'transcription' <-> 'ready' | 'transcription' <-> 'failed'")
+    for term in (lexeme(host, False), lexeme(host + "/", True), lexeme(host + ":", True)):
+        q = q.op("||")(cast(literal(term), TSQUERY))
+    return q
+
+
 async def scan_recent(connector_id: int) -> int:
     """After a sync: link recent Speakr emails of the connector's user that are not linked yet."""
     n = 0
@@ -213,7 +231,7 @@ async def scan_recent(connector_id: int) -> int:
                                                     RecordingLink.kind == "conversation")
         rows = (await db.execute(select(Message).where(
             Message.user_id == conn.user_id, Message.deleted.is_(False), Message.draft.is_(False),
-            Message.date >= since,
+            Message.date >= since, Message.tsv.op("@@")(_scan_query(host.lower())),
             (Message.subject.ilike("Transcription ready:%") | Message.subject.ilike("Transcription failed:%")
              | Message.body_text.ilike(f"%{host}%/recordings/%")),
             ~Message.conversation_id.cast(Text).in_(linked))

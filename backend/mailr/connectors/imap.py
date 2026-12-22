@@ -549,7 +549,8 @@ class ImapConnector(MailConnector):
             uids = await s.call(s.conn.search, crit)
             if not uids:
                 continue
-            known = await ctx.known_upstream(folder, uv, min(uids))
+            known = (await ctx.known_upstream(folder, uv, uids=uids) if len(uids) <= 5000
+                     else await ctx.known_upstream(folder, uv, min(uids)))
             gave_up = {int(u) for u in (folders.get(folder) or {}).get("skipped", {})}
             todo = sorted((u for u in uids if u not in known and u not in gave_up), reverse=True)  # newest first
             if todo:
@@ -648,7 +649,8 @@ class ImapConnector(MailConnector):
         if retry:
             uids = sorted(set(uids) | set(retry))
         if uids:
-            known = await ctx.known_upstream(folder, uv, min(uids))
+            known = (await ctx.known_upstream(folder, uv, uids=uids) if len(uids) <= 5000
+                     else await ctx.known_upstream(folder, uv, min(uids)))
             todo = [u for u in uids if u not in known]
             skipped_max = max((u for u in uids if u in known), default=0)
             stopped = False
@@ -753,10 +755,33 @@ class ImapConnector(MailConnector):
         if changed:
             await ctx.apply_remote(folder, uv, {int(u): keywords_from_flags(d.get(b"FLAGS", ())) for u, d in changed.items()},
                                    since=pulled_since(fs))
-        known = await ctx.known_upstream(folder, uv)
-        gone = await self._guarded_gone(ctx, s, folder, uv, fs, known, present, exists, listed, last_uid)
+        gone = await self._sweep_gone(ctx, s, folder, uv, fs, present, exists, listed, last_uid)
         if gone:
             await ctx.vanished(folder, uv, gone, target)
+
+    async def _sweep_gone(self, ctx, s, folder: str, uv: int, fs: dict, present: set[int],
+                          exists: int, listed: int, last_uid: int) -> list[int]:
+        """Find stored UIDs missing from `present`, skipping the database lookup when `present`
+        and `last_uid` are identical to the previous clean pass within 30 minutes."""
+        now = datetime.now(UTC)
+        sig = hashlib.sha256(f"{uv}:{last_uid}:{','.join(map(str, sorted(present)))}".encode()).hexdigest()[:16]
+        prev_at = fs.get("clean_sweep_at")
+        if (fs.get("clean_sweep_sig") == sig and not fs.get("held_gone")
+                and folder not in (ctx.state.get("sync_warnings") or {}) and prev_at):
+            try:
+                if (now - datetime.fromisoformat(prev_at)).total_seconds() < 1800:
+                    return []
+            except ValueError:
+                pass
+        known = await ctx.known_upstream(folder, uv)
+        gone = await self._guarded_gone(ctx, s, folder, uv, fs, known, present, exists, listed, last_uid)
+        if not gone and not fs.get("held_gone"):
+            fs["clean_sweep_sig"] = sig
+            fs["clean_sweep_at"] = now.isoformat()
+        else:
+            fs.pop("clean_sweep_sig", None)
+            fs.pop("clean_sweep_at", None)
+        return gone
 
     async def _list_present(self, s, folder: str, uv: int, last_uid: int) -> tuple[set[int], int, int] | None:
         """The folder's UIDs up to `last_uid`, its EXISTS count and the number of UIDs the server

@@ -91,6 +91,7 @@ async def process_message(db: AsyncSession, m: Message, user: User, *, embedded:
     if not embedded:
         await passages.build_for_message(db, m)
         await _embed_or_defer(db, user.id, [m.id])
+        await db.refresh(m, ["embedding"])  # written to message_embeddings just now
     s = await features.compute(db, m, raw)
     # Live mail is scored for spam first, so no model reads likely spam (intel/spam.py).
     if scored is None:
@@ -104,28 +105,32 @@ async def process_message(db: AsyncSession, m: Message, user: User, *, embedded:
     # The model calls run with the message row unwritten (nothing flushes until they end), so the
     # user's archive or move meanwhile neither waits on this job nor is overwritten by it. The
     # importance flag and the labels are then applied to the row as it stands, under a short lock.
+    # Nothing flushes until the state is set: the category, importance, labels, main action and
+    # state go out in one UPDATE of the row instead of one per step (tests/test_intel_one_write.py).
+    # The reads in between do not need the pending changes: they read other rows, the user's own
+    # decisions, or the row's labels, which only the store calls below change.
     with db.no_autoflush:
         important = await _decide(db, user, m, s, raw, sensitive=sensitive, skip=skip, live=live,
                                   llm_ok=llm_ok, llm_signals=llm_signals)
+        await db.refresh(m, ["important", "label_ids"], with_for_update=True)
+        if important is not None and important != m.important \
+                and not await _has_decision(db, m, "importance", ("user",)):  # the user's toggle meanwhile wins
+            await store.set_keywords([m], important=important)
+
+        # Learned label suggestions / auto-labels. Mail older than the live window (a history
+        # import) only gets suggestions: its labels came with it from the provider. Labels never
+        # apply to likely spam (8 Oct 2026): mail in Spam or Trash, from a blocked sender or scored
+        # as spam gets none, and what the classifier left on it before is withdrawn.
+        if skip or await classify.labels_blocked(db, m):
+            await classify.withdraw_labels(db, store, [m])
+        else:
+            await suggest_labels(db, store, user, m, s, allow_auto=_live(m))
+
+        m.intel_state = "done"
+        if not scored and spam.settings_for(user)[0] != "off" and spam.eligible_for_scoring(m):
+            await enqueue(db, "spam.classify", {"message_id": m.id}, user_id=user.id,
+                          dedupe_key=f"spam.classify:{m.id}")
     await db.flush()
-    await db.refresh(m, ["important", "label_ids"], with_for_update=True)
-    if important is not None and important != m.important \
-            and not await _has_decision(db, m, "importance", ("user",)):  # the user's toggle meanwhile wins
-        await store.set_keywords([m], important=important)
-
-    # Learned label suggestions / auto-labels. Mail older than the live window (a history
-    # import) only gets suggestions: its labels came with it from the provider. Labels never
-    # apply to likely spam (8 Oct 2026): mail in Spam or Trash, from a blocked sender or scored as
-    # spam gets none, and what the classifier left on it before is withdrawn.
-    if skip or await classify.labels_blocked(db, m):
-        await classify.withdraw_labels(db, store, [m])
-    else:
-        await suggest_labels(db, store, user, m, s, allow_auto=_live(m))
-
-    m.intel_state = "done"
-    if not scored and spam.settings_for(user)[0] != "off" and spam.eligible_for_scoring(m):
-        await enqueue(db, "spam.classify", {"message_id": m.id}, user_id=user.id,
-                      dedupe_key=f"spam.classify:{m.id}")
     if skip:
         return  # likely spam: no standing order (a model reads the mail) and no away message
     # Standing orders read the signals computed above.
@@ -358,6 +363,22 @@ async def intel_embed_pending(payload: dict[str, Any], ctx) -> None:
         # second catch-up of the user (an import's, another worker's) is never queued beside it.
         async with session_scope() as db:
             await db.execute(update(Job).where(Job.id == ctx.job_id).values(payload=nxt))
+        raise Retry(delay=1)
+
+
+@handler("intel.message_vectors")
+async def intel_message_vectors(payload: dict[str, Any], ctx) -> None:
+    """Message vectors rebuilt from their passages' vectors where the message has none (after a
+    restore from a dump without message_embeddings' rows; core/tasks.py checks hourly). A batch at
+    a time, in message id order; no model calls."""
+    async with session_scope() as db:
+        res = await embed.rebuild_message_vectors(db, after=int(payload.get("after") or 0))
+    if res["rebuilt"]:
+        log.info("rebuilt %s message vectors", res["rebuilt"])
+    if res["more"]:
+        # The next batch is this job again with the new payload, so it keeps its dedupe key.
+        async with session_scope() as db:
+            await db.execute(update(Job).where(Job.id == ctx.job_id).values(payload={"after": res["last"]}))
         raise Retry(delay=1)
 
 

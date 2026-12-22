@@ -21,7 +21,7 @@ from sqlalchemy import desc, func, or_, select, text, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core.visibility import visible_message_filter
-from mailr.models import Conversation, Identity, Message, Person
+from mailr.models import Conversation, Identity, Message, MessageEmbedding, Person
 
 log = logging.getLogger("mailr.agent.context")
 
@@ -166,7 +166,7 @@ async def _related(db: AsyncSession, p, emails: list[str], exclude: int | None, 
     conv_ids: list[int] = []
     vis = visible_message_filter(p)
     # Semantic neighbours when the embedding index is available.
-    vec = None
+    vec, key = None, None
     if query_text:
         from mailr.intel.embed import embed_query
 
@@ -188,14 +188,16 @@ async def _related(db: AsyncSession, p, emails: list[str], exclude: int | None, 
                 # (pgvector >= 0.8; intel/search.py does the same); relaxed order is sorted below.
                 await db.execute(text("SET LOCAL hnsw.ef_search = 200"))
                 await db.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
-                dist = Message.embedding.cosine_distance(vec)
+                dist = MessageEmbedding.embedding.cosine_distance(vec)
                 found = (await db.execute(
-                    select(Message.conversation_id, dist.label("d")).where(
-                        Message.user_id == p.user_id, Message.deleted.is_(False), vis,
-                        Message.embedding.is_not(None), Message.conversation_id != (exclude or -1),
+                    select(Message.conversation_id, dist.label("d"))
+                    .select_from(MessageEmbedding).join(Message, Message.id == MessageEmbedding.message_id)
+                    .where(
+                        MessageEmbedding.user_id == p.user_id, Message.user_id == p.user_id,
+                        Message.deleted.is_(False), vis, Message.conversation_id != (exclude or -1),
                         # Only vectors of the query's model: another model's space is not
                         # comparable.
-                        Message.embed_model == key)
+                        MessageEmbedding.embed_model == key)
                     .order_by(dist).limit(limit * 3))).all()
                 rows = [r.conversation_id for r in sorted(found, key=lambda r: r.d)]
             for c in rows:

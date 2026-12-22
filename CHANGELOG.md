@@ -4,6 +4,31 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.67
+
+- New email from someone who writes often no longer waits behind other emails from the same
+  person. Such emails used to wait up to five minutes before they appeared.
+- Nightly database backups are smaller and are written in about a third of the time. The
+  search data for similar emails is left out, and is computed again from the mail after a restore.
+- Archiving, marking read and labelling are faster, most of all for many emails at once.
+- Emails larger than about 10 MB are now checked for spam. The check failed for them on every
+  try, so such an email was never scored.
+- Pictures in an email now show when the sender's mail program broke a picture's web address over two
+  lines. Before, none of that email's pictures were loaded ahead of time.
+- An email dated in the future, by a wrong clock or by spam, is dated when it arrived. It used to
+  stay at the top of the inbox until that date.
+- Notes on the web: when a new note cannot be saved, for example a pasted text longer than 20,000
+  characters, the "Take a note" card stays open with your text. The text used to be lost.
+- A title, note, label or event text with an invisible NUL character, which text copied from some
+  PDFs has, is saved without that character. Saving used to fail, and a calendar event or task was
+  made although an error was shown, so trying again made it twice.
+- With a hosted model through OpenRouter, summaries, triage, translations and other short tasks no
+  longer spend time thinking first. They come back sooner, cost less, and are no longer cut short
+  when the thinking used up their length limit.
+- The Docker image is about 1.15 GB instead of 2.25 GB.
+- The web app opens faster: it loads only the look you use, and asks for the other inbox tabs in one
+  request instead of one each.
+
 ## 0.40.66
 
 - On the web, when you delete or archive mail with the pointer over the list, the email under the

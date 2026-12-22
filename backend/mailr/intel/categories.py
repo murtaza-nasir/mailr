@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.intel import learn
 from mailr.intel.features import Signals, compute_batch, learned_vector
-from mailr.models import LabelDecision, Message
+from mailr.models import LabelDecision, Message, has_embedding
 
 log = logging.getLogger("mailr.categories")
 
@@ -209,7 +209,7 @@ async def retrain(db: AsyncSession, user_id: int) -> dict | None:
         LabelDecision.confidence >= 0.85).order_by(LabelDecision.id.desc()).limit(1500))).all()
     labels: dict[int, tuple[str, float]] = {mid: (t, 0.3) for mid, t in weak}
     labels.update({mid: (t, 1.0) for mid, t in latest.items()})
-    msgs = (await db.execute(select(Message).where(Message.id.in_(list(labels)), Message.embedding.is_not(None),
+    msgs = (await db.execute(select(Message).where(Message.id.in_(list(labels)), has_embedding(),
                                                    Message.deleted.is_(False)))).scalars().all()
     if len(msgs) < MIN_CORRECTIONS:
         return None

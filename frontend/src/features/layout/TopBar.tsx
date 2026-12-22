@@ -13,13 +13,13 @@ import { MenuItem, MenuSep, Popover, useAnchor, type Placement } from '../../com
 import { useUI } from '../../stores/ui'
 import { SearchBar } from '../search/SearchBar'
 import { WaitingBell } from '../waiting/WaitingBell'
-import { ThemePicker } from '../../themes/ThemePicker'
+import { LazyThemePicker, preloadThemePicker } from '../../themes/LazyThemePicker'
 import { AmbroseButton } from './AmbroseButton'
 import { useAppNav } from './mailboxes'
 import { useInstall } from '../../lib/pwa'
 import { useStandalone } from '../pwa/InstallGuide'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { useThemeDef } from '../../themes/useUITheme'
+import { useThemeMeta } from '../../themes/useUITheme'
 import { t } from '../../i18n'
 
 export function TopBar() {
@@ -120,7 +120,7 @@ export function QuickSettingsButton({ className = 'icon-btn', placement = 'botto
   const quick = useAnchor()
   return (
     <>
-      <button type="button" className={className} aria-label={t('common.settings')} data-tip={t('common.settings')} onClick={(e) => quick.toggle(e.currentTarget)}>
+      <button type="button" className={className} aria-label={t('common.settings')} data-tip={t('common.settings')} onPointerEnter={preloadThemePicker} onFocus={preloadThemePicker} onClick={(e) => quick.toggle(e.currentTarget)}>
         <Settings />
       </button>
       <Popover anchor={quick.anchor} open={quick.open} onClose={quick.close} placement={placement} role="dialog" label={t('layout.topBar.quickSettings')} minWidth={320}>
@@ -238,7 +238,7 @@ export function QuickSettings({ onAll }: { onAll: () => void }) {
     </label>
   )
   const layouts = useLayouts().data?.layouts ?? []
-  const theme = useThemeDef()
+  const theme = useThemeMeta()
   const inboxTypes: [InboxType, string][] = [
     ['default', t('common.categories')],
     ['simple', t('common.simple')],
@@ -259,7 +259,7 @@ export function QuickSettings({ onAll }: { onAll: () => void }) {
       <div className="field-label" style={{ margin: '8px 0 6px' }}>
         {t('layout.topBar.style')}
       </div>
-      <ThemePicker compact />
+      <LazyThemePicker compact />
       <div className="field-label" style={{ margin: '8px 0 4px' }}>
         {t('layout.topBar.textAndSpacing')}
       </div>

@@ -110,6 +110,9 @@ const KINDS = [
 function kindOf(url) {
   return KINDS.find((k) => k.re.test(url.pathname)) || null
 }
+/** Several lists in one request (GET /conversation-lists, the web's api/listBatch.ts): each `u` is
+ *  the address of one GET /conversations. */
+const LIST_BATCH = '/api/v1/conversation-lists'
 async function remember(k, req, res) {
   const u = await currentUser()
   if (!u || !res.ok || !(res.headers.get('content-type') || '').includes('application/json')) return
@@ -166,6 +169,28 @@ async function dataFetch(event, k) {
   }
 }
 
+/** A batch of lists goes to the network; each page in the answer is kept as the answer of its own
+ *  GET /conversations, so that list opens offline as if it had been asked for alone. Offline the
+ *  batch fails; a tab opened then asks for its list alone, and the kept page answers. */
+async function listBatchFetch(event, url) {
+  const res = await fetch(event.request)
+  if (res.ok) {
+    event.waitUntil(res.clone().json().then((body) => {
+      const lists = KINDS.find((k) => k.kind === 'lists')
+      const addresses = url.searchParams.getAll('u')
+      return Promise.all((body.results || []).map((r, i) => {
+        const a = addresses[i]
+        if (!r || !r.page || !a) return undefined
+        const page = new URL(a, self.location.origin)
+        if (page.origin !== self.location.origin || !lists.re.test(page.pathname)) return undefined
+        const copy = new Response(JSON.stringify(r.page), { status: 200, headers: { 'Content-Type': 'application/json' } })
+        return remember(lists, new Request(page.href), copy)
+      }))
+    }).catch(() => undefined))
+  }
+  return res
+}
+
 // ---------- fetch ----------
 
 self.addEventListener('fetch', (event) => {
@@ -175,6 +200,10 @@ self.addEventListener('fetch', (event) => {
   // The help pages (/help/) are the server's, never the app's shell, and are not kept offline.
   if (url.pathname === '/help' || url.pathname.startsWith('/help/')) return
   if (url.pathname.startsWith('/api/')) {
+    if (url.pathname === LIST_BATCH) {
+      if (req.headers.get('X-Mailr-No-Cache') !== '1') event.respondWith(listBatchFetch(event, url))
+      return
+    }
     const k = kindOf(url)
     // The event stream, attachments, images and everything else go straight to the network.
     if (k && req.headers.get('X-Mailr-No-Cache') !== '1') event.respondWith(dataFetch(event, k))

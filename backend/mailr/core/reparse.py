@@ -459,7 +459,7 @@ async def attached_emails(user_id: int, batch: int = 200, dry_run: bool = True, 
 
     from mailr.core.jobs import enqueue
     from mailr.intel import passages, summarize
-    from mailr.models import AuditLog, Memory, MessagePassage
+    from mailr.models import AuditLog, Memory, MessageEmbedding, MessagePassage
 
     state_path = _attached_state_path(user_id, dry_run)
     state: dict[str, Any] = {}
@@ -527,7 +527,6 @@ async def attached_emails(user_id: int, batch: int = 200, dry_run: bool = True, 
                 m.has_attachments = bool([a for a in p.attachments if not a.get("inline")])
                 if p.lang_confidence is not None:
                     m.lang, m.lang_confidence = p.lang, p.lang_confidence
-                m.embedding, m.embed_model = None, None
                 changed_ids.append(m.id)
                 if m.conversation_id:
                     convs.add(m.conversation_id)
@@ -542,6 +541,7 @@ async def attached_emails(user_id: int, batch: int = 200, dry_run: bool = True, 
             elif changed_ids:
                 await db.flush()
                 await db.execute(delete(MessagePassage).where(MessagePassage.message_id.in_(changed_ids)))
+                await db.execute(delete(MessageEmbedding).where(MessageEmbedding.message_id.in_(changed_ids)))
                 for m in rows:
                     if m.id in changed_ids:
                         await passages.build_for_message(db, m)

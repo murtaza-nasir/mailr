@@ -36,9 +36,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 COPY --from=ghcr.io/astral-sh/uv:0.8.24@sha256:1d31be550ff927957472b2a491dc3de1ea9b5c2d319a9cea5b6a48021e2990a6 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+# --no-cache: uv's download cache stays out of the image. With XDG_CACHE_HOME it went to
+# /data/.cache/uv (about 450 MB in the dependency layer) and `chown -R mailr /data` below copied it
+# into a second layer (429 MB); the image was 2.25 GB.
+RUN uv sync --frozen --no-dev --no-install-project --no-cache
 COPY backend/ ./
-RUN uv sync --frozen --no-dev
+RUN uv sync --frozen --no-dev --no-cache
 # fastText language identification (core/langid.py): lid.176.ftz, CC BY-SA 3.0 (Facebook AI
 # Research; site/docs/license.md). Pinned by checksum; the build fails if the file changes.
 # The directory exists first, so --chmod sets only the file's mode.

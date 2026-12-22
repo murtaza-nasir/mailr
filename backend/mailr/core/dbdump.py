@@ -3,7 +3,12 @@
 Postgres alone holds notes and their history, tables, task details, settings, layouts, the
 assistant's memory, chats, label decisions and approvals. The VM snapshots hold the database
 only crash-consistently, inside the image. This module writes a `pg_dump` in the custom format
-(compressed, restorable table by table with `pg_restore`) on a schedule of its own.
+(zstd-compressed, restorable table by table with `pg_restore`) on a schedule of its own. Dumps
+written before 0.40.67 are gzip-compressed; pg_restore reads both.
+
+Regenerable data: with MAILR_DB_DUMP_SKIP_REGENERABLE, the rows of the tables in REGENERABLE
+that exist at dump time are left out (`--exclude-table-data`; the tables themselves are kept).
+Off by default: nothing rebuilds the message vectors after a restore on its own yet.
 
 Where: `<MAILR_BACKUP_TARGET>/postgres/` when a backup target is set (next to the mail export; the
 target must hold its marker file, core/backup.py), else `<data_dir>/backups/postgres/`.
@@ -76,6 +81,14 @@ STALE = timedelta(hours=26)
 RETRY_EVERY = timedelta(hours=6)
 NIGHTLY_GAP = timedelta(hours=20)
 PREMIGRATE_KEEP_MIN = 3
+# zstd level 6: on a dev copy with production-like vectors (101k messages, 67k passages) the dump
+# was 9.5 % smaller than with gzip level 6 and took 15 s instead of 41 s. Levels 9 and 12 saved
+# 2-3 % more for two to four times the time; vectors written as text compress poorly at any level.
+COMPRESS = "zstd:6"
+# Tables whose rows can be computed again from the mail: message vectors (the normalised mean of
+# a message's passage vectors, intel/embed.py update_message_vectors). Only tables that exist at
+# dump time are named to pg_dump.
+REGENERABLE = ("message_embeddings",)
 NAME_RE = re.compile(r"^mailr-(\d{8}T\d{6}Z)-([a-z-]+)\.dump$")
 CHUNK = 1024 * 1024
 
@@ -184,6 +197,11 @@ def _quote(name: str) -> str:
     return ".".join('"' + part.replace('"', '""') + '"' for part in name.split("."))
 
 
+async def _existing(conn, names: tuple[str, ...]) -> list[str]:
+    """Those of `names` (tables in the public schema) that exist."""
+    return [n for n in names if await conn.fetchval("SELECT to_regclass($1) IS NOT NULL", f"public.{_quote(n)}")]
+
+
 async def count_rows(conn) -> dict[str, int]:
     out: dict[str, int] = {}
     for t in await _tables(conn):
@@ -271,8 +289,13 @@ async def dump(reason: str = "manual", directory: Path | None = None) -> dict[st
             server = await conn.fetchval("SHOW server_version")
             revision = await _revision(conn)
             counts = await count_rows(conn)
-            await _run_to_file([_bin("pg_dump"), "--format=custom", "--compress=6", f"--snapshot={snapshot}",
-                                "--no-password"], env, partial)
+            skip = await _existing(conn, REGENERABLE) if get_settings().db_dump_skip_regenerable else []
+            # A restore has these tables empty: the manifest says so, with the rows left out.
+            excluded = {t: counts.get(t, 0) for t in skip}
+            counts.update(dict.fromkeys(skip, 0))
+            await _run_to_file([_bin("pg_dump"), "--format=custom", f"--compress={COMPRESS}",
+                                *[f"--exclude-table-data=public.{_quote(t)}" for t in skip],
+                                f"--snapshot={snapshot}", "--no-password"], env, partial)
         finally:
             await tr.rollback()
     except BaseException:
@@ -294,7 +317,8 @@ async def dump(reason: str = "manual", directory: Path | None = None) -> dict[st
         raise
     manifest = {"created_at": started.replace(microsecond=0).isoformat(), "reason": reason, "file": name,
                 "bytes": size, "sha256": digest, "seconds": round((datetime.now(UTC) - started).total_seconds(), 1),
-                "server_version": server, "revision": revision, "tables": counts}
+                "server_version": server, "revision": revision, "tables": counts, "compress": COMPRESS,
+                "excluded_data": excluded}
     _write_json(_manifest_path(final), manifest)
     await asyncio.to_thread(_fsync_dir, d)
     await _remember_digest(name, digest)
@@ -707,7 +731,8 @@ async def restore(file: Path, into: str, *, drill: bool = False) -> dict[str, An
             if want.get(t) != counts.get(t):
                 mismatches[t] = (want.get(t), counts.get(t))
     return {"database": into, "file": file.name, "revision": revision, "tables": counts,
-            "mismatches": mismatches, "missing_manifest": manifest is None}
+            "mismatches": mismatches, "missing_manifest": manifest is None,
+            "excluded_data": (manifest or {}).get("excluded_data") or {}}
 
 
 async def restore_check(file: Path | None = None, keep: bool = False) -> dict[str, Any]:

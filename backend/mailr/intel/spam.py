@@ -58,6 +58,12 @@ MGMT = [CORE, "urn:stalwart:jmap"]
 DEFAULT_MODE = "junk"
 DEFAULT_JUNK_SCORE = 15.0
 SCORE_WINDOW = timedelta(days=2)
+# The most of a message sent to ClassifySpam. The message goes inside a JSON request, and the
+# store refuses requests over its maxSizeRequest (10 MB by default): a 13 MB message with
+# attachments failed every attempt (Dec 2026). Headers and the first part of the body are what the
+# filter reads; a large message is cut at a line end after this many bytes (a byte that is not
+# UTF-8 can take six in the request).
+CLASSIFY_MAX_BYTES = 1_000_000
 # A spam score at which no model reads the message (Settings → Mail → Spam & Screener, `spam_suspect_score`).
 DEFAULT_SUSPECT_SCORE = 5.0
 SKIP_REASON = "Not checked by a model: likely spam"
@@ -191,7 +197,7 @@ async def classify(db: AsyncSession, m: Message, raw: bytes) -> dict[str, Any] |
     client = service_client()
     # The envelope fields are mailFrom/rcptTo on Stalwart 1.x, envFrom/envRcptTo on 0.16.
     frm, to = ("mailFrom", "rcptTo") if await is_v1(client) else ("envFrom", "envRcptTo")
-    req = {"@type": "ClassifySpam", "message": raw.decode("utf-8", "replace"),
+    req = {"@type": "ClassifySpam", "message": classify_text(raw),
            "remoteIp": env["remoteIp"], "ehloDomain": env["ehloDomain"],
            frm: m.from_email or "", to: {r: True for r in rcpt if r},
            "isTls": env["isTls"]}
@@ -201,6 +207,14 @@ async def classify(db: AsyncSession, m: Message, raw: bytes) -> dict[str, Any] |
         log.info("ClassifySpam refused: %s", res.get("notCreated"))
         return None
     return created
+
+
+def classify_text(raw: bytes, limit: int = CLASSIFY_MAX_BYTES) -> str:
+    """The message as ClassifySpam gets it: at most `limit` bytes, cut after a line end."""
+    if len(raw) > limit:
+        cut = raw.rfind(b"\n", 0, limit)
+        raw = raw[:cut + 1] if cut > 0 else raw[:limit]
+    return raw.decode("utf-8", "replace")
 
 
 async def keep_reason(db: AsyncSession, m: Message) -> str | None:

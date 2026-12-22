@@ -93,8 +93,10 @@ class Refused(Exception):
 # ---------------- URLs ----------------
 
 def normalize(url: str) -> str | None:
-    """The URL the proxy fetches: https (http:// and protocol-relative are upgraded), or None."""
-    u = (url or "").strip()
+    """The URL the proxy fetches: https (http:// and protocol-relative are upgraded), or None.
+    Tabs and line breaks inside it are dropped, as a browser drops them: an src attribute that a
+    mail program wrapped onto two lines made the fetch fail with InvalidURL (Dec 2026)."""
+    u = re.sub(r"[\t\r\n]", "", url or "").strip()
     if u.startswith("//"):
         u = "https:" + u
     elif u.lower().startswith("http://") and not ALLOW_HTTP:
@@ -411,7 +413,9 @@ async def fetch(url: str, *, egress: str | None = None, refresh: bool = False, u
             e = Entry("ok", sha=sha, type=ctype, size=len(data), width=w, height=hgt, at=time.time())
         except Refused as ex:
             e = Entry("refused", at=time.time(), error=str(ex)[:300])
-        except (httpx.HTTPError, OSError, ValueError) as ex:
+        except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError) as ex:
+            # InvalidURL is no HTTPError: a URL httpx refuses (a control character) fails this
+            # image only, not the message's other images or the reader's request.
             e = Entry("failed", at=time.time(), error=f"{type(ex).__name__}: {ex}"[:300])
         finally:
             _LOCKS.pop(h, None)

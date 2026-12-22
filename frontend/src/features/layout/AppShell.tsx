@@ -13,7 +13,8 @@ import { useCompose } from '../../stores/compose'
 import { useUI } from '../../stores/ui'
 import { useGlobalShortcuts } from '../shortcuts/useGlobalShortcuts'
 import { useChromeAway } from './chromeAway'
-import { useThemeDef } from '../../themes/useUITheme'
+import { useThemeCode } from '../../themes/registry'
+import { useThemeId, useThemeReady } from '../../themes/useUITheme'
 import { RecordingSheetSlot } from '../speakr/SheetSlot'
 import { useOnline } from '../../hooks/useOnline'
 import { useBuildWatch } from '../../lib/appUpdate'
@@ -39,6 +40,8 @@ export function AppShell() {
   const location = useLocation()
   const online = useOnline()
   useApplyTheme()
+  // The theme's code loads beside the session check (main.tsx starts it even earlier).
+  useThemeReady()
   // A failed session check retries with backoff, whether or not the app is already showing.
   useReconnect(me)
 
@@ -75,6 +78,7 @@ export function AppShell() {
 }
 
 function Shell() {
+  const themeId = useThemeId()
   const settings = useSettings()
   const me = useMe().data!
   const location = useLocation()
@@ -126,7 +130,7 @@ function Shell() {
     navigate(`${location.pathname}${qs ? `?${qs}` : ''}`, { replace: true })
   }, [location.search, location.pathname, location.key, navigate])
 
-  const theme = useThemeDef()
+  const theme = useThemeCode((s) => s.defs[themeId])
   const setup = (settings.onboarding as { status?: string } | undefined)?.status
 
   // The setup guide is a page of its own, without the theme's frame (features/onboarding).
@@ -139,6 +143,9 @@ function Shell() {
   }
   // A brand-new account starts in the guide; "Finish later" or any progress makes it a card.
   if (setup === 'pending') return <Navigate to="/setup" replace />
+  // The theme's frame, rows and styles are still on their way (themes/registry.ts): the start-up
+  // frame stays, so the list never shows without its theme's look.
+  if (!theme) return <AppSkeleton />
 
   return (
     <>

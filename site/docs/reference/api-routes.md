@@ -108,6 +108,7 @@ Scope: `read`; `label`, `delete` or `send` for actions; `draft` for drafts.
 | `GET /api/v1/cleanup/suggest` | The state of the last suggestion run. |
 | `GET /api/v1/changes` | What changed since a state token, for offline caches. |
 | `GET /api/v1/compose/reply` | Recipients, subject and quoted text for a reply, reply all or forward. |
+| `GET /api/v1/conversation-lists` | Several lists in one request: each `u` is the address of a `GET /api/v1/conversations`; the answer has each list's page, or its error, in the same order. |
 | `GET /api/v1/conversations` | List conversations: a view, a label or a search (`q`), paged. |
 | `POST /api/v1/conversations/actions` | Act on conversations: archive, delete, read, star, label, move, snooze, mute, category, show in tab, follow-up and more. |
 | `POST /api/v1/conversations/merge` | Merge conversations into one. |

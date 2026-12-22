@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import (
     BigInteger,
     DateTime,
@@ -92,6 +93,7 @@ async def sidebar_counts(p: Principal = Depends(scope("read")), db: AsyncSession
 
 @router.get("/labels", response_model=C.mail.LabelList, **C.TYPED)
 async def list_labels(p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
+    memo_labels(db)
     labels = await _labels(db, p.user_id)
     counts, drafts = await _label_counts(db, p)
     out = []
@@ -451,6 +453,76 @@ async def list_conversations(
     p: Principal = Depends(scope("read")),
     db: AsyncSession = Depends(get_db),
 ):
+    return await conversation_page(db, p, ListQuery(
+        view=view, q=q, section=section, sections=sections, exclude=exclude, category=category,
+        layout=layout, tab=tab, sec=sec, cursor=cursor, limit=limit, count=count))
+
+
+class ListQuery(BaseModel):
+    """The parameters of GET /conversations, for one list of GET /conversation-lists."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    view: str = "inbox"
+    q: str = ""
+    section: str | None = None
+    sections: str = ""
+    exclude: str = ""
+    category: str | None = None
+    layout: str | None = None
+    tab: str | None = None
+    sec: str | None = None
+    cursor: str | None = None
+    limit: int = Field(50, ge=1, le=200)
+    count: bool | None = None
+
+
+#: At most this many lists in one GET /conversation-lists.
+MAX_LISTS = 24
+
+
+@router.get("/conversation-lists", response_model=C.mail.ConversationPages, **C.TYPED)
+async def list_conversation_pages(
+    u: list[str] = Query(..., min_length=1, max_length=MAX_LISTS,
+                         description="Each list as the address of its GET /conversations "
+                                     "(`/api/v1/conversations?view=inbox&tab=…`)."),
+    p: Principal = Depends(scope("read")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Several lists' pages in one answer, in the order asked: the web asks for the inbox's other
+    tabs this way. Each result is the page GET /conversations would give for that address, or the
+    error it would answer (`status`, `detail`, `code`); one list's error leaves the others alone."""
+    results: list[dict[str, Any]] = []
+    for address in u:
+        try:
+            page = await conversation_page(db, p, _list_query(address))
+        except ApiError as e:
+            results.append({"status": e.status_code, "detail": str(e.detail), "code": e.code})
+            continue
+        except ValidationError as e:
+            results.append({"status": 422, "detail": str(e.errors(include_url=False)[0].get("msg", "invalid"))})
+            continue
+        results.append({"page": page})
+    return {"results": results}
+
+
+def _list_query(address: str) -> ListQuery:
+    """The parameters of one GET /conversations address (with or without /api/v1)."""
+    from urllib.parse import parse_qsl, urlsplit
+
+    parts = urlsplit(address)
+    if parts.scheme or parts.netloc or parts.path not in ("/api/v1/conversations", "/conversations"):
+        raise ApiError(404, "common.not_found")
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    if len({k for k, _ in pairs}) != len(pairs):
+        raise ApiError(404, "common.not_found")
+    return ListQuery.model_validate(dict(pairs))
+
+
+async def conversation_page(db: AsyncSession, p: Principal, lq: ListQuery) -> dict[str, Any]:
+    """One page of a list: GET /conversations, and each list of GET /conversation-lists."""
+    view, q, section, sections, exclude, category = lq.view, lq.q, lq.section, lq.sections, lq.exclude, lq.category
+    layout, tab, sec, cursor, limit, count = lq.layout, lq.tab, lq.sec, lq.cursor, lq.limit, lq.count
     memo_labels(db)
     from mailr.core.mailaccounts import memo_accounts
 
@@ -997,7 +1069,7 @@ async def get_proxied_image(mid: int, h: str, p: Principal = Depends(scope("read
         raise ApiError(404, "mail.images_paused") from None
     if cached is None:
         _charge_image_budget(p.user_id, m.id, e.size)
-    data = imageproxy.read_blob(e) if e.status == "ok" else None
+    data = await asyncio.to_thread(imageproxy.read_blob, e) if e.status == "ok" else None
     if data is None:
         raise ApiError(404, "mail.image_unavailable")
     return Response(data, media_type=e.type, headers={

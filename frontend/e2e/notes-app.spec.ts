@@ -568,3 +568,17 @@ for (const theme of THEMES) {
     await expect(page.getByTestId('note-pane')).toHaveCount(0)
   })
 }
+
+test('a note the server refuses keeps its text in the capture card', async ({ page }) => {
+  // A pasted text over the 20,000-character limit closed the card and lost the text (Dec 2026).
+  await open(page)
+  await page.getByRole('button', { name: 'Take a note…' }).click()
+  await page.getByRole('textbox', { name: 'Title' }).fill('E2E Long paste')
+  const text = 'A long pasted paragraph. '.repeat(900)
+  await page.getByRole('textbox', { name: 'Note' }).fill(text)
+  await page.getByRole('heading', { name: 'Notes', exact: true }).click()
+  await expect(page.locator('.toast').filter({ hasText: /20000 characters/ }).first()).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('E2E Long paste')
+  expect((await page.getByRole('textbox', { name: 'Note' }).inputValue()).length).toBe(text.length)
+  expect((await list(page.request)).some((n) => n.title === 'E2E Long paste')).toBe(false)
+})

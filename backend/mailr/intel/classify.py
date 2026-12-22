@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from mailr.core.spamtrash import live_sql
 from mailr.intel import learn
 from mailr.intel.features import Signals, compute_batch, is_bulk, learned_vector
-from mailr.models import ClassifierModel, Label, LabelDecision, Message, User
+from mailr.models import ClassifierModel, Label, LabelDecision, Message, User, has_embedding
 
 log = logging.getLogger("mailr.classify")
 
@@ -200,7 +200,7 @@ async def retrain_label(db: AsyncSession, user: User, label_id: int) -> dict | N
     # in the weights only; the date is never a feature.
     pos_q = select(Message.id).where(
         Message.user_id == user.id, Message.label_ids.contains([label_id]), Message.deleted.is_(False),
-        Message.embedding.is_not(None), Message.id.not_in(machine))
+        has_embedding(), Message.id.not_in(machine))
     pos_total = int((await db.execute(select(func.count()).select_from(pos_q.subquery()))).scalar_one())
     pos_ids = set((await db.execute(pos_q.order_by(func.random()).limit(1000))).scalars())
     sampled = set(pos_ids)
@@ -211,13 +211,13 @@ async def retrain_label(db: AsyncSession, user: User, label_id: int) -> dict | N
         return None
     neg_q = select(Message.id).where(
         Message.user_id == user.id, ~Message.label_ids.any(label_id), Message.deleted.is_(False),
-        Message.sent_by_me.is_(False), Message.embedding.is_not(None))
+        Message.sent_by_me.is_(False), has_embedding())
     neg_ids = set((await db.execute(neg_q.order_by(func.random()).limit(min(2000, 3 * len(pos_ids) + 50)))).scalars())
     neg_ids |= {m for m, v in explicit.items() if not v}
     neg_ids -= pos_ids
     ids = sorted(pos_ids | neg_ids)
     msgs = {m.id: m for m in (await db.execute(select(Message).where(
-        Message.id.in_(ids), Message.embedding.is_not(None)))).scalars()}
+        Message.id.in_(ids), has_embedding()))).scalars()}
     order = [i for i in ids if i in msgs]
     ml = [msgs[i] for i in order]
     if not ml:

@@ -7,6 +7,7 @@
 // while the others are on their way. Covers: mail.delete, mail.archive.
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { THEMES } from './matrix'
 
 test.use({ bulk: 12 })
 
@@ -206,5 +207,104 @@ for (const how of ['the reader\'s Delete', '#', 'e']) {
     await expect.poll(() => idsOf(page, 'Bulk'), { timeout: 15_000 }).toEqual(all.slice(5, 8).map((c) => c.id))
     expect(await cameBack(page, all.slice(0, 5).map((c) => c.id))).toBeNull()
     await expect(readerHead(all[5].subject)).toBeVisible()
+  })
+}
+
+// Every theme draws its own rows (Office, Focus, Desk and Cards rows differ in height, padding and
+// where the Delete button sits), and every theme has the same list under them.
+for (const theme of THEMES) {
+  test(`${theme}: at the end of the list, the next row stays under the pointer after a row-button delete`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('mailr.uiTheme', t), theme)
+    const { ids, target, x, y } = await atTheEnd(page, 50, (ids) => ids[ids.length - 3])
+    const before = await at(page, x, y)
+    expect(before.top).toBeGreaterThan(0)
+    await deleteUnder(page, target)
+    await expect(page.locator(`[data-mail-list] [data-id="${target}"]`)).toHaveCount(0)
+    for (let i = 0; i < 5; i++) {
+      await page.waitForTimeout(150)
+      const now = await at(page, x, y)
+      expect(now.id, `frame ${i}`).toBe(ids[ids.length - 2])
+      expect(now.top, `frame ${i}`).toBe(before.top)
+    }
+    await page.mouse.move(5, 5)
+    await expect.poll(async () => (await at(page, x, y)).height).toBeLessThan(before.height)
+  })
+}
+
+// The top of the list, not scrolled: only the sticky section head is above the pointer, and the
+// rows below slide up. Three quick deletes on the first row, the server slow to answer.
+test('at the top of an unscrolled list, quick row-button deletes take each next row; the list stays at the top', async ({ page }) => {
+  const sent = await slowActions(page, ['trash'], 1200)
+  await layout(page, 50)
+  await page.goto('/mail/inbox')
+  await expect(rowsOf(page, 'Bulk')).toHaveCount(3)
+  const all = (await (await page.request.get('/api/v1/conversations', { params: { view: 'inbox', q: 'subject:"E2E Bulk"', limit: 50 } })).json()).items as { id: number }[]
+  const first = rowsOf(page, 'Bulk').first()
+  await first.hover()
+  const button = (await first.getByRole('button', { name: 'Delete', exact: true }).boundingBox())!
+  const bx = button.x + button.width / 2
+  const by = button.y + button.height / 2
+  await page.mouse.move(bx - 5, by)
+  await page.mouse.move(bx, by)
+  expect((await at(page, bx, by)).top).toBe(0)
+  await watchRows(page)
+  for (let i = 0; i < 3; i++) {
+    await expect.poll(async () => (await at(page, bx, by)).id, { message: `click ${i}` }).toBe(all[i].id)
+    await page.mouse.move(bx + 1, by)
+    await page.mouse.move(bx, by)
+    await page.mouse.click(bx, by)
+    await expect(page.locator(`[data-mail-list] [data-id="${all[i].id}"]`)).toHaveCount(0)
+    expect((await at(page, bx, by)).top, `click ${i}`).toBe(0)
+  }
+  await expect.poll(() => sent.length).toBe(3)
+  expect(sent.map((a) => a.ids)).toEqual(all.slice(0, 3).map((c) => [c.id]))
+  // The section keeps three rows from the spares, in order.
+  await expect.poll(() => idsOf(page, 'Bulk'), { timeout: 15_000 }).toEqual(all.slice(3, 6).map((c) => c.id))
+  expect(await cameBack(page, all.slice(0, 3).map((c) => c.id))).toBeNull()
+})
+
+// The keyboard with the mouse resting on the list: the hook still holds the list's height and its
+// place under the pointer, while j/# move and delete the keyboard row. The keyboard row must stay
+// on screen and each # must delete the row it is on.
+for (const where of ['above', 'below'] as const) {
+  test(`# deletes with the mouse resting on the list, the keyboard row ${where} the pointer`, async ({ page }) => {
+    const sent = await slowActions(page, ['trash'], 800)
+    const { ids, x, y } = await atTheEnd(page, 50, (ids) => ids[where === 'above' ? ids.length - 1 : ids.length - 8])
+    // Walk the keyboard row to its start: three rows away from the pointer.
+    const startAt = where === 'above' ? ids.length - 6 : ids.length - 4
+    await page.locator('body').press('j')
+    const focused = page.locator('[data-mail-list] [role="row"].focused')
+    await expect(focused).toHaveCount(1)
+    for (let guard = 0; guard < 120; guard++) {
+      const id = Number(await focused.getAttribute('data-id'))
+      const pos = ids.indexOf(id)
+      if (pos === startAt) break
+      await page.locator('body').press(pos >= 0 && pos > startAt ? 'k' : 'j')
+    }
+    await expect(focused).toHaveAttribute('data-id', String(ids[startAt]))
+    const s = await scroller(page).boundingBox()
+    const under = (await at(page, x, y)).id
+    await watchRows(page)
+    const removed: number[] = []
+    for (let i = 0; i < 3; i++) {
+      const id = Number(await focused.getAttribute('data-id'))
+      removed.push(id)
+      await page.locator('body').press('#')
+      await expect(page.locator(`[data-mail-list] [data-id="${id}"]`)).toHaveCount(0)
+      await expect(focused).toHaveCount(1)
+      // The keyboard row is wholly on screen.
+      const b = (await focused.boundingBox())!
+      expect(b.y, `press ${i}`).toBeGreaterThanOrEqual(s!.y - 1)
+      expect(b.y + b.height, `press ${i}`).toBeLessThanOrEqual(s!.y + s!.height + 1)
+      // The row under the resting mouse is never one the keyboard deleted, and it stays the same.
+      await page.waitForTimeout(200)
+      expect((await at(page, x, y)).id, `press ${i}`).toBe(under)
+    }
+    await expect.poll(() => sent.length).toBe(3)
+    expect(sent.map((a) => a.ids[0])).toEqual(removed)
+    // The keyboard went on to the next row each time (the one after, or the one before at the end).
+    expect(removed.every((id) => ids.includes(id))).toBeTruthy()
+    expect(new Set(removed).size).toBe(3)
+    expect(await cameBack(page, removed)).toBeNull()
   })
 }

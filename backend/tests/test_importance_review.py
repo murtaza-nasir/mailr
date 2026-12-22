@@ -8,6 +8,7 @@ from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from helpers.passages import set_message_vector
 from helpers.public_ids import pub  # noqa: F401
 from sqlalchemy import select, text, update
 
@@ -82,8 +83,7 @@ async def test_training_uses_own_choices_and_behaviour_not_provider(user, raw):
     rng = random.Random(3)
     async with sessionmaker()() as db:
         for m in starred + archived + provider + mine:
-            await db.execute(update(Message).where(Message.id == m).values(
-                embedding=[rng.random() for _ in range(EMBED_DIM)]))
+            await set_message_vector(db, [m], [rng.random() for _ in range(EMBED_DIM)], "fake")
         await db.commit()
     async with sessionmaker()() as db:
         metrics = await importance.retrain(db, user.id)

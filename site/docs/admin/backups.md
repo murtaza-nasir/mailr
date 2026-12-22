@@ -33,7 +33,7 @@ Each dump is two files:
 
 ```text
 postgres/
-  mailr-20261014T090012Z-nightly.dump        pg_dump, custom format, compressed
+  mailr-20261014T090012Z-nightly.dump        pg_dump, custom format, zstd-compressed
   mailr-20261014T090012Z-nightly.dump.json   the manifest
 ```
 
@@ -47,7 +47,9 @@ The manifest holds the time, the schema revision, the size, the SHA-256 checksum
 | `pre-migrate`, `pre-deploy` | as many days as `MAILR_DB_DUMP_KEEP`; the newest three always |
 | `manual` (`mailr db-dump`) | until removed by hand |
 
-The production database of a household with about 100,000 messages makes a dump of roughly a gigabyte, mostly search vectors, which compress poorly. Fourteen nightly dumps then need about 14 GB on the target.
+The production database of a household with about 100,000 messages makes a dump of roughly 800 MB, mostly search vectors, which compress poorly. Fourteen nightly dumps then need about 12 GB on the target. Dumps are compressed with zstd; dumps written by earlier versions (gzip) restore as before.
+
+By default the dumps leave out the rows of the message vectors, which Mailr can compute again from the mail. The table itself stays in the dump, and the manifest records how many rows were left out, so the restore check still compares every table. After a restore, the missing message vectors are computed again within the hour from the stored passage vectors, without calls to the embedding model; an embedding endpoint must be configured. To keep them in the dumps, set `MAILR_DB_DUMP_SKIP_REGENERABLE=false`.
 
 ### Monitoring
 

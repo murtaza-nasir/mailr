@@ -1,8 +1,9 @@
 import { Link } from 'react-router'
 import { presetChoice } from '../lib/colour/choice'
 import { THEME_COLOURS, type Preset } from '../lib/colour/themes'
-import { useAccent, useSetAccent, useThemeDef } from './useUITheme'
+import { useAccent, useSetAccent, useThemeMeta } from './useUITheme'
 import { t } from '../i18n'
+import './picker.css'
 
 /** One preset as a round swatch (a radio in its group). */
 export function PresetSwatch({ p, on, onPick }: { p: Preset; on: boolean; onPick: () => void }) {
@@ -26,7 +27,7 @@ export function PresetSwatch({ p, on, onPick }: { p: Preset; on: boolean; onPick
  * Custom links to Settings → Look → Colours, where the wheel is (features/settings/ColoursPicker.tsx).
  */
 export function AccentPicker() {
-  const def = useThemeDef()
+  const def = useThemeMeta()
   const resolved = useAccent()
   const save = useSetAccent()
   const isCustom = resolved.preset === null

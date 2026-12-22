@@ -16,7 +16,7 @@ from mailr.connectors.loader import connector_for
 from mailr.core.ingest import my_addresses
 from mailr.core.jobs import CHANNELS, Retry, handler
 from mailr.db import session_scope
-from mailr.models import Connector, Label, Message, User
+from mailr.models import Connector, Label, Message, User, light_message
 
 log = logging.getLogger("mailr.connector.tasks")
 
@@ -422,7 +422,7 @@ async def retention(payload: dict[str, Any], ctx) -> None:
         # Walk forward with an id cursor so messages that are not eligible yet (not exported)
         # never pin the batch; deleted rows and drafts are not candidates.
         cursor = int(payload.get("after_id") or 0)
-        msgs = list((await db.execute(select(Message).where(
+        msgs = list((await db.execute(select(Message).options(*light_message()).where(
             Message.connector_id == row.id, Message.upstream_deleted_at.is_(None), Message.id > cursor,
             Message.deleted.is_(False), Message.draft.is_(False),
             Message.jmap_id.is_not(None), Message.blob_id.is_not(None),

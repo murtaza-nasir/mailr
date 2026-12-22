@@ -46,6 +46,10 @@ ALLOWED: dict[str, tuple[int, str]] = {
         1, RESOLVE_THEN_FILTER + " (Message.local_only and local-only connectors)"),
     "intel/embed.py::backfill_message_models::current::sensitive": (
         1, PROBE + " (the model key to stamp; no text is embedded)"),
+    "core/tasks.py::_message_vectors_due::embed.current::sensitive": (
+        1, PROBE + " (the model key for the check for missing message vectors)"),
+    "intel/embed.py::rebuild_message_vectors::current::sensitive": (
+        1, PROBE + " (the model key of the passage vectors averaged; no text is embedded)"),
     "intel/routes.py::status::llm.available::sensitive": (1, PROBE + " (the status page's 'any' column)"),
     "intel/routes.py::_embedding_status::embed.current::sensitive": (1, PROBE + " (the model key for counts)"),
     "intel/routes.py::reembed::embed.current::sensitive": (1, PROBE + " (is an embedding endpoint configured)"),

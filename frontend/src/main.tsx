@@ -7,6 +7,7 @@ import { startErrorReports } from './lib/errorReports'
 import { LAST_ACCENT_KEY, showAccent } from './lib/colour/boot'
 import { parseChoice } from './lib/colour/choice'
 import { THEME_COLOURS, type ThemeKey } from './lib/colour/themes'
+import { preloadTheme } from './themes/registry'
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/components.css'
@@ -17,7 +18,7 @@ import './styles/compose.css'
 import './styles/settings.css'
 import './styles/rail.css'
 import './styles/apps.css'
-import './themes/themes.css'
+import './themes/shared/palette.css'
 import './styles/phone.css'
 
 // Apply the last resolved theme before first paint to avoid a flash.
@@ -28,6 +29,9 @@ try {
   // The UI theme (layout + style): this device's choice, else the last one the account used.
   const ui = localStorage.getItem('mailr.uiTheme') || localStorage.getItem('mailr.uiTheme.last')
   if (ui) document.documentElement.dataset.uiTheme = ui
+  // Each theme but Classic is a file of its own (themes/registry.ts): start loading this one now,
+  // beside the session check, so the list can draw in its theme as soon as the mail is there.
+  preloadTheme(ui)
   // The colours too (lib/colour): the last choice this browser applied, built before the first render.
   showAccent(ui && ui in THEME_COLOURS ? (ui as ThemeKey) : 'classic', parseChoice(localStorage.getItem(LAST_ACCENT_KEY)))
 } catch {

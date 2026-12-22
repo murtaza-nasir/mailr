@@ -109,6 +109,21 @@ class ConversationPage(Out):
     total_capped: bool = absent(description="Counting stopped at `total` (shown as 200,000+).")
 
 
+class ConversationPageResult(Out):
+    """One list of GET /conversation-lists: its page, or the error GET /conversations would answer."""
+
+    page: ConversationPage = absent(description="The list's page; absent when it failed.")
+    status: int = absent(description="The HTTP status GET /conversations would answer; only on an error.")
+    detail: str = absent(description="The error's text; only on an error.")
+    code: str = absent(description="The error's code, when it has one.")
+
+
+class ConversationPages(Out):
+    """GET /conversation-lists: several lists' pages, in the order asked."""
+
+    results: list[ConversationPageResult]
+
+
 class Address(Out):
     email: str
     name: str = absent()

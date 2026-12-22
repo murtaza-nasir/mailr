@@ -148,6 +148,22 @@ async def test_fetch_types_size_cap_and_dedupe(local_fetch, monkeypatch):
         srv.close()
 
 
+async def test_a_url_with_a_line_break_or_control_character_fails_alone(local_fetch):
+    """A wrapped src attribute ("...\r\n...") made images.prefetch fail on every attempt with
+    httpx.InvalidURL, which is no HTTPError, so none of the message's images were fetched
+    (production, Dec 2026). A browser drops tabs and line breaks from a URL; other control
+    characters make that one image a failed entry."""
+    assert imageproxy.normalize("https://img.example/a\r\nb.png") == "https://img.example/ab.png"
+    assert imageproxy.normalize("\thttps://img.example/\na.png ") == "https://img.example/a.png"
+    srv = _Server({"/ok.png": (200, {"Content-Type": "image/png"}, png(salt=b"c"))})
+    try:
+        out = await imageproxy.fetch_all([f"{srv.base}/bad\x01.png", f"{srv.base}/ok.png"], None)
+        assert out[f"{srv.base}/bad\x01.png"].status == "failed"
+        assert out[f"{srv.base}/ok.png"].status == "ok"
+    finally:
+        srv.close()
+
+
 async def test_lan_addresses_and_redirects_to_them_are_refused(local_fetch):
     srv = _Server({"/hop": (302, {"Location": "http://10.1.2.3/x.png"}, b""),
                    "/hop2": (302, {"Location": "http://169.254.169.254/latest/meta-data"}, b""),
