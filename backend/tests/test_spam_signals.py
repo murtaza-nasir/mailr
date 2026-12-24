@@ -68,9 +68,6 @@ async def test_spam_hides_signals_everywhere_and_not_spam_brings_them_back(clien
     assert _sigs(spam, cid) == []
     reader = (await client.get(f"/api/v1/conversations/{cid}")).json()
     assert reader["conversation"]["signals"] == []
-    for name in ("deadline", "needs_reply"):
-        ids = [c["id"] for c in (await client.get(f"/api/v1/smart/{name}")).json()["items"]]
-        assert cid not in ids, name
     # Search leaves Spam out unless asked; asked, it finds the stored signal.
     found = lambda q: client.get("/api/v1/conversations", params={"view": "all", "q": q})
     assert cid not in [c["id"] for c in (await found("has:deadline")).json()["items"]]
@@ -86,7 +83,7 @@ async def test_spam_hides_signals_everywhere_and_not_spam_brings_them_back(clien
     assert {s["name"] for s in _sigs(lst, cid)} == {"deadline", "needs_reply"}
     reader = (await client.get(f"/api/v1/conversations/{cid}")).json()
     assert {s["name"] for s in reader["conversation"]["signals"]} == {"deadline", "needs_reply"}
-    assert cid in [c["id"] for c in (await client.get("/api/v1/smart/deadline")).json()["items"]]
+    assert cid in [c["id"] for c in (await found("has:deadline")).json()["items"]]
 
 
 async def test_trash_hides_signals_and_the_newest_live_message_decides(client, user, raw):

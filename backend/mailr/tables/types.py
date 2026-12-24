@@ -26,7 +26,7 @@ from __future__ import annotations
 import re
 import secrets
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -118,6 +118,14 @@ def to_decimal(v: Any) -> Decimal:
 _NUM_TEXT = re.compile(r"^\(?[-+−]?\s*[^\d\s.,()-]{0,4}\s*[-+−]?[\d.,'\s ]*\d[\d.,'\s ]*\s*[^\d\s.,()]{0,4}\)?%?$")
 
 
+def _grouped(digits: str, sep: str) -> bool:
+    """True when `sep` separates thousands: 1-3 digits, then groups of exactly three
+    (or the Indian 12,34,567)."""
+    s = re.escape(sep)
+    return (re.fullmatch(r"\d{1,3}(?:" + s + r"\d{3})+", digits) is not None
+            or re.fullmatch(r"\d{1,2}(?:" + s + r"\d{2})+" + s + r"\d{3}", digits) is not None)
+
+
 def parse_number(text: str) -> tuple[Decimal | None, str | None]:
     """A number from text: currency symbols and codes, thousands separators (`,` `'` spaces)
     and `(12)` for negatives are read. Returns (number, symbol or code seen)."""
@@ -135,17 +143,22 @@ def parse_number(text: str) -> tuple[Decimal | None, str | None]:
     core = core.replace("-", "").replace("+", "")
     if "," in core and "." in core:
         # The later separator is the decimal point.
-        if core.rfind(",") > core.rfind("."):
-            core = core.replace(".", "").replace(",", ".")
-        else:
-            core = core.replace(",", "")
+        group, point = (".", ",") if core.rfind(",") > core.rfind(".") else (",", ".")
+        whole, _, frac = core.rpartition(point)
+        if not _grouped(whole, group) or not frac.isdigit():
+            return None, None
+        core = whole.replace(group, "") + "." + frac
     elif "," in core:
         parts = core.split(",")
         if len(parts) == 2 and len(parts[1]) != 3:
             core = core.replace(",", ".")  # 82,5 is a decimal comma
-        else:
+        elif _grouped(core, ","):
             core = core.replace(",", "")
-    if core.count(".") > 1:
+        else:
+            return None, None  # "1,2,3" is a list or an id
+    elif core.count(".") > 1:
+        if not _grouped(core, "."):
+            return None, None  # "1.2.3" is a version
         core = core.replace(".", "")
     try:
         d = Decimal(core)
@@ -239,6 +252,20 @@ def parse_datetime(text: str, ctx: Ctx | None = None) -> dict[str, Any] | None:
         d = parse_date(m[1], ctx)
         if d is None or int(m[2]) > 23:
             return None
+        if m[4] and m[4] != "z":
+            # An explicit offset is an instant: shown at the same moment in the user's zone.
+            from zoneinfo import ZoneInfo
+
+            off = m[4].replace(":", "")
+            delta = timedelta(hours=int(off[1:3]), minutes=int(off[3:5])) * (1 if off[0] == "+" else -1)
+            try:
+                zone = ZoneInfo(ctx.tz)
+            except (KeyError, ValueError):
+                zone, ctx_tz = UTC, "UTC"
+            else:
+                ctx_tz = ctx.tz
+            at = datetime(d.year, d.month, d.day, int(m[2]), int(m[3]), tzinfo=timezone(delta)).astimezone(zone)
+            return {"at": at.strftime("%Y-%m-%dT%H:%M"), "tz": ctx_tz}
         return {"at": f"{d.isoformat()}T{int(m[2]):02d}:{m[3]}", "tz": "UTC" if m[4] == "z" else ctx.tz}
     tm = re.search(r"(?:^|\s)(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a|p)?$", t.lower())
     hh, mm = 0, 0

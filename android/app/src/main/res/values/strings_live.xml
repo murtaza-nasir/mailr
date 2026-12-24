@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="live_someone">Someone</string>
-    <string name="live_an_agent">An agent</string>
     <string name="live_updated_device">Updated on another device</string>
     <string name="live_updated_by">Updated by %1$s</string>
     <string name="live_use_other_copy">Use the other copy</string>

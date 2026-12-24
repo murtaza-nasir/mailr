@@ -87,13 +87,6 @@ class LocalDrafts(private val api: MailrApi, private val dao: LocalDraftDao) {
         return version
     }
 
-    /** The row starts out as what the server already has (a draft opened from Drafts). */
-    suspend fun adopt(id: String, payload: ComposePayload, draftId: Long) {
-        if (dao.get(id) != null) return
-        dao.put(LocalDraftEntity(id = id, draftId = draftId, payload = MailrJson.encodeToString(ComposePayload.serializer(), payload),
-            subject = payload.subject, version = 1, syncedVersion = 1, updatedAt = System.currentTimeMillis()))  // clock-ok: local draft bookkeeping
-    }
-
     /**
      * Send the row's current version to the server as its draft (create or replace). An open
      * composer passes its [baseVersion] (live editing): the server merges or refuses (Conflict);

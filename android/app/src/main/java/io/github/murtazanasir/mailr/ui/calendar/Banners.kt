@@ -51,6 +51,10 @@ import io.github.murtazanasir.mailr.ui.graph
 fun notificationsAllowed(ctx: Context): Boolean = NotificationManagerCompat.from(ctx).areNotificationsEnabled() &&
     (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
 
+/** Whether the user switched off this notification channel in system settings. */
+fun channelOff(ctx: Context, channel: String): Boolean =
+    NotificationManagerCompat.from(ctx).getNotificationChannel(channel)?.importance == android.app.NotificationManager.IMPORTANCE_NONE
+
 fun openNotificationSettings(ctx: Context, channel: String? = null) {
     val i = if (channel != null) Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, channel)
@@ -88,6 +92,11 @@ fun ReminderBanners(offline: Boolean) {
     val tick = rememberResumeTick()
     val notifOk = remember(tick) { notificationsAllowed(ctx) }
     val exactOk = remember(tick) { ctx.graph.alarms.canExact() }
+    // One long-press on a notification can switch a whole kind off; the reminders then never show.
+    val offChannel = remember(tick) {
+        listOf(io.github.murtazanasir.mailr.data.reminders.ReminderChannels.EVENTS, io.github.murtazanasir.mailr.data.reminders.ReminderChannels.TASKS)
+            .firstOrNull { channelOff(ctx, it) }
+    }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) openNotificationSettings(ctx)
     }
@@ -102,7 +111,15 @@ fun ReminderBanners(offline: Boolean) {
                 } else openNotificationSettings(ctx)
             }
         }
-        AnimatedVisibility(notifOk && !exactOk) {
+        AnimatedVisibility(notifOk && offChannel != null) {
+            val events = offChannel == io.github.murtazanasir.mailr.data.reminders.ReminderChannels.EVENTS
+            Banner(Icons.Outlined.NotificationsOff,
+                stringResource(if (events) R.string.cal_banner_event_reminders_off else R.string.cal_banner_task_reminders_off),
+                stringResource(R.string.cal_banner_channel_off_body), stringResource(R.string.cal_banner_turn_on)) {
+                offChannel?.let { openNotificationSettings(ctx, it) }
+            }
+        }
+        AnimatedVisibility(notifOk && offChannel == null && !exactOk) {
             Banner(Icons.Outlined.AlarmOff, stringResource(R.string.cal_banner_late), stringResource(R.string.cal_banner_late_body),
                 stringResource(R.string.cal_banner_allow)) { openExactAlarmSettings(ctx) }
         }

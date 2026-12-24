@@ -63,7 +63,8 @@ object LiveConnection {
     private const val NOTIFICATION_ID = 7301
 
     /** Whether the service should run now. */
-    fun wanted(on: Boolean, signedIn: Boolean, push: PushInfo): Boolean = on && signedIn && !push.healthy
+    fun wanted(on: Boolean, signedIn: Boolean, push: PushInfo, now: Long = io.github.murtazanasir.mailr.time.AppClock.millis()): Boolean =
+        on && signedIn && !io.github.murtazanasir.mailr.data.sync.BackgroundSchedule.pushWorking(push, now)
 
     /** A server event that means "look for new mail, approvals and results now". */
     fun relevant(type: String?, entity: String?): Boolean = when (type) {
@@ -176,6 +177,7 @@ class LiveConnectionService : Service() {
             }
 
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+                if (response?.code == 401) g.client.unauthorized()
                 done.complete(opened)
             }
         })

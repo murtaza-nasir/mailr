@@ -1,12 +1,13 @@
 // ACT-SURFACES: web.reader
 // The approval card: a type label and who asked inside the card, the object's own title as the
 // heading (two lines, "more" for the rest), the key facts on a line, a short reason with its whole
-// text behind ⓘ, and one row of actions: Allow once, Deny, the grants menu (+N) and ⋮ (Ask).
-// Consecutive requests of one kind from one agent are grouped, with Allow all and Deny all
+// text behind ⓘ, and one row of actions: Approve, Deny, the grants menu (+N) and ⋮ (Ask).
+// Consecutive requests of one kind from one agent are grouped, with Approve all and Deny all
 // (approval.approve_many, approval.approve, approval.deny). Review shots with APPROVAL_SHOTS.
 import path from 'node:path'
 import { request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
+import { runApprovals } from './helpers'
 
 const SHOTS = process.env.APPROVAL_SHOTS
 const status = async (request: APIRequestContext, id: number) => (await (await request.get(`/api/v1/approvals/${id}`)).json()).status as string
@@ -67,18 +68,18 @@ test('review shots of the bell with two task requests from one agent', async ({ 
   }
 })
 
-test('approval.approve_many: Allow all on a group of two tasks from one token allows exactly those two', async ({ page, seeded }) => {
+test('approval.approve_many: Approve all on a group of two tasks from one token allows exactly those two', async ({ page, seeded }) => {
   expect(seeded.email).toBeTruthy()
   const ids = await taskRequests(page.request, [{ summary: 'E2E group A', due: inDays(2) }, { summary: 'E2E group B', due: inDays(3) }])
   const approvals = await openBell(page)
   const group = approvals.getByTestId('approval-group')
   await expect(group).toHaveCount(1)
-  await expect(group.getByRole('heading', { name: 'claude-code wants to add 2 tasks' })).toBeVisible()
+  await expect(group.getByRole('heading', { name: 'claude-code asks to add 2 tasks' })).toBeVisible()
   // Up to three: open, each card listed under the header.
   await expect(group.getByRole('button', { name: 'Hide the requests' })).toHaveAttribute('aria-expanded', 'true')
   await expect(group.locator('.approval')).toHaveCount(2)
-  await group.getByRole('button', { name: 'Allow all', exact: true }).click()
-  await expect(page.locator('.toast').filter({ hasText: 'Allowed 2 requests.' })).toBeVisible()
+  await group.getByRole('button', { name: 'Approve all', exact: true }).click()
+  await expect(page.locator('.toast').filter({ hasText: 'Approved 2 requests.' })).toBeVisible()
   for (const id of ids) expect(await status(page.request, id)).not.toBe('pending')
   // The seeded requests (one per chat) still wait.
   await expect(page.getByTestId('waiting-bell')).toHaveAccessibleName(/2 approvals/)
@@ -122,10 +123,10 @@ test('a card: the grants menu and ⋮ are menus, the heading has more, ⓘ gives
   await card.getByRole('button', { name: 'Show less' }).click()
   expect(await lines()).toBe(2)
   // The facts on a line.
-  await expect(card.getByTestId('approval-facts')).toContainText('Due')
+  await expect(card.getByTestId('approval-facts')).toContainText('Due:')
   // Why it asks: one line, the whole text behind ⓘ.
-  await expect(card.locator('.ap-reason-short')).toHaveText('Asks first: written through an API token')
-  const why = card.getByRole('button', { name: 'Why it asks' })
+  await expect(card.locator('.ap-reason-short')).toHaveText('Held for approval: written through an API token')
+  const why = card.getByRole('button', { name: 'Reason for approval' })
   await why.click()
   await expect(why).toHaveAttribute('aria-expanded', 'true')
   await expect(card.locator('.ap-reason-full')).toHaveText('Task text written through an API token asks first')
@@ -144,7 +145,7 @@ test('a card: the grants menu and ⋮ are menus, the heading has more, ⓘ gives
   // Escape closes the menu, not the bell, and gives the focus back.
   await page.keyboard.press('Escape')
   await expect(menu).toHaveCount(0)
-  await expect(page.getByRole('dialog', { name: 'Waiting for you' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Waiting' })).toBeVisible()
   await expect(grants).toBeFocused()
   // Always allow… asks in place, as before.
   await grants.click()
@@ -181,4 +182,43 @@ test('a long requester name and a right-to-left title keep the card in its width
   const tops = await card.locator('.ap-buttons > button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
   expect(new Set(tops).size).toBe(1)
   await shots(page, 'long-names-narrow')
+})
+
+test('an approved send waits the undo window: Sending… with Undo, which reopens it', async ({ page, seeded }) => {
+  const tok = await (await page.request.post('/api/v1/tokens', { data: { name: 'claude-code', scopes: ['read', 'draft', 'send'] } })).json()
+  const agent = await pwRequest.newContext({
+    baseURL: process.env.E2E_BASE ?? 'http://localhost:5173',
+    extraHTTPHeaders: { Authorization: `Bearer ${tok.token as string}` },
+  })
+  const payload = { to: [{ email: 'new.person@example.org', name: 'New Person' }], cc: [], bcc: [], subject: 'E2E approved send', html: '<p>Hello there.</p>', attachments: [] }
+  const r = await agent.post('/api/v1/send', { data: { payload } })
+  expect(r.status(), await r.text()).toBe(202)
+  await agent.dispose()
+  const approvals = await openBell(page)
+  const card = approvals.locator('.approval').filter({ hasText: 'E2E approved send' })
+  await card.getByRole('button', { name: 'Approve', exact: true }).click()
+  // No worker here: the approved request runs when the test says.
+  await expect.poll(() => runApprovals(seeded.email), { timeout: 10_000 }).toBe('1')
+  const t = page.locator('.toast').filter({ hasText: 'Sending…' })
+  await expect(t).toBeVisible()
+  await t.getByRole('button', { name: 'Undo' }).click()
+  const win = page.locator('.compose-win')
+  await expect(win).toBeVisible()
+  await expect(win.getByLabel('Subject')).toHaveValue('E2E approved send')
+  const rows = await (await page.request.get('/api/v1/outbox', { params: { active: 'true' } })).json()
+  expect((rows as { subject: string; status: string }[]).filter((o) => o.subject === 'E2E approved send' && o.status === 'queued')).toEqual([])
+})
+
+test('the grant toast is its own sentence in every language (French)', async ({ page }) => {
+  expect((await page.request.patch('/api/v1/me/settings', { data: { language: 'fr' } })).ok()).toBeTruthy()
+  const [first] = await taskRequests(page.request, [{ summary: 'E2E grant one' }, { summary: 'E2E grant two' }])
+  await page.goto('/mail/inbox')
+  const card = page.locator(`[data-approval-id="${first}"]`)
+  await expect(async () => {
+    if (!(await card.isVisible())) await page.getByTestId('waiting-bell').click()
+    await expect(card).toBeVisible({ timeout: 2000 })
+  }).toPass()
+  await card.locator('.ap-grants').click()
+  await page.getByRole('menu').getByRole('menuitem').first().click()
+  await expect(page.locator('.toast').filter({ hasText: 'Autorisé pendant 12 heures.' })).toBeVisible()
 })

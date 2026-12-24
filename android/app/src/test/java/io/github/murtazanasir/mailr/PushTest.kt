@@ -489,6 +489,34 @@ class PushTest {
         assertNull(shown("c3075", 1))
     }
 
+    @Test fun aReplyInANotifiedConversationNotifiesAgain() = runBlocking {
+        fake.conversations = listOf(mail.copy(lastDate = "2026-12-20T09:00:00Z"))
+        assertTrue(pollNewMail(g, NotifyMode.IMPORTANT))
+        assertNotNull(shown("c3075", 1))
+        // Read on another device: the notification goes; then a reply arrives in the same conversation.
+        nm.cancelAll()
+        fake.conversations = listOf(mail.copy(lastDate = "2026-12-21T10:30:00Z", messageCount = 2))
+        assertTrue(pollNewMail(g, NotifyMode.IMPORTANT))
+        assertNotNull(shown("c3075", 1))
+        // The same reply on the next poll: nothing new.
+        nm.cancelAll()
+        assertTrue(pollNewMail(g, NotifyMode.IMPORTANT))
+        assertNull(shown("c3075", 1))
+    }
+
+    @Test fun aReplyWhileTheServerIsDownStillHintsOnce() = runBlocking {
+        fake.conversations = listOf(mail.copy(lastDate = "2026-12-20T09:00:00Z"))
+        assertTrue(pollNewMail(g, NotifyMode.IMPORTANT))
+        nm.cancelAll()
+        fake.down = true
+        val reply = PushEvent.NewMail(3075, 10, true, "Dana Lee", "New message")
+        PushHandler.handle(g, reply, trusted = true)
+        assertNotNull(shown("c3075", 1))
+        nm.cancelAll()
+        PushHandler.handle(g, reply, trusted = true)
+        assertNull(shown("c3075", 1))
+    }
+
     @Test fun whenTheServerCannotBeReadTheSenderStillShows() = runBlocking {
         fake.down = true
         PushHandler.handle(g, PushEvent.NewMail(3075, 9, true, "Dana Lee", "New message"), trusted = true)
@@ -520,7 +548,7 @@ class PushTest {
         val n = shown(Notifier.approvalTag("41"), Notifier.APPROVAL_ID)!!
         assertEquals("Send “Re: Q3”", text(n, Notification.EXTRA_TITLE))
         assertEquals(Channels.APPROVALS, n.channelId)
-        assertEquals(listOf("Allow once", "Deny"), n.actions.map { it.title.toString() })
+        assertEquals(listOf("Approve", "Deny"), n.actions.map { it.title.toString() })
         assertEquals("mailr://approvals/41", shadowOf(n.contentIntent).savedIntent.dataString)
         // The next poll sees it as already notified.
         nm.cancelAll()
@@ -534,7 +562,7 @@ class PushTest {
         val n = shown(Notifier.approvalTag("o12"), Notifier.APPROVAL_ID)!!
         assertEquals("Approve an agent's email", text(n, Notification.EXTRA_TITLE))
         assertEquals("To dana@example.org. New recipient", text(n, Notification.EXTRA_TEXT))
-        assertEquals(listOf("Allow once", "Deny"), n.actions.map { it.title.toString() })
+        assertEquals(listOf("Approve", "Deny"), n.actions.map { it.title.toString() })
         assertEquals("mailr://approvals/o12", shadowOf(n.contentIntent).savedIntent.dataString)
     }
 

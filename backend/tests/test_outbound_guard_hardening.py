@@ -10,6 +10,7 @@ import socket
 import httpcore
 import httpx
 import pytest
+from helpers.dead_code_moved import check_url_sync
 from helpers.outbound_guard_hardening import (  # noqa: F401
     _REAL_GETADDRINFO,
     NAMES,
@@ -54,7 +55,7 @@ def test_public_addresses_pass(dns):
                                  "https://public.example.org:99999/", "https:///nohost"])
 def test_url_forms_are_refused(dns, url):
     with pytest.raises(netguard.UnsafeTarget):
-        netguard.check_url_sync(url, public_only=True)
+        check_url_sync(url, public_only=True)
 
 
 # ---------------------------------------------------------------- netguard: pinning

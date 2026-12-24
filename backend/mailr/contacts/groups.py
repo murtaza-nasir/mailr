@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from mailr.core.likes import like_text
 from mailr.i18n import ApiError
 from mailr.models import Connector, Message, Person, PersonGroup, PersonGroupMember
 
@@ -96,7 +97,7 @@ async def list_groups(db: AsyncSession, p, *, q: str = "", state: str = "active"
     if hidden:
         stmt = stmt.where((PersonGroup.connector_id.is_(None)) | (PersonGroup.connector_id.notin_(hidden)))
     if q:
-        stmt = stmt.where(func.lower(PersonGroup.name).like(f"%{q.lower().strip()}%"))
+        stmt = stmt.where(func.lower(PersonGroup.name).like(f"%{like_text(q.lower().strip())}%"))
     order = PersonGroup.score.desc() if state == "suggested" else func.lower(PersonGroup.name)
     groups = (await db.execute(stmt.order_by(order, PersonGroup.id).limit(min(limit, 500)))).scalars().all()
     mem = await members_of(db, [g.id for g in groups])

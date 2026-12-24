@@ -454,3 +454,25 @@ async def test_colleague_domain_is_a_work_account(client, user):
     assert acct["screened"] is False and acct["reason"].startswith("work account")
     mid = await _ingest(user.id, _mail("New <new@outside.example>"), cid)
     assert (await _where(mid))[0] == {"inbox"}
+
+
+async def test_moving_held_mail_to_the_inbox_allows_the_sender(client, user):
+    """A3b-031: a held message moved to the Inbox by hand allows its sender, so the next message
+    arrives in the Inbox and the card does not come back."""
+    cid = await _account(user.id)
+    await _on(client)
+    held = await _ingest(user.id, _mail("Lee <lee@rescued.example>", "First"), cid)
+    async with sessionmaker()() as db:
+        conv = (await db.get(Message, held)).conversation_id
+    r = await client.post("/api/v1/conversations/actions", json={"ids": [conv], "action": "inbox"})
+    assert r.status_code == 200, r.text
+    async with sessionmaker()() as db:
+        jobs = [j for j in (await db.execute(select(Job).where(Job.kind == "screener.decide"))).scalars()
+                if j.user_id == user.id]
+    assert len(jobs) == 1
+    await screener.decide_job(jobs[0].payload, None)
+    async with sessionmaker()() as db:
+        e = (await db.execute(select(ScreenerSender).where(ScreenerSender.user_id == user.id))).scalar_one()
+    assert (e.status, e.decided_by) == ("allowed", "moved")
+    nxt = await _ingest(user.id, _mail("Lee <lee@rescued.example>", "Second"), cid)
+    assert (await _where(nxt)) == ({"inbox"}, None)

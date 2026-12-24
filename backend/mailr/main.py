@@ -65,6 +65,17 @@ async def lifespan(app: FastAPI):
             logging.getLogger("mailr").info("bound %d stored secret(s) to their record", n)
     except Exception as e:  # noqa: BLE001
         logging.getLogger("mailr").warning("could not upgrade stored secrets: %s", e)
+    # Learned models stored before 0.40.68 (scikit-learn pickles) are retrained once (intel/learn.py).
+    try:
+        from mailr.db import sessionmaker
+        from mailr.intel import learn
+
+        async with sessionmaker()() as db:
+            n = await learn.retrain_legacy(db)
+        if n:
+            logging.getLogger("mailr").info("queued a retrain of the learned models of %d user(s)", n)
+    except Exception as e:  # noqa: BLE001
+        logging.getLogger("mailr").warning("could not queue the retrain of old learned models: %s", e)
     # Assistant turns left "running" by a previous process can never finish: mark them
     # interrupted so the chat offers Retry (agent/loop.py).
     try:
@@ -638,7 +649,8 @@ def _mount_mcp(app: FastAPI) -> None:
 
         try:
             async with sessionmaker()() as db:
-                return await _token_principal(db, raw) is not None
+                # The in-process REST call that follows records the token's use.
+                return await _token_principal(db, raw, touch=False) is not None
         except Exception:  # noqa: BLE001
             return False
 

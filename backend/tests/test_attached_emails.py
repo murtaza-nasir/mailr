@@ -196,7 +196,7 @@ async def test_own_words_leave_the_attached_email_out(client, user):
     assert "Forwarding this" in str(got[0]["body"]) and "zanzibarite" not in str(got[0]["body"])
 
 
-# --- mailr reparse-attached-emails --------------------------------------------------------------
+# --- mailr maintenance reparse-attached-emails --------------------------------------------------------------
 
 
 async def test_reparse_dry_run_counts_and_the_real_run_repairs(user, tmp_path, monkeypatch):

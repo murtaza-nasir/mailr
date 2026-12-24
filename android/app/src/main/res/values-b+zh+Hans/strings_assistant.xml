@@ -5,7 +5,7 @@
     <string name="asst_connection_lost">连接已断开。</string>
     <string name="asst_retry">重试</string>
     <string name="asst_retry_cd">重试：再次提出相同的问题</string>
-    <string name="asst_needs_ok">等待您的批准</string>
+    <string name="asst_needs_ok">等待批准</string>
     <string name="asst_failed">无法获取答案。</string>
     <string name="asst_suggest_reply">本周有哪些邮件需要我回复？</string>
     <string name="asst_suggest_summary">总结今天的重要邮件</string>
@@ -16,7 +16,7 @@
     <string name="asst_jump_latest">跳到最新</string>
     <string name="asst_off">%1$s 已关闭</string>
     <string name="asst_mail_works">邮件功能正常。</string>
-    <string name="asst_welcome">询问您的邮件、日历和任务</string>
+    <string name="asst_welcome">询问邮件、日历和任务</string>
     <string name="asst_welcome_sub">回答中包含指向来源的链接。</string>
     <string name="asst_open_draft">打开草稿：%1$s</string>
     <string name="asst_no_subject">(无主题)</string>
@@ -35,14 +35,14 @@
     </plurals>
     <string name="asst_waiting_approval">等待批准</string>
     <string name="asst_failed_desc">失败</string>
-    <string name="asst_tool_search_mail">正在搜索您的邮件</string>
+    <string name="asst_tool_search_mail">正在搜索邮件</string>
     <string name="asst_tool_passages">正在查找相关段落</string>
     <string name="asst_tool_read_conversation">正在阅读会话</string>
     <string name="asst_tool_read_message">正在阅读消息</string>
     <string name="asst_tool_person">正在查找联系人</string>
     <string name="asst_tool_context">正在收集上下文</string>
-    <string name="asst_tool_calendar">正在检查您的日历</string>
-    <string name="asst_tool_tasks">正在检查您的任务</string>
+    <string name="asst_tool_calendar">正在检查日历</string>
+    <string name="asst_tool_tasks">正在检查任务</string>
     <string name="asst_tool_draft">正在撰写草稿</string>
     <string name="asst_sources">来源</string>
     <string name="asst_quote_not_verified">引用未验证</string>
@@ -80,7 +80,7 @@
     <string name="asst_voice_listening">正在聆听…</string>
     <string name="asst_voice_transcribing">正在转录…</string>
     <string name="asst_get_model">获取模型</string>
-    <string name="asst_after_approval">在您批准后</string>
+    <string name="asst_after_approval">批准后</string>
     <string name="asst_step_approved">已批准</string>
     <string name="asst_step_denied">已拒绝</string>
     <string name="asst_step_expired">已过期</string>
@@ -107,9 +107,9 @@
     <string name="asst_cmd_needs_chat">请先开始聊天：%1$s 仅适用于当前打开的聊天。</string>
     <string name="asst_cmd_needs_text">请在 %1$s 后输入您的意图，例如：%2$s</string>
     <string name="asst_cmd_no_answer">此聊天中尚无回复。</string>
-    <string name="asst_cmd_no_title">暂时无法生成简短标题。请稍后重试。</string>
-    <string name="asst_cmd_local_on">从您的下一条消息开始，%1$s 将仅使用您的本地模型回复此聊天。</string>
-    <string name="asst_cmd_local_already">此聊天已设置为仅使用本地模型。</string>
+    <string name="asst_cmd_no_title">无法生成简短标题。请稍后重试。</string>
+    <string name="asst_cmd_local_on">从下一条消息开始，%1$s 将仅使用本地模型回复此聊天。</string>
+    <string name="asst_cmd_local_already">此聊天已仅使用本地模型。</string>
     <string name="asst_cmd_local_chip">仅限本地</string>
     <string name="asst_cmd_local_off">停止将此聊天限制为本地</string>
     <string name="asst_cmd_group_chat">此聊天</string>
@@ -152,7 +152,7 @@
     <string name="asst_review_move_label">标记为“%1$s”</string>
     <string name="asst_review_keep">保留</string>
     <string name="asst_review_not_sure">不确定</string>
-    <string name="asst_review_move_for">%1$s 会发生什么</string>
+    <string name="asst_review_move_for">对 %1$s 的操作</string>
     <string name="asst_review_conversations_from">来自 %1$s 的会话</string>
     <string name="asst_review_always_trash">始终移至回收站</string>
     <string name="asst_review_always_archive">始终归档</string>
@@ -211,7 +211,7 @@
     <string name="asst_attach">附加文件或图片</string>
     <string name="asst_attach_too_big">%1$s 超过 %2$d MB，无法附加。</string>
     <plurals name="asst_attach_limit">
-        <item quantity="other">每封邮件最多可附加 %1$d 个文件。</item>
+        <item quantity="other">一条消息最多可包含 %1$d 个文件。</item>
     </plurals>
     <string name="asst_attach_remove">移除 %1$s</string>
     <string name="asst_attach_uploading">正在附加…</string>

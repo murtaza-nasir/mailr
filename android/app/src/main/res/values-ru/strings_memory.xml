@@ -30,9 +30,9 @@
     <string name="memory_review_open_all">Открыть на странице «Память»</string>
     <string name="memory_review_other">Другое</string>
     <string name="memory_review_retire">Удалить</string>
-    <string name="memory_review_keep_note">Сохранить заметку</string>
-    <string name="memory_review_retires">Ambrose предлагает больше не использовать эту сохранённую память.</string>
-    <string name="memory_review_retires_why">Ambrose предлагает больше не использовать эту сохранённую память: %1$s</string>
+    <string name="memory_review_keep_note">Оставить запись в памяти</string>
+    <string name="memory_review_retires">%1$s предлагает больше не использовать это сохранённое воспоминание.</string>
+    <string name="memory_review_retires_why">%1$s предлагает больше не использовать это сохранённое воспоминание: %2$s</string>
     <plurals name="memory_review_merges">
         <item quantity="one">Сохранение заменит %d сохранённую запись:</item>
         <item quantity="few">Сохранение заменит %d сохранённые записи:</item>
@@ -44,16 +44,21 @@
     <string name="memory_tidy_queued">Начата оптимизация. Всё, что нужно объединить или удалить, находится в разделе «На проверке».</string>
     <string name="memory_review_merge">Объединить</string>
     <plurals name="memory_merged_from">
-        <item quantity="one">Объединено из %d заметки</item>
-        <item quantity="few">Объединено из %d заметок</item>
-        <item quantity="many">Объединено из %d заметок</item>
-        <item quantity="other">Объединено из %d заметки</item>
+        <item quantity="one">Объединено из %d записи в памяти</item>
+        <item quantity="few">Объединено из %d записей в памяти</item>
+        <item quantity="many">Объединено из %d записей в памяти</item>
+        <item quantity="other">Объединено из %d записи в памяти</item>
     </plurals>
-    <string name="memory_updates_saved">Если сохранить это, ваша сохранённая заметка изменится: «%1$s»</string>
-    <string name="memory_learning_paused">Проверено: %1$s. 15 предложений ожидают проверки, поэтому новые не добавлены. Проверьте их, чтобы продолжить обучение.</string>
+    <string name="memory_updates_saved">Если оставить это, сохраненная запись в памяти изменится: «%1$s»</string>
+    <plurals name="memory_learning_paused">
+        <item quantity="one">Проверено: %1$s. %2$d предложение ожидает проверки, поэтому ничего нового не добавлено. Проверьте его, чтобы возобновить обучение.</item>
+        <item quantity="few">Проверено: %1$s. %2$d предложения ожидают проверки, поэтому ничего нового не добавлено. Проверьте их, чтобы возобновить обучение.</item>
+        <item quantity="many">Проверено: %1$s. %2$d предложений ожидают проверки, поэтому ничего нового не добавлено. Проверьте их, чтобы возобновить обучение.</item>
+        <item quantity="other">Проверено: %1$s. %2$d предложения ожидают проверки, поэтому ничего нового не добавлено. Проверьте их, чтобы возобновить обучение.</item>
+    </plurals>
     <string name="memory_learning_off">Обучение на основе писем отключено.</string>
     <string name="memory_never_learned">Ещё не обучалось на основе писем.</string>
-    <string name="memory_error_model_failed">Модель не ответила. Повторная попытка через час.</string>
+    <string name="memory_error_model_failed">Нет ответа от модели. Повторная попытка через час.</string>
     <string name="memory_error_cut_off">Ответ был прерван. Повторная попытка через час.</string>
     <string name="memory_error_unreadable">Не удалось прочитать ответ. Повторная попытка через час.</string>
     <string name="memory_error_gave_up">Это письмо пропущено после трёх попыток.</string>
@@ -63,7 +68,7 @@
     <string name="memory_filter_all">Все</string>
     <string name="memory_kind_fact">Факт</string>
     <string name="memory_kind_preference">Предпочтение</string>
-    <string name="memory_kind_routine">Сценарий</string>
+    <string name="memory_kind_routine">Привычка</string>
     <string name="memory_kind_commitment">Обязательство</string>
     <string name="memory_kind_fact_example">Работает в Northwind</string>
     <string name="memory_kind_preference_example">Предпочитает краткие ответы</string>
@@ -91,7 +96,7 @@
     </plurals>
     <string name="memory_sure">Уверенность: %1$d%%</string>
     <string name="memory_about_you">О вас</string>
-    <string name="memory_about_you_empty">Здесь будут заметки о вас.</string>
+    <string name="memory_about_you_empty">Здесь отображаются записи в памяти о вас.</string>
     <string name="memory_people">Люди</string>
     <string name="memory_topics">Темы</string>
     <string name="memory_open_card">Открыть карточку</string>
@@ -143,7 +148,7 @@
     <string name="memory_settings_sub">Память %1$s о вас и людях, которым вы пишете.</string>
     <string name="person_card_title">Контакт</string>
     <string name="person_knows">Память %1$s</string>
-    <string name="person_knows_nothing">Здесь будут заметки об этом контакте.</string>
+    <string name="person_knows_nothing">Здесь отображаются записи в памяти об этом человеке.</string>
     <string name="person_no_mail">Нет писем</string>
     <string name="person_vip">VIP</string>
     <string name="person_mail">Почта</string>
@@ -163,6 +168,6 @@
     <string name="person_close">Закрыть</string>
     <string name="person_card_chip">Карточка: %1$s</string>
     <string name="memory_open_chat">Открыть чат, из которого это пришло</string>
-    <string name="memory_chat_still_answering">%1$s ещё отвечает. Повторите попытку, когда он закончит.</string>
+    <string name="memory_chat_still_answering">%1$s еще отвечает. Повторите попытку, когда ответ будет готов.</string>
     <string name="memory_chat_open_failed">Не удалось открыть чат. Проверьте подключение.</string>
 </resources>

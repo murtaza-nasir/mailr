@@ -20,6 +20,7 @@ import { MailList } from './MailList'
 import { SplitHandle, useSplitSize } from './SplitHandle'
 import { useThemeDef, useThemedSettings } from '../../themes/useUITheme'
 import { t, appLocale } from '../../i18n'
+import { PHONE_QUERY } from '../../lib/breakpoints'
 
 export function MailPage() {
   const params = useParams()
@@ -34,7 +35,7 @@ export function MailPage() {
   const { accounts } = useMailAccounts()
   const ic = useInboxCount()
   const inboxUnread = inboxNavCounts(ic.mode, ic.data, labels.find((l) => l.role === 'inbox')).unread
-  const mobile = useMediaQuery('(max-width: 900px)')
+  const mobile = useMediaQuery(PHONE_QUERY)
   const pane = mobile || full ? 'none' : settings.reading_pane
   const splitRef = useRef<HTMLDivElement>(null)
   const split = useSplitSize(theme.id, pane === 'below' ? 'below' : 'right', splitRef)
@@ -129,7 +130,7 @@ export function MailPage() {
           <div className="reader-empty">
             <div>
               <Mail size={56} style={{ opacity: 0.35 }} />
-              <p>{t('mail.mailPage.noConversationsSelected')}</p>
+              <p>{t('mail.mailPage.noConversationOpen')}</p>
             </div>
           </div>
         )}

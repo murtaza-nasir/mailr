@@ -27,7 +27,7 @@ async def test_one_attachment_is_limited(client, data_dir, monkeypatch):
     r = await _attach(client, b"b" * (3 * 1024 * 1024 + 1))
     assert r.status_code == 413
     assert r.json()["code"] == "mail.attachments_limit" and r.json()["params"] == {"max": 3}
-    assert r.json()["detail"] == "attachments are limited to 3 MB"
+    assert r.json()["detail"] == "Attachments are limited to 3 MB."
 
 
 def test_the_attachment_route_has_the_attachment_limit(monkeypatch):

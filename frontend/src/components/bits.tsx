@@ -104,7 +104,7 @@ export function ImportanceMarker({ on, onToggle, title }: { on: boolean; onToggl
       type="button"
       className={`importance${on ? ' on' : ''}`}
       aria-pressed={on}
-      aria-label={on ? t('components.bits.markedImportant') : t('common.markImportant')}
+      aria-label={on ? t('components.bits.markedImportant') : t('common.markAsImportant')}
       data-tip={tip}
       onClick={(e) => {
         e.stopPropagation()

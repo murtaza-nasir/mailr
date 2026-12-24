@@ -21,6 +21,7 @@ import { openAsk, useAskTarget } from '../ask/askStore'
 import { ConversationLinks } from './ConversationLinks'
 import { LinkedChips, LinkPickerPopover, useLinked } from '../notes/LinkedPanel'
 import { CreateFromChoices } from './CreateFrom'
+import { printWhenLoaded } from '../../lib/print'
 import { ScheduleMeetingPicker } from './ScheduleMeeting'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -37,11 +38,13 @@ import { MenuHeader, MenuItem, MenuSep, Popover, SubMenu, useAnchor } from '../.
 import { emptyPayload, useCompose } from '../../stores/compose'
 import { focusOpen } from '../../lib/live/editors'
 import { toast, toastError, useUI } from '../../stores/ui'
-import { inOutbox, sendStateFor, SendStatusLine, useActiveOutbox, useOutboxActions } from '../mail/outbox'
+import { nextSummaryPoll } from './summaryPoll'
+import { cancelPendingSend, inOutbox, notSent, sendStateFor, SendStatusLine, useActiveOutbox, useOutboxActions, useScheduledOutbox, type DraftRead } from '../mail/outbox'
 import { mailPath, baseView } from '../../lib/views'
 import { findChoices } from '../../lib/convMenus'
 import { readerShowsImages } from './MessageBody'
 import { initiallyExpanded, NEIGHBOUR_DELAY, readerMessages, usePrefetchConversation } from './prefetch'
+import { foldThread, isFold, type Folded } from './threadFold'
 import { usePhoneChrome } from '../pwa/PhoneChrome'
 import { CategoryChoices, FilterChoices, FindChoices, ShowInTabChoices, useOffersShowInTab } from '../mail/convMenus'
 import { FollowUpChoices, FollowUpDialog, FollowUpMenu, LabelMenu, MOVE_TO_FOLDER_HINT, MoveMenu, SnoozeMenu, useFollowUp } from '../mail/menus'
@@ -112,6 +115,8 @@ export function ConversationView({ id, view, q, pane }: Props) {
   const setFocused = useUI((s) => s.setFocused)
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [showOlder, setShowOlder] = useState(false)
+  // The messages that never fold behind a pill: those expanded when the conversation opened.
+  const [inView, setInView] = useState<Set<number>>(new Set())
   const [reply, setReply] = useState<InlineReply | null>(null)
   const replyNow = useRef(reply)
   replyNow.current = reply
@@ -166,9 +171,12 @@ export function ConversationView({ id, view, q, pane }: Props) {
   const lastMine = [...messages].reverse().find((m) => m.sent_by_me && !m.draft) ?? null
   // What has not left yet: the send state of each message, and sends from this thread with
   // no draft in it (a reply sent straight from a new composer).
-  const outboxRows = useActiveOutbox().data ?? []
+  const activeRows = useActiveOutbox().data
+  // A draft scheduled to go later says so ("Scheduled for …"); only threads with drafts ask.
+  const scheduledRows = useScheduledOutbox(messages.some((m) => m.draft)).data
+  const outboxRows = useMemo(() => [...(activeRows ?? []), ...(scheduledRows ?? []).filter((s) => !(activeRows ?? []).some((a) => a.id === s.id))], [activeRows, scheduledRows])
   const outboxActs = useOutboxActions()
-  const loose = outboxRows.filter((o) => o.conversation_id === id && inOutbox(o) && !messages.some((m) => m.id === o.draft_id))
+  const loose = (activeRows ?? []).filter((o) => o.conversation_id === id && inOutbox(o) && !messages.some((m) => m.id === o.draft_id))
   const inSpam = baseView(view) === 'spam' || (conv?.label_ids ?? []).some((l) => labelsById.get(l)?.role === 'junk')
 
   // Expand the last message and every unread one (Gmail behaviour), once per conversation.
@@ -179,6 +187,7 @@ export function ConversationView({ id, view, q, pane }: Props) {
     const ex = initiallyExpanded(messages)
     if (focusMsg && messages.some((m) => m.id === focusMsg)) ex.add(focusMsg)
     setExpanded(ex)
+    setInView(new Set(ex))
     setShowOlder(false)
     setReply(null)
   }
@@ -367,7 +376,8 @@ export function ConversationView({ id, view, q, pane }: Props) {
     // Already opening it (a second click while the first waits): the first answer opens it.
     if (replyNow.current?.loading && replyNow.current.draftId === m.id) return
     await openInline(tr('conversation.conversationView.openingDraft'), m.id, async () => {
-      const d = await api.get<{ payload: ComposePayload; version?: number | null }>(`/drafts/${m.id}`)
+      const d = await api.get<DraftRead>(`/drafts/${m.id}`)
+      await cancelPendingSend(d)
       return { payload: d.payload, draftId: m.id, version: d.version ?? null }
     }, tr('conversation.conversationView.couldNotOpenDraft'))
   }
@@ -392,13 +402,15 @@ export function ConversationView({ id, view, q, pane }: Props) {
   const deadline = shownSignals(conv, labels).find((x) => x.name === 'deadline') // none in Spam or Trash
   const inInbox = conv.label_ids.some((l) => labelsById.get(l)?.role === 'inbox')
 
-  // Collapse the middle of long threads behind "N older messages".
-  const HEAD = 1
-  const TAIL = 2
-  const collapsedMiddle = !showOlder && messages.length > HEAD + TAIL + 1
-  const hiddenCount = collapsedMiddle ? messages.length - HEAD - TAIL : 0
-  const shown: (Message | 'older')[] = collapsedMiddle ? [...messages.slice(0, HEAD), 'older', ...messages.slice(-TAIL)] : messages
+  // Fold runs of read messages in long threads behind "N older messages"; unread ones stay in view.
+  const shown: Folded<Message>[] = showOlder ? messages : foldThread(messages, inView)
   const allExpanded = messages.every((m) => expanded.has(m.id))
+  /** Print all: every message open, printed once the bodies have loaded. */
+  const printAll = () => {
+    setShowOlder(true)
+    setExpanded(new Set(messages.map((m) => m.id)))
+    printWhenLoaded(document)
+  }
 
   // Opened from a label's list (e.g. the Later tab) and still carrying that label: Archive
   // means "done", removing the label as well as Inbox.
@@ -426,7 +438,7 @@ export function ConversationView({ id, view, q, pane }: Props) {
     <div className="conv-view">
       <div ref={headRef} className="conv-view-head no-print" role="toolbar" aria-label={tr('common.conversationActions')}>
         {!pane && (
-          <button type="button" className="icon-btn" aria-label={tr('conversation.conversationView.backToList')} data-tip={tr('conversation.conversationView.backTo', { value: baseView(view) === 'search' ? tr('common.searchResults') : 'list' })} onClick={back}>
+          <button type="button" className="icon-btn" aria-label={tr('conversation.conversationView.backToList')} data-tip={baseView(view) === 'search' ? tr('conversation.conversationView.backToSearchResults') : tr('conversation.conversationView.backToList')} onClick={back}>
             <ArrowLeft />
           </button>
         )}
@@ -581,7 +593,7 @@ export function ConversationView({ id, view, q, pane }: Props) {
             </div>
           )}
           <div className="narrow-only">
-            <MenuItem icon={<Printer />} onSelect={() => { moreMenu.close(); window.print() }}>
+            <MenuItem icon={<Printer />} onSelect={() => { moreMenu.close(); printAll() }}>
               {tr('conversation.conversationView.printAll')}
             </MenuItem>
           </div>
@@ -671,7 +683,7 @@ export function ConversationView({ id, view, q, pane }: Props) {
                   {allExpanded ? <ChevronsDownUp /> : <ChevronsUpDown />}
                 </button>
               )}
-              <button type="button" className="icon-btn wide-only" aria-label={tr('conversation.conversationView.printAll')} data-tip={tr('conversation.conversationView.printAll')} onClick={() => window.print()}>
+              <button type="button" className="icon-btn wide-only" aria-label={tr('conversation.conversationView.printAll')} data-tip={tr('conversation.conversationView.printAll')} onClick={printAll}>
                 <Printer />
               </button>
               {pane && (
@@ -722,11 +734,11 @@ export function ConversationView({ id, view, q, pane }: Props) {
           {shown.map((m) =>
             // A draft open in the inline editor below is shown by the editor alone (while it is still
             // opening, the card stays): its card comes back, with the current text, when the editor closes.
-            m !== 'older' && m.draft && reply && !reply.loading && reply.draftId === m.id ? null : m === 'older' ? (
-              <div key="older" className="older-pill" role="button" tabIndex={0} aria-label={tr('conversation.conversationView.showOlderMessages', { count: hiddenCount })} onClick={() => setShowOlder(true)} onKeyDown={(e) => e.key === 'Enter' && setShowOlder(true)}>
-                <span>{hiddenCount}</span>
+            isFold(m) ? (
+              <div key={`older-${m.fold[0].id}`} className="older-pill" role="button" tabIndex={0} aria-label={tr('conversation.conversationView.showOlderMessages', { count: m.fold.length })} onClick={() => setShowOlder(true)} onKeyDown={(e) => e.key === 'Enter' && setShowOlder(true)}>
+                <span>{m.fold.length}</span>
               </div>
-            ) : (
+            ) : m.draft && reply && !reply.loading && reply.draftId === m.id ? null : (
               <MessageCard
                 key={m.id}
                 m={m}
@@ -753,13 +765,13 @@ export function ConversationView({ id, view, q, pane }: Props) {
           {loose.map((o) => (
             <div key={`ob-${o.id}`} className="send-loose" data-testid="send-loose">
               <span className="send-loose-what">{tr('conversation.conversationView.to', { recipients: o.recipients.slice(0, 2).join(', '), value: o.recipients.length > 2 ? ` +${o.recipients.length - 2}` : '', subject: o.subject || tr('common.noSubject') })}</span>
-              <SendStatusLine state={{ kind: o.status === 'failed' ? 'not_sent' : 'sending', row: o }} />
+              <SendStatusLine state={{ kind: notSent(o) ? 'not_sent' : 'sending', row: o }} />
             </div>
           ))}
 
           {reply && (
             <div className="inline-compose" ref={replyRef} data-inline-reply>
-              <span style={{ width: 40 }} />
+              <span className="inline-compose-gap" aria-hidden />
               <div className="box">
                 {reply.loading ? (
                   <div className="compose-loading" role="status" aria-live="polite">
@@ -826,14 +838,34 @@ function SummaryCard({ id, input, onOpenCitation }: { id: number; input: AiCards
     return startsOpen(stored, input, 'summary')
   })
   const eligible = summaryShown(input)
+  // A summary still being written is asked for again, less and less often, for two minutes.
+  const waitFrom = useRef<number | null>(null)
+  const polls = useRef(0)
+  const [gaveUp, setGaveUp] = useState(false)
   const q = useQuery<Summary>({
     queryKey: qk.summary(id),
     queryFn: () => api.get<Summary>(`/conversations/${id}/summary`),
     enabled: eligible && open,
     staleTime: 5 * 60_000,
     retry: false,
-    refetchInterval: (query) => (query.state.data?.status === 'pending' ? 3000 : false),
+    refetchInterval: (query) => {
+      if (query.state.data?.status !== 'pending') {
+        waitFrom.current = null
+        polls.current = 0
+        return false
+      }
+      waitFrom.current ??= Date.now()
+      const next = nextSummaryPoll(Date.now() - waitFrom.current, polls.current++)
+      if (next === false) queueMicrotask(() => setGaveUp(true))
+      return next
+    },
   })
+  const retrySummary = () => {
+    waitFrom.current = null
+    polls.current = 0
+    setGaveUp(false)
+    void q.refetch()
+  }
   if (!eligible) return null
   if (q.isError && (q.error as { status?: number }).status === 404) return null
   const status = q.data?.status
@@ -855,7 +887,12 @@ function SummaryCard({ id, input, onOpenCitation }: { id: number; input: AiCards
       </div>
       {open && (
         <div className="body">
-          {q.isLoading || status === 'pending' ? (
+          {gaveUp && status === 'pending' ? (
+            <p className="muted" data-testid="summary-gave-up">
+              {tr('conversation.conversationView.summaryUnavailable')}{' '}
+              <button type="button" className="btn text sm" onClick={retrySummary}>{tr('common.retry')}</button>
+            </p>
+          ) : q.isLoading || status === 'pending' ? (
             <>
               <Skeleton width="90%" />
               <Skeleton width="75%" style={{ marginTop: 8 }} />
@@ -1003,9 +1040,9 @@ function WhyButton({ messages, labelsById }: { messages: Message[]; labelsById: 
       <button type="button" className="icon-btn" aria-label={tr('conversation.conversationView.whyTheseLabels')} data-tip={tr('conversation.conversationView.whyTheseLabels')} onClick={(e) => pop.toggle(e.currentTarget)}>
         <Info />
       </button>
-      <Popover anchor={pop.anchor} open={pop.open} onClose={pop.close} role="dialog" label={tr('conversation.conversationView.whyTheseLabels2')} placement="bottom-end">
+      <Popover anchor={pop.anchor} open={pop.open} onClose={pop.close} role="dialog" label={tr('conversation.conversationView.whyTheseLabels')} placement="bottom-end">
         <div className="decisions">
-          <h4>{tr('conversation.conversationView.whyThisConversationIsLabelled')}</h4>
+          <h4>{tr('conversation.conversationView.whyTheseLabels')}</h4>
           {q.isLoading && <Skeleton width="80%" />}
           {q.data && q.data.length === 0 && <div className="muted">{tr('conversation.conversationView.noAutomaticDecisionsWereMade')}</div>}
           {q.data?.map((d) => (

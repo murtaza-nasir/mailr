@@ -233,7 +233,7 @@ class CalendarScreenshotTest(private val dark: Boolean) {
         ConflictSheet(CalConflict("event|g1", "event", "g1", "Changed elsewhere", "PATCH", mine, server, null, 0), {}, {}, {}, {})
     }
 
-    @Test fun scope() = screen("scope") { ScopeSheet("Change recurring event", {}) {} }
+    @Test fun scope() = screen("scope") { ScopeSheet("Change repeating event", {}) {} }
 
     @Test fun sendUpdates() = screen("send-updates") { SendUpdatesSheet("update", 3, {}) {} }
 

@@ -2,8 +2,8 @@
 // sections are Approvals (decided in place, "Allow all n" for one chat or agent), Not sent (Retry,
 // and a link into the Outbox) and Reminders (now and missed). The badge counts what needs you:
 // waiting approvals, messages not sent, and reminders. It is quiet (grey) when only missed
-// reminders are left. The footer holds the links out: Activity, the approval history and the
-// notification settings.
+// reminders are left. The footer holds Activity, the approval history (shown in place)
+// and the notification settings.
 // ACT draft.retry_send @web.nav, ACT draft.outbox @web.nav
 
 import { AlertCircle, Bell, BellRing, Settings } from 'lucide-react'
@@ -13,9 +13,11 @@ import { Popover, useAnchor } from '../../components/Popover'
 import { mailPath } from '../../lib/views'
 // The approvals list (with the assistant's approval cards) loads when the bell first opens.
 const ApprovalsSection = lazy(() => import('../approvals/ApprovalsSection').then((m) => ({ default: m.ApprovalsSection })))
+const ApprovalHistory = lazy(() => import('../approvals/ApprovalHistory').then((m) => ({ default: m.ApprovalHistory })))
 import { useApprovals } from '../approvals/approvals'
 import { clearApprovalFocus, useApprovalFocus, type ApprovalFocus } from '../approvals/focus'
-import { notSent, plainSendError, useActiveOutbox, useOutboxActions, who, type OutboxRow } from '../mail/outbox'
+import { appNavigate } from '../../lib/appNav'
+import { ACCOUNTS_PATH, noOutgoingServer, notSent, plainSendError, useActiveOutbox, useOutboxActions, who, type OutboxRow } from '../mail/outbox'
 import { useActiveReminders, useReminderUI } from '../reminders/api'
 import { stackOrder } from '../reminders/logic'
 import { ReminderHost } from '../reminders/ReminderHost'
@@ -36,6 +38,8 @@ export function WaitingBell({ className = 'icon-btn' }: { className?: string }) 
   const [target, setTarget] = useState<ApprovalFocus | null>(null)
   // A reminder's sheet, open in place of the list.
   const [sheet, setSheet] = useState<string | null>(null)
+  // The approval history, open in place of the list.
+  const [history, setHistory] = useState(false)
   const counts = { approvals: approvals.length, notSent: failed.length, reminders: reminders.length, missed: reminders.filter((r) => r.missed).length }
   const n = counts.approvals + counts.notSent + counts.reminders
   const urgent = counts.approvals + counts.notSent > 0
@@ -46,6 +50,7 @@ export function WaitingBell({ className = 'icon-btn' }: { className?: string }) 
     bell.close()
     setTarget(null)
     setSheet(null)
+    setHistory(false)
     useReminderUI.getState().set({ trayOpen: false })
   }
 
@@ -57,6 +62,7 @@ export function WaitingBell({ className = 'icon-btn' }: { className?: string }) 
     clearApprovalFocus()
     setTarget(request)
     setSheet(null)
+    setHistory(false)
     const el = btn.current
     const r = el?.getBoundingClientRect()
     show(el && r && r.width > 0 ? el : new DOMRect(window.innerWidth - 12, 48, 0, 0))
@@ -71,7 +77,8 @@ export function WaitingBell({ className = 'icon-btn' }: { className?: string }) 
         ref={btn}
         type="button"
         className={`${className} rm-bell wb-bell${n ? ' has' : ''}${urgent ? ' urgent' : ''}`}
-        aria-label={label}
+        // The count on the badge first, so speech input finds the bell by what it shows.
+        aria-label={n ? `${n > 99 ? '99+' : n}, ${label}` : label}
         aria-haspopup="dialog"
         aria-expanded={bell.open}
         data-tip={label}
@@ -90,20 +97,29 @@ export function WaitingBell({ className = 'icon-btn' }: { className?: string }) 
       <Popover anchor={bell.anchor} open={bell.open} onClose={close} placement="bottom-end" role="dialog" label={t('waiting.waitingBell.waitingForYou')} className="wb-pop rm-tray" minWidth={360}>
         {current ? (
           <ReminderSheetInPlace item={current} onBack={() => setSheet(null)} onLeave={close} />
+        ) : history ? (
+          <div className="wb-body">
+            <div className="wb-scroll">
+              <Suspense fallback={null}>
+                <ApprovalHistory onBack={() => setHistory(false)} />
+              </Suspense>
+            </div>
+          </div>
         ) : (
-          <WaitingBody target={target} reminders={reminders} failed={failed} empty={n === 0} onOpenReminder={setSheet} onLeave={close} />
+          <WaitingBody target={target} reminders={reminders} failed={failed} empty={n === 0} onOpenReminder={setSheet} onHistory={() => setHistory(true)} onLeave={close} />
         )}
       </Popover>
     </>
   )
 }
 
-function WaitingBody({ target, reminders, failed, empty, onOpenReminder, onLeave }: {
+function WaitingBody({ target, reminders, failed, empty, onOpenReminder, onHistory, onLeave }: {
   target: ApprovalFocus | null
   reminders: ReturnType<typeof stackOrder>
   failed: OutboxRow[]
   empty: boolean
   onOpenReminder: (key: string) => void
+  onHistory: () => void
   onLeave: () => void
 }) {
   const nav = useNavigate()
@@ -133,11 +149,11 @@ function WaitingBody({ target, reminders, failed, empty, onOpenReminder, onLeave
       {/* The links out: Activity (what changed, with Undo) and the approval history. */}
       <footer className="wb-foot">
         {/* ACT activity.list @web.nav */}
-        <button type="button" className="btn text sm" onClick={() => go('/settings/you/activity')} data-testid="bell-activity">
+        <button type="button" className="btn text sm" onClick={() => go('/settings/you/data#activity')} data-testid="bell-activity">
           {t('common.activity')}
         </button>
-        <button type="button" className="btn text sm" onClick={() => go('/settings/agents/agents#approvals')}>
-          {t('waiting.waitingBell.approvalHistoryAndRules')}
+        <button type="button" className="btn text sm" onClick={onHistory} data-testid="bell-history">
+          {t('waiting.waitingBell.approvalHistory')}
         </button>
         <span className="spacer" />
         <button type="button" className="icon-btn sm" aria-label={t('waiting.waitingBell.notificationSettings')} data-tip={t('waiting.waitingBell.notificationSettings')} onClick={() => go('/settings/notifications/notifications')}>
@@ -169,9 +185,15 @@ function NotSentSection({ rows, onOutbox }: { rows: OutboxRow[]; onOutbox: () =>
               <span className="wb-row-title" dir="auto">{o.subject || t('common.noSubject')}</span>
               <span className="wb-row-sub">{t('waiting.waitingBell.to', { who: who(o), plainSendError: plainSendError(o.error) })}</span>
             </span>
-            <button type="button" className="btn tonal sm" onClick={() => void a.retry(o)}>
-              {t('common.retry')}
-            </button>
+            {noOutgoingServer(o.error) ? (
+              <button type="button" className="btn tonal sm" onClick={() => appNavigate(ACCOUNTS_PATH)}>
+                {t('common.mailAccounts')}
+              </button>
+            ) : (
+              <button type="button" className="btn tonal sm" onClick={() => void a.retry(o)}>
+                {t('common.retry')}
+              </button>
+            )}
           </li>
         ))}
       </ul>

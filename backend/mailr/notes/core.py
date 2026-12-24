@@ -36,7 +36,6 @@ COLORS = ("tomato", "flamingo", "tangerine", "banana", "sage", "basil", "peacock
           "graphite", "cocoa")
 LWW_FIELDS = ("color", "shopping", "checked_at_bottom", "suggest_usual", "local_only", "top_order_mode")
 NOTE_LIVE = ("kind", "title", "body") + LWW_FIELDS
-ITEM_LIVE = ("text", "qty", "extra", "checked", "section_id")
 
 LIMITS = {"title": 500, "body": 20_000, "item": 1_000, "items": 1_000, "sections": 50, "labels": 200,
           "label": 50, "section": 100}

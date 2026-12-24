@@ -42,7 +42,7 @@ const OPPOSITE: Partial<Record<ActionName, ActionName>> = {
 
 const VERBS: Partial<Record<ActionName, string>> = {
   archive: tr('common.archive'), inbox: tr('common.moveToInbox'), trash: tr('common.delete2'), untrash: tr('common.restore'), read: tr('common.markAsRead'), unread: tr('common.markAsUnread'),
-  star: tr('common.star'), unstar: tr('common.removeStar'), add_labels: tr('lib.offlineQueue.addLabel'), remove_labels: tr('common.removeLabel'), important: tr('common.markImportant'), not_important: tr('lib.offlineQueue.markNotImportant'),
+  star: tr('common.star'), unstar: tr('common.removeStar'), add_labels: tr('lib.offlineQueue.addLabel'), remove_labels: tr('common.removeLabel'), important: tr('common.markAsImportant'), not_important: tr('lib.offlineQueue.markNotImportant'),
 }
 
 export function describe(req: ActionRequest): string {

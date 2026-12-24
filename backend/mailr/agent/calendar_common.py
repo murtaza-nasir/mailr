@@ -77,7 +77,7 @@ async def _require_calendar(ctx: ToolCtx, *, read: bool = False) -> Any:
     cal = await _cal()
     has = cal.has_any_calendar if read else cal.has_calendar
     if not await has(ctx.db, ctx.p.user_id, p=ctx.p):
-        raise ToolError("no calendar account is connected (Settings → Calendar)")
+        raise ToolError("no calendar account is connected (Settings → Calendar & tasks → Accounts)")
     return cal
 
 

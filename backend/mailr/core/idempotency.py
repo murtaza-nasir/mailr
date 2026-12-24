@@ -12,7 +12,8 @@ missing credential goes straight to the route, which answers 401/403, and leaves
 
 The key row is inserted BEFORE the request runs (status pending). A concurrent duplicate
 waits for the first one to finish and gets its response; a later replay gets the stored
-response with `Idempotent-Replayed: true`. Server errors (5xx) release the key so the client
+response with `Idempotent-Replayed: true`. A key still pending after five minutes belongs to a
+request that died (a killed worker): a replay then runs the request again. Server errors (5xx) release the key so the client
 can retry. Only JSON responses are stored, encrypted (AES-256-GCM) with a key derived from the
 instance key and the caller's credential, which the database never holds: a stored tool result
 or message is unreadable without the cookie or token that asked for it. Rows live 24 hours
@@ -45,6 +46,9 @@ log = logging.getLogger("mailr.idempotency")
 MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 WAIT_SECONDS = 15
 TTL = timedelta(hours=24)
+# A key still pending after this long belongs to a request that died (a killed worker, a
+# cancelled task): longer than any route runs. A replay then runs the request again.
+ABANDONED_AFTER_SECONDS = 300
 
 
 def _credential(request: Request) -> tuple[str, str] | None:
@@ -142,14 +146,16 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
                 "INSERT INTO idempotency_keys (key, user_id, status, status_code, response) "
                 "VALUES (:k, :u, 'pending', 0, NULL) ON CONFLICT (key) DO NOTHING RETURNING key"),
                 {"k": key, "u": uid})).first()
-        if not inserted:
+        if not inserted and not await self._take_abandoned(key):
             return await self._replay(request, key)
 
         request.state.idempotency = True  # creates scope["state"], shared with the route's request
         try:
             response = await call_next(request)
-        except Exception:
-            await self._release(key)
+        except BaseException:
+            # Also a cancelled request (CancelledError is no Exception): the key must not stay
+            # pending, or every replay would wait and be refused.
+            await asyncio.shield(self._release(key))
             raise
         # Not kept: server errors (retryable), refused credentials (no rows for junk callers),
         # non-JSON, and responses that carry a secret (a new API token, an app password, a
@@ -198,6 +204,16 @@ class IdempotencyMiddleware(BaseHTTPMiddleware):
                                     headers={"Idempotent-Replayed": "true"})
             await asyncio.sleep(0.25)
         return JSONResponse({"detail": "a request with this Idempotency-Key is still in progress"}, status_code=409)
+
+    async def _take_abandoned(self, key: str) -> bool:
+        """Claim a key left pending by a request that died. One UPDATE, so of several replays
+        only one runs the request again."""
+        async with session_scope() as db:
+            row = (await db.execute(text(
+                "UPDATE idempotency_keys SET created_at = now() WHERE key=:k AND status='pending' "
+                "AND created_at < now() - make_interval(secs => :s) RETURNING key"),
+                {"k": key, "s": ABANDONED_AFTER_SECONDS})).first()
+        return row is not None
 
     async def _release(self, key: str) -> None:
         try:

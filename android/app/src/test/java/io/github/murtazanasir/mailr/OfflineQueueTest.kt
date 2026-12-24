@@ -125,7 +125,7 @@ class OfflineQueueTest {
         assertEquals(DrainResult.RETRY, g.mail.drain())
         assertEquals(listOf("star" to listOf(2L)), sent.toList())
         val left = ops()
-        assertEquals(listOf("Archive 1 conversation", "Mark read: 1 conversation"), left.map { it.description })
+        assertEquals(listOf("Archive 1 conversation", "Mark as read: 1 conversation"), left.map { it.description })
         assertEquals(1, left[0].attempts)
         assertTrue(left[0].nextAttemptAt > System.currentTimeMillis())
         assertEquals(0, left[1].attempts)
@@ -134,6 +134,25 @@ class OfflineQueueTest {
         g.mail.clock = { System.currentTimeMillis() + MailRepository.backoff(1) + 1 }
         assertEquals(DrainResult.DONE, g.mail.drain())
         assertEquals(listOf("archive" to listOf(1L), "read" to listOf(1L)), sent.drop(1))
+    }
+
+    /** An action on a conversation with a change still queued waits behind it, so they reach the server in order. */
+    @Test fun anActionWaitsBehindAQueuedChangeOfTheSameConversation() = runBlocking {
+        statusFor[1] = 503
+        queue("archive", 1)
+        assertEquals(DrainResult.RETRY, g.mail.drain())
+        statusFor.clear()
+        val out = g.mail.act(listOf(1L), "move", labelIds = listOf(7L))
+        assertTrue(out.queuedOffline)
+        assertTrue(sent.isEmpty())
+        assertEquals(listOf("Archive 1 conversation"), ops().take(1).map { it.description })
+        assertEquals(2, ops().size)
+        // Another conversation goes at once.
+        g.mail.act(listOf(2L), "star")
+        assertEquals(listOf("star" to listOf(2L)), sent.toList())
+        g.mail.clock = { System.currentTimeMillis() + MailRepository.backoff(1) + 1 }
+        assertEquals(DrainResult.DONE, g.mail.drain())
+        assertEquals(listOf("archive", "move"), sent.drop(1).map { it.first })
     }
 
     @Test fun aRefusedChangeIsKeptWithRetryAndDiscard() = runBlocking {
@@ -230,6 +249,23 @@ class OfflineQueueTest {
         runBlocking { g.adoptKeptQueue("ME@example.com") }
         assertEquals(1, ops().size)
         assertNotNull(runBlocking { g.db.localDrafts().get("d1") })
+    }
+
+    @Test fun aSessionEndingInTheBackgroundSignsOutAndSaysSo() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        io.github.murtazanasir.mailr.data.sync.Channels.create(app)
+        g.watchSignedOut()
+        everything = 401
+        // A worker's read while no screen is open: nobody but the application scope listens.
+        // The main looper runs between looks: the sign-out and its notification are posted there.
+        eventually("signed out") {
+            runBlocking { if (g.sessions.session.value != null) runCatching { g.api.conversations(view = "inbox", limit = 10) } }
+            g.sessions.session.value == null
+        }
+        val nm = app.getSystemService(android.app.NotificationManager::class.java)
+        eventually("notified") { org.robolectric.Shadows.shadowOf(nm).allNotifications.any {
+            it.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() == "Signed out" } }
     }
 
     @Test fun anotherAccountSigningInDropsTheKeptQueue() {

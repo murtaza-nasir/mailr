@@ -156,6 +156,19 @@ interface ListDao {
         upsert(items)
         putKey(key)
     }
+
+    @Query("DELETE FROM list_items WHERE viewKey IN (SELECT viewKey FROM remote_keys WHERE refreshedAt < :before)")
+    suspend fun dropItemsOfKeysBefore(before: Long)
+
+    @Query("DELETE FROM remote_keys WHERE refreshedAt < :before")
+    suspend fun dropKeysBefore(before: Long)
+
+    /** Forgets the lists (views, searches, sections) not loaded since [before]; opening one loads it again. */
+    @Transaction
+    suspend fun dropListsBefore(before: Long) {
+        dropItemsOfKeysBefore(before)
+        dropKeysBefore(before)
+    }
 }
 
 @Dao
@@ -168,9 +181,6 @@ interface CacheDao {
 
     @Upsert
     suspend fun putConversation(e: ConversationEntity)
-
-    @Query("DELETE FROM conversations WHERE id IN (:ids)")
-    suspend fun dropConversations(ids: List<Long>)
 
     @Query("SELECT * FROM bodies WHERE messageId = :id AND images = :images")
     suspend fun body(id: Long, images: Boolean): BodyEntity?
@@ -270,9 +280,6 @@ interface LocalDraftDao {
 
     @Query("DELETE FROM local_drafts WHERE id = :id")
     suspend fun delete(id: String)
-
-    @Query("DELETE FROM local_drafts WHERE closed = 1 AND syncedVersion >= version")
-    suspend fun dropSyncedClosed()
 
     @Query("DELETE FROM local_drafts")
     suspend fun clear()
@@ -500,14 +507,8 @@ interface CalendarDao {
     @Query("DELETE FROM cal_events WHERE `key` IN (:keys)")
     suspend fun dropEvents(keys: List<String>)
 
-    @Query("UPDATE cal_events SET deleted = :deleted, dirty = 1, localAt = :at WHERE uid = :uid")
-    suspend fun markEventsDeleted(uid: String, deleted: Boolean, at: Long)
-
     @Query("UPDATE cal_events SET deleted = :deleted, dirty = 1, localAt = :at WHERE `key` = :key")
     suspend fun markEventDeleted(key: String, deleted: Boolean, at: Long)
-
-    @Query("UPDATE cal_events SET dirty = 0 WHERE uid = :uid")
-    suspend fun cleanEvents(uid: String)
 
     @Transaction
     suspend fun replaceEvents(from: Long, to: Long, rows: List<CalEventEntity>, keepDirty: (CalEventEntity) -> Boolean) {
@@ -683,14 +684,8 @@ interface ReminderDao {
     @Query("UPDATE reminders SET state = :state, updatedAt = :at WHERE `key` = :key")
     suspend fun setState(key: String, state: String, at: Long)
 
-    @Query("UPDATE reminders SET state = :to, updatedAt = :at WHERE state = :from AND kind = :kind")
-    suspend fun setStateForKind(kind: String, from: String, to: String, at: Long)
-
     @Query("UPDATE reminders SET state = 'DONE', updatedAt = :at WHERE itemUid = :uid AND kind = :kind AND state IN ('PENDING', 'SHOWN')")
     suspend fun doneForItem(kind: String, uid: String, at: Long)
-
-    @Query("SELECT * FROM reminders WHERE itemUid = :uid AND kind = :kind AND state = 'SHOWN'")
-    suspend fun shownForItem(kind: String, uid: String): List<ReminderEntity>
 
     @Query("DELETE FROM reminders")
     suspend fun clear()

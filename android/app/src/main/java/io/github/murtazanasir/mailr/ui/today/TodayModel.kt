@@ -96,7 +96,7 @@ data class TodayModel(
                 .take(MAX_EVENTS)
                 .map { (e, start, end) ->
                     Event(e.uid, e.occurrence, e.summary.ifBlank { AppText.get(R.string.today_no_title) },
-                        if (e.allDay) AppText.get(R.string.today_all_day) else time(start, zone, h24), e.calendarColor ?: e.color, e.calendar,
+                        if (e.allDay) AppText.get(R.string.today_all_day) else time(start, zone, h24), e.color ?: e.calendarColor, e.calendar,
                         now = !e.allDay && start <= nowMs && end > nowMs)
                 }.toList()
             val open = tasks.filter { TaskQueries.open(it) && !TaskQueries.deferred(it, nowMs, zone) &&

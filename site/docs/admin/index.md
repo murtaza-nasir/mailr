@@ -1,8 +1,8 @@
 # Admin guide
 
-This guide covers the administration of a Mailr server: installing, configuring, securing, backing up and upgrading the stack, and the admin screens inside the app.
+This guide covers the administration of a Mailr server: installing, configuring, securing, backing up and upgrading the stack, and the administrator screens inside the app.
 
-An admin manages users, model endpoints and instance policies. Every user, admin or not, manages only their own mail accounts, labels, rules and tokens. No user can see another user's mail.
+An administrator manages users, model endpoints and instance policies. Every user, admin or not, manages only their own mail accounts, labels, rules and tokens. No user can see another user's mail.
 
 ![Settings, Admin, with the instance status](../assets/shots/admin-status.png)
 
@@ -11,7 +11,7 @@ An admin manages users, model endpoints and instance policies. Every user, admin
 | Page | Topics |
 |---|---|
 | [Deployment](deployment.md) | The services, ports, volumes and resources of the stack. |
-| [Scaling](scaling.md) | How the work is shared between users, model call limits, more workers and sizes of server. |
+| [Scaling](scaling.md) | The sharing of work between users, model call limits, more workers and sizes of server. |
 | [Configuration](configuration.md) | Every setting in `.env`, grouped by topic. |
 | [Reverse proxy](reverse-proxy.md) | HTTPS in front of Mailr, with Caddy, nginx and Traefik examples. |
 | [Upgrades](upgrades.md) | New versions, migrations and pinned images. |

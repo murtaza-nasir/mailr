@@ -34,8 +34,7 @@ ACTIVE_INTERVAL = timedelta(minutes=2)
 IDLE_INTERVAL = timedelta(minutes=15)
 FULL_EVERY = timedelta(hours=24)
 MAX_BACKOFF = timedelta(hours=6)
-TRUNCATED_ERROR = ("The calendar server listed only part of this calendar (it has more items than the "
-                   "server lists at once). Nothing was removed; Mailr tries again later.")
+TRUNCATED_ERROR = "The server listed only part of this calendar. Nothing was removed, and the sync is repeated later."
 
 _BACKGROUND: set[asyncio.Task] = set()
 

@@ -79,6 +79,18 @@ class BackgroundScheduleTest {
         assertEquals(60, minutes("reminder-tick"))
     }
 
+    /** Push registered but quiet for days: mail is polled every 15 minutes, the live connection may run, Settings says why. */
+    @Test fun quietPushPollsMailOftenAndSaysSo() {
+        val now = AppClock.millis()
+        val quiet = connected(now - 4 * day)
+        assertEquals(15, BackgroundSchedule.plan(quiet, now, weather = false, notesApp = false).jobs["sync"])
+        assertTrue(io.github.murtazanasir.mailr.data.push.LiveConnection.wanted(on = true, signedIn = true, push = quiet, now = now))
+        assertTrue(io.github.murtazanasir.mailr.ui.settings.pushStatusText(quiet.copy(distributorName = "ntfy"), now = now).startsWith("No push message through ntfy"))
+        // A target connected a minute ago counts as working before its first message.
+        val fresh = connected(null).copy(connectedAt = now - 60_000)
+        assertEquals(60, BackgroundSchedule.plan(fresh, now, weather = false, notesApp = false).jobs["sync"])
+    }
+
     @Test fun wakesPerDay() {
         val now = AppClock.millis()
         val working = BackgroundSchedule.plan(connected(now), now, weather = true, notesApp = true)

@@ -63,6 +63,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from mailr.core import tally
+from mailr.core.likes import like_text
 from mailr.core.visibility import visible_message_filter
 from mailr.models import Conversation, Label, MailGroupState, MailTally, MailTallyUnit, Message
 
@@ -297,7 +298,7 @@ def _groups_live(p, kind: str, scope: Scope, r: dict[str, int], q: str):
     key = key_expr(kind)
     conds = base_conditions(p, r) + scope_conditions(kind, scope, r)
     if q.strip():
-        conds.append(key.ilike(f"%{q.strip().lower()}%"))
+        conds.append(key.ilike(f"%{like_text(q.strip().lower())}%"))
     held_ids = protected_ids(uid, scope)
     held = held_ids.c[0].isnot(None) if held_ids is not None else false()
     free = held_ids.c[0].is_(None) if held_ids is not None else true()
@@ -536,7 +537,7 @@ def _subs_live(p, r: dict[str, int], now: datetime, q: str):
     key = key_expr(SUB)
     conds = _sub_conditions(p, r)
     if q.strip():
-        conds.append(key.ilike(f"%{q.strip().lower()}%"))
+        conds.append(key.ilike(f"%{like_text(q.strip().lower())}%"))
     inbox = r.get("inbox")
     replied = Message.conversation_id.in_(_sent_conversations(uid))
     return select(
@@ -660,7 +661,7 @@ def _groups_tally(p, kind: str, scope: Scope, r: dict[str, int], anchor: datetim
     key = key_expr(kind, c)
     conds = _cell_conds(c, p) + _cell_scope(c, kind, scope)
     if q:
-        conds.append(key.ilike(f"%{q}%"))
+        conds.append(key.ilike(f"%{like_text(q)}%"))
     hm = _held_mask(scope)
     held = c.prot.op("&")(hm) != 0 if hm else false()
     free = not_(held)
@@ -682,7 +683,7 @@ def _groups_tally(p, kind: str, scope: Scope, r: dict[str, int], anchor: datetim
         wconds = base_conditions(p, r) + scope_conditions(kind, replace(scope, older_than_days=0), r) + \
             [Message.date >= lo, Message.date < hi]
         if q:
-            wconds.append(mkey.ilike(f"%{q}%"))
+            wconds.append(mkey.ilike(f"%{like_text(q)}%"))
         held_ids = protected_ids(uid, scope)
         mheld = held_ids.c[0].isnot(None) if held_ids is not None else false()
         mfree = held_ids.c[0].is_(None) if held_ids is not None else true()
@@ -721,7 +722,7 @@ def _subs_tally(p, r: dict[str, int], anchor: datetime, now: datetime, q: str):
     key = key_expr(SUB, c)
     conds = _cell_conds(c, p) + [or_(c.list_id.isnot(None), c.unsub.is_(True))]
     if q:
-        conds.append(key.ilike(f"%{q}%"))
+        conds.append(key.ilike(f"%{like_text(q)}%"))
     inbox = c.loc.op("&")(tally.INBOX) != 0
     zero, no_date, no_bool = literal(0, BigInteger), null().cast(DateTime(timezone=True)), null().cast(Boolean)
     parts: list[Any] = [select(
@@ -743,7 +744,7 @@ def _subs_tally(p, r: dict[str, int], anchor: datetime, now: datetime, q: str):
         mkey = key_expr(SUB)
         wconds = _sub_conditions(p, r) + [or_(w30, w90)]
         if q:
-            wconds.append(mkey.ilike(f"%{q}%"))
+            wconds.append(mkey.ilike(f"%{like_text(q)}%"))
         parts.append(select(mkey, zero, -func.count().filter(w30), -func.count().filter(w90), zero, no_date,
                             no_date, zero, zero, no_bool, no_bool, zero).where(*wconds).group_by(mkey))
     a = union_all(*parts).subquery()

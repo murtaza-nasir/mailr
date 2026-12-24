@@ -177,3 +177,25 @@ async def test_the_search_index_takes_only_a_model_that_makes_embeddings(admin_c
     r = await admin_client.put("/api/v1/admin/models/defaults/embed", json={"endpoint": "gpu", "model": "qwen"})
     assert r.status_code == 200, r.text
     assert r.json()["options"][0]["checked"] == ["qwen"] and r.json()["options"][0]["failed"] == []
+
+
+async def test_a_model_taken_off_the_list_is_no_longer_used(user):
+    """A3c-013: a user's chosen model that the admin removed from the endpoint falls back to its default."""
+    from sqlalchemy import update
+
+    from mailr.intel import llm
+    from mailr.models import User
+
+    async with sessionmaker()() as db:
+        db.add(ModelEndpoint(name="local-two", base_url="http://127.0.0.1:9/v1", locality="local", adapter="openai",
+                             models=["big", "small"], defaults={"chat": "small"}, enabled=True))
+        await db.execute(update(User).where(User.id == user.id).values(
+            settings={"models": {"chat": {"endpoint": "local-two", "model": "big"}}}))
+        await db.commit()
+        u = await db.get(User, user.id)
+        assert (await llm.resolve(db, u, "chat", sensitive=False)).model == "big"
+        await db.execute(update(ModelEndpoint).where(ModelEndpoint.name == "local-two").values(models=["small"]))
+        await db.commit()
+    async with sessionmaker()() as db:
+        u = await db.get(User, user.id)
+        assert (await llm.resolve(db, u, "chat", sensitive=False)).model == "small"

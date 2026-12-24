@@ -107,9 +107,9 @@ class WaitingBellTest {
 
     @Test fun theCountsAndTheirWordsMatchTheWeb() {
         assertEquals("Nothing waiting", WaitingCounts().label)
-        assertEquals("Waiting for you: 1 approval", WaitingCounts(approvals = 1).label)
-        assertEquals("Waiting for you: 2 approvals, 1 not sent, 3 reminders (1 missed)", WaitingCounts(2, 1, 3, 1).label)
-        assertEquals("Waiting for you: 2 reminders (2 missed)", WaitingCounts(reminders = 2, missed = 2).label)
+        assertEquals("Waiting: 1 approval", WaitingCounts(approvals = 1).label)
+        assertEquals("Waiting: 2 approvals, 1 not sent, 3 reminders (1 missed)", WaitingCounts(2, 1, 3, 1).label)
+        assertEquals("Waiting: 2 reminders (2 missed)", WaitingCounts(reminders = 2, missed = 2).label)
         assertTrue(WaitingCounts(notSent = 1, reminders = 1, missed = 1).urgent)
         assertTrue(WaitingCounts(reminders = 2, missed = 2).quiet)
         assertFalse(WaitingCounts(reminders = 2, missed = 1).quiet)
@@ -122,7 +122,7 @@ class WaitingBellTest {
         var c by mutableStateOf(WaitingCounts(notSent = 1, reminders = 2, missed = 2))
         var opened = 0
         compose.setContent { MaterialTheme { WaitingBell(c) { opened++ } } }
-        compose.onNodeWithContentDescription("Waiting for you: 1 not sent, 2 reminders (2 missed)").performClick()
+        compose.onNodeWithContentDescription("Waiting: 1 not sent, 2 reminders (2 missed)").performClick()
         assertEquals(1, opened)
         compose.onNodeWithTag("waiting-badge-red", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("3", useUnmergedTree = true).assertExists()

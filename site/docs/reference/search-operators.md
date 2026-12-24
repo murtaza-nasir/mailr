@@ -1,6 +1,6 @@
 # Search operators
 
-The same syntax, close to Gmail's, is used in the search box, filters and standing orders. A filter
+The same syntax, close to Gmail's, is used in the search box, filters and routines. A filter
 matches exactly the results of the same search. Words without an operator are searched for in the
 subject, the people, attachment names, the body (quoted history left out) and the text of attached emails. Spam and Trash are excluded unless
 `in:spam`, `in:trash` or `in:anywhere` is added.
@@ -18,7 +18,7 @@ For a guided tour with examples, see [Search](../user-guide/search.md).
 | `list:` | `list:forgehub.example` | A mailing list id. |
 | `to:` | `to:alex@northwind.example` `to:me` | A recipient's address or name. `me` matches any of your addresses. |
 | `subject:` | `subject:"q3 plan"` | Words in the subject. |
-| `label:` | `label:clients` `label:clients/lumen` | A label, including its nested labels. A hyphen or a space both work in names. |
+| `label:` | `label:clients` `label:clients/lumen` | A label, including its nested labels. Either a hyphen or a space can be used in names. |
 | `in:` | `in:sent` | A system location (see the values below). |
 | `is:` | `is:unread` | A state (see the values below). |
 | `has:` | `has:attachment` | Something the message has (see the values below). |
@@ -32,7 +32,7 @@ For a guided tour with examples, see [Search](../user-guide/search.md).
 | `smaller:` | `smaller:100K` | Smaller than a size. |
 | `category:` | `category:promotions` | An inbox category (see the values below). |
 | `rfc822msgid:` | `rfc822msgid:<abc@example.com>` | One exact Message-ID. |
-| `account:` | `account:work@example.com` | Mail of one of your mail accounts, by its address: mail that arrived through it, and mail you sent from its addresses. |
+| `account:` | `account:work@example.com` | Mail of one of your mail accounts, by its address: mail received through it, and mail you sent from its addresses. |
 
 ## Locations: `in:`
 
@@ -45,7 +45,7 @@ For a guided tour with examples, see [Search](../user-guide/search.md).
 | `in:important` | Mail marked important. |
 | `in:inbox` | The inbox. |
 | `in:junk` | Spam (the same as `in:spam`). |
-| `in:scheduled` | Mail scheduled to send later. |
+| `in:scheduled` | Mail scheduled to be sent later. |
 | `in:sent` | Mail you sent. |
 | `in:snoozed` | Snoozed conversations. |
 | `in:spam` | Spam. |
@@ -63,7 +63,7 @@ For a guided tour with examples, see [Search](../user-guide/search.md).
 | `is:snoozed` | Snoozed. |
 | `is:muted` | In a muted conversation. |
 | `is:vip` | From one of your VIP senders. |
-| `is:nudged` | Came back with no reply (a follow-up nudge fired). Also `is:no_reply`, `is:noreply`. |
+| `is:nudged` | Brought back to the inbox without a reply (a follow-up nudge was shown). Also `is:no_reply`, `is:noreply`. |
 | `is:follow_up` | A follow-up reminder is set. Also `is:followup`, `is:follow-up`. |
 | `is:draft` | A draft. Also `is:drafts`. |
 | `is:answered` | You replied to it. Also `is:replied`. |
@@ -77,7 +77,7 @@ For a guided tour with examples, see [Search](../user-guide/search.md).
 | `has:attachment` | Has an attachment. Also `has:attachments`. |
 | `has:userlabels` | Has at least one of your own labels. `has:nouserlabels` matches mail with none. |
 | `has:drive` | Mentions a shared document. Also `has:document`, `has:spreadsheet`, `has:presentation`, `has:youtube`. |
-| `has:deadline` | Carries a detected deadline. |
+| `has:deadline` | Has a detected deadline. |
 | `has:recording` | Linked to a meeting recording. Also `has:recordings`. |
 | `has:star` | Starred (the same as `is:starred`). |
 

@@ -160,7 +160,7 @@ def test_the_language_setting_is_checked():
 async def test_a_coded_error_keeps_its_english_detail_and_adds_the_code(client):
     r = await client.patch("/api/v1/labels/999999999", json={"name": "x"})
     assert r.status_code == 404
-    assert r.json() == {"detail": "label not found", "code": "labels.label_not_found", "params": {}}
+    assert r.json() == {"detail": "Label not found", "code": "labels.label_not_found", "params": {}}
 
 
 async def test_the_messages_endpoint_serves_the_error_texts(client):
@@ -168,10 +168,8 @@ async def test_the_messages_endpoint_serves_the_error_texts(client):
     assert r.status_code == 200
     body = r.json()
     assert body["lang"] == "en" and body["version"]
-    assert body["messages"]["labels.label_not_found"] == "label not found"
-    assert body["messages"]["auth.password_too_short"] == "password must be at least {{min}} characters"
-    r = await client.get("/api/v1/i18n/languages")
-    assert r.json()["languages"][0] == "en"
+    assert body["messages"]["labels.label_not_found"] == "Label not found"
+    assert body["messages"]["auth.password_too_short"] == "Password must be at least {{min}} characters."
 
 
 async def test_the_language_setting_saves_clears_and_refuses_junk(client):
@@ -198,14 +196,14 @@ def test_push_texts_render_in_the_recipients_language(two_languages, tmp_path):
     assert push.mail_title("Ana", "ana@example.org", "de") == "Mail von Ana"
     assert push.mail_title("Ana", "ana@example.org") == "Mail from Ana"
     # A key German lacks reads in English.
-    assert push.private_text("approval", "de") == ("Approval needed", "Open Mailr to review it.")
+    assert push.private_text("approval", "de") == ("Approval needed", "Open Mailr to review the request.")
 
 
 def test_english_push_texts_are_unchanged():
     from mailr.core import push
 
     assert push.private_text("follow_up") == ("No reply yet", "Open Mailr to see the conversation.")
-    assert push.private_text("something_new") == ("Mailr", "Open Mailr to read it.")
+    assert push.private_text("something_new") == ("Mailr", "Open Mailr for details.")
     assert i18n.t("push.approval.to_more", count=2, first="a@example.org") == "To a@example.org and 2 more."
     assert i18n.t("digest.screener", count=1, url="U") == "**Screener:** 1 new sender waiting ([review](U))"
 

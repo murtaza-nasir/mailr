@@ -143,15 +143,6 @@ async def _skill(db: AsyncSession, p: Principal, sid: int) -> Skill:
     return s
 
 
-@router.get("/skills/resolve")
-async def resolve_skills(text: str = "", p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
-    """What /name tokens in a prompt resolve to (the UI checks before sending)."""
-    inv = await skills.resolve(db, p.user_id, text)
-    await db.commit()
-    return {"text": inv.text, "skills": [{"name": s.name, "title": s.title} for s in inv.skills],
-            "problems": inv.problems}
-
-
 @router.get("/skills/{sid}")
 async def get_skill(sid: int, p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
     return skills.out(await _skill(db, p, sid))
@@ -416,11 +407,11 @@ async def reject_memory(mid: int, p: Principal = Depends(scope("read")), db: Asy
     if (key := tasks.tidy_key(m.refs)) is not None:
         # A declined tidy proposal is not made again; its text stays proposable from mail.
         declined = list((prof.state or {}).get("tidy_declined") or [])
-        prof.state = {**(prof.state or {}), "tidy_declined": (declined + [key])[-300:]}
+        await profile.set_state_keys(db, prof, {"tidy_declined": (declined + [key])[-300:]})
     else:
         rejected = list((prof.state or {}).get("rejected") or [])
         rejected = (rejected + [memory._norm(m.text)])[-300:]
-        prof.state = {**(prof.state or {}), "rejected": rejected}
+        await profile.set_state_keys(db, prof, {"rejected": rejected})
     await memory.chat_decision(db, m, "dropped")
     await db.delete(m)
     await audit(db, p, "assistant.reject_memory", str(mid))
@@ -501,7 +492,7 @@ async def dismiss_review_card(p: Principal = Depends(scope("read")), db: AsyncSe
     _session_only(p, "the review card")
     prof = await profile.get(db, p.user_id)
     week = tasks.review_week(datetime.now(await tz.user_zone(db, p.user)))
-    prof.state = {**(prof.state or {}), "review_dismissed": week}
+    await profile.set_state_keys(db, prof, {"review_dismissed": week})
     await audit(db, p, "assistant.dismiss_review_card", week)
     await _changed(db, p, "memory")
     await db.commit()

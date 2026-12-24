@@ -26,7 +26,7 @@
     <string name="rec_hide_details">Ocultar detalhes</string>
     <string name="rec_show_details">Mostrar detalhes</string>
     <string name="rec_title_label">Título</string>
-    <string name="rec_title_sub">Deixe em branco para nomear a partir do resumo</string>
+    <string name="rec_title_sub">Deixe em branco para usar um título do resumo</string>
     <string name="rec_participants">Participantes</string>
     <string name="rec_meeting_date">Data da reunião</string>
     <string name="rec_change_date">Alterar data da reunião</string>
@@ -112,7 +112,7 @@
     <string name="rec_events_then">Eventos nesse horário</string>
     <string name="rec_link">Vincular</string>
     <string name="rec_followup_reply">Acompanhamento rascunhado como resposta.</string>
-    <string name="rec_followup_drafted">Acompanhamento rascunhado. Nada é enviado até você enviar.</string>
+    <string name="rec_followup_drafted">Acompanhamento rascunhado. Ainda não enviado.</string>
     <string name="rec_followup_failed">Não foi possível rascunhar um acompanhamento: %1$s</string>
     <plurals name="rec_tasks_added">
         <item quantity="one">%d tarefa adicionada.</item>
@@ -152,6 +152,6 @@
     <string name="rec_italic">Itálico</string>
     <string name="rec_heading">Cabeçalho</string>
     <string name="rec_bulleted">Lista com marcadores</string>
-    <string name="rec_checklist">Item de checklist</string>
+    <string name="rec_checklist">Item de lista</string>
     <string name="rec_insert_time">Inserir horário da gravação</string>
 </resources>

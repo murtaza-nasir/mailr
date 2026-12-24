@@ -12,7 +12,7 @@ import { setRepeat } from './actions'
 import { useRemindPrefs } from './remind'
 import { listRepeat, repeatFromWords, repeatPhrase, repeatRule, repeatWords, type ListRepeat } from './repeatModel'
 import type { Note } from './types'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 import { formatInstant } from '../../lib/dates'
 
 const DAY_NAMES: Record<DayCode, string> = { SU: t('notes.repeat.sunday'), MO: t('notes.repeat.monday'), TU: t('notes.repeat.tuesday'), WE: t('notes.repeat.wednesday'), TH: t('notes.repeat.thursday'), FR: t('notes.repeat.friday'), SA: t('notes.repeat.saturday') }
@@ -41,7 +41,7 @@ export function repeatLine(note: Pick<Note, 'repeat'>, zone?: string): string {
   // The reset's day where it happens (the setter's zone), else the viewer's.
   const tz = r.zone || zone
   const when = next && !Number.isNaN(next.getTime())
-    ? formatInstant(next, appLocale(), { weekday: 'short', day: 'numeric', month: 'short' }, tz || undefined)
+    ? formatInstant(next, dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' }, tz || undefined)
     : ''
   return t('notes.repeat.repeats', { charAt: words.charAt(0).toLowerCase(), words: words.slice(1), value: when ? t('notes.repeat.next', { when }) : '' })
 }

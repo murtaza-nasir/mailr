@@ -29,8 +29,6 @@ from mailr.integrations.speakr import client as sc
 from mailr.integrations.speakr import service, store
 
 HIDDEN = "Recordings are hidden from this model (the Speakr account is local-only). Say so if the answer may be incomplete."
-CITE_HELP = ("Cite a recording as [[r:<recording_id>]] and a moment as [[r:<recording_id>@<seconds> \"short exact quote\"]] "
-             "with the quote copied from the transcript.")
 
 READ_TOOLS = ("list_recordings", "get_recording", "get_transcript", "search_recordings", "get_summary",
               "recordings_for_event", "propose_action_items", "ask_recording")
@@ -60,7 +58,7 @@ async def _conns(ctx: ToolCtx) -> tuple[list, int]:
     """The connectors this model may read, and how many local-only ones it may not."""
     conns = await store.visible_connectors(ctx.db, ctx.p)
     if not conns:
-        raise ToolError("no Speakr account is connected (Settings → Mail → Mail accounts → Speakr)")
+        raise ToolError("no Speakr account is connected (Settings → Mail → Accounts → Speakr)")
     if await local_ok(ctx):
         return conns, 0
     allowed = [c for c in conns if c.data_class != "local_only"]
@@ -102,7 +100,7 @@ def _f(v: Any, name: str) -> float | None:
 @tool("list_recordings",
       "List the user's Speakr meeting recordings (newest first): title, meeting date, duration, participants, tags, "
       "status, links. Filters: q (title, participants, tags, folder), date_from, date_to (ISO dates), participant, "
-      "tag, status (completed, processing, failed), linked_to (an event uid or a conversation id). " + CITE_HELP,
+      "tag, status (completed, processing, failed), linked_to (an event uid or a conversation id).",
       _obj({"q": {"type": "string"}, "date_from": {"type": "string"}, "date_to": {"type": "string"},
             "participant": {"type": "string"}, "tag": {"type": "string"}, "status": {"type": "string"},
             "linked_to": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 50}}),
@@ -127,7 +125,7 @@ async def list_recordings(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 # ACT recording.view @assistant
 @tool("get_recording",
       "One recording: metadata and the parts asked for in `include` (summary, notes, events, speakers, links; "
-      "default summary and links). Read the summary before the transcript. " + CITE_HELP,
+      "default summary and links). Read the summary before the transcript.",
       _obj({"recording_id": {"type": "integer"}, "connector_id": {"type": "integer"},
             "include": {"type": "array", "items": {"type": "string", "enum": ["summary", "notes", "events", "speakers", "links"]}}},
            ["recording_id"]),
@@ -149,7 +147,7 @@ async def get_recording(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 @tool("get_transcript",
       "Read a recording's transcript in a time range (start, end in seconds), optionally one speaker's turns or the "
       "turns containing every word of q. Returns segments {t, end, speaker, text}; when `truncated` is true, call "
-      "again with start = next_start. max_chars defaults to 6000 (at most 20000). " + CITE_HELP,
+      "again with start = next_start. max_chars defaults to 6000 (at most 20000).",
       _obj({"recording_id": {"type": "integer"}, "connector_id": {"type": "integer"},
             "start": {"type": "number"}, "end": {"type": "number"}, "speaker": {"type": "string"},
             "q": {"type": "string"}, "max_chars": {"type": "integer", "minimum": 500, "maximum": 20000}},
@@ -170,7 +168,7 @@ async def get_transcript(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 
 # ACT recording.view
-@tool("get_summary", "The Speakr summary of a recording (Markdown). " + CITE_HELP,
+@tool("get_summary", "The Speakr summary of a recording (Markdown).",
       _obj({"recording_id": {"type": "integer"}, "connector_id": {"type": "integer"}}, ["recording_id"]),
       scope="recordings")
 async def get_summary(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
@@ -191,7 +189,7 @@ async def get_summary(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
       "Search recordings by words: matches titles, participants, tags and the summaries of all recordings, and the "
       "transcripts (of every recording when Speakr can search them; otherwise only the most recent ones are scanned, "
       "and the result's note says so). Hits carry where they matched (summary, notes or transcript), the moment (t), "
-      "the speaker and the text. " + CITE_HELP,
+      "the speaker and the text.",
       _obj({"q": {"type": "string"}, "date_from": {"type": "string"}, "date_to": {"type": "string"},
             "recording_ids": {"type": "array", "items": {"type": "integer"}},
             "top_k": {"type": "integer", "minimum": 1, "maximum": 20}}, ["q"]),

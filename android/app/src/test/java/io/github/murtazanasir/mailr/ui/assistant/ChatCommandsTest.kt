@@ -84,18 +84,18 @@ class ChatCommandsTest {
     companion object {
         val COMMANDS = listOf(
             ChatCommand("new", listOf("clear"), "app", "chat", summary = "Start a new chat"),
-            ChatCommand("chats", kind = "app", group = "chat", arg = "optional", summary = "Open your chats, or search them"),
+            ChatCommand("chats", kind = "app", group = "chat", arg = "optional", summary = "Open or search chats"),
             ChatCommand("rename", kind = "app", group = "chat", arg = "required", summary = "Rename this chat", example = "/rename Fitness log"),
             ChatCommand("retitle", kind = "app", group = "chat", summary = "Make a new short title for this chat"),
             ChatCommand("delete", kind = "app", group = "chat", summary = "Delete this chat"),
             ChatCommand("retry", kind = "app", group = "chat", summary = "Write the last answer again"),
             ChatCommand("copy", kind = "app", group = "chat", summary = "Copy the last answer"),
             ChatCommand("note", kind = "app", group = "chat", summary = "Save the last answer to a note"),
-            ChatCommand("local", kind = "app", group = "chat", summary = "Keep this chat on your local model"),
-            ChatCommand("model", kind = "info", group = "chat", summary = "Show which model answers in this chat"),
-            ChatCommand("help", kind = "app", group = "chat", summary = "List the commands and your skills"),
+            ChatCommand("local", kind = "app", group = "chat", summary = "Keep this chat on the local model"),
+            ChatCommand("model", kind = "info", group = "chat", summary = "Show the model used in this chat"),
+            ChatCommand("help", kind = "app", group = "chat", summary = "List commands and skills"),
             ChatCommand("task", kind = "ask", group = "add", arg = "required", summary = "Add a task", example = "/task call the bank fri 3pm"),
-            ChatCommand("today", kind = "ask", group = "ask", summary = "Today: calendar, tasks due and mail that needs you"),
+            ChatCommand("today", kind = "ask", group = "ask", summary = "Today: calendar, tasks due and mail to act on"),
             ChatCommand("reply", kind = "ask", group = "ask", arg = "optional", summary = "Draft a reply to the open conversation"),
         )
         val SKILLS = listOf(
@@ -249,7 +249,7 @@ class ChatCommandsTest {
         assertTrue(help, "**Ask**\n- `/today`" in help)
         assertTrue(help, "**Skills**\n- `/formal` — A formal, polite register\n- `/retro` — Retro" in help)
         assertFalse(help, "email-basics" in help)
-        assertTrue(help, help.endsWith("Type / at the start of a message to see these as you write."))
+        assertTrue(help, help.endsWith("Type / at the start of a message to see the commands as you write."))
     }
 
     @Test fun copyKeepsTheCitationNumbersAndListsTheSources() {
@@ -307,9 +307,9 @@ class ChatCommandsTest {
         val vm = model()
         vm.send("/local")
         assertTrue(vm.state.value.localOnly)
-        assertEquals("From your next message, Ambrose answers this chat on your local model only.", vm.state.value.turns[1].answer)
+        assertEquals("From the next message, Ambrose answers this chat with the local model only.", vm.state.value.turns[1].answer)
         vm.send("/local")
-        assertEquals("This chat already stays on your local model.", vm.state.value.turns[3].answer)
+        assertEquals("This chat is already kept on the local model.", vm.state.value.turns[3].answer)
         assertTrue(chatPosts().isEmpty())
         vm.send("Who is Dana?")
         until("answered") { !vm.state.value.busy && vm.state.value.sessionId == "c9" }
@@ -321,8 +321,8 @@ class ChatCommandsTest {
 
     @Test fun commandsForTheOpenChatSayWhenThereIsNone() {
         val vm = model()
-        answers(vm, "/copy", "There is no answer in this chat yet.")
-        answers(vm, "/note", "There is no answer in this chat yet.")
+        answers(vm, "/copy", "No answer in this chat yet.")
+        answers(vm, "/note", "No answer in this chat yet.")
         answers(vm, "/rename Taxes", "Start a chat first: /rename works on the open chat.")
         answers(vm, "/retitle", "Start a chat first: /retitle works on the open chat.")
         answers(vm, "/delete", "Start a chat first: /delete works on the open chat.")

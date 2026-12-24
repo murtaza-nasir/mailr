@@ -26,7 +26,7 @@ test('row.edit: a row edited twice in a row shows one toast, and its Undo puts b
   const t = await mkTable(page.request)
   const cost = t.columns.find((x) => x.name === 'Cost')!.id
   const paid = t.columns.find((x) => x.name === 'Paid')!.id
-  await page.goto(`/tables/t/${t.id}`)
+  await page.goto(`/notes/tables/${t.id}`)
   await expect(page.getByTestId('table-grid')).toBeVisible()
   await cell(page, 0, 1).click()
   await page.keyboard.type('240')

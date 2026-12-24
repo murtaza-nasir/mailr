@@ -115,8 +115,9 @@ data class LearningRun(
     val suggested: Int = 0,
     /** null, model_failed, cut_off, unreadable or gave_up. */
     val error: String? = null,
-    /** No new suggestions: 15 are waiting for review. */
+    /** No new suggestions: [waiting] are waiting for review. */
     val full: Boolean = false,
+    val waiting: Int = 15,
 )
 
 @Serializable

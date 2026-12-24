@@ -474,3 +474,78 @@ async def test_a_task_completed_in_another_app_loses_its_reminders_after_a_sync(
         assert await todo.park_alarms(db, cid) == 0
     raw = _raw(cals["Personal"], uid)
     assert raw.count("BEGIN:VALARM") == 1 and "X-MAILR-PARKED-ALARMS" not in raw
+
+
+async def test_done_on_a_notification_completes_one_occurrence(app, client, user, monkeypatch):
+    """ACT task.complete: the Done button of a Web Push reminder on a daily task moves it to the
+    next day, as the checkbox does; a second tap changes nothing."""
+    from httpx import ASGITransport, AsyncClient
+
+    from mailr.calendar.reminders import act_token
+
+    await _connect(client)
+    _pin(monkeypatch, "2026-10-01T15:00:00+00:00")
+    t = await _task(client, summary="Stretch", due="2026-10-01", recurrence="FREQ=DAILY")
+    key = f"t|{t['uid']}|2026-10-01|0"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as anon:
+        for _ in range(2):
+            r = await anon.post(f"{API}/reminders/act", json={"token": act_token(user.id, key, "done"), "action": "done"})
+            assert r.status_code == 200, r.text
+    got = (await client.get(f"{API}/tasks/{t['uid']}")).json()
+    assert got["due"] == "2026-10-02" and not got["completed"] and got["recurring"]
+    assert len((await client.get(f"{API}/tasks", params={"smart": "completed"})).json()["items"]) == 1
+
+
+async def test_a_default_that_became_read_only_is_passed_over(client, user, monkeypatch):
+    """A saved default calendar or task list that a narrowed share made read-only is no longer
+    used, and a read-only or wrong-kind collection cannot be made the default."""
+    from mailr.calendar import client as calclient
+
+    _, cols = await _connect(client, "Shared", "Mine")
+    shared, mine = cols["Shared"], cols["Mine"]
+    r = await client.put(f"{API}/calendar/defaults", json={"calendar": shared["url"], "task_list": shared["url"]})
+    assert r.status_code == 200, r.text
+    listed = calclient.collections
+
+    async def narrowed(*a, **kw):  # the owner narrowed the share to view
+        return [{**c, "read_only": c.get("url") == shared["url"]} for c in await listed(*a, **kw)]
+
+    monkeypatch.setattr(calclient, "collections", narrowed)
+    d = (await client.get(f"{API}/calendar/defaults")).json()
+    assert d["calendar"] == mine["url"] and d["task_list"] == mine["url"], d
+    r = await client.put(f"{API}/calendar/defaults", json={"calendar": shared["url"]})
+    assert r.status_code == 400 and r.json()["code"] == "calendar.read_only_named", r.text
+    r = await client.put(f"{API}/calendar/defaults", json={"calendar": "https://elsewhere.example/cal/"})
+    assert r.status_code == 400 and r.json()["code"] == "calendar.unknown_calendar", r.text
+    r = await client.patch(f"{API}/calendar/accounts/{mine['connector_id']}", json={"default_tasklist": shared["url"]})
+    assert r.status_code == 400, r.text
+    # A task without a list goes to the writable one.
+    t = (await client.post(f"{API}/tasks", json={"summary": "Lands in Mine"})).json()
+    assert t["list"] == mine["url"], t
+
+
+async def test_a_list_deny_holds_for_bulk_and_tag_changes(client, user):
+    """A token's deny rule for one task list stops bulk actions and tag changes that touch a task
+    in it; the same change in another list goes through."""
+    from helpers.calendar import _token_client
+
+    _, cols = await _connect(client, "Work", "Home")
+    work, home = cols["Work"]["url"], cols["Home"]["url"]
+    w = await _task(client, summary="Work item", list=work, tags=["Ops"])
+    h = await _task(client, summary="Home item", list=home)
+    for rule in ({"subject": "*", "action": "tasks.bulk", "effect": "allow"},
+                 {"subject": "*", "action": "tasks.bulk", "effect": "deny", "constraints": {"lists": [work]}}):
+        r = await client.post(f"{API}/permissions", json=rule)
+        assert r.status_code in (200, 201), r.text
+    agent = await _token_client(client, ["read", "calendar"])
+    try:
+        r = await agent.post(f"{API}/tasks/bulk", json={"op": "priority", "uids": [w["uid"], h["uid"]],
+                                                        "args": {"priority": 1}})
+        assert r.status_code == 403, r.text
+        r = await agent.post(f"{API}/tasks/bulk", json={"op": "priority", "uids": [h["uid"]], "args": {"priority": 1}})
+        assert r.status_code == 200, r.text
+        assert (await agent.patch(f"{API}/tasks/tags/Ops", json={"name": "Ops2"})).status_code == 403
+        assert (await agent.delete(f"{API}/tasks/tags/Ops")).status_code == 403
+    finally:
+        await agent.aclose()
+    assert (await client.get(f"{API}/tasks/{w['uid']}")).json()["categories"] == ["Ops"]

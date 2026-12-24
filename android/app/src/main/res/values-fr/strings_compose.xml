@@ -14,11 +14,12 @@
     <string name="compose_image_unreadable">Impossible de lire \"%1$s\" comme une image.</string>
     <string name="compose_image_not_inserted">Impossible d\'insérer \"%1$s\" : %2$s</string>
     <string name="compose_template_failed">Impossible d\'insérer le modèle : %1$s</string>
+    <string name="compose_help_failed">Impossible de rédiger le message : %1$s</string>
     <string name="compose_attach_failed">Impossible de joindre un fichier : %1$s</string>
     <string name="compose_need_recipient">Ajoutez au moins un destinataire.</string>
     <string name="compose_wait_images">Les images sont encore en cours de téléchargement.</string>
     <string name="compose_wait_attachments">Les pièces jointes sont encore en cours de téléchargement.</string>
-    <string name="compose_offline_not_sent">Non envoyé : vous êtes hors ligne. Enregistré sur ce téléphone.</string>
+    <string name="compose_offline_not_sent">Non envoyé : hors ligne. Enregistré sur ce téléphone.</string>
     <string name="compose_title_draft">Brouillon</string>
     <string name="compose_title_forward">Transférer</string>
     <string name="compose_title_reply_all">Répondre à tous</string>
@@ -42,6 +43,13 @@
     <string name="compose_send">Envoyer</string>
     <string name="compose_more">Plus</string>
     <string name="compose_insert_template">Insérer un modèle…</string>
+    <string name="compose_help_me_write">Aide à la rédaction…</string>
+    <string name="compose_insert_free_times">Insérer des créneaux libres…</string>
+    <string name="compose_help_hint">Que doit dire le message ?</string>
+    <string name="compose_help_write">Rédiger</string>
+    <string name="compose_help_from">Texte de %1$s</string>
+    <string name="compose_help_keep">Garder</string>
+    <string name="compose_close_help">Fermer l’aide à la rédaction</string>
     <string name="compose_schedule_send">Programmer l\'envoi</string>
     <string name="compose_discard">Ignorer</string>
     <string name="compose_pick_date_time">Choisir la date et l\'heure</string>

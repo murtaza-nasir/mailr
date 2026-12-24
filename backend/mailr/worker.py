@@ -17,6 +17,8 @@ def _register_handlers() -> None:
     # Importing modules registers their @handler functions.
     import mailr.contacts.tasks  # People; also the contacts.write executor
     import mailr.core.approval_executors
+    import mailr.core.backfills
+    import mailr.core.imports
     import mailr.core.permissions
     import mailr.core.purge
     import mailr.core.sendgate

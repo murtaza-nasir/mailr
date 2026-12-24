@@ -6,11 +6,11 @@ import type { ComponentType } from 'react'
 import { ActivityPage } from '../activity/ActivityPage'
 import { PeopleTab } from '../people/PeopleTab'
 import { AccessTab } from './access/AccessTab'
-import { DevicesSection, IdentitiesSection, ImapSection, MailAccountsSection, PasswordSection } from './AccountsTab'
+import { AppPasswordsSection, DevicesSection, IdentitiesSection, MailAccountsSection, PasswordSection, SignOutEverywhereSection } from './AccountsTab'
 import { AdminSpeakrSection } from './AdminSpeakr'
-import { CalendarsSection, DefaultsSection, ImageProxySection, LocalPolicySection, ModelsSection as AdminModelsSection, PoliciesSection, UsersSection } from './AdminTab'
-import { ApprovalsSection, AuditPart, OutboxSection, PermissionsPart, TokensPart } from './AgentsTab'
-import { BriefsSection } from './AmbroseSections'
+import { CalendarsSection, DefaultsSection, GroupCalendarsSection, ImageProxySection, InvitesSection, LocalPolicySection, ModelsSection as AdminModelsSection, PhoneAccessSection, PoliciesSection, PresetsSection, SharingSection, UsersSection } from './AdminTab'
+import { AuditPart, PermissionsPart, TokensPart } from './AgentsTab'
+import { BriefsSection, ReplySuggestionsSection } from './AmbroseSections'
 import { ImportanceReview } from './assistant/ImportanceReview'
 import { LabelLearningSection } from './assistant/LabelLearningSection'
 import { LabSection } from './assistant/LabSection'
@@ -27,13 +27,13 @@ import { FreeBusySection } from './FreeBusySection'
 import { InvitesAndTasksSection, RegionSection, RemindersSection, WorkingHoursSection } from './CalendarPrefs'
 import { DiagnosticsSection } from './DiagnosticsAdmin'
 import { EmailLinksSection } from './EmailLinks'
-import { FiltersTab } from './FiltersTab'
-import { InboxTab } from './InboxTab'
+import { BlockedSection, FiltersTab } from './FiltersTab'
+import { AccountFoldersSection, ImportanceMarkersSection, InboxTab } from './InboxTab'
 import { LabelColoursSetting } from './LabelColours'
 import { LabelsTab } from './LabelsTab'
 import { ColoursSection, KeyboardSection, LightDarkSection, StyleSection, TextSpacingSection, ThisLayoutSection } from './LookSections'
 import { ArchiveSection, AwaySection, ReadingSection, VipSection, WritingSection } from './MailSections'
-import { NotificationsTab } from './NotificationsTab'
+import { NotificationTypesSection, QuietHoursSection, ReminderNotificationsSection, ThisDeviceSection } from './NotificationsTab'
 import { PhoneAppsSection as AdminPhoneAppsSection } from './PhoneAppsAdmin'
 import { PictureSection } from './PictureSection'
 import { ScreenerTab } from './ScreenerTab'
@@ -42,7 +42,9 @@ import { SpeakrSection } from './SpeakrSection'
 import { TemplatesTab } from './TemplatesTab'
 import { WebSearchSection } from './WebSearchAdmin'
 import { PageReadersSection } from './PageReadersAdmin'
-import { InstallSection, NameSection, NotesExportSection, SetupGuideSection } from './YouSections'
+import { ImportsSection, InstallSection, NameSection, NotesExportSection, SetupGuideSection } from './YouSections'
+import { PhoneCalendarsSection } from './PhoneCalendars'
+import { AdminConnectSection } from './ManagedAccounts'
 
 function Labels() {
   return (
@@ -60,8 +62,15 @@ export const SECTION_COMPONENTS: Record<string, ComponentType> = {
   'setup-guide': SetupGuideSection,
   region: RegionSection,
   password: PasswordSection,
+  'sign-out-everywhere': SignOutEverywhereSection,
   devices: DevicesSection,
   install: InstallSection,
+  'app-passwords': AppPasswordsSection,
+  'phone-calendars': PhoneCalendarsSection,
+  'email-links': EmailLinksSection,
+  activity: ActivityPage,
+  'notes-export': NotesExportSection,
+  imports: ImportsSection,
   // Look
   style: StyleSection,
   colours: ColoursSection,
@@ -76,17 +85,19 @@ export const SECTION_COMPONENTS: Record<string, ComponentType> = {
   identities: IdentitiesSection,
   templates: TemplatesTab,
   away: AwaySection,
-  'email-links': EmailLinksSection,
   inbox: InboxTab,
+  'importance-markers': ImportanceMarkersSection,
   vip: VipSection,
+  importance: ImportanceReview,
   labels: Labels,
   'label-learning': LabelLearningSection,
+  'account-folders': AccountFoldersSection,
   filters: FiltersTab,
   spam: SpamTab,
+  blocked: BlockedSection,
   screener: ScreenerTab,
   people: PeopleTab,
   accounts: MailAccountsSection,
-  imap: ImapSection,
   speakr: SpeakrSection,
   // Calendar & tasks
   'calendar-accounts': CalendarAccountsSection,
@@ -94,41 +105,45 @@ export const SECTION_COMPONENTS: Record<string, ComponentType> = {
   'reminder-defaults': RemindersSection,
   invitations: InvitesAndTasksSection,
   'free-busy': FreeBusySection,
-  // Notes & tables
-  'notes-export': NotesExportSection,
   // Notifications
-  notifications: NotificationsTab,
+  notifications: NotificationTypesSection,
+  'quiet-hours': QuietHoursSection,
+  'this-device': ThisDeviceSection,
+  reminders: ReminderNotificationsSection,
   // Ambrose
   about: ProfileSection,
   'about-memories': AboutYouMemories,
+  memory: MemorySection,
   orders: OrdersSection,
-  'trusted-addresses': TrustedAddressesSection,
-  'handled-elsewhere': HandledElsewhereSection,
   skills: SkillsSection,
   sweep: SweepSection,
-  memory: MemorySection,
+  briefs: BriefsSection,
+  'reply-suggestions': ReplySuggestionsSection,
+  'trusted-addresses': TrustedAddressesSection,
+  'handled-elsewhere': HandledElsewhereSection,
   'local-models': LocalModelsSection,
   models: ModelsSection,
   'model-use': ModelUseSection,
-  briefs: BriefsSection,
   lab: LabSection,
-  importance: ImportanceReview,
   // Agents & API
-  approvals: ApprovalsSection,
   permissions: PermissionsPart,
   tokens: TokensPart,
-  failed: OutboxSection,
   audit: AuditPart,
-  activity: ActivityPage,
   // Admin
   users: UsersSection,
+  invites: InvitesSection,
+  presets: PresetsSection,
   access: AccessTab,
+  'admin-connect': AdminConnectSection,
   'admin-model-defaults': DefaultsSection,
   'admin-local-policy': LocalPolicySection,
   'admin-models': AdminModelsSection,
   'web-search': WebSearchSection,
   'page-readers': PageReadersSection,
   'admin-calendars': CalendarsSection,
+  'admin-sharing': SharingSection,
+  'group-calendars': GroupCalendarsSection,
+  'admin-phone-access': PhoneAccessSection,
   'admin-phones': AdminPhoneAppsSection,
   diagnostics: DiagnosticsSection,
   'data-policies': PoliciesSection,

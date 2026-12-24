@@ -109,8 +109,9 @@ async def test_codes_expire_and_wrong_codes_are_bounded(client, user):
     good = await _code(user.id, addr)
     r = await client.post(f"/api/v1/assistant/trusted-addresses/{tid}/confirm", json={"code": good})
     assert r.status_code == 429  # too many wrong codes, even with the right one now
-    assert (await client.post(f"/api/v1/assistant/trusted-addresses/{tid}/resend")).status_code == 200
-    assert (await client.post(f"/api/v1/assistant/trusted-addresses/{tid}/resend")).status_code == 429  # 3 an hour
+    # No new code after the lockout: confirm would refuse it (A3b-034).
+    r = await client.post(f"/api/v1/assistant/trusted-addresses/{tid}/resend")
+    assert r.status_code == 429 and "wrong codes" in r.text
 
 
 async def test_tokens_and_own_addresses_are_refused(client, user):

@@ -20,13 +20,13 @@
     <string name="conv_create_event">活动</string>
     <string name="conv_create_meeting">与这些人开会</string>
     <string name="conv_create_note">笔记</string>
-    <string name="conv_create_checklist">清单</string>
+    <string name="conv_create_checklist">列表</string>
     <string name="conv_link_note">链接到笔记…</string>
     <string name="conv_move_to">移动到…</string>
     <string name="conv_label_as">标记为…</string>
     <string name="conv_show_in_tab">在标签页中显示…</string>
     <string name="conv_category">类别…</string>
-    <string name="conv_mark_not_important">取消重要标记</string>
+    <string name="conv_mark_not_important">标记为非重要</string>
     <string name="conv_mark_important">标记为重要</string>
     <string name="conv_mute">静音</string>
     <string name="conv_report_spam">报告垃圾邮件</string>
@@ -81,7 +81,7 @@
     <string name="conv_images_hidden">图片已隐藏。</string>
     <string name="conv_show_images">显示图片</string>
     <string name="conv_load_images_title">加载图片？</string>
-    <string name="conv_load_images_text">如果加载图片，发件人将知道此地址处于活跃状态。</string>
+    <string name="conv_load_images_text">加载图片后，发件人可以看到此地址处于活跃状态。</string>
     <string name="conv_load_images">加载图片</string>
     <string name="conv_cancel">取消</string>
     <string name="conv_hide_quoted">隐藏引用文本</string>
@@ -111,7 +111,7 @@
         <item quantity="other">已从此邮件中移除 %d 个跟踪图片：</item>
     </plurals>
     <plurals name="conv_links_redirect">
-        <item quantity="other">%d 个链接使用了跟踪重定向。现在它们会打开真实地址。</item>
+        <item quantity="other">已将 %d 个跟踪重定向替换为真实地址。</item>
     </plurals>
     <string name="conv_invite_all_day_range">%1$s – %2$s · 全天</string>
     <string name="conv_invite_all_day">%1$s · 全天</string>
@@ -132,8 +132,8 @@
     <string name="conv_invite_answered_yes">已向组织者发送“接受”。</string>
     <string name="conv_invite_answered_no">已向组织者发送“拒绝”。</string>
     <string name="conv_invite_answered_maybe">已向组织者发送“待定”。</string>
-    <string name="conv_invite_calendar_failed_suffix"> 无法更新您的日历。</string>
-    <string name="conv_invite_calendar_failed_because_suffix"> 无法更新你的日历：%1$s。</string>
+    <string name="conv_invite_calendar_failed_suffix"> 日历未更新。</string>
+    <string name="conv_invite_calendar_failed_because_suffix"> 日历未更新：%1$s。</string>
     <string name="conv_move_inbox">收件箱</string>
     <string name="conv_move_trash">回收站</string>
     <string name="conv_move_archive">归档</string>
@@ -152,7 +152,7 @@
     <string name="conv_invite_nothing_changed">未做任何更改。</string>
     <string name="conv_proposal_accepted">已移至新时间。已通知受邀者。</string>
     <string name="conv_proposal_declined">时间未更改。已通知 %1$s。</string>
-    <string name="conv_invite_removed">已从您的日历中移除。</string>
+    <string name="conv_invite_removed">已从日历中移除。</string>
     <string name="conv_change_suggested">建议移动</string>
     <string name="conv_change_move_to">将“%1$s”移动到 %2$s？</string>
     <string name="conv_change_now_at">当前：%1$s</string>
@@ -162,22 +162,22 @@
     <string name="conv_change_not_moved">未移动</string>
     <string name="conv_change_not_changed">未更改</string>
     <string name="conv_invite_link">此邀请的链接</string>
-    <string name="conv_invite_linked">已关联到邀请。组织者的更新现在将应用于您的活动。</string>
+    <string name="conv_invite_linked">已关联到邀请。组织者的更新现在将应用于此活动。</string>
     <string name="conv_sending_again">正在重新发送…</string>
-    <string name="conv_checklist_made">已从邮件创建清单</string>
+    <string name="conv_checklist_made">已从邮件创建列表</string>
     <string name="conv_note_made">已创建笔记并建立链接</string>
     <string name="conv_open">打开</string>
     <string name="conv_linked_to">已链接至“%1$s”</string>
     <string name="conv_the_note">该笔记</string>
     <string name="conv_collapse_brief">收起摘要</string>
     <string name="conv_expand_brief">展开摘要</string>
-    <string name="conv_brief_approval_waiting">等待您的批准</string>
+    <string name="conv_brief_approval_waiting">等待批准</string>
     <string name="conv_brief_approval_approved">已批准</string>
     <string name="conv_brief_approval_done">已批准并完成</string>
     <string name="conv_brief_approval_done_with">已批准：%1$s</string>
     <string name="conv_brief_approval_denied">已拒绝</string>
     <string name="conv_brief_approval_expired">已过期，未作决定</string>
-    <string name="conv_brief_approval_failed">已批准，但执行失败</string>
+    <string name="conv_brief_approval_failed">已批准，但失败</string>
     <string name="conv_reading_email">正在读取邮件…</string>
     <plurals name="conv_invite_conflict_more">
         <item quantity="other">您在该时间段还有 %1$s 和另外 %2$d 个活动</item>
@@ -239,7 +239,7 @@
     <string name="conv_rsvp_yes">是</string>
     <string name="conv_rsvp_maybe">可能</string>
     <string name="conv_rsvp_no">否</string>
-    <string name="conv_in_your_calendar">在您的日历中</string>
+    <string name="conv_in_your_calendar">在日历中</string>
     <string name="conv_suggested_replies">建议回复</string>
     <string name="conv_not_sent"> 未发送。%1$s</string>
     <string name="conv_waiting_approval"> 等待审批</string>
@@ -254,7 +254,7 @@
     <string name="conv_no_notes_yet">暂无笔记</string>
     <string name="conv_no_notes_match">没有匹配的笔记</string>
     <string name="conv_untitled">（无标题）</string>
-    <string name="conv_kind_checklist">清单</string>
+    <string name="conv_kind_checklist">列表</string>
     <string name="conv_kind_note">笔记</string>
     <plurals name="conv_invite_organiser_guests">
         <item quantity="other"> %1$s · %2$d 位来宾</item>
@@ -283,7 +283,7 @@
     <string name="conv_no_app_opens">没有应用可以打开 %1$s。</string>
     <string name="conv_import_added_one">已将“%1$s”添加到日历</string>
     <string name="conv_import_one_event">1 个活动</string>
-    <string name="conv_import_already">已在您的日历中</string>
+    <string name="conv_import_already">已在日历中</string>
     <string name="conv_import_separator"> · </string>
     <string name="conv_import_nothing">文件中没有活动</string>
     <plurals name="conv_import_added_n">

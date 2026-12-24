@@ -6,7 +6,7 @@
     <string name="appr_verb_mail_delete">delete mail forever</string>
     <string name="appr_verb_mail_label">label and organise mail</string>
     <string name="appr_verb_mail_unsubscribe">unsubscribe from mailing lists</string>
-    <string name="appr_verb_rules_write">change your filters</string>
+    <string name="appr_verb_rules_write">change filters</string>
     <string name="appr_verb_calendar_create">create calendar events</string>
     <string name="appr_verb_calendar_update">change calendar events</string>
     <string name="appr_verb_calendar_delete">delete calendar events</string>
@@ -58,14 +58,14 @@
     </plurals>
     <string name="appr_session_help_12h">This agent may %1$s for 12 hours, with any input, without asking. Waiting requests of this kind are approved too.</string>
     <string name="appr_session_help_chat">This agent may %1$s in this chat, with any input, without asking. Waiting requests of this kind are approved too.</string>
-    <string name="appr_always_help">A standing rule for this agent and action. Change it on the web, in Settings → Agents &amp; API. Waiting requests of this kind are approved too.</string>
+    <string name="appr_always_help">A standing rule for this agent and action. Change it on the web, in Settings → Agents &amp; API → Permissions. Waiting requests of this kind are approved too.</string>
     <string name="appr_outcome_done">Done</string>
     <string name="appr_outcome_running">Running</string>
     <string name="appr_outcome_failed">Failed</string>
     <string name="appr_outcome_denied">Denied</string>
     <string name="appr_outcome_expired">Expired</string>
     <string name="appr_sending_again">Sending again…</string>
-    <string name="appr_allowed">Allowed</string>
+    <string name="appr_allowed">Approved</string>
     <string name="appr_denied">Denied</string>
     <plurals name="appr_waiting_description">
         <item quantity="one">%d agent action waiting</item>
@@ -74,8 +74,8 @@
     <string name="appr_source_this_chat">this chat</string>
     <string name="appr_source_an_agent">an agent</string>
     <plurals name="appr_allowed_count">
-        <item quantity="one">Allowed %d request.</item>
-        <item quantity="other">Allowed %d requests.</item>
+        <item quantity="one">Approved %d request.</item>
+        <item quantity="other">Approved %d requests.</item>
     </plurals>
     <plurals name="appr_skipped">
         <item quantity="one">" %d had already been decided."</item>
@@ -98,15 +98,13 @@
         <item quantity="other">%1$d reminders (%2$d missed)</item>
     </plurals>
     <string name="appr_nothing_waiting">Nothing waiting</string>
-    <string name="appr_waiting_for_you_list">Waiting for you: %1$s</string>
+    <string name="appr_waiting_for_you_list">Waiting: %1$s</string>
     <string name="appr_an_agent_action">An agent action</string>
     <string name="appr_review">Review</string>
     <string name="appr_an_agent">An agent</string>
     <string name="appr_arrival_line">Approval request from %1$s</string>
     <string name="appr_arrival_more">%1$s · %2$d more</string>
-    <string name="appr_allow_each_once">Allow each of these once?</string>
-    <string name="appr_allow_all_n">Allow all %1$d</string>
-    <string name="appr_allow_all">Allow all</string>
+    <string name="appr_allow_all">Approve all</string>
     <string name="appr_deny_all">Deny all</string>
     <plurals name="appr_deny_all_title">
         <item quantity="one">Deny %d request?</item>
@@ -119,7 +117,7 @@
     <string name="appr_group_fold">Fold these requests</string>
     <string name="appr_group_unfold">Show these requests</string>
     <string name="appr_cancel">Cancel</string>
-    <string name="appr_waiting_for_you">Waiting for you</string>
+    <string name="appr_waiting_for_you">Waiting</string>
     <string name="appr_back">Back</string>
     <string name="appr_cant_load">Couldn\'t load approvals</string>
     <string name="appr_try_again">Try again</string>

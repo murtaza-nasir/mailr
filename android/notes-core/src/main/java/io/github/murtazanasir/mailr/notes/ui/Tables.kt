@@ -174,6 +174,7 @@ fun TableScreen(vm: NotesViewModel, id: String, host: NotesHostCallbacks = Notes
     var page by remember(id) { mutableStateOf<RowsPage?>(null) }
     var loading by remember { mutableStateOf(false) }
     var selected by remember(id) { mutableStateOf(setOf<String>()) }
+    var confirmDelete by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var colour by remember { mutableStateOf(false) }
@@ -196,7 +197,14 @@ fun TableScreen(vm: NotesViewModel, id: String, host: NotesHostCallbacks = Notes
             loading = false
         }
     }
-    LaunchedEffect(id, view?.id, cleared, q) { if (t != null) load() }
+    // Loads once the table is there (a table with no views has no view id to wait for); a search
+    // waits for a pause in typing, so each keystroke is not a request.
+    val haveTable = t != null
+    LaunchedEffect(id, view?.id, cleared, q, haveTable) {
+        if (!haveTable) return@LaunchedEffect
+        if (q.isNotBlank()) kotlinx.coroutines.delay(SEARCH_PAUSE_MS)
+        load()
+    }
     vm.tableFilters[id] = filters
     if (t == null) {
         Scaffold(topBar = { TopAppBar(title = {}, navigationIcon = { BackButton(vm) }) }) { pad ->
@@ -290,7 +298,8 @@ fun TableScreen(vm: NotesViewModel, id: String, host: NotesHostCallbacks = Notes
                                     // ACT note.add_to_home @android.notes @android.notesapp (a table)
                                     DropdownMenuItem({ Text(stringResource(R.string.notes_add_to_home_screen)) }, { menu = false; add("table", id) })
                                 }
-                                if (t.canDelete) DropdownMenuItem({ Text(stringResource(R.string.notes_delete)) }, { menu = false; vm.act { repo.trash(id) }; vm.back() })
+                                // The same question as a note's Delete.
+                                if (t.canDelete) DropdownMenuItem({ Text(stringResource(R.string.notes_delete)) }, { menu = false; confirmDelete = true })
                             }
                         }
                     }
@@ -337,6 +346,17 @@ fun TableScreen(vm: NotesViewModel, id: String, host: NotesHostCallbacks = Notes
             }
         }
     }
+    if (confirmDelete) AlertDialog(onDismissRequest = { confirmDelete = false },
+        title = { Text(stringResource(R.string.notes_move_to_trash)) }, text = { Text(stringResource(R.string.notes_notes_in_trash_are_deleted_after_30_days)) },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmDelete = false
+                // ACT table.delete @android.notes @android.notesapp
+                vm.act { repo.trash(id) }
+                vm.back()
+            }) { Text(stringResource(R.string.notes_move_to_trash)) }
+        },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.notes_cancel)) } })
     if (rename) TextDialog(stringResource(R.string.notes_rename_table), t.name, stringResource(R.string.notes_rename), onDismiss = { rename = false }) { v ->
         rename = false
         if (v.isNotBlank() && v != t.name) vm.act { repo.editTable(id, name = v.trim()) }
@@ -439,15 +459,26 @@ private fun FooterBar(t: DataTable, page: RowsPage?) {
 fun RowForm(vm: NotesViewModel, tableId: String, rowId: String?) {
     val repo = vm.repo
     val table by remember(tableId) { repo.table(tableId) }.collectAsStateWithLifecycle(null)
-    val t = table ?: return
+    val t = table ?: run {
+        // The table is still loading: say so rather than show an empty screen.
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator() }
+        return
+    }
     val current by remember(rowId) { if (rowId != null) repo.row(rowId) else kotlinx.coroutines.flow.flowOf(null) }.collectAsStateWithLifecycle(null)
     var tab by remember { mutableStateOf(0) }
     var menu by remember { mutableStateOf(false) }
     val isNew = rowId == null
-    var draft by remember(rowId) { mutableStateOf(mapOf<String, JsonElement>()) }
+    var draft by androidx.compose.runtime.saveable.rememberSaveable(rowId, stateSaver = CellDraftSaver) { mutableStateOf(mapOf<String, JsonElement>()) }
     val readOnly = !t.canEdit || t.deletedAt != null
+    // A new row with something typed in it asks before Back discards it.
+    val typed = isNew && draft.values.any { v -> v !is JsonNull && (v as? JsonPrimitive)?.content?.isNotEmpty() != false }
+    var askDiscard by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(typed) { askDiscard = true }
+    if (askDiscard) AlertDialog(onDismissRequest = { askDiscard = false }, title = { Text(stringResource(R.string.notes_discard_row)) },
+        confirmButton = { TextButton(onClick = { askDiscard = false; vm.back() }) { Text(stringResource(R.string.notes_discard)) } },
+        dismissButton = { TextButton(onClick = { askDiscard = false }) { Text(stringResource(R.string.notes_keep_editing)) } })
     Scaffold(topBar = {
-        TopAppBar(navigationIcon = { BackButton(vm) }, title = {
+        TopAppBar(navigationIcon = { BackButton(vm) { if (typed) askDiscard = true else vm.back() } }, title = {
             Text(if (isNew) stringResource(R.string.notes_new_row) else current?.row?.let { r -> Cells.primary(t)?.let { Cells.text(it, r.cells[it.id]) } }?.ifBlank { null } ?: stringResource(R.string.notes_row),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }, actions = {
@@ -673,3 +704,12 @@ fun dateHint(today: java.time.LocalDate = io.github.murtazanasir.mailr.time.AppC
     val month = week.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.ENGLISH).lowercase()
     return "today, $next or ${week.dayOfMonth} $month" // i18n-ignore: parser keyword example (the date grammar reads English)
 }
+
+/** The pause in typing a table search waits for before it asks the server. */
+private const val SEARCH_PAUSE_MS = 300L
+
+/** A new row's typed cells (column id to JSON text), kept across a recreated activity. */
+private val CellDraftSaver = androidx.compose.runtime.saveable.Saver<Map<String, JsonElement>, HashMap<String, String>>(
+    save = { m -> HashMap(m.mapValues { it.value.toString() }) },
+    restore = { m -> m.mapValues { kotlinx.serialization.json.Json.parseToJsonElement(it.value) } },
+)

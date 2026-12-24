@@ -37,7 +37,7 @@ export function spamLevel(s: { spam_classifier?: Mode; spam_junk_score?: number;
   return SPAM_LEVELS.find((l) => l.patch.spam_classifier === mode && l.patch.spam_junk_score === junk && l.patch.spam_upstream_unknown_threshold === up)?.id ?? null
 }
 
-/** Settings → Mail → Spam & Screener: how strict mailr's own checks are, on top of the
+/** Settings → Mail → Junk & Screener: how strict mailr's own checks are, on top of the
  *  provider's filter. Gentle, Normal or Strict; the numbers under "Fine-tune". Every change
  *  saves at once with Undo. */
 export function SpamTab() {

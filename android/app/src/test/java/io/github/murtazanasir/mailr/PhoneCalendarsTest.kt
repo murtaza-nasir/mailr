@@ -242,6 +242,66 @@ class PhoneCalendarsTest {
         }
     }
 
+    /**
+     * Sign-out stops the sending and forgets the choices and what was sent, so the next account
+     * on this phone gets none of these calendars. Nothing is deleted on the server.
+     */
+    @Test fun signOutStopsSendingAndTheNextAccountInheritsNothing() {
+        start()
+        FakeCalendarProvider.instances += inst(1)
+        sendWork()
+        runBlocking { pc.sync(now) }
+        assertEquals(1, puts().size)
+        assertTrue(pc.prefs.sent().isNotEmpty())
+        requests.clear()
+        pc.forgetAccount()
+        assertEquals(false, periodic.last())
+        assertEquals(false, provider.last())
+        assertFalse(pc.watching)
+        assertFalse(pc.sending())
+        assertTrue(pc.prefs.sent().isEmpty())
+        assertEquals(PhoneCalMode.OFF, pc.prefs.mode(work.id))
+        assertFalse(pc.prefs.enabled.value)
+        // A new account's run on this phone (the same file, read again) sends nothing and deletes nothing.
+        val next = phoneCalendars(ApiClient(SessionStore(app), clientId = "android-0123456789abcdef"))
+        assertFalse(next.sending())
+        runBlocking { next.sync(now + 60_000) }
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test fun signOutRemovesWhatThisPhoneSentFromTheServer() {
+        start(answer = { r -> when {
+            r.method == "PUT" -> MockResponse().setBody("""{"stored":1,"synced_at":"2026-10-02T15:40:00Z"}""")
+            r.path!!.endsWith("/remove") -> MockResponse().setBody("""{"ok":true,"removed":2}""")
+            else -> MockResponse().setResponseCode(204)
+        } })
+        FakeCalendarProvider.instances += listOf(inst(1), inst(2, cal = home.id))
+        sendWork()
+        pc.setMode(home.id, PhoneCalMode.DETAILS)
+        runBlocking { pc.sync(now) }
+        requests.clear()
+        assertTrue(runBlocking { pc.removeSent() })
+        val (req, body) = requests.single()
+        assertEquals("POST", req.method)
+        assertEquals("/api/v1/calendar/phone-calendars/remove", req.path)
+        val keys = MailrJson.parseToJsonElement(body).jsonObject["keys"]!!.jsonArray.map { it.jsonPrimitive.content }.toSet()
+        assertEquals(setOf(key(work), key(home)), keys)
+    }
+
+    @Test fun anOlderServerGetsOneDeletePerCalendarAtSignOut() {
+        start(answer = { r -> when {
+            r.method == "PUT" -> MockResponse().setBody("""{"stored":1,"synced_at":"2026-10-02T15:40:00Z"}""")
+            r.path!!.endsWith("/remove") -> MockResponse().setResponseCode(405).setBody("""{"detail":"Method Not Allowed"}""")
+            else -> MockResponse().setBody("""{"ok":true,"removed":true}""")
+        } })
+        FakeCalendarProvider.instances += inst(1)
+        sendWork()
+        runBlocking { pc.sync(now) }
+        requests.clear()
+        assertTrue(runBlocking { pc.removeSent() })
+        assertEquals(listOf("/api/v1/calendar/phone-calendars/${key(work)}"), deletes().map { it.first.path })
+    }
+
     @Test fun offlineSendsNothingAndTheNextRunSendsTheCurrentSnapshot() {
         start(answer = { MockResponse().setResponseCode(503) })
         FakeCalendarProvider.instances += inst(1)

@@ -399,14 +399,19 @@ async def act(body: ActIn, db: AsyncSession = Depends(get_db)):
         await db.commit()
         return _out(row)
     if body.action == "done" and parts["kind"] == "t":
-        from mailr.calendar import writer
+        from mailr.calendar import todo, writer
 
+        # Completes the occurrence the reminder was for, as the task list's checkbox does: a
+        # repeating task moves on to its next date (a second tap, or a tap after the task moved
+        # on, changes nothing).
         try:
-            await writer.update_task(db, user_id, parts["uid"], {"status": "completed"})
-        except writer.Gone:
+            await todo.complete(db, user, None, parts["uid"], done=True, base=parts["occurrence"] or None)
+        except (writer.Gone, LookupError):
             pass
         except writer.Conflict:
             raise ApiError(409, "reminders.task_changed") from None
+        except ValueError as e:
+            raise HTTPException(409, str(e)) from None
     return await handle_keys(db, user_id, [key], device="webpush")
 
 

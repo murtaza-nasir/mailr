@@ -7,6 +7,8 @@ with them at the share level.
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -40,7 +42,10 @@ async def _own(db: AsyncSession, p: Principal, calendar_id: int) -> tuple[User, 
 def _fail(e: Exception) -> HTTPException:
     if isinstance(e, sharing.SharingError):
         return HTTPException(e.status, str(e))
-    return ApiError(502, "calendar.server_unexpected", error=str(e)[:252])
+    from mailr.calendar import dav
+
+    logging.getLogger("mailr.calendar").warning("calendar sharing failed: %s", str(e)[:500])
+    return ApiError(502, "calendar.server_unexpected", error=dav.public_reason(e))
 
 
 # ACT calendar.share @api

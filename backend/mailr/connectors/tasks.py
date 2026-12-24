@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 from datetime import UTC, datetime, timedelta
@@ -98,12 +99,18 @@ async def write_back(payload: dict[str, Any], ctx) -> None:
             snapshots = {m.id: dict(m.upstream or {}) for m in msgs}
             owner = await db.get(User, row.user_id) if any(m.sent_by_me for m in msgs) else None
             mine = await my_addresses(db, owner) if owner is not None else set()
-            role_of = dict((await db.execute(select(Label.id, Label.role).where(
-                Label.user_id == row.user_id, Label.role.is_not(None)))).all())
+            label_rows = (await db.execute(select(Label.id, Label.role, Label.name).where(
+                Label.user_id == row.user_id))).all()
+            role_of = {i: r for i, r, _n in label_rows if r}
+            key_of = {i: r or n for i, r, n in label_rows}
             items = []
             for m in msgs:
-                add = [x for x in (change.get("add_labels") or []) if x not in PLACEMENT]
-                remove = [x for x in (change.get("remove_labels") or []) if x not in PLACEMENT]
+                # Jobs for one account may run out of order (a provider outage retries an older
+                # job after a newer one), so every label, read and star change is written as the
+                # message's state now, not as the delta that was queued.
+                add_all, remove_all, seen, flagged = _as_state(change, m, key_of)
+                add = [x for x in add_all if x not in PLACEMENT]
+                remove = [x for x in remove_all if x not in PLACEMENT]
                 if not change.get("delete") and row.kind == "imap":
                     # Placement (Inbox / Archive / Trash / Spam) is written back as STATE, not as the
                     # delta that was queued: jobs for one account may run out of order (archive then
@@ -113,10 +120,10 @@ async def write_back(payload: dict[str, Any], ctx) -> None:
                     add += sorted(want - have)
                     remove += sorted(have - want)
                 else:
-                    add += [x for x in (change.get("add_labels") or []) if x in PLACEMENT]
-                    remove += [x for x in (change.get("remove_labels") or []) if x in PLACEMENT]
+                    add += [x for x in add_all if x in PLACEMENT]
+                    remove += [x for x in remove_all if x in PLACEMENT]
                 items.append(WriteBack(upstream=snapshots[m.id], add_labels=add, remove_labels=remove,
-                                       seen=change.get("seen"), flagged=change.get("flagged"),
+                                       seen=seen, flagged=flagged,
                                        delete=bool(change.get("delete")), message_id=m.message_id_hdr,
                                        content_hash=m.content_hash, mailr_id=m.id, received=_received(m, mine)))
         # Network work happens outside any transaction, and never waits forever.
@@ -162,6 +169,19 @@ async def write_back(payload: dict[str, Any], ctx) -> None:
 
 
 PLACEMENT = ("inbox", "archive", "trash", "junk")
+
+
+def _as_state(change: dict[str, Any], m: Any, key_of: dict[int, str]) -> tuple[list[Any], list[Any], Any, Any]:
+    """The labels (roles or names) a queued change names, split by whether the message has them
+    now, and its read and star state now where the change names them:
+    (add_labels, remove_labels, seen, flagged)."""
+    have = {key_of[i] for i in (m.label_ids or []) if i in key_of}
+    named = list(dict.fromkeys([*(change.get("add_labels") or []), *(change.get("remove_labels") or [])]))
+    add = [x for x in named if x in have]
+    remove = [x for x in named if x not in have]
+    seen = bool(m.seen) if change.get("seen") is not None else None
+    flagged = bool(m.flagged) if change.get("flagged") is not None else None
+    return add, remove, seen, flagged
 
 
 def _received(m: Message, mine: set[str]) -> bool:
@@ -222,6 +242,22 @@ async def _rename_refs(user_id: int, cid: int, old: str, new: str, delim: str) -
     return n
 
 
+# How often a folder delete waits for a sync (every 5 minutes, an hour in all) before it gives up.
+FOLDER_DELETE_WAITS = 12
+
+
+async def _wait_for_sync(payload: dict[str, Any], ctx, folder: str, n: int) -> None:
+    """Retry the folder delete after the next sync, up to FOLDER_DELETE_WAITS times."""
+    waits = int(payload.get("waits") or 0)
+    if waits >= FOLDER_DELETE_WAITS:
+        raise RuntimeError(f"{n} message(s) in {folder} are not in Mailr; the folder was kept")
+    if ctx is not None:
+        async with session_scope() as db:
+            await db.execute(text("UPDATE jobs SET payload = payload || jsonb_build_object('waits', CAST(:w AS int)) "
+                                  "WHERE id = :id"), {"w": waits + 1, "id": ctx.job_id})
+    raise Retry(delay=300)
+
+
 @handler("connector.folder_op")
 async def folder_op(payload: dict[str, Any], ctx) -> None:
     """Mirror mode: a label was renamed or deleted in mailr; do the same to the upstream folder so
@@ -264,10 +300,24 @@ async def folder_op(payload: dict[str, Any], ctx) -> None:
                     known = {int(r["uid"]) for m in msgs for r in all_refs(m.upstream)
                              if r.get("connector") == cid and r.get("folder") == folder
                              and int(r.get("uidvalidity") or 0) == uv}
-                    if set(uids) - known and row.kind == "imap":
-                        # Something arrived there that mailr has not synced yet: never delete
-                        # unseen mail. The job retries after the next sync has recorded it.
-                        raise Retry(delay=300)
+                    unknown = set(uids) - known
+                    orphans: set[int] = set()
+                    if unknown and row.kind == "imap":
+                        # Mail Mailr has no row for. The sync never records a UID it gave up on
+                        # (too large, unreadable) nor anything in a folder it does not sync: those
+                        # are copied to Archive below. For the rest, the job waits for the next sync.
+                        fs = ((row.state or {}).get("folders") or {}).get(folder)
+                        if fs is None or int(fs.get("uidvalidity") or 0) != uv:
+                            orphans = unknown
+                        else:
+                            orphans = unknown & {int(u) for u in (fs.get("skipped") or {})}
+                        if unknown - orphans:
+                            await _wait_for_sync(payload, ctx, folder, len(unknown - orphans))
+                    if orphans:
+                        # An IMAP connector: only those have folders to delete.
+                        archive = await conn.folder_for(("role", "archive"))  # pyright: ignore[reportAttributeAccessIssue]
+                        for u in sorted(orphans):
+                            await conn._copy({"connector": cid, "folder": folder, "uidvalidity": uv, "uid": u}, archive)  # pyright: ignore[reportAttributeAccessIssue]
                     rescue = []
                     alive_cache: dict[tuple[str, int], set[int] | None] = {}
                     for m in msgs:
@@ -453,7 +503,10 @@ async def retention(payload: dict[str, Any], ctx) -> None:
     # its connection holds it.
     async with _ConnectorLock(row.id) as lock:
         await lock.ensure()
-        finished, deleted = await _delete_message_refs(conn, row.id, eligible)
+        try:
+            finished, deleted = await asyncio.wait_for(_delete_message_refs(conn, row.id, eligible), NETWORK_TIMEOUT_S)
+        except TimeoutError:
+            raise TimeoutError(f"the mail server did not answer within {NETWORK_TIMEOUT_S} s") from None
     async with session_scope() as db:
         if finished:
             await db.execute(text("UPDATE messages SET upstream_deleted_at = now() WHERE id = ANY(:ids)"),
@@ -471,7 +524,17 @@ async def retention(payload: dict[str, Any], ctx) -> None:
 async def _delete_message_refs(conn, connector_id: int, msgs: list[Message]) -> tuple[list[int], list[dict]]:
     """Delete these messages' copies at the provider of this store-mode account: the refs
     `retention_refs` allows, and the older copies whose upstream bytes hash to the message.
-    Returns (ids of messages with every such ref deleted, the refs deleted)."""
+    Returns (ids of messages with every such ref deleted, the refs deleted). The connection is
+    closed at the end, also when nothing was deleted (ref_hashes leaves it open for delete_refs)."""
+    try:
+        return await _delete_refs_open(conn, connector_id, msgs)
+    finally:
+        close = getattr(conn, "_close", None)
+        if close:
+            await close()
+
+
+async def _delete_refs_open(conn, connector_id: int, msgs: list[Message]) -> tuple[list[int], list[dict]]:
     by_ref: dict[tuple[str, int, int], int] = {}
     refs = []
     unproven: list[tuple[int, str | None, dict[str, Any]]] = []
@@ -593,17 +656,3 @@ async def sync_now(payload: dict[str, Any], ctx) -> None:
     """Every worker's listener, this one's too, restarts its task of the account (request_restart)."""
     async with session_scope() as db:
         await db.execute(text("SELECT pg_notify(:c, :p)"), {"c": SYNC_CHANNEL, "p": str(int(payload["connector_id"]))})
-
-
-@handler("connector.test")
-async def test_job(payload: dict[str, Any], ctx) -> None:
-    async with session_scope() as db:
-        row = await db.get(Connector, payload["connector_id"])
-        if row is None:
-            return
-        conn = await connector_for(db, row)
-    res = await conn.test()
-    async with session_scope() as db:
-        row = await db.get(Connector, payload["connector_id"])
-        if not res.ok:
-            row.status, row.status_detail = "error", res.detail

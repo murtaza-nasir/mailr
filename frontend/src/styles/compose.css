@@ -12,7 +12,7 @@
 .compose-win {
   pointer-events: auto;
   width: 540px;
-  height: min(620px, calc(100vh - 80px));
+  height: min(620px, calc(100dvh - 80px));
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -441,7 +441,7 @@ body:has(.side-panel) .compose-dock {
   inset-inline-end: calc(var(--rail-w) + var(--panel-w) + 16px);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   body:has(.side-panel) .compose-dock,
   .compose-dock {
     inset-inline-end: 0;
@@ -458,6 +458,11 @@ body:has(.side-panel) .compose-dock {
   .compose-win.minimized {
     top: auto;
     height: 48px;
+  }
+  /* The window fills the screen: no Full screen. Minimise stays: it folds the window to a bar,
+     so the mail and the assistant can be reached with the draft still open. */
+  .compose-head .compose-max {
+    display: none;
   }
 }
 .editor-wrap.signature p {
@@ -507,10 +512,30 @@ body:has(.side-panel) .compose-dock {
 .send-split .main-btn {
   white-space: nowrap;
 }
+/* Phone width: the tools stay on one row that scrolls sideways; Send and Discard stay in view at
+   its two ends. */
 @media (max-width: 600px) {
   .compose-foot {
-    flex-wrap: wrap;
-    row-gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .compose-foot > * {
+    flex: none;
+  }
+  .compose-foot .send-split {
+    position: sticky;
+    inset-inline-start: 0;
+    z-index: 1;
+    box-shadow: 0 0 0 4px var(--surface);
+  }
+  .compose-foot .spacer {
+    flex: 1 0 0;
+  }
+  .compose-foot .compose-discard {
+    position: sticky;
+    inset-inline-end: 0;
+    background: var(--surface);
   }
 }
 

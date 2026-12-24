@@ -49,7 +49,7 @@ test('event.cancel from the detail (web.sheet) and the editor (web.editor), with
   await event(page, 'E2E Cancel sheet').click()
   await page.getByTestId('cal-detail').getByRole('button', { name: 'Cancel event' }).click()
   const ask = page.getByRole('dialog', { name: 'Cancel “E2E Cancel sheet”?' })
-  await expect(ask).toContainText('Your 2 guests get a cancellation')
+  await expect(ask).toContainText('The 2 guests get a cancellation')
   await ask.getByRole('textbox', { name: 'Message to guests' }).fill('Sorry, we will meet next month.')
   await ask.getByTestId('cancel-event-ok').click()
   await expect(page.locator('.toast').filter({ hasText: 'Event cancelled · cancellation goes to 2 guests' })).toBeVisible()
@@ -128,7 +128,7 @@ test('The series question counts every changed occurrence of the series; a serie
   const ed = page.getByTestId('cal-editor')
   await ed.getByRole('textbox', { name: 'Title' }).fill('E2E Daily standup')
   await ed.getByTestId('cal-editor-save').click()
-  const scope = page.getByRole('dialog', { name: 'Change recurring event' })
+  const scope = page.getByRole('dialog', { name: 'Change repeating event' })
   await scope.getByText('All events').click()
   await expect(scope.getByTestId('scope-exceptions')).toHaveText('2 changed occurrences will keep their own time.')
   await scope.getByRole('button', { name: 'Cancel' }).click()
@@ -138,7 +138,7 @@ test('The series question counts every changed occurrence of the series; a serie
   // ACT event.delete of a series: the scope prompt offers the stored copy first.
   await event(page, 'E2E Daily sync').click()
   await page.getByTestId('cal-detail').getByRole('button', { name: 'Delete (#)' }).click()
-  const del = page.getByRole('dialog', { name: 'Delete recurring event' })
+  const del = page.getByRole('dialog', { name: 'Delete repeating event' })
   const download = page.waitForEvent('download')
   await del.getByRole('button', { name: 'Download a copy (.ics)' }).click()
   const file = await download
@@ -269,7 +269,7 @@ test('web.settings: calendars and task lists (create, colour, rename, defaults, 
   const download = page.waitForEvent('download')
   await del.getByRole('button', { name: 'Download .ics first' }).click()
   await download
-  await del.getByRole('button', { name: 'Delete list' }).click()
+  await del.getByRole('button', { name: 'Delete task list' }).click()
   await expect(rows.filter({ hasText: 'E2E Renamed list' })).toHaveCount(0)
   await expect.poll(async () => (await cols()).some((c) => c.name === 'E2E Renamed list')).toBe(false)
 })

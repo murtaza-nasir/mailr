@@ -1,12 +1,12 @@
 {
   "_about": "Coded server errors for the Android ServerMessages test. The texts are copies of backend/mailr/i18n/en.json (errors.*), checked against it in backend/tests/test_i18n_route_errors.py.",
   "messages": {
-    "templates.shortcut_taken": "another template already uses ;{{shortcut}}",
+    "templates.shortcut_taken": "Another template already uses ;{{shortcut}}",
     "dictation.not_set_up": "Dictation through the server is not set up.",
-    "calendar.no_invitation": "this message has no invitation",
-    "contacts.group_max_members": "a group holds at most {{max}} people",
-    "notes.version_not_found": "version not found",
-    "push.target_not_found": "push target not found"
+    "calendar.no_invitation": "This message has no invitation.",
+    "contacts.group_max_members": "A group can have at most {{max}} people.",
+    "notes.version_not_found": "Version not found",
+    "push.target_not_found": "Push target not found"
   },
   "cases": [
     {

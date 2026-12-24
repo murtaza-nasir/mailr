@@ -9,7 +9,7 @@ test('a 503 before the app loads: fixed words, the server text under Details', a
   await page.goto('/mail/inbox')
   await expect(page.getByRole('heading', { name: "Can't reach Mailr" })).toBeVisible()
   const text = page.locator('.empty > p')
-  await expect(text).toHaveText("Mailr's server had a problem. Retrying.")
+  await expect(text).toHaveText("Error on Mailr's server. Retrying.")
   const details = page.locator('.empty .error-details')
   await expect(details.locator('code')).toBeHidden()
   await details.locator('summary').click()

@@ -3,7 +3,6 @@
 <resources>
     <string name="more_approval_needed_desc">Aprovação necessária: %1$s</string>
     <string name="more_approval_outcome_desc">%1$s: %2$s</string>
-    <string name="more_an_agent">Um agente</string>
     <string name="more_ask_about_approval">Perguntar a %1$s sobre esta aprovação</string>
     <string name="more_ask_ambrose">Perguntar a %1$s</string>
     <string name="more_hide_details">Ocultar detalhes</string>
@@ -13,12 +12,12 @@
     <string name="more_deny">Negar</string>
     <string name="more_allow_menu">Mais formas de permitir</string>
     <string name="more_always_allow">Permitir sempre</string>
-    <string name="more_allow_once">Permitir uma vez</string>
+    <string name="more_allow_once">Aprovar</string>
     <plurals name="more_allow_menu_also">
         <item quantity="one">Mais formas de permitir, aprovando também %d outra solicitação pendente</item>
         <item quantity="other">Mais formas de permitir, aprovando também %d outras solicitações pendentes</item>
     </plurals>
     <string name="more_card_menu">Mais ações</string>
-    <string name="more_why_asks">Por que ele pergunta</string>
-    <string name="more_why_hide">Ocultar por que ele pergunta</string>
+    <string name="more_why_asks">Motivo da aprovação</string>
+    <string name="more_why_hide">Ocultar motivo</string>
 </resources>

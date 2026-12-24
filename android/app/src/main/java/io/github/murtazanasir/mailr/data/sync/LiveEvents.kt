@@ -91,6 +91,7 @@ class LiveEvents(private val client: ApiClient, private val repo: MailRepository
             }
 
             override fun onFailure(eventSource: EventSource, t: Throwable?, response: Response?) {
+                if (response?.code == 401) client.unauthorized()
                 if (t != null) Log.d("mailr", "event stream: ${t.message}")
                 done.complete(opened)
             }

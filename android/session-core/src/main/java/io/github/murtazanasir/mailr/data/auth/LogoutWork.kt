@@ -54,12 +54,17 @@ interface SessionHost {
 class LogoutRetryWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val sessions = (applicationContext as? SessionHost)?.sessionStore ?: return Result.success()
-        val p = sessions.pendingLogout() ?: return Result.success()
-        val done = catching { LogoutWork.logout(p) }.getOrDefault(false)
-        if (done) sessions.clearPendingLogout()
+        // The older ones first; each that ends leaves the list.
+        val older = sessions.olderLogouts()
+        val left = older.filterNot { o -> catching { LogoutWork.logout(o) }.getOrDefault(false) }
+        if (left.size != older.size) sessions.setOlderLogouts(left)
+        val p = sessions.pendingLogout() ?: return if (left.isEmpty()) Result.success() else Result.retry()
+        val ended = catching { LogoutWork.logout(p) }.getOrDefault(false)
+        if (ended) sessions.clearPendingLogout()
+        val done = ended && left.isEmpty()
         return when {
             done -> Result.success()
-            runAttemptCount >= 20 -> { sessions.clearPendingLogout(); Result.failure() }
+            runAttemptCount >= 20 -> { sessions.clearPendingLogout(); sessions.setOlderLogouts(emptyList()); Result.failure() }
             else -> Result.retry()
         }
     }

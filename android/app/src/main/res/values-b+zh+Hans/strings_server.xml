@@ -63,13 +63,13 @@
     <string name="srv_approvals_done_note_changed">更改了笔记</string>
     <string name="srv_approvals_done_note_labels">更改了标签</string>
     <string name="srv_approvals_done_note_made">创建了笔记</string>
-    <string name="srv_approvals_done_note_trashed">移至回收站</string>
-    <string name="srv_approvals_done_order_create">创建了常设指令</string>
-    <string name="srv_approvals_done_order_delete">删除了常设指令</string>
-    <string name="srv_approvals_done_order_pause">暂停了常设指令</string>
-    <string name="srv_approvals_done_order_resume">恢复了常设指令</string>
-    <string name="srv_approvals_done_order_update">更改了常设指令</string>
-    <string name="srv_approvals_done_rsvp">发送了您的回复</string>
+    <string name="srv_approvals_done_note_trashed">已将笔记移至回收站</string>
+    <string name="srv_approvals_done_order_create">创建了例行任务</string>
+    <string name="srv_approvals_done_order_delete">删除了例行任务</string>
+    <string name="srv_approvals_done_order_pause">暂停了例行任务</string>
+    <string name="srv_approvals_done_order_resume">恢复了例行任务</string>
+    <string name="srv_approvals_done_order_update">更改了例行任务</string>
+    <string name="srv_approvals_done_rsvp">发送了回复</string>
     <string name="srv_approvals_done_sent">发送了邮件</string>
     <string name="srv_approvals_done_settings_changed">更改了设置</string>
     <string name="srv_approvals_done_skill_saved">保存了技能</string>
@@ -109,15 +109,19 @@
     <string name="srv_approvals_field_calendar">日历</string>
     <string name="srv_approvals_field_cancellation_to">取消对象</string>
     <string name="srv_approvals_field_cc">抄送</string>
+    <string name="srv_approvals_field_colour">颜色</string>
     <string name="srv_approvals_field_due">截止日期</string>
     <string name="srv_approvals_field_enabled">已启用</string>
     <string name="srv_approvals_field_errand">差事</string>
     <string name="srv_approvals_field_event">活动</string>
     <string name="srv_approvals_field_existing_mail">现有邮件</string>
+    <string name="srv_approvals_field_extra_line">附加行</string>
     <string name="srv_approvals_field_from">发件人</string>
     <string name="srv_approvals_field_guests">受邀者</string>
     <string name="srv_approvals_field_instructions">说明</string>
     <string name="srv_approvals_field_invitations_to">邀请对象</string>
+    <string name="srv_approvals_field_item">项目</string>
+    <string name="srv_approvals_field_label">标签</string>
     <string name="srv_approvals_field_labels">标签</string>
     <string name="srv_approvals_field_links_to">链接至</string>
     <string name="srv_approvals_field_list">列表</string>
@@ -127,6 +131,9 @@
     <string name="srv_approvals_field_matches_now">当前匹配</string>
     <string name="srv_approvals_field_messages">消息</string>
     <string name="srv_approvals_field_name">名称</string>
+    <string name="srv_approvals_field_new_name">新名称</string>
+    <string name="srv_approvals_field_new_section">新分区</string>
+    <string name="srv_approvals_field_new_text">新文本</string>
     <string name="srv_approvals_field_note">备注</string>
     <string name="srv_approvals_field_note_to_guests">给宾客的备注</string>
     <string name="srv_approvals_field_notes">备注</string>
@@ -141,16 +148,19 @@
     <string name="srv_approvals_field_remove_labels">移除标签</string>
     <string name="srv_approvals_field_repeats">重复</string>
     <string name="srv_approvals_field_result_goes_to">结果发送至</string>
+    <string name="srv_approvals_field_section">分区</string>
     <string name="srv_approvals_field_show_as">显示为</string>
     <string name="srv_approvals_field_status">状态</string>
     <string name="srv_approvals_field_subject">主题</string>
     <string name="srv_approvals_field_task">任务</string>
+    <string name="srv_approvals_field_template">模板</string>
     <string name="srv_approvals_field_then">然后</string>
     <string name="srv_approvals_field_time">时间</string>
     <string name="srv_approvals_field_title">标题</string>
     <string name="srv_approvals_field_to">收件人</string>
     <string name="srv_approvals_field_until">直到</string>
     <string name="srv_approvals_field_used_for">用于</string>
+    <string name="srv_approvals_field_version">版本</string>
     <string name="srv_approvals_field_video_link">视频链接</string>
     <string name="srv_approvals_field_visibility">可见性</string>
     <string name="srv_approvals_field_when">当</string>
@@ -192,131 +202,131 @@
     <string name="srv_approvals_flag_inline_spam">移至垃圾邮件</string>
     <string name="srv_approvals_flag_inline_star">加星标</string>
     <string name="srv_approvals_flag_inline_trash">移至回收站</string>
-    <string name="srv_approvals_forward_summary">您已从受信任的地址转发此邮件。{{name}} 将执行备注中的请求；每个步骤仍需单独获得授权。</string>
-    <string name="srv_approvals_forward_title">处理您转发的备注</string>
+    <string name="srv_approvals_forward_summary">您从受信任的地址转发了此邮件。{{name}} 将执行备注中的请求；每个步骤仍会按其各自的权限进行检查。</string>
+    <string name="srv_approvals_forward_title">处理转发的备注</string>
     <string name="srv_approvals_generic_title">批准此操作</string>
     <plurals name="srv_approvals_group_calendar">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个日历</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个日历</item>
     </plurals>
     <plurals name="srv_approvals_group_cleanup">
-        <item quantity="other">{{who}} 想要应用 {{count}} 个清理计划</item>
+        <item quantity="other">{{who}} 请求应用 {{count}} 个清理计划</item>
     </plurals>
     <plurals name="srv_approvals_group_contacts">
-        <item quantity="other">{{who}} 想要更改联系人组：{{count}} 个请求</item>
+        <item quantity="other">{{who}} 请求更改联系人群组：{{count}} 个请求</item>
     </plurals>
     <plurals name="srv_approvals_group_draft_change">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个草稿</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个草稿</item>
     </plurals>
     <plurals name="srv_approvals_group_draft_new">
-        <item quantity="other">{{who}} 想要保存 {{count}} 个草稿</item>
+        <item quantity="other">{{who}} 请求保存 {{count}} 个草稿</item>
     </plurals>
     <plurals name="srv_approvals_group_event_cancel">
-        <item quantity="other">{{who}} 想要取消 {{count}} 个活动</item>
+        <item quantity="other">{{who}} 请求取消 {{count}} 个活动</item>
     </plurals>
     <plurals name="srv_approvals_group_event_change">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个活动</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个活动</item>
     </plurals>
     <plurals name="srv_approvals_group_event_delete">
-        <item quantity="other">{{who}} 想要删除 {{count}} 个活动</item>
+        <item quantity="other">{{who}} 请求删除 {{count}} 个活动</item>
     </plurals>
     <plurals name="srv_approvals_group_event_new">
-        <item quantity="other">{{who}} 想要添加 {{count}} 个活动</item>
+        <item quantity="other">{{who}} 请求添加 {{count}} 个活动</item>
     </plurals>
     <plurals name="srv_approvals_group_filter">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个过滤器</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个过滤器</item>
     </plurals>
     <plurals name="srv_approvals_group_forwarded">
-        <item quantity="other">{{who}} 想要处理 {{count}} 个转发的笔记</item>
+        <item quantity="other">{{who}} 请求处理 {{count}} 个转发的备注</item>
     </plurals>
     <plurals name="srv_approvals_group_invite">
-        <item quantity="other">{{who}} 想要为 {{count}} 个活动发送邀请</item>
+        <item quantity="other">{{who}} 请求为 {{count}} 个活动发送邀请</item>
     </plurals>
     <plurals name="srv_approvals_group_label_change">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个标签</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个标签</item>
     </plurals>
     <plurals name="srv_approvals_group_label_delete">
-        <item quantity="other">{{who}} 想要删除 {{count}} 个标签</item>
+        <item quantity="other">{{who}} 请求删除 {{count}} 个标签</item>
     </plurals>
     <plurals name="srv_approvals_group_label_new">
-        <item quantity="other">{{who}} 想要添加 {{count}} 个标签</item>
+        <item quantity="other">{{who}} 请求添加 {{count}} 个标签</item>
     </plurals>
     <plurals name="srv_approvals_group_mail_delete">
-        <item quantity="other">{{who}} 想要永久删除邮件：{{count}} 个请求</item>
+        <item quantity="other">{{who}} 请求永久删除邮件：{{count}} 个请求</item>
     </plurals>
     <plurals name="srv_approvals_group_mail_organise">
-        <item quantity="other">{{who}} 想要整理邮件：{{count}} 个请求</item>
+        <item quantity="other">{{who}} 请求整理邮件：{{count}} 个请求</item>
     </plurals>
     <plurals name="srv_approvals_group_mail_spam">
-        <item quantity="other">{{who}} 想要报告垃圾邮件：{{count}} 个请求</item>
+        <item quantity="other">{{who}} 请求报告垃圾邮件：{{count}} 个请求</item>
     </plurals>
     <plurals name="srv_approvals_group_mail_trash">
-        <item quantity="other">{{who}} 想要将邮件移至回收站：{{count}} 个请求</item>
+        <item quantity="other">{{who}} 请求将邮件移至回收站：{{count}} 个请求</item>
     </plurals>
     <plurals name="srv_approvals_group_memory">
-        <item quantity="other">{{who}} 想要保留 {{count}} 条记忆</item>
+        <item quantity="other">{{who}} 请求保留 {{count}} 条记忆</item>
     </plurals>
     <plurals name="srv_approvals_group_note_change">
-        <item quantity="other">{{who}} 想要更改 {{count}} 条笔记</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 条笔记</item>
     </plurals>
     <plurals name="srv_approvals_group_note_delete">
-        <item quantity="other">{{who}} 想要删除 {{count}} 条笔记</item>
+        <item quantity="other">{{who}} 请求删除 {{count}} 条笔记</item>
     </plurals>
     <plurals name="srv_approvals_group_note_labels">
-        <item quantity="other">{{who}} 想要更改笔记标签：{{count}} 个请求</item>
+        <item quantity="other">{{who}} 请求更改笔记标签：{{count}} 个请求</item>
     </plurals>
     <plurals name="srv_approvals_group_note_new">
-        <item quantity="other">{{who}} 想要添加 {{count}} 条笔记</item>
+        <item quantity="other">{{who}} 请求添加 {{count}} 条笔记</item>
     </plurals>
     <plurals name="srv_approvals_group_order">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个常设指令</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个例行任务</item>
     </plurals>
     <plurals name="srv_approvals_group_phone_sync">
-        <item quantity="other">{{who}} 想要发送忙碌时间：{{count}} 个请求</item>
+        <item quantity="other">{{who}} 请求发送忙碌时间：{{count}} 个请求</item>
     </plurals>
     <plurals name="srv_approvals_group_recording">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个录音</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个录音</item>
     </plurals>
     <plurals name="srv_approvals_group_request">
         <item quantity="other">{{who}} 有 {{count}} 个请求</item>
     </plurals>
     <plurals name="srv_approvals_group_review">
-        <item quantity="other">{{who}} 希望您审阅 {{count}} 个计划</item>
+        <item quantity="other">{{who}} 请求审阅 {{count}} 个计划</item>
     </plurals>
     <plurals name="srv_approvals_group_rsvp">
-        <item quantity="other">{{who}} 想要回复 {{count}} 个邀请</item>
+        <item quantity="other">{{who}} 请求回复 {{count}} 个邀请</item>
     </plurals>
     <plurals name="srv_approvals_group_screener">
-        <item quantity="other">{{who}} 想要做出 {{count}} 个 Screener 决定</item>
+        <item quantity="other">{{who}} 请求做出 {{count}} 个 Screener 决定</item>
     </plurals>
     <plurals name="srv_approvals_group_send">
-        <item quantity="other">{{who}} 想要发送 {{count}} 封邮件</item>
+        <item quantity="other">{{who}} 请求发送 {{count}} 封邮件</item>
     </plurals>
     <plurals name="srv_approvals_group_settings">
-        <item quantity="other">{{who}} 想要更改设置：{{count}} 个请求</item>
+        <item quantity="other">{{who}} 请求更改设置：{{count}} 个请求</item>
     </plurals>
     <plurals name="srv_approvals_group_skill">
-        <item quantity="other">{{who}} 想要更改 {{count}} 项技能</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 项技能</item>
     </plurals>
     <plurals name="srv_approvals_group_table">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个表格</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个表格</item>
     </plurals>
     <plurals name="srv_approvals_group_task_change">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个任务</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个任务</item>
     </plurals>
     <plurals name="srv_approvals_group_task_complete">
-        <item quantity="other">{{who}} 想要完成 {{count}} 个任务</item>
+        <item quantity="other">{{who}} 请求完成 {{count}} 个任务</item>
     </plurals>
     <plurals name="srv_approvals_group_task_delete">
-        <item quantity="other">{{who}} 想要删除 {{count}} 个任务</item>
+        <item quantity="other">{{who}} 请求删除 {{count}} 个任务</item>
     </plurals>
     <plurals name="srv_approvals_group_task_list">
-        <item quantity="other">{{who}} 想要更改 {{count}} 个任务列表</item>
+        <item quantity="other">{{who}} 请求更改 {{count}} 个任务列表</item>
     </plurals>
     <plurals name="srv_approvals_group_task_new">
-        <item quantity="other">{{who}} 想要添加 {{count}} 个任务</item>
+        <item quantity="other">{{who}} 请求添加 {{count}} 个任务</item>
     </plurals>
     <plurals name="srv_approvals_group_unsubscribe">
-        <item quantity="other">{{who}} 想要退订：{{count}} 个请求</item>
+        <item quantity="other">{{who}} 请求退订：{{count}} 个请求</item>
     </plurals>
     <string name="srv_approvals_kind_calendar">日历</string>
     <string name="srv_approvals_kind_cleanup">清理</string>
@@ -342,7 +352,7 @@
     <string name="srv_approvals_kind_note_delete">删除笔记</string>
     <string name="srv_approvals_kind_note_labels">笔记标签</string>
     <string name="srv_approvals_kind_note_new">新建笔记</string>
-    <string name="srv_approvals_kind_order">常设指令</string>
+    <string name="srv_approvals_kind_order">例行任务</string>
     <string name="srv_approvals_kind_phone_sync">手机日历</string>
     <string name="srv_approvals_kind_recording">录音</string>
     <string name="srv_approvals_kind_request">请求</string>
@@ -442,6 +452,66 @@
         <item quantity="other">过去 6 个月内有 {{count}} 封邮件，最新的一封是 {{date}} 的“{{subject}}”</item>
     </plurals>
     <string name="srv_approvals_memory_title">更改记忆</string>
+    <plurals name="srv_approvals_note_op_add_items">
+        <item quantity="other">向“{{name}}”添加 {{count}} 个项目</item>
+    </plurals>
+    <string name="srv_approvals_note_op_add_section">向“{{name}}”添加分区</string>
+    <string name="srv_approvals_note_op_add_to">添加到“{{name}}”</string>
+    <string name="srv_approvals_note_op_and_more">{{title}}（另有 {{count}} 项）</string>
+    <string name="srv_approvals_note_op_change">更改“{{name}}”</string>
+    <string name="srv_approvals_note_op_change_item">更改“{{name}}”中的一个项目</string>
+    <string name="srv_approvals_note_op_change_note">更改笔记“{{name}}”</string>
+    <string name="srv_approvals_note_op_change_section">更改“{{name}}”中的分区</string>
+    <string name="srv_approvals_note_op_check_it">勾选</string>
+    <string name="srv_approvals_note_op_clear_checked">清除“{{name}}”中已勾选的项目</string>
+    <string name="srv_approvals_note_op_create_list">创建列表</string>
+    <string name="srv_approvals_note_op_create_list_named">创建列表“{{name}}”</string>
+    <string name="srv_approvals_note_op_create_note">创建笔记</string>
+    <string name="srv_approvals_note_op_create_note_named">创建笔记“{{name}}”</string>
+    <string name="srv_approvals_note_op_delete_item">删除“{{name}}”中的一个项目</string>
+    <string name="srv_approvals_note_op_delete_section">删除“{{name}}”中的分区</string>
+    <string name="srv_approvals_note_op_empty_trash">永久删除：清空回收站</string>
+    <string name="srv_approvals_note_op_from_recording">从录音创建笔记</string>
+    <string name="srv_approvals_note_op_from_recording_line">一条文本笔记，包含录音的标题、日期、摘要和待办事项，并与录音关联</string>
+    <string name="srv_approvals_note_op_from_template">从模板创建笔记</string>
+    <string name="srv_approvals_note_op_history_days">它们会在版本历史中保留 30 天。</string>
+    <string name="srv_approvals_note_op_item_to_task">将项目转为任务</string>
+    <string name="srv_approvals_note_op_label_change">更改笔记标签“{{name}}”</string>
+    <string name="srv_approvals_note_op_label_create">创建笔记标签“{{name}}”</string>
+    <string name="srv_approvals_note_op_label_delete">删除笔记标签“{{name}}”</string>
+    <string name="srv_approvals_note_op_label_delete_notes_stay">笔记会保留，只删除标签。</string>
+    <string name="srv_approvals_note_op_link">关联“{{name}}”</string>
+    <string name="srv_approvals_note_op_make_list">将“{{name}}”转换为列表</string>
+    <string name="srv_approvals_note_op_make_text">将“{{name}}”转换为文本笔记</string>
+    <string name="srv_approvals_note_op_new_text">新文本：</string>
+    <string name="srv_approvals_note_op_purge">永久删除“{{name}}”</string>
+    <string name="srv_approvals_note_op_remind">为“{{name}}”设置提醒</string>
+    <string name="srv_approvals_note_op_remind_off">移除“{{name}}”的提醒</string>
+    <string name="srv_approvals_note_op_restore">从回收站恢复“{{name}}”</string>
+    <string name="srv_approvals_note_op_restore_version">恢复“{{name}}”的早期版本</string>
+    <string name="srv_approvals_note_op_save_template">将“{{name}}”保存为模板</string>
+    <string name="srv_approvals_note_op_section_items_deleted">其中的项目也会被删除</string>
+    <string name="srv_approvals_note_op_section_items_move">其中的项目会移到列表顶部</string>
+    <string name="srv_approvals_note_op_state_archive">归档“{{name}}”</string>
+    <string name="srv_approvals_note_op_state_archive_labels">归档“{{name}}”并更改标签</string>
+    <string name="srv_approvals_note_op_state_archive_pin">归档并置顶“{{name}}”</string>
+    <string name="srv_approvals_note_op_state_archive_unpin">归档并取消置顶“{{name}}”</string>
+    <string name="srv_approvals_note_op_state_labels">更改“{{name}}”的标签</string>
+    <string name="srv_approvals_note_op_state_pin">置顶“{{name}}”</string>
+    <string name="srv_approvals_note_op_state_pin_labels">置顶“{{name}}”并更改标签</string>
+    <string name="srv_approvals_note_op_state_unarchive">取消归档“{{name}}”</string>
+    <string name="srv_approvals_note_op_state_unarchive_labels">取消归档“{{name}}”并更改标签</string>
+    <string name="srv_approvals_note_op_state_unarchive_pin">取消归档并置顶“{{name}}”</string>
+    <string name="srv_approvals_note_op_state_unarchive_unpin">取消归档并取消置顶“{{name}}”</string>
+    <string name="srv_approvals_note_op_state_unpin">取消置顶“{{name}}”</string>
+    <string name="srv_approvals_note_op_state_unpin_labels">取消置顶“{{name}}”并更改标签</string>
+    <string name="srv_approvals_note_op_template_create">保存模板“{{name}}”</string>
+    <string name="srv_approvals_note_op_template_delete">删除模板</string>
+    <string name="srv_approvals_note_op_trash">将“{{name}}”移到回收站</string>
+    <string name="srv_approvals_note_op_trash_days">它会在回收站中保留 30 天。</string>
+    <string name="srv_approvals_note_op_uncheck_all">取消勾选“{{name}}”中的所有项目</string>
+    <string name="srv_approvals_note_op_uncheck_it">取消勾选</string>
+    <string name="srv_approvals_note_op_unlink">取消关联“{{name}}”</string>
     <string name="srv_approvals_order_deliver_brief">邮件上的卡片</string>
     <string name="srv_approvals_order_deliver_digest">摘要</string>
     <string name="srv_approvals_order_deliver_notify">通知</string>
@@ -450,16 +520,16 @@
     <plurals name="srv_approvals_order_summary">
         <item quantity="other">将 {{when}} 归入 {{count}} 个选项之一。</item>
     </plurals>
-    <string name="srv_approvals_order_title_create">创建常设指令</string>
-    <string name="srv_approvals_order_title_delete">删除常设指令</string>
-    <string name="srv_approvals_order_title_pause">暂停常设指令</string>
-    <string name="srv_approvals_order_title_resume">恢复常设指令</string>
-    <string name="srv_approvals_order_title_update">修改常设指令</string>
-    <string name="srv_approvals_order_title_named_create">创建常设指令：{{name}}</string>
-    <string name="srv_approvals_order_title_named_delete">删除常设指令：{{name}}</string>
-    <string name="srv_approvals_order_title_named_pause">暂停常设指令：{{name}}</string>
-    <string name="srv_approvals_order_title_named_resume">恢复常设指令：{{name}}</string>
-    <string name="srv_approvals_order_title_named_update">修改常设指令：{{name}}</string>
+    <string name="srv_approvals_order_title_create">创建例行任务</string>
+    <string name="srv_approvals_order_title_delete">删除例行任务</string>
+    <string name="srv_approvals_order_title_pause">暂停例行任务</string>
+    <string name="srv_approvals_order_title_resume">恢复例行任务</string>
+    <string name="srv_approvals_order_title_update">更改例行任务</string>
+    <string name="srv_approvals_order_title_named_create">创建例行任务：{{name}}</string>
+    <string name="srv_approvals_order_title_named_delete">删除例行任务：{{name}}</string>
+    <string name="srv_approvals_order_title_named_pause">暂停例行任务：{{name}}</string>
+    <string name="srv_approvals_order_title_named_resume">恢复例行任务：{{name}}</string>
+    <string name="srv_approvals_order_title_named_update">更改例行任务：{{name}}</string>
     <string name="srv_approvals_order_when_message">每封新邮件</string>
     <string name="srv_approvals_order_when_recording">每个新录音</string>
     <string name="srv_approvals_order_when_schedule">按计划（{{schedule}}，{{zone}}）</string>
@@ -476,8 +546,162 @@
     <string name="srv_approvals_outcome_failed_error">已批准 · 失败：{{error}}</string>
     <string name="srv_approvals_outcome_pending">等待审批</string>
     <string name="srv_approvals_outcome_working">已批准 · 进行中</string>
+    <string name="srv_approvals_query_after">晚于 {{values}}</string>
+    <plurals name="srv_approvals_query_age_d">
+        <item quantity="other">{{count}} 天</item>
+    </plurals>
+    <plurals name="srv_approvals_query_age_m">
+        <item quantity="other">{{count}} 个月</item>
+    </plurals>
+    <plurals name="srv_approvals_query_age_y">
+        <item quantity="other">{{count}} 年</item>
+    </plurals>
+    <string name="srv_approvals_query_all">以下全部：{{list}}</string>
+    <string name="srv_approvals_query_and">{{a}}且{{b}}</string>
+    <string name="srv_approvals_query_any">以下任一：{{list}}</string>
+    <string name="srv_approvals_query_before">早于 {{values}}</string>
+    <string name="srv_approvals_query_category">属于“{{values}}”类别</string>
+    <string name="srv_approvals_query_category_any">属于“{{values}}”类别之一</string>
+    <string name="srv_approvals_query_contains">包含 {{values}}</string>
+    <string name="srv_approvals_query_contains_all">包含以下所有项：{{values}}</string>
+    <string name="srv_approvals_query_contains_any">包含以下任一项：{{values}}</string>
+    <string name="srv_approvals_query_due">截止于 {{values}}</string>
+    <string name="srv_approvals_query_field_bcc">密送 {{values}}</string>
+    <string name="srv_approvals_query_field_cc">抄送 {{values}}</string>
+    <string name="srv_approvals_query_field_deliveredto">投递至 {{values}}</string>
+    <string name="srv_approvals_query_field_from">发件人为 {{values}}</string>
+    <string name="srv_approvals_query_field_list">来自邮件列表 {{values}}</string>
+    <string name="srv_approvals_query_field_to">收件人为 {{values}}</string>
+    <string name="srv_approvals_query_field_any_bcc">密送以下任一：{{values}}</string>
+    <string name="srv_approvals_query_field_any_cc">抄送以下任一：{{values}}</string>
+    <string name="srv_approvals_query_field_any_deliveredto">投递至以下任一：{{values}}</string>
+    <string name="srv_approvals_query_field_any_from">发件人为以下任一：{{values}}</string>
+    <string name="srv_approvals_query_field_any_list">来自以下任一邮件列表：{{values}}</string>
+    <string name="srv_approvals_query_field_any_to">收件人为以下任一：{{values}}</string>
+    <string name="srv_approvals_query_filename">有名为 {{values}} 的附件</string>
+    <plurals name="srv_approvals_query_has">
+        <item quantity="other">有 {{value}}</item>
+    </plurals>
+    <string name="srv_approvals_query_has_attachment">有附件</string>
+    <string name="srv_approvals_query_has_deadline">有截止日期</string>
+    <string name="srv_approvals_query_has_link">有链接</string>
+    <string name="srv_approvals_query_has_nouserlabels">不带您的任何标签</string>
+    <string name="srv_approvals_query_has_pdf">有 PDF</string>
+    <string name="srv_approvals_query_has_recording">有录音</string>
+    <string name="srv_approvals_query_has_userlabels">带有您的某个标签</string>
+    <plurals name="srv_approvals_query_in">
+        <item quantity="other">在 {{value}} 中</item>
+    </plurals>
+    <string name="srv_approvals_query_in_all">在“所有邮件”中</string>
+    <string name="srv_approvals_query_in_anywhere">任意位置，包括垃圾邮件和回收站</string>
+    <string name="srv_approvals_query_in_archive">已归档</string>
+    <string name="srv_approvals_query_in_drafts">在“草稿”中</string>
+    <string name="srv_approvals_query_in_important">重要</string>
+    <string name="srv_approvals_query_in_inbox">在收件箱中</string>
+    <string name="srv_approvals_query_in_scheduled">已安排发送</string>
+    <string name="srv_approvals_query_in_sent">在“已发送”中</string>
+    <string name="srv_approvals_query_in_snoozed">已延后</string>
+    <string name="srv_approvals_query_in_spam">在垃圾邮件中</string>
+    <string name="srv_approvals_query_in_starred">已加星标</string>
+    <string name="srv_approvals_query_in_trash">在回收站中</string>
+    <plurals name="srv_approvals_query_is">
+        <item quantity="other">是 {{value}}</item>
+    </plurals>
+    <string name="srv_approvals_query_is_draft">是草稿</string>
+    <string name="srv_approvals_query_is_important">重要</string>
+    <string name="srv_approvals_query_is_muted">已静音</string>
+    <string name="srv_approvals_query_is_needs_reply">需要回复</string>
+    <string name="srv_approvals_query_is_read">已读</string>
+    <string name="srv_approvals_query_is_sent">由您发送</string>
+    <string name="srv_approvals_query_is_snoozed">已延后</string>
+    <string name="srv_approvals_query_is_starred">已加星标</string>
+    <string name="srv_approvals_query_is_unread">未读</string>
+    <string name="srv_approvals_query_is_waiting">等待回复</string>
+    <string name="srv_approvals_query_label">带有标签 {{values}}</string>
+    <string name="srv_approvals_query_label_any">带有以下任一标签：{{values}}</string>
+    <string name="srv_approvals_query_larger">大于 {{values}}</string>
+    <string name="srv_approvals_query_newer_than">在 {{value}} 内</string>
+    <string name="srv_approvals_query_not_after">不晚于 {{values}}</string>
+    <string name="srv_approvals_query_not_all">并非以下全部：{{list}}</string>
+    <string name="srv_approvals_query_not_any">以下均不：{{list}}</string>
+    <string name="srv_approvals_query_not_before">不早于 {{values}}</string>
+    <string name="srv_approvals_query_not_category">不属于“{{values}}”类别</string>
+    <string name="srv_approvals_query_not_category_any">不属于“{{values}}”类别</string>
+    <string name="srv_approvals_query_not_contains">不包含 {{values}}</string>
+    <string name="srv_approvals_query_not_contains_any">不包含以下任一项：{{values}}</string>
+    <string name="srv_approvals_query_not_due">不是截止于 {{values}}</string>
+    <string name="srv_approvals_query_not_field_bcc">未密送 {{values}}</string>
+    <string name="srv_approvals_query_not_field_cc">未抄送 {{values}}</string>
+    <string name="srv_approvals_query_not_field_deliveredto">未投递至 {{values}}</string>
+    <string name="srv_approvals_query_not_field_from">发件人不是 {{values}}</string>
+    <string name="srv_approvals_query_not_field_list">不是来自邮件列表 {{values}}</string>
+    <string name="srv_approvals_query_not_field_to">收件人不是 {{values}}</string>
+    <string name="srv_approvals_query_not_field_any_bcc">未密送以下任一：{{values}}</string>
+    <string name="srv_approvals_query_not_field_any_cc">未抄送以下任一：{{values}}</string>
+    <string name="srv_approvals_query_not_field_any_deliveredto">未投递至以下任一：{{values}}</string>
+    <string name="srv_approvals_query_not_field_any_from">发件人不是以下任一：{{values}}</string>
+    <string name="srv_approvals_query_not_field_any_list">不是来自以下任一邮件列表：{{values}}</string>
+    <string name="srv_approvals_query_not_field_any_to">收件人不是以下任一：{{values}}</string>
+    <string name="srv_approvals_query_not_filename">没有名为 {{values}} 的附件</string>
+    <plurals name="srv_approvals_query_not_has">
+        <item quantity="other">没有 {{value}}</item>
+    </plurals>
+    <string name="srv_approvals_query_not_has_attachment">没有附件</string>
+    <string name="srv_approvals_query_not_has_deadline">没有截止日期</string>
+    <string name="srv_approvals_query_not_has_link">没有链接</string>
+    <string name="srv_approvals_query_not_has_nouserlabels">带有您的某个标签</string>
+    <string name="srv_approvals_query_not_has_pdf">没有 PDF</string>
+    <string name="srv_approvals_query_not_has_recording">没有录音</string>
+    <string name="srv_approvals_query_not_has_userlabels">不带您的任何标签</string>
+    <plurals name="srv_approvals_query_not_in">
+        <item quantity="other">不在 {{value}} 中</item>
+    </plurals>
+    <string name="srv_approvals_query_not_in_all">不在“所有邮件”中</string>
+    <string name="srv_approvals_query_not_in_anywhere">无处</string>
+    <string name="srv_approvals_query_not_in_archive">未归档</string>
+    <string name="srv_approvals_query_not_in_drafts">不在“草稿”中</string>
+    <string name="srv_approvals_query_not_in_important">不重要</string>
+    <string name="srv_approvals_query_not_in_inbox">不在收件箱中</string>
+    <string name="srv_approvals_query_not_in_scheduled">未安排发送</string>
+    <string name="srv_approvals_query_not_in_sent">不在“已发送”中</string>
+    <string name="srv_approvals_query_not_in_snoozed">未延后</string>
+    <string name="srv_approvals_query_not_in_spam">不在垃圾邮件中</string>
+    <string name="srv_approvals_query_not_in_starred">未加星标</string>
+    <string name="srv_approvals_query_not_in_trash">不在回收站中</string>
+    <plurals name="srv_approvals_query_not_is">
+        <item quantity="other">不是 {{value}}</item>
+    </plurals>
+    <string name="srv_approvals_query_not_is_draft">不是草稿</string>
+    <string name="srv_approvals_query_not_is_important">不重要</string>
+    <string name="srv_approvals_query_not_is_muted">未静音</string>
+    <string name="srv_approvals_query_not_is_needs_reply">不需要回复</string>
+    <string name="srv_approvals_query_not_is_read">不是已读</string>
+    <string name="srv_approvals_query_not_is_sent">不是由您发送</string>
+    <string name="srv_approvals_query_not_is_snoozed">未延后</string>
+    <string name="srv_approvals_query_not_is_starred">未加星标</string>
+    <string name="srv_approvals_query_not_is_unread">不是未读</string>
+    <string name="srv_approvals_query_not_is_waiting">未在等待回复</string>
+    <string name="srv_approvals_query_not_label">不带有标签 {{values}}</string>
+    <string name="srv_approvals_query_not_label_any">不带有以下任一标签：{{values}}</string>
+    <string name="srv_approvals_query_not_larger">不大于 {{values}}</string>
+    <string name="srv_approvals_query_not_newer_than">不在 {{value}} 内</string>
+    <string name="srv_approvals_query_not_older_than">不早于 {{value}} 前</string>
+    <string name="srv_approvals_query_not_other">非 {{op}}：{{values}}</string>
+    <string name="srv_approvals_query_not_recording">未关联到关于 {{values}} 的录音</string>
+    <string name="srv_approvals_query_not_smaller">不小于 {{values}}</string>
+    <string name="srv_approvals_query_not_subject">主题不包含 {{values}}</string>
+    <string name="srv_approvals_query_not_subject_any">主题不包含以下任一项：{{values}}</string>
+    <string name="srv_approvals_query_older_than">早于 {{value}} 前</string>
+    <string name="srv_approvals_query_or">{{a}}或{{b}}</string>
+    <string name="srv_approvals_query_other">{{op}}：{{values}}</string>
+    <string name="srv_approvals_query_recording">关联到关于 {{values}} 的录音</string>
+    <string name="srv_approvals_query_sep">{{a}}；{{b}}</string>
+    <string name="srv_approvals_query_smaller">小于 {{values}}</string>
+    <string name="srv_approvals_query_subject">主题包含 {{values}}</string>
+    <string name="srv_approvals_query_subject_any">主题包含以下任一项：{{values}}</string>
+    <string name="srv_approvals_query_word">{{value}}</string>
     <string name="srv_approvals_reason_draft_recipients">草稿的收件人将会更改。</string>
-    <string name="srv_approvals_reason_forwarded_unverified">您转发了此更改。由于无法核实内部消息的撰写者，因此需要您确认。</string>
+    <string name="srv_approvals_reason_forwarded_unverified">您转发了此更改。无法核实被转发邮件的作者，因此需要批准。</string>
     <string name="srv_approvals_reason_read_mail_bcc">{{who}} 在查看邮件后撰写了此内容。该邮件包含密送收件人。</string>
     <string name="srv_approvals_reason_read_mail_outsider">{{who}} 在阅读邮件后撰写了此内容。{{names}} 不在该会话中。</string>
     <string name="srv_approvals_reason_read_mail_outsiders">{{who}} 在阅读邮件后撰写了此内容。{{names}} 和 {{last}} 不在该会话中。</string>
@@ -486,29 +710,29 @@
     <string name="srv_approvals_reason_read_mail_agent_outsider">代理在阅读邮件后撰写了此内容。{{names}} 不在该会话中。</string>
     <string name="srv_approvals_reason_read_mail_agent_outsiders">代理在阅读邮件后撰写了此内容。{{names}} 和 {{last}} 不在该会话中。</string>
     <string name="srv_approvals_reason_read_mail_agent_plain">代理在阅读邮件后撰写了此内容。</string>
-    <string name="srv_approvals_reason_short_bcc">需先询问：在读取邮件后，包含 Bcc</string>
-    <string name="srv_approvals_reason_short_cleanup">需先询问：清理计划始终等待您的确认</string>
-    <string name="srv_approvals_reason_short_draft_new_people">需先询问：向会话外的人发送草稿</string>
-    <string name="srv_approvals_reason_short_draft_recipients">需先询问：草稿的收件人已更改</string>
-    <string name="srv_approvals_reason_short_errand_no_send">需先询问：待办事项不会自行发送</string>
-    <string name="srv_approvals_reason_short_errand_shared">需先询问：写入共享笔记</string>
-    <string name="srv_approvals_reason_short_forever">需先询问：无法撤消</string>
-    <string name="srv_approvals_reason_short_forwarded">需先询问：无法核实作者</string>
-    <string name="srv_approvals_reason_short_hides_mail">需先询问：在读取邮件后隐藏邮件</string>
-    <string name="srv_approvals_reason_short_local_copy">需先询问：将复制仅限本地的内容</string>
-    <string name="srv_approvals_reason_short_lower_local">需先询问：托管模型可能会读取此内容</string>
-    <string name="srv_approvals_reason_short_new_address">需先询问：向新地址发送的第一条消息</string>
-    <string name="srv_approvals_reason_short_notes_hides">需先询问：在读取他人文本后隐藏内容</string>
-    <string name="srv_approvals_reason_short_notes_tainted">需先询问：在读取他人文本后编写</string>
-    <string name="srv_approvals_reason_short_other">需先询问</string>
-    <string name="srv_approvals_reason_short_outsider">需先询问：{{names}} 不在该会话中</string>
-    <string name="srv_approvals_reason_short_outsiders">需先询问：{{names}} 和 {{last}} 不在该会话中</string>
-    <string name="srv_approvals_reason_short_public_link">需先询问：创建公开链接</string>
-    <string name="srv_approvals_reason_short_read_mail">需先询问：在读取邮件后编写</string>
-    <string name="srv_approvals_reason_short_screener">需先询问：Screener 的决定由您做出</string>
-    <string name="srv_approvals_reason_short_tainted">需先询问：在读取邮件后编写</string>
-    <string name="srv_approvals_reason_short_token_text">需先询问：通过 API 令牌编写</string>
-    <string name="srv_approvals_reason_short_whole_list">需先询问：对整个列表执行操作</string>
+    <string name="srv_approvals_reason_short_bcc">待批准：在读取邮件后，包含密送</string>
+    <string name="srv_approvals_reason_short_cleanup">待批准：所有清理计划</string>
+    <string name="srv_approvals_reason_short_draft_new_people">待批准：发给会话以外人员的草稿</string>
+    <string name="srv_approvals_reason_short_draft_recipients">待批准：草稿的收件人已更改</string>
+    <string name="srv_approvals_reason_short_errand_no_send">待批准：待办事项中的邮件绝不会自动发送</string>
+    <string name="srv_approvals_reason_short_errand_shared">待批准：将更改共享笔记</string>
+    <string name="srv_approvals_reason_short_forever">待批准：无法撤消</string>
+    <string name="srv_approvals_reason_short_forwarded">待批准：无法核实作者</string>
+    <string name="srv_approvals_reason_short_hides_mail">待批准：在读取邮件后隐藏邮件</string>
+    <string name="srv_approvals_reason_short_local_copy">待批准：将复制仅限本地的内容</string>
+    <string name="srv_approvals_reason_short_lower_local">待批准：托管模型可能会读取此内容</string>
+    <string name="srv_approvals_reason_short_new_address">待批准：向新地址发送的第一条消息</string>
+    <string name="srv_approvals_reason_short_notes_hides">待批准：在读取他人文本后隐藏项目</string>
+    <string name="srv_approvals_reason_short_notes_tainted">待批准：在读取他人文本后编写</string>
+    <string name="srv_approvals_reason_short_other">待批准</string>
+    <string name="srv_approvals_reason_short_outsider">待批准：{{names}} 不在该会话中</string>
+    <string name="srv_approvals_reason_short_outsiders">待批准：{{names}} 和 {{last}} 不在该会话中</string>
+    <string name="srv_approvals_reason_short_public_link">待批准：将创建公开链接</string>
+    <string name="srv_approvals_reason_short_read_mail">待批准：在读取邮件后编写</string>
+    <string name="srv_approvals_reason_short_screener">待批准：所有 Screener 决定</string>
+    <string name="srv_approvals_reason_short_tainted">待批准：在读取邮件后编写</string>
+    <string name="srv_approvals_reason_short_token_text">待批准：通过 API 令牌编写</string>
+    <string name="srv_approvals_reason_short_whole_list">待批准：影响整个列表</string>
     <string name="srv_approvals_result_already_done">已在上方完成</string>
     <plurals name="srv_approvals_result_changes_made">
         <item quantity="other">已进行 {{count}} 次更改</item>
@@ -539,7 +763,7 @@
     <string name="srv_approvals_result_saved_no_reminder">已保存 · 无提醒</string>
     <string name="srv_approvals_result_saved_reminds">已保存 · 提醒时间 {{when}}</string>
     <plurals name="srv_approvals_result_waiting">
-        <item quantity="other">{{count}} 项待您处理</item>
+        <item quantity="other">{{count}} 项等待批准</item>
     </plurals>
     <string name="srv_approvals_scope_all">整个系列</string>
     <string name="srv_approvals_scope_following">此次及后续</string>
@@ -594,8 +818,8 @@
     <string name="srv_approvals_step_fixed_draft_follow_up">正在撰写跟进草稿</string>
     <string name="srv_approvals_step_fixed_forget">正在删除记忆</string>
     <string name="srv_approvals_step_fixed_get_brief">正在阅读简报</string>
-    <string name="srv_approvals_step_fixed_get_calendar_defaults">正在检查您的日历</string>
-    <string name="srv_approvals_step_fixed_get_configuration">正在检查您的设置</string>
+    <string name="srv_approvals_step_fixed_get_calendar_defaults">正在检查日历</string>
+    <string name="srv_approvals_step_fixed_get_configuration">正在检查设置</string>
     <string name="srv_approvals_step_fixed_get_draft">正在阅读草稿</string>
     <string name="srv_approvals_step_fixed_get_event">正在阅读活动</string>
     <string name="srv_approvals_step_fixed_get_free_busy">正在检查空闲/忙碌状态</string>
@@ -608,14 +832,14 @@
     <string name="srv_approvals_step_fixed_get_transcript">正在读取转录文本</string>
     <string name="srv_approvals_step_fixed_link_recording">正在关联录音</string>
     <string name="srv_approvals_step_fixed_list_attachments">正在检查附件</string>
-    <string name="srv_approvals_step_fixed_list_calendar">正在检查您的日历</string>
-    <string name="srv_approvals_step_fixed_list_drafts">正在查看您的草稿</string>
-    <string name="srv_approvals_step_fixed_list_labels">正在检查您的标签</string>
-    <string name="srv_approvals_step_fixed_list_notes">正在查看您的笔记</string>
-    <string name="srv_approvals_step_fixed_list_recordings">正在查看您的录音</string>
-    <string name="srv_approvals_step_fixed_list_reminders">正在检查您的提醒</string>
-    <string name="srv_approvals_step_fixed_list_skills">正在检查您的技能</string>
-    <string name="srv_approvals_step_fixed_list_tasks">正在检查您的任务</string>
+    <string name="srv_approvals_step_fixed_list_calendar">正在检查日历</string>
+    <string name="srv_approvals_step_fixed_list_drafts">正在查看草稿</string>
+    <string name="srv_approvals_step_fixed_list_labels">正在检查标签</string>
+    <string name="srv_approvals_step_fixed_list_notes">正在查看笔记</string>
+    <string name="srv_approvals_step_fixed_list_recordings">正在查看录音</string>
+    <string name="srv_approvals_step_fixed_list_reminders">正在检查提醒</string>
+    <string name="srv_approvals_step_fixed_list_skills">正在检查技能</string>
+    <string name="srv_approvals_step_fixed_list_tasks">正在检查任务</string>
     <string name="srv_approvals_step_fixed_list_view">正在读取整个列表</string>
     <string name="srv_approvals_step_fixed_manage_note_labels">正在更改笔记标签</string>
     <string name="srv_approvals_step_fixed_move_task">正在移动任务</string>
@@ -625,8 +849,8 @@
     <string name="srv_approvals_step_fixed_recordings_for_event">正在查找会议录音</string>
     <string name="srv_approvals_step_fixed_review_mail">正在开始审阅列表</string>
     <string name="srv_approvals_step_fixed_search_events">正在搜索日历</string>
-    <string name="srv_approvals_step_fixed_search_recordings">正在搜索您的录音</string>
-    <string name="srv_approvals_step_fixed_search_tasks">正在搜索您的任务</string>
+    <string name="srv_approvals_step_fixed_search_recordings">正在搜索录音</string>
+    <string name="srv_approvals_step_fixed_search_tasks">正在搜索任务</string>
     <string name="srv_approvals_step_fixed_send_draft">正在准备发送</string>
     <string name="srv_approvals_step_fixed_send_to_speakr">正在将文件发送到 Speakr</string>
     <string name="srv_approvals_step_fixed_share_recording">正在创建分享链接</string>
@@ -635,10 +859,10 @@
     <string name="srv_approvals_step_fixed_update_draft">正在修改草稿</string>
     <string name="srv_approvals_step_fixed_update_event">正在更改日历活动</string>
     <string name="srv_approvals_step_fixed_update_note">正在更改笔记</string>
-    <string name="srv_approvals_step_fixed_update_profile">正在更新您的个人资料</string>
+    <string name="srv_approvals_step_fixed_update_profile">正在更新个人资料</string>
     <string name="srv_approvals_step_fixed_update_recording">正在更改 Speakr 中的录音</string>
     <string name="srv_approvals_step_fixed_update_settings">正在更改设置</string>
-    <string name="srv_approvals_step_fixed_update_signature">正在更改您的签名</string>
+    <string name="srv_approvals_step_fixed_update_signature">正在更改签名</string>
     <string name="srv_approvals_step_fixed_update_skill">正在更新技能</string>
     <string name="srv_approvals_step_fixed_update_task">正在更改任务</string>
     <string name="srv_approvals_step_fixed_upsert_entity">正在保存人员或项目</string>
@@ -686,19 +910,19 @@
     <string name="srv_approvals_step_note_named_note_history">正在查看“{{note}}”的版本</string>
     <string name="srv_approvals_step_note_named_restore_note">正在恢复“{{note}}”</string>
     <string name="srv_approvals_step_note_named_update_note">正在修改“{{note}}”</string>
-    <string name="srv_approvals_step_order_create">正在创建常设指令</string>
-    <string name="srv_approvals_step_order_delete">正在删除常设指令</string>
-    <string name="srv_approvals_step_order_other">正在更改常设指令</string>
-    <string name="srv_approvals_step_order_pause">正在暂停常设指令</string>
-    <string name="srv_approvals_step_order_resume">正在恢复常设指令</string>
-    <string name="srv_approvals_step_order_update">正在更改常设指令</string>
-    <string name="srv_approvals_step_order_list">正在检查您的常设指令</string>
-    <string name="srv_approvals_step_order_named_create">正在创建常设指令“{{name}}”</string>
-    <string name="srv_approvals_step_order_named_delete">正在删除常设指令“{{name}}”</string>
-    <string name="srv_approvals_step_order_named_other">正在更改常设指令“{{name}}”</string>
-    <string name="srv_approvals_step_order_named_pause">正在暂停常设指令“{{name}}”</string>
-    <string name="srv_approvals_step_order_named_resume">正在恢复常设指令“{{name}}”</string>
-    <string name="srv_approvals_step_order_named_update">正在更改常设指令“{{name}}”</string>
+    <string name="srv_approvals_step_order_create">正在创建例行任务</string>
+    <string name="srv_approvals_step_order_delete">正在删除例行任务</string>
+    <string name="srv_approvals_step_order_other">正在更改例行任务</string>
+    <string name="srv_approvals_step_order_pause">正在暂停例行任务</string>
+    <string name="srv_approvals_step_order_resume">正在恢复例行任务</string>
+    <string name="srv_approvals_step_order_update">正在更改例行任务</string>
+    <string name="srv_approvals_step_order_list">正在检查例行任务</string>
+    <string name="srv_approvals_step_order_named_create">正在创建例行任务“{{name}}”</string>
+    <string name="srv_approvals_step_order_named_delete">正在删除例行任务“{{name}}”</string>
+    <string name="srv_approvals_step_order_named_other">正在更改例行任务“{{name}}”</string>
+    <string name="srv_approvals_step_order_named_pause">正在暂停例行任务“{{name}}”</string>
+    <string name="srv_approvals_step_order_named_resume">正在恢复例行任务“{{name}}”</string>
+    <string name="srv_approvals_step_order_named_update">正在更改例行任务“{{name}}”</string>
     <string name="srv_approvals_step_passages">正在查找关于“{{q}}”的段落</string>
     <string name="srv_approvals_step_passages_in">正在查找“{{subject}}”中关于“{{q}}”的段落</string>
     <string name="srv_approvals_step_person">正在查找 {{email}}</string>

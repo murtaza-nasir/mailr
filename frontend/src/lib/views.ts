@@ -113,10 +113,6 @@ export function mailPath(view: ViewId, convId?: number | null, q?: string): stri
   return q ? `${path}?q=${encodeURIComponent(q)}` : path
 }
 
-export function labelView(id: number): ViewId {
-  return `label:${id}`
-}
-
 /** Whether "archive" makes sense (conversation leaves the view). */
 export function viewRemovesOnArchive(view: ViewId): boolean {
   const v = baseView(view)

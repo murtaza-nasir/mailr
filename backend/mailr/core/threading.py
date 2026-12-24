@@ -96,6 +96,15 @@ async def assign(db: AsyncSession, m: Message, *, refresh_now: bool = True,
     after rules and labels are final)."""
     uid = m.user_id
     linked_ids = reply_ids(m)
+    # Wait for an ingest of a message this one names that has not committed yet (ingest holds
+    # the same key for its own Message-ID): two linked messages ingested at once would otherwise
+    # each find no partner and start two conversations. Sorted, so two waiters take the keys in
+    # one order; a reference cycle can still deadlock, and Postgres then aborts one ingest, which
+    # is retried.
+    keys = sorted({f"msg:{uid}:{x}" for x in linked_ids if x != m.message_id_hdr})
+    if keys:
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(k, 0)) FROM unnest(CAST(:ks AS text[])) k"),
+                         {"ks": keys})
     candidates: set[int] = set()
 
     if linked_ids:
@@ -214,6 +223,11 @@ async def merge_into(db: AsyncSession, uid: int, target: int, sources: list[int]
         ),
         {"src": sources, "t": target},
     )
+    # Rows that name a conversation without a foreign key follow it: events and tasks made from
+    # the mail, assistant runs (briefs, "already briefed"), and sends still in the outbox.
+    for table in ("event_links", "assistant_runs", "outbox"):
+        await db.execute(text(f"UPDATE {table} SET conversation_id=:t WHERE user_id=:u AND conversation_id = ANY(:src)"),
+                         {"t": target, "u": uid, "src": sources})
     await db.execute(text("DELETE FROM conversations WHERE id = ANY(:src)"), {"src": sources})
     await record_change(db, uid, "conversation", sources, "delete")
 
@@ -466,52 +480,6 @@ async def refresh(db: AsyncSession, uid: int, conv_ids: list[int]) -> None:
     live = [c for c in conv_ids if c not in deleted]
     if live:
         await record_change(db, uid, "conversation", live)
-
-
-async def rethread_all(db: AsyncSession, uid: int) -> int:
-    """Rebuild the overlay from scratch for a user (after an import). Keeps pinned splits."""
-    from mailr.core import tally
-    from mailr.core.ingest import my_addresses
-    from mailr.models import User, light_message
-
-    tally.touch(db, (await db.execute(text("SELECT id FROM conversations WHERE user_id=:u AND NOT pinned"),
-                                      {"u": uid})).scalars())
-    await db.execute(
-        text(
-            "UPDATE messages SET conversation_id=NULL WHERE user_id=:u AND conversation_id IN "
-            "(SELECT id FROM conversations WHERE user_id=:u AND NOT pinned)"
-        ),
-        {"u": uid},
-    )
-    await db.execute(
-        text("DELETE FROM conversations WHERE user_id=:u AND NOT pinned"), {"u": uid}
-    )
-    ids = list((
-        await db.execute(
-            select(Message.id).where(Message.user_id == uid, Message.conversation_id.is_(None))
-            .order_by(Message.date.asc().nulls_first(), Message.id)
-        )
-    ).scalars().all())
-    user = await db.get(User, uid)
-    self_addrs = await my_addresses(db, user) if user is not None else set()
-    touched: list[int] = []
-    seen_convs: set[int] = set()
-    for i in range(0, len(ids), 500):
-        chunk = ids[i:i + 500]
-        by_id = {m.id: m for m in (await db.execute(
-            select(Message).options(*light_message()).where(Message.id.in_(chunk))
-        )).scalars()}
-        for mid in chunk:
-            m = by_id.get(mid)
-            if m is None:
-                continue
-            cid = await assign(db, m, refresh_now=False, self_addrs=self_addrs)
-            if cid not in seen_convs:
-                seen_convs.add(cid)
-                touched.append(cid)
-    for i in range(0, len(touched), 500):
-        await refresh(db, uid, touched[i:i + 500])
-    return len(ids)
 
 
 async def count(db: AsyncSession, uid: int) -> int:

@@ -80,11 +80,7 @@ fun LocalOnlyMenuItem(on: Boolean, canLower: Boolean, noun: String, onToggle: (B
         text = {
             Column {
                 Text(stringResource(R.string.notes_local_only))
-                Text(lock ?: if (on) stringResource(R.string.notes_local_only_on) else stringResource(when (noun) {
-                    "table" -> R.string.notes_local_only_off_table
-                    "list" -> R.string.notes_local_only_off_list
-                    else -> R.string.notes_local_only_off_note
-                }),
+                Text(lock ?: if (on) stringResource(R.string.notes_local_only_on) else stringResource(R.string.notes_local_only_off),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.testTag("local-only-hint"))
             }

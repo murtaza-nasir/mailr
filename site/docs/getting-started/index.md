@@ -1,20 +1,20 @@
 # Overview and requirements
 
-Mailr is a self-hosted mail client with its own mail store, together with a calendar, tasks and notes, on the web and on Android. Any number of mail accounts can be connected, from any providers, and each provider keeps receiving and sending the mail for its addresses. New mail is collected within seconds and stored on your Mailr server.
+Mailr is a self-hosted mail client with its own mail store, together with a calendar, tasks and notes, on the web and on Android. Any number of mail accounts can be connected, from any providers, and the mail for each address is still received and sent by its provider. New mail is collected within seconds and stored on the Mailr server.
 
 ![The Mailr inbox in the Classic style](../assets/shots/setup-inbox-overview.png)
 
 ## Features
 
-- **Mail storage.** Any number of mail accounts can be connected, from any providers. Each provider keeps receiving and sending the mail for its addresses, and the connection to it is made over IMAP and SMTP, as for any mail client. New mail is picked up over IMAP IDLE and kept in Mailr, either in step with the provider or as the long-term copy. An account can also be copied once.
+- **Mail storage.** Any number of mail accounts can be connected, from any providers. The mail for each address is still received and sent by its provider, and the connection to the provider is made over IMAP and SMTP, as for any mail client. New mail is picked up over IMAP IDLE and kept in Mailr, either in step with the provider or as the long-term copy. An account can also be copied once.
 - **Mail client.** The client has conversations, labels, custom inbox sections, categories, snooze, scheduled send, undo send, filters, Gmail-style keyboard shortcuts and search operators.
 - **Calendar and tasks.** Calendars are built in, or kept on any CalDAV server. Invitations are answered from the message, an email can be turned into an event or a task, and reminders are shown on every device.
-- **Assistant.** The built-in assistant, Ambrose, reads, searches, drafts and organises mail. Sending mail, deleting and changing rules are held until they are approved.
-- **Android app.** The app has mail, calendar, tasks, reminders, dictation and sharing, and actions work offline.
-- **API for agents.** Claude Code and other agents can work with the mail through a REST API and an MCP server, with scoped tokens and the same approval rules.
+- **Assistant.** The built-in assistant, Ambrose, has tools to read, search, draft and organise mail. Sending mail, deleting and changing rules are held until they are approved.
+- **Android app.** The app has mail, calendar, tasks, reminders, dictation and sharing, and actions can be taken offline.
+- **API for agents.** Claude Code and other agents can be connected to the mail through a REST API and an MCP server, with scoped tokens and the same approval rules.
 - **IMAP access.** The same store can be read over IMAP from Thunderbird, iOS Mail, FairEmail and other mail apps.
 
-Mailr works without any language model. Models add meaning-based search, summaries, briefs, learned sorting and Ambrose. They are connected as OpenAI-compatible endpoints, and the mail that may be sent to each model is configurable.
+Mailr can be used without any language model. With models, meaning-based search, summaries, briefs, learned sorting and Ambrose are available. They are connected as OpenAI-compatible endpoints, and the mail that may be sent to each model is configurable.
 
 ## Components
 
@@ -62,7 +62,7 @@ flowchart TB
 | `stalwart` | The bundled [Stalwart](https://stalw.art) mail server: the store for every message and the IMAP server for mail apps. |
 | `resolver` | A private recursive DNS resolver for spam blocklist lookups. |
 
-Optional services start only with their Compose profile (`COMPOSE_PROFILES` in `.env`):
+Optional services are started only with their Compose profile (`COMPOSE_PROFILES` in `.env`):
 
 | Service | Profile | Role |
 |---|---|---|
@@ -73,8 +73,8 @@ Optional services start only with their Compose profile (`COMPOSE_PROFILES` in `
 
 ## System requirements
 
-- A Linux host with Docker, Docker Compose v2 and BuildKit (the `buildx` plugin), which the image build requires. No GPU is needed.
-- About 2.5 GB of RAM for the whole stack (a host with 4 GB is comfortable) for a small group of people with tens of thousands of messages. See [Deployment](../admin/deployment.md) for the breakdown.
+- A Linux host with Docker, Docker Compose v2 and BuildKit (the `buildx` plugin), which are required for the image build. No GPU is needed.
+- About 2.5 GB of RAM for the whole stack (a host with 4 GB has headroom) for a small group of people with tens of thousands of messages. See [Deployment](../admin/deployment.md) for the breakdown.
 - Disk space of roughly 1.3 times the mail size, plus the same again for the export copy.
 - A domain name and a TLS reverse proxy if Mailr is reached from outside the local network.
 - Optional: a CalDAV server, an OpenAI-compatible model server, a speech-to-text server and an ntfy server.

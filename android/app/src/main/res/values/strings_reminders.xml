@@ -49,7 +49,7 @@
         <item quantity="one">In %d hour</item>
         <item quantity="other">In %d hours</item>
     </plurals>
-    <string name="rem_group_before">Before it starts</string>
+    <string name="rem_group_before">Before start</string>
     <string name="rem_group_later">Later</string>
     <string name="rem_group_same_time">Same time</string>
     <string name="rem_group_next">Next</string>
@@ -188,5 +188,5 @@
     <!-- %s: "2 events, 1 task" -->
     <string name="rem_agenda_title">Today: %s</string>
     <!-- Remind before's result: %1$s "tomorrow, 9:00 AM", %2$s "in 18 h" -->
-    <string name="rem_remind_line">Reminds you %1$s · %2$s</string>
+    <string name="rem_remind_line">Reminder %1$s · %2$s</string>
 </resources>

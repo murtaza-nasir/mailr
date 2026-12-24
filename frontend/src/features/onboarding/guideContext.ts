@@ -2,7 +2,6 @@
 
 import { createContext, useContext } from 'react'
 import type { Mark, OnboardingState, StepId } from './steps'
-import { t } from '../../i18n'
 
 export interface Guide {
   state: OnboardingState
@@ -22,7 +21,7 @@ export const GuideContext = createContext<Guide | null>(null)
 
 export function useGuide(): Guide {
   const g = useContext(GuideContext)
-  if (!g) throw new Error(t('onboarding.guideContext.useguideOutsideTheSetupGuide'))
+  if (!g) throw new Error('useGuide outside the setup guide') // i18n-ignore: a developer error
   return g
 }
 

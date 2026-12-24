@@ -48,7 +48,7 @@ export const RSVP_TEXT: Record<string, string> = {
 }
 
 /** Human "when" for an invitation: all-day dates or local date-times. */
-export function formatWhen(start: string | null, end: string | null, locale = dateLocale('en-US')): string {
+export function formatWhen(start: string | null, end: string | null, locale = dateLocale()): string {
   if (!start) return ''
   const allDay = /^\d{4}-\d{2}-\d{2}$/.test(start)
   const opts: Intl.DateTimeFormatOptions = allDay

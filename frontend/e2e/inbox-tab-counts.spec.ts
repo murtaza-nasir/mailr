@@ -68,14 +68,14 @@ test.describe('deadlines on a tab', () => {
     await expect(due).toHaveText('Due Dec 3 · 2')
     await expect(due).toHaveClass(/\bdue\b/)
     await expect(due).not.toHaveClass(/urgent/)
-    await expect(due).toHaveAttribute('data-tip', '2 due · earliest Fri 3 Dec (Rita Forms)')
+    await expect(due).toHaveAttribute('data-tip', '2 due · earliest Fri Dec 3 (Rita Forms)')
     // Two pills fit: the deadline, then all.
     await expect(tab.locator('[data-indicator]')).toHaveText(['Due Dec 3 · 2', '2'])
     const bg = await due.evaluate((el) => getComputedStyle(el).backgroundColor)
     const allBg = await tab.locator('[data-indicator="all"]').evaluate((el) => getComputedStyle(el).backgroundColor)
     expect(bg).not.toBe(allBg)
     await due.hover()
-    await expect(page.getByText('2 due · earliest Fri 3 Dec (Rita Forms)')).toBeVisible()
+    await expect(page.getByText('2 due · earliest Fri Dec 3 (Rita Forms)')).toBeVisible()
 
     // "Not a deadline" on one of them: the tab follows.
     await tab.click()
@@ -92,10 +92,10 @@ test.describe('deadlines on a tab', () => {
     const tab = page.getByRole('tab', { name: /^Financial/ })
     await expect(tab.locator('[data-indicator]')).toHaveCount(1)
     const dot = tab.locator('.ti-dot')
-    await expect(dot).toHaveAttribute('data-tip', '2 due · earliest Fri 3 Dec (Rita Forms)')
+    await expect(dot).toHaveAttribute('data-tip', '2 due · earliest Fri Dec 3 (Rita Forms)')
     const box = (await dot.boundingBox())!
     expect(box.width).toBeLessThan(12)
-    await expect(tab).toHaveAccessibleName('Financial, 2 due · earliest Fri 3 Dec (Rita Forms)')
+    await expect(tab).toHaveAccessibleName('Financial: 2 due · earliest Fri Dec 3 (Rita Forms)')
   })
 })
 
@@ -188,9 +188,9 @@ for (const theme of THEMES) {
 
 test('the Settings groups and the Ambrose pages scroll at phone width, with the current one in view', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
-  await page.goto('/settings/notes')
+  await page.goto('/settings/notifications')
   const strip = page.getByRole('navigation', { name: 'Settings groups' })
-  const current = strip.getByRole('link', { name: 'Notes & tables' })
+  const current = strip.getByRole('link', { name: 'Notifications' })
   const inView = (loc: typeof current) => loc.evaluate((el) => {
     const s = el.parentElement!.getBoundingClientRect()
     const b = el.getBoundingClientRect()
@@ -200,7 +200,6 @@ test('the Settings groups and the Ambrose pages scroll at phone width, with the 
   const left = page.getByRole('button', { name: 'Scroll Settings groups left' })
   const right = page.getByRole('button', { name: 'Scroll Settings groups right' })
   await expect(left).toBeVisible()
-  await expect(right).toBeVisible()
   // Nothing wraps: one row of links, each on one line.
   const tops = await strip.getByRole('link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
   expect(new Set(tops).size).toBe(1)
@@ -209,6 +208,7 @@ test('the Settings groups and the Ambrose pages scroll at phone width, with the 
     await page.waitForTimeout(400)
   }
   await expect(left).toHaveCount(0)
+  await expect(right).toBeVisible()
   await expect.poll(() => inView(strip.getByRole('link', { name: 'You' }))).toBe(true)
 
   await strip.getByRole('link', { name: 'You' }).focus()
@@ -216,9 +216,9 @@ test('the Settings groups and the Ambrose pages scroll at phone width, with the 
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/settings\/(agents|admin)$/)
 
-  await page.goto('/settings/ambrose/importance')
+  await page.goto('/settings/ambrose/models')
   const chips = page.getByRole('navigation', { name: 'Ambrose pages' })
-  await expect.poll(() => inView(chips.getByRole('link', { name: 'Review importance' }))).toBe(true)
+  await expect.poll(() => inView(chips.getByRole('link', { name: 'Models', exact: true }))).toBe(true)
   const chipTops = await chips.getByRole('link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
   expect(new Set(chipTops).size).toBe(1)
   await expect(page.getByRole('button', { name: 'Scroll Ambrose pages left' })).toBeVisible()

@@ -3,7 +3,7 @@
 // Kept free of React so the wording and the query building are unit-tested.
 
 import { formatSize } from '../../lib/format'
-import { t, appLocale, dateLocale } from '../../i18n'
+import { t, dateLocale, appLocale } from '../../i18n'
 
 export type UnsubMethod = 'one_click' | 'mailto' | 'link' | 'unknown' | 'none' | null
 
@@ -266,7 +266,7 @@ export function actionVerb(action: CleanupAction | 'archive_all' | 'label_sub', 
     case 'trash':
       return t('common.moveToTrash')
     case 'read':
-      return t('common.markRead')
+      return t('common.markAsRead')
     case 'category':
       return t('mail.mailgroups.moveTo', { categoryNames: CATEGORY_NAMES[extra] ?? extra })
   }
@@ -307,7 +307,7 @@ export function groupStats(g: Pick<CleanupGroup, 'conversations' | 'messages' | 
 export function dateSpan(oldest: string | null, newest: string | null): string {
   const fmt = (iso: string) => {
     const d = new Date(iso)
-    return d.toLocaleDateString(dateLocale('en-US'), { month: 'short', year: 'numeric' })
+    return d.toLocaleDateString(dateLocale(), { month: 'short', year: 'numeric' })
   }
   if (!oldest && !newest) return ''
   if (!oldest || !newest) return fmt((oldest ?? newest)!)

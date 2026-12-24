@@ -83,8 +83,8 @@ test('the reply is one timeline: text, steps, more text, in the order they happe
   await push(page, 'tool', { id: 'a', name: 'search_conversations', label: 'Searching your mail for “receipt”', ok: true, summary: '12 conversations', count: 12, segment: 0 })
   await push(page, 'token', { text: 'Twelve found. Now the labels.', segment: 1 })
   await push(page, 'segment', { segment: 1, content: 'Twelve found. Now the labels.', citations: [] })
-  await push(page, 'tool_start', { id: 'b', name: 'list_labels', label: 'Checking your labels', icon: 'label', segment: 1 })
-  await push(page, 'tool', { id: 'b', name: 'list_labels', label: 'Checking your labels', ok: true, summary: '9 labels', count: 9, segment: 1 })
+  await push(page, 'tool_start', { id: 'b', name: 'list_labels', label: 'Checking labels', icon: 'label', segment: 1 })
+  await push(page, 'tool', { id: 'b', name: 'list_labels', label: 'Checking labels', ok: true, summary: '9 labels', count: 9, segment: 1 })
   await push(page, 'final', { segment: 2, content: '### Receipts\n\n| Store | Count |\n|---|---|\n| Levi’s | 4 |\n| Gap | 8 |', citations: [] })
   await push(page, 'done', { steps: 2, conversations: 0, seconds: 3.1 })
   await end(page)
@@ -113,7 +113,7 @@ test('a reply that claims a change no step saved carries a note; the step line s
   await push(page, 'done', { steps: 2, conversations: 0, seconds: 2 })
   await end(page)
   const turn = page.locator('.chat-turn').last()
-  await expect(turn.getByTestId('unconfirmed-claim')).toHaveText('This reply says something was changed, but no change was saved in this turn. Check the steps above.')
+  await expect(turn.getByTestId('unconfirmed-claim')).toHaveText('A change is claimed in this reply, but no change was saved in this turn. Check the steps above.')
   await turn.getByRole('button', { name: '2 steps · 1 failed' }).click()
   await expect(turn.getByText('saved · reminds 2026-10-14 06:00')).toBeVisible()
 })
@@ -142,7 +142,7 @@ test('an approval card changes in place and the turn continues after it', async 
   await expect(ap).not.toContainText('add_labels')
   await page.locator('.side-panel').screenshot({ path: `${SHOTS}/web-approval-pending.png` })
 
-  await ap.getByRole('button', { name: 'Allow once' }).click()
+  await ap.getByRole('button', { name: 'Approve' }).click()
   await expect(ap.getByRole('status')).toHaveText('Approved · created the filter')
   // The chat continues in the same turn.
   await expect.poll(() => page.evaluate(() => window.__chat.streams)).toBe(2)
@@ -180,10 +180,10 @@ test('a second approval decided while the first one\u2019s continuation runs get
   await end(page)
 
   const cards = page.locator('.approval')
-  await cards.nth(0).getByRole('button', { name: 'Allow once' }).click()
+  await cards.nth(0).getByRole('button', { name: 'Approve' }).click()
   await expect.poll(() => page.evaluate(() => window.__chat.streams)).toBe(2)
   // The first continuation still runs: the second approval waits for it, then continues.
-  await cards.nth(1).getByRole('button', { name: 'Allow once' }).click()
+  await cards.nth(1).getByRole('button', { name: 'Approve' }).click()
   await expect(cards.nth(1).getByRole('status')).toHaveText('Approved · created the filter')
   expect(await page.evaluate(() => window.__chat.streams)).toBe(2)
   await push(page, 'session', { session_id: 'e2e-present-3', continuation: true, segment: 2 })

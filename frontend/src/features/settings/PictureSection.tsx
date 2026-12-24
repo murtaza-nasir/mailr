@@ -1,5 +1,5 @@
 import { assistantNameNow } from '../rail/assistant/useAssistantName'
-// Settings → You → Your picture: the account picture (one per user) and the helpers for
+// Settings → You → Profile → Picture: the account picture (one per user) and the helpers for
 // showing a picture outside mailr. The guidance depends on the user's sending addresses: Google and
 // Microsoft account photos, Gravatar/Libravatar for the rest, and BIMI checks for admins only.
 // Backend: api/account_picture_routes.py.
@@ -91,7 +91,7 @@ export function PictureSection() {
   return (
     <Section
       id="picture"
-      title={t('common.yourPicture')}
+      title={t('settings.groups.picture')}
       desc={t('settings.pictureSection.shownNextToYourName', { name: assistantNameNow() })}
     >
       <div className="row picture-row" style={{ gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>

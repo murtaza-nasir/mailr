@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { savedToast } from './save'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
+import { Section } from './common'
 import { toastError } from '../../stores/ui'
 import { t } from '../../i18n'
 
@@ -16,7 +17,7 @@ interface CheckResult {
   commands: string[]
 }
 
-/** Settings → Admin → Calendars → Phones and desktop apps: the instance settings
+/** Settings → Admin → Calendars & sharing → Phones and desktop apps: the instance settings
  *  calendars.phone_access and calendars.phone_url (calendar/phones.py), and the check of the public
  *  address (calendar/phone_check.py).
  *  ACT settings.phone_access @web.settings */
@@ -49,14 +50,16 @@ export function PhoneAccessPanel({ enabled, on, url }: { enabled: boolean; on: b
     onSuccess: setResult,
     onError: (e) => toastError(e, t('settings.phoneAccessAdmin.theCheckDidNotRun')),
   })
-  if (!enabled) return null
+  if (!enabled)
+    return (
+      <Section title={t('settings.groups.phoneAccess')}>
+        <p className="muted" style={{ margin: 0 }} data-testid="phone-access-off">{t('settings.phoneAccessAdmin.needsBuiltInCalendars')}</p>
+      </Section>
+    )
   const dirty = draft !== null && draft.trim() !== url && !save.isPending
   return (
+    <Section title={t('settings.groups.phoneAccess')} desc={t('settings.phoneAccessAdmin.usersCanConnectTheCalendar')}>
     <div className="gcal" data-testid="phone-access">
-      <h3 className="gcal-head">{t('settings.phoneAccessAdmin.phonesAndDesktopApps')}</h3>
-      <p className="muted gcal-desc">
-        {t('settings.phoneAccessAdmin.usersCanConnectTheCalendar')}
-      </p>
       <div className="field">
         <label htmlFor="phone-url">{t('settings.phoneAccessAdmin.publicAddressPhonesUse')}</label>
         <div className="row">
@@ -100,6 +103,7 @@ export function PhoneAccessPanel({ enabled, on, url }: { enabled: boolean; on: b
         </div>
       )}
     </div>
+    </Section>
   )
 }
 

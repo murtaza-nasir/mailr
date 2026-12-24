@@ -16,6 +16,8 @@ import io.github.murtazanasir.mailr.data.db.CalTaskEntity
 import io.github.murtazanasir.mailr.data.db.PendingOpEntity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import io.github.murtazanasir.mailr.util.catching
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -182,6 +184,34 @@ class CalendarConflictTest {
         assertFalse(f.repo.task("t2")!!.completed)
         val body = f.body(f.sent("POST", "tasks/bulk").single())
         assertEquals("complete", body["op"]!!.jsonPrimitive.content)
+    }
+
+    /** A refused completion is named as one in the sheet (no "Keep both"); an edit stays an edit. */
+    @Test fun aRefusedCompletionIsNotAnEdit() = runBlocking {
+        val theirs = task.copy(summary = "Pay rent by Friday", etag = "\"v2\"")
+        f.on("PATCH", "tasks/t1") { _, _ -> f.json(conflictBody(theirs), 409) }
+        catching { f.repo.setTaskDone("t1", true) }
+        assertEquals(io.github.murtazanasir.mailr.data.cal.ConflictAction.COMPLETE, f.repo.conflicts.first().single().action)
+        f.repo.keepTheirs("task|t1")
+        catching { f.repo.updateTask(f.repo.task("t1")!!, f.repo.task("t1")!!.toDraft().copy(summary = "Pay rent today")) }
+        assertEquals(io.github.murtazanasir.mailr.data.cal.ConflictAction.EDIT, f.repo.conflicts.first().single().action)
+    }
+
+    /** A refused delete is named as one: the sheet offers "Delete anyway". */
+    @Test fun aRefusedDeleteIsNamedAsOne() {
+        val c = io.github.murtazanasir.mailr.data.cal.CalConflict("event|e1", "event", "e1", "", "DELETE", JsonObject(emptyMap()),
+            null, null, 0L, "calendar/events/e1?etag=x")
+        assertEquals(io.github.murtazanasir.mailr.data.cal.ConflictAction.DELETE, c.action)
+        val rsvp = c.copy(method = "POST", path = "calendar/events/e1/rsvp")
+        assertEquals(io.github.murtazanasir.mailr.data.cal.ConflictAction.ANSWER, rsvp.action)
+    }
+
+    /** A bulk change queued offline reads as a sentence in Pending changes, in the app's language. */
+    @Test fun aQueuedBulkChangeHasAReadableTitle() = runBlocking {
+        put(TaskItem("t2", "Call bank", null, list = task.list))
+        f.server.shutdown()
+        f.repo.bulk(listOf("t1", "t2"), BulkOp.COMPLETE)
+        assertEquals("Complete 2 tasks", f.db.pending().next(10).single().description)
     }
 
     @Test fun deleteCarriesTheVersionAndCascade() = runBlocking {

@@ -8,8 +8,9 @@ import {
   AlertTriangle, ArrowDown, ArrowUp, CalendarDays, Cloud, Copy, FilePen, History, IdCard, Keyboard, ListChecks, Lock, Mail, PenLine, Play,
   RefreshCw, Settings2, ShieldCheck, Sparkles, Square, SquarePen, StickyNote, Undo2, X,
 } from 'lucide-react'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement, type ReactNode } from 'react'
+import { createPortal, flushSync } from 'react-dom'
+import { createRoot } from 'react-dom/client'
 import { useLocation } from 'react-router'
 import { useAmbroseNav } from './ambroseNav'
 import { qk, useConversation, useMe } from '../../../api/hooks'
@@ -19,7 +20,8 @@ import { toast, toastError, useUI } from '../../../stores/ui'
 import { MyAvatar } from '../../../components/MyAvatar'
 import { ActivityList } from './ActivityList'
 import { ChatList } from './ChatList'
-import { CHATS_KEY, TITLE_MAX, type ChatSummary } from './chatList'
+import { TITLE_MAX } from './chatList'
+import { chatDeleteQueue, deleteWithUndo } from './chatDelete'
 import { useRenameChat } from './useRenameChat'
 import { ApprovalCard } from './ApprovalCard'
 import { ReviewProgress } from './ReviewProgress'
@@ -35,13 +37,12 @@ import { appendWords, dictationContext } from '../../ask/dictation'
 import { MicButton } from '../../ask/MicButton'
 import { AttachButton, filesOf, PendingFiles, SentFiles, usePendingFiles } from './ChatAttachments'
 import { useAssistant, type ChatTitle, type ApprovalCardData, type ApprovalRef, type AssistantTurn, type DraftCard, type UserTurn } from './useAssistant'
-import { api } from '../../../api/client'
 import { openAssistantDraft } from './openDraft'
 import { useLatestVersion, useLive, type LiveKind } from '../../../lib/live/store'
 import { eventPath, notePath, taskPath } from '../../../lib/routes'
 import { useFollowScroll } from './useFollowScroll'
 import { saveAnswerToNote } from '../../notes/fromAnswer'
-import { t as tr, tx, appLocale } from '../../../i18n'
+import { t as tr, tx, dateLocale } from '../../../i18n'
 import { useAssistantName } from './useAssistantName'
 import { UsedMemories } from './UsedMemories'
 import { RememberAsk, ReviewCard, ReviewCount, type RememberItem } from './MemoryReview'
@@ -63,22 +64,20 @@ const STOP_NOTES: Record<string, string> = {
   time: tr('rail.assistant.assistantPanel.stoppedSearchingAtTheTime'),
   size: tr('rail.assistant.assistantPanel.stoppedAfterReadingAsMuch'),
   repeats: tr('rail.assistant.assistantPanel.stoppedRepeatingTheSameSearch'),
+  length: tr('rail.assistant.assistantPanel.answerCutOff'),
 }
 
 function escapeHtml(s: string) {
   return s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!)
 }
 
-/** Answer text → compose HTML (citation links dropped, plain paragraphs). */
 /** The answer as email HTML: the same Markdown rendering as the panel, citation markers
  *  dropped, headings as bold lines (mail clients style h1–h3 unpredictably). Raw HTML in the
  *  answer is not rendered (react-markdown's default), so nothing from a model reaches the
  *  draft as markup; images keep only their alt text, never a remote URL. */
-export async function answerToHtml(md: string): Promise<string> {
+export async function answerElement(md: string): Promise<ReactElement> {
   const plain = md.replace(/\s*\[\d+\]\(mailr-cite:\d+\)/g, '')
-  const [{ renderToStaticMarkup }, { default: ReactMarkdown }, { default: remarkGfm }] = await Promise.all([
-    import('react-dom/server'), import('react-markdown'), import('remark-gfm'),
-  ])
+  const [{ default: ReactMarkdown }, { default: remarkGfm }] = await Promise.all([import('react-markdown'), import('remark-gfm')])
   const bold = ({ children }: { children?: ReactNode }) => (
     <p>
       <strong>{children}</strong>
@@ -87,15 +86,26 @@ export async function answerToHtml(md: string): Promise<string> {
   // An image in the answer would go out as a remote image (a tracking or data-carrying URL an
   // injected email can plant): only its alt text stays.
   const img = ({ alt }: { alt?: string }) => (alt ? <span>{alt}</span> : null)
-  const html = renderToStaticMarkup(
+  return (
     <ReactMarkdown remarkPlugins={[remarkGfm]} components={{ h1: bold, h2: bold, h3: bold, h4: bold, h5: bold, h6: bold, img }}>
       {plain}
-    </ReactMarkdown>,
+    </ReactMarkdown>
   )
-  return html || `<p>${escapeHtml(plain)}</p>`
 }
 
-const shortDateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }) : '')
+/** The answer's email HTML, rendered by the page's own React into a detached element (the server
+ *  renderer was a 197 kB download for this one button). */
+export async function answerToHtml(md: string): Promise<string> {
+  const el = await answerElement(md)
+  const box = document.createElement('div')
+  const root = createRoot(box)
+  flushSync(() => root.render(el))
+  const html = box.innerHTML
+  root.unmount()
+  return html || `<p>${escapeHtml(md.replace(/\s*\[\d+\]\(mailr-cite:\d+\)/g, ''))}</p>`
+}
+
+const shortDateOf = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' }) : '')
 
 async function copyToClipboard(text: string) {
   try {
@@ -133,10 +143,10 @@ function Sources({ turn, onOpen }: { turn: AssistantTurn; onOpen: (c: Citation) 
   )
 }
 
-function StepsBlock({ item, live }: { item: StepsItem; live: boolean }) {
+function StepsBlock({ item, live, seconds, conversations }: { item: StepsItem; live: boolean; seconds?: number; conversations?: number }) {
   return (
     <div className="chat-steps-group">
-      <ActivityList steps={item.steps} running={live} />
+      <ActivityList steps={item.steps} running={live} seconds={seconds} conversations={conversations} />
     </div>
   )
 }
@@ -164,6 +174,8 @@ function TurnView({ turn, index, isLast, conversationId, conv, onOpen, onApprova
   const nav = useAmbroseNav()
   const shown = foldRepeatGroups(turn.items)
   const last = shown[shown.length - 1]
+  // The turn's time and the conversations it looked at go on its last group of steps.
+  const lastSteps = [...shown].reverse().find((it) => it.kind === 'steps')
   const placed = new Set(turn.items.flatMap((i) => (i.kind === 'approval' ? [i.id] : [])))
   const loose: ApprovalRef[] = turn.approvals.filter((a) => !placed.has(a.id))
   const answer = turnText(turn)
@@ -189,7 +201,9 @@ function TurnView({ turn, index, isLast, conversationId, conv, onOpen, onApprova
     <div className={`chat-turn${turn.running ? ' running' : ''}`}>
       {shown.map((it, k) => {
         if (it.kind === 'steps') {
-          return <StepsBlock key={`s${it.segment}-${k}`} item={it} live={turn.running && it === last} />
+          const final = !turn.running && it === lastSteps
+          return <StepsBlock key={`s${it.segment}-${k}`} item={it} live={turn.running && it === last}
+            seconds={final ? turn.seconds : undefined} conversations={final ? turn.conversations : undefined} />
         }
         if (it.kind === 'approval') {
           const a = turn.approvals.find((x) => x.id === it.id)
@@ -272,13 +286,13 @@ function TurnView({ turn, index, isLast, conversationId, conv, onOpen, onApprova
           {turn.refs.filter((r) => r.kind === 'note').map((r) => (
             // The note or list the turn made or changed (its card opens it).
             <button key={`note:${r.id}`} type="button" className="btn tonal sm" data-testid="open-note-ref" onClick={() => nav(notePath(String(r.id)))}>
-              <StickyNote size={16} />{' '}{tr('rail.assistant.assistantPanel.open', { value: r.title ? `“${r.title.length > 32 ? `${r.title.slice(0, 31)}…` : r.title}”` : 'note' })}
+              <StickyNote size={16} />{' '}{(r.title ? tr('rail.assistant.assistantPanel.openTitled', { title: r.title.length > 32 ? `${r.title.slice(0, 31)}…` : r.title }) : tr('rail.assistant.assistantPanel.openNote'))}
             </button>
           ))}
           {turn.refs.filter((r) => r.kind === 'event' || r.kind === 'task').map((r) => (
             // The event or task the turn made or changed (its card opens it).
             <button key={`${r.kind}:${r.id}`} type="button" className="btn tonal sm" onClick={() => nav(r.kind === 'event' ? eventPath(String(r.id), '') : taskPath(String(r.id)))}>
-              {r.kind === 'event' ? <CalendarDays size={16} /> : <ListChecks size={16} />}{' '}{tr('rail.assistant.assistantPanel.open2', { kind: r.kind })}
+              {r.kind === 'event' ? <CalendarDays size={16} /> : <ListChecks size={16} />}{' '}{(r.kind === 'event' ? tr('rail.assistant.assistantPanel.openEvent') : tr('rail.assistant.assistantPanel.openTask'))}
               <UpdatedSince kind={r.kind} id={r.id} version={r.version} />
             </button>
           ))}
@@ -472,18 +486,29 @@ function useAssistantOff(): string | null {
 
 function AssistantChat({ conversationId }: { conversationId: number | null }) {
   const { turns, busy, sessionId, title, setTitle, skills, send, resume, stop, reset, open, openSession, updateApproval, addReviewCard, setRemember, rerun, rerunLast, editResend, undoConfig, localOnly, setLocalOnly, notice, retitle } = useAssistant(conversationId)
+  // "Answer ready" once, when a reply finishes streaming.
+  const [answerStatus, setAnswerStatus] = useState('')
+  const wasBusy = useRef(busy)
+  useEffect(() => {
+    if (wasBusy.current && !busy) setAnswerStatus(tr('rail.assistant.assistantPanel.answerReady'))
+    else if (busy) setAnswerStatus('')
+    wasBusy.current = busy
+  }, [busy])
   const qc = useQueryClient()
   const commandList = useCommands().data?.items
   const skillList = useSkills().data?.items
-  const renameChat = useRenameChat(useCallback((id: string, text: string, renamed: boolean) => {
-    if (id === sessionId) setTitle({ text, renamed })
-  }, [sessionId, setTitle]))
-  // `/chats words`: the list opens searched.
-  const [listQuery, setListQuery] = useState('')
-  // A rename here or in Chats: the header follows when it is the open chat.
+  // A rename here, by /rename or in Chats: the header follows when it is the open chat.
   const onRenamed = useCallback((id: string, text: string, renamed: boolean) => {
     if (id === sessionId) setTitle({ text, renamed })
   }, [sessionId, setTitle])
+  const renameChat = useRenameChat(onRenamed)
+  // `/delete`: the same queue and Undo toast as the Chats list; Undo opens the chat again.
+  const deleteQueue = useMemo(() => chatDeleteQueue(qc, (id, hidden) => {
+    if (hidden) reset()
+    else void openSession(id)
+  }), [qc, reset, openSession])
+  // `/chats words`: the list opens searched.
+  const [listQuery, setListQuery] = useState('')
   const [input, setInput] = useState('')
   // ACT agent.chat_attach @web.panel: files from the paperclip, a paste or a drop, sent with the next message.
   const pending = usePendingFiles()
@@ -678,23 +703,7 @@ function AssistantChat({ conversationId }: { conversationId: number | null }) {
           return true
         }
         // ACT agent.chat_delete @web.panel: the chat goes now; the DELETE is sent when the toast closes.
-        const id = sessionId
-        let undone = false
-        reset()
-        toast({
-          message: tr('rail.assistant.chatList.deleted'),
-          actionLabel: tr('common.undo'),
-          onAction: () => {
-            undone = true
-            void openSession(id)
-          },
-          onGone: () => {
-            if (undone) return
-            void api.del(`/agent/sessions/${encodeURIComponent(id)}`)
-              .then(() => qc.setQueriesData<ChatSummary[]>({ queryKey: CHATS_KEY }, (list) => list?.filter((c) => c.id !== id)))
-              .catch(() => toast({ message: tr('rail.assistant.chatList.deleteFailed'), error: true }))
-          },
-        })
+        deleteWithUndo(deleteQueue, sessionId)
         return true
       }
       default:
@@ -755,7 +764,10 @@ function AssistantChat({ conversationId }: { conversationId: number | null }) {
       }}
       data-drop-label={tr('rail.assistant.attachments.dropHere')}
     >
-      <div className="chat-log" ref={logRef} aria-live="polite" aria-busy={busy}>
+      {/* The log is not a live region (a screen reader would read the streaming answer again on
+          every change); one status line says when an answer is complete. */}
+      <div className="sr-only" role="status" data-testid="answer-status">{answerStatus}</div>
+      <div className="chat-log" ref={logRef} aria-busy={busy}>
         <ReviewCard />
         {turns.length === 0 && (
           <div>
@@ -858,8 +870,6 @@ function AssistantChat({ conversationId }: { conversationId: number | null }) {
           value={input}
           placeholder={last?.role === 'assistant' && last.approvals.some((a) => a.status === 'pending') ? tr('rail.assistant.assistantPanel.waitingForYourApprovalAbove') : tr('rail.assistant.assistantPanel.askAboutYourMailFor', { name: assistantNameNow() })}
           aria-label={tr('rail.assistant.assistantPanel.message', { name: assistantNameNow() })}
-          aria-autocomplete="list"
-          aria-expanded={picker.open}
           onChange={(e) => {
             setInput(e.target.value)
             picker.sync()
@@ -867,6 +877,7 @@ function AssistantChat({ conversationId }: { conversationId: number | null }) {
             e.target.style.height = `${Math.min(160, e.target.scrollHeight)}px`
           }}
           onSelect={picker.sync}
+          {...picker.inputProps}
           onPaste={(e) => {
             // A pasted screenshot or copied file is attached; pasted text stays text.
             const files = filesOf(e.clipboardData)

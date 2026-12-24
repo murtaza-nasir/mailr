@@ -8,7 +8,7 @@ test('Filters and Templates: a failed load shows Couldn\'t load with Retry, not 
   await page.route(/\/api\/v1\/(rules|templates)(\?|$)/, (route) =>
     fail && route.request().method() === 'GET' ? route.fulfill({ status: 500, body: 'boom' }) : route.fallback())
   await page.goto('/settings/filters')
-  const failed = page.getByTestId('load-failed').filter({ hasText: 'your filters' })
+  const failed = page.getByTestId('load-failed').filter({ hasText: 'filters' })
   await expect(failed).toBeVisible()
   await expect(page.getByText('No filters yet')).toHaveCount(0)
   fail = false

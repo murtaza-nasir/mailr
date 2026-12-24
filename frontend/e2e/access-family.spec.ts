@@ -23,14 +23,14 @@ test('a family user sees their models read-only, set by the administrator', asyn
   const ambrose = page.getByRole('navigation', { name: 'Ambrose pages' })
   await expect(groups.getByRole('link', { name: 'Agents & API' })).toHaveCount(0)
   await expect(groups.getByRole('link', { name: 'Admin' })).toHaveCount(0)
-  await expect(ambrose.getByRole('link', { name: 'Decisions lab' })).toHaveCount(0)
+  await expect(ambrose.getByRole('link', { name: 'Lab', exact: true })).toHaveCount(0)
   await page.screenshot({ path: shot('access-family-models.png'), fullPage: false })
 
   // Learn from my choices (Mail → Labels): the simple levels, without the recency detail; blocked
   // addresses only.
   await page.goto('/settings/mail/labels')
   const mail = page.getByRole('navigation', { name: 'Mail pages' })
-  await expect(mail.getByRole('link', { name: 'Blocked addresses' })).toBeVisible()
+  await expect(mail.getByRole('link', { name: 'Junk & Screener' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Learn from my choices' })).toBeVisible()
   await expect(page.getByRole('radio', { name: /Balanced/ })).toBeChecked()
   await expect(page.getByRole('checkbox', { name: /Favour recent labels/ })).toHaveCount(0)
@@ -42,10 +42,10 @@ test('a family user sees their models read-only, set by the administrator', asyn
   // Advanced settings: the lab is on in this policy, API tokens are off.
   await page.getByRole('switch', { name: 'Advanced settings' }).click()
   await expect(page.getByRole('checkbox', { name: /Favour recent labels/ })).toBeVisible()
-  await expect(mail.getByRole('link', { name: 'Filters & blocking' })).toBeVisible()
+  await expect(mail.getByRole('link', { name: 'Filters', exact: true })).toBeVisible()
   await expect(groups.getByRole('link', { name: 'Agents & API' })).toHaveCount(0)
   await page.goto('/settings/ambrose/models')
-  await expect(ambrose.getByRole('link', { name: 'Decisions lab' })).toBeVisible()
+  await expect(ambrose.getByRole('link', { name: 'Lab', exact: true })).toBeVisible()
 })
 
 test('with the assistant off, the panel and Settings show the message', async ({ page, access, playwright, baseURL }) => {
@@ -67,7 +67,7 @@ test('with the assistant off, the panel and Settings show the message', async ({
   await signIn(page, access.family)
   await page.goto('/settings/assistant')
   await expect(page.getByTestId('no-assistant')).toHaveText("Your administrator hasn't given you access to Ambrose yet.")
-  await expect(page.getByRole('button', { name: 'Standing orders & routines' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Routines' })).toHaveCount(0)
   await page.locator('[data-ambrose]:visible').click()
   const panel = page.locator('aside.side-panel')
   await expect(panel.getByTestId('no-assistant')).toBeVisible()

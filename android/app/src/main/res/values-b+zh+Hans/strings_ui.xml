@@ -68,7 +68,7 @@
     <string name="ui_live_gone">此 %1$s 已在其他地方被删除。</string>
     <string name="ui_live_yours">您的</string>
     <string name="ui_live_empty">（空）</string>
-    <string name="ui_setup_link_signed_in">您已登录，因此设置链接未被使用。若要使用其他服务器，请先退出登录。</string>
+    <string name="ui_setup_link_signed_in">已登录。要使用设置链接，请先退出登录。</string>
     <string name="ui_menu_organize">整理</string>
     <string name="ui_menu_more">更多</string>
 </resources>

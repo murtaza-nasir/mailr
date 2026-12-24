@@ -10,7 +10,7 @@ import { browserZone, isValidZone, clockOpts, formatInstant, type ZonelessFormat
 import { eventPath, notePath, tableRoutePath, taskPath } from '../../../lib/routes'
 import { recordingPath } from '../../speakr/format'
 import { cleanMarkers } from './citeGrammar'
-import { t, appLocale } from '../../../i18n'
+import { t, dateLocale } from '../../../i18n'
 
 export interface Citation {
   n: number
@@ -178,7 +178,7 @@ export function shortDate(iso: string | null): string {
   if (Number.isNaN(d.getTime())) return ''
   const now = new Date()
   const sameYear = d.getFullYear() === now.getFullYear()
-  return d.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
+  return d.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', ...(sameYear ? {} : { year: 'numeric' }) })
 }
 
 /** When a cited event or task is: "Thu, Oct 2, 3:00 PM", "Thu, Oct 2" (all day), "Due Oct 2". A time
@@ -196,6 +196,6 @@ export function citeWhen(c: Pick<Citation, 'kind'> & Partial<Pick<Citation, 'sta
     ? { weekday: 'short', month: 'short', day: 'numeric' }
     : { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts(),
         ...(own && own !== browserZone() ? { timeZoneName: 'short' as const } : {}) }
-  const text = formatInstant(d, appLocale(), opts, own)
+  const text = formatInstant(d, dateLocale(), opts, own)
   return c.kind === 'task' ? t('rail.assistant.citations.due', { text }) : text
 }

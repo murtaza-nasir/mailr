@@ -175,17 +175,17 @@ async def test_export_contents_round_trip(app, user, dirs):
     assert work["kind"] == "external" and work["connector"]["data_class"] == "local_only"
     assert work["connector"]["url"] == "https://dav.northwind.example/"
 
-    parsed = Calendar.from_ical((snap / cal["file"]).read_text())
+    parsed = Calendar.from_ical(backup.read_text(snap, cal["file"]))
     assert [str(z["tzid"]) for z in parsed.walk("VTIMEZONE")] == ["America/Chicago"]  # once
     events = parsed.walk("VEVENT")
     assert sorted(str(e["uid"]) for e in events) == ["ev-a", "ev-a", "ev-b"]
     assert any(e.get("recurrence-id") for e in events)
     assert [str(t["uid"]) for t in parsed.walk("VTODO")] == ["task-1"]
-    assert "Picnic" not in (snap / cal["file"]).read_text()
+    assert "Picnic" not in backup.read_text(snap, cal["file"])
 
     book = m["address_books"][0]
     assert book["cards"] == 2 and book["synthesized"] == 1
-    vcf = (snap / book["file"]).read_text()
+    vcf = backup.read_text(snap, book["file"])
     cards = restore.split_cards(vcf)
     assert [u for u, _ in cards] == ["card-1", "card-2"]
     assert vcard.parse(cards[1][1])["emails"] == [{"email": "grace@northwind.example", "type": ""}]
@@ -211,6 +211,7 @@ async def test_same_content_writes_no_new_snapshot(app, user, dirs):
     async with sessionmaker()() as db:  # a change makes a new one
         o = (await db.execute(select(CalObject).where(CalObject.user_id == user.id))).scalar_one()
         o.ics = _event("ev-a", "Standup (renamed)")
+        o.rev = text("nextval('cal_rev_seq')")  # as the mirror writes a change
         await db.commit()
     third = await backup.export_user(user.id)
     assert third["snapshot"] and third["snapshot"] != first["snapshot"]
@@ -252,7 +253,7 @@ async def test_group_calendar_exported_once(app, user, dirs):
         e = mine[0]
         assert e["source"] == "mirror" and e["objects"] == 2 and e["access"] == "read"
         assert e["editors"] == [{"user_id": other.id, "email": other.email}]
-        assert sorted(u for u, _ in restore.split_calendar((snap / e["file"]).read_text())) == ["picnic", "zoo"]
+        assert sorted(u for u, _ in restore.split_calendar(backup.read_text(snap, e["file"]))) == ["picnic", "zoo"]
         for u in (user, other):  # nothing of their own: no snapshot, the run is still recorded
             assert (await backup.export_user(u.id))["snapshot"] is None
             assert backup.latest(backup.export_dir(u.id)) is None
@@ -566,6 +567,135 @@ async def test_restore_filters_by_user_and_reports_missing_calendar(app, user, f
     rep = await restore.restore(backup.export_dir(user.id), user=user.email)
     assert rep.errors and "no Mailr calendar" in rep.errors[0]
     assert (await restore.restore(Path("/nonexistent"))).errors
+
+
+async def test_restore_never_uses_the_id_of_another_server(app, user, fake_store):
+    """An export whose address is not on this server is refused, even when its numeric user id
+    belongs to someone here."""
+    acct = f"u{uuid.uuid4().hex[:6]}@example.test"
+    conn = await _builtin(user, acct)
+    await _collection(conn, f"/dav/cal/{acct.replace('@', '%40')}/default/", "Calendar",
+                      [("a.ics", "event", _event("ev-a", "Standup"))])
+    await backup.export_user(user.id)
+    snap = _snapshot(backup.export_dir(user.id))
+    m = json.loads((snap / backup.MANIFEST).read_text())
+    m["owner"]["email"] = "someone-else@elsewhere.example"
+    (snap / backup.MANIFEST).write_text(json.dumps(m))
+    rep = await restore.restore(snap, dry_run=True)
+    assert rep.owners == [] and rep.errors and "someone-else@elsewhere.example" in rep.errors[0]
+    rep = await restore.restore(snap, user=str(user.id), dry_run=True)
+    assert rep.owners == [] and rep.errors
+
+
+async def test_calendar_links_are_kept_and_subscribed_again(app, user, fake_store, monkeypatch):
+    from mailr.calendar import webcal
+
+    body = _event("feed-1", "Holiday").encode()
+
+    async def fetch(url, **kw):
+        return 200, body, {}
+
+    monkeypatch.setattr(webcal, "fetch", fetch)
+    monkeypatch.setattr(webcal, "check_scheme", lambda *a, **k: _none())
+    async with sessionmaker()() as db:
+        u = await db.get(User, user.id)
+        await webcal.subscribe(db, u, "https://feeds.example/holidays.ics", "Holidays", "#FF0000", 24)
+        await db.commit()
+    out = await backup.export_user(user.id)
+    snap = backup.export_dir(user.id) / out["snapshot"]
+    m = json.loads((snap / backup.MANIFEST).read_text())
+    assert m["subscriptions"] == [{"url": "https://feeds.example/holidays.ics", "name": "Holidays",
+                                   "color": "#FF0000", "refresh_hours": 24, "enabled": True}]
+    async with sessionmaker()() as db:  # the database lost it
+        await db.execute(text("DELETE FROM connectors WHERE user_id = :u AND kind = 'webcal'"), {"u": user.id})
+        await db.commit()
+    dry = await restore.restore(snap, dry_run=True)
+    assert dry.total.subscriptions == 1
+    rep = await restore.restore(snap)
+    assert rep.total.subscriptions == 1 and not rep.errors
+    async with sessionmaker()() as db:
+        conns = (await db.execute(select(Connector).where(Connector.user_id == user.id, Connector.kind == "webcal"))
+                 ).scalars().all()
+        assert [(c.name, c.config["refresh_hours"]) for c in conns] == [("Holidays", 24)]
+    assert (await restore.restore(snap)).total.subscriptions == 0  # once
+
+
+async def _none():
+    return None
+
+
+async def test_unchanged_calendars_are_neither_read_nor_copied_again(app, user, dirs, monkeypatch):
+    """Gzipped files; nothing changed: the export is not even built; one calendar changed: the
+    other calendar's file is a hard link to the previous snapshot's, here and on the target."""
+    acct = f"u{uuid.uuid4().hex[:6]}@example.test"
+    conn = await _builtin(user, acct)
+    home = f"/dav/cal/{acct.replace('@', '%40')}/"
+    await _collection(conn, home + "default/", "Calendar", [("a.ics", "event", _event("ev-a", "Standup"))])
+    await _collection(conn, home + "work/", "Work", [("w.ics", "event", _event("ev-w", "Board"))])
+    tgt = dirs / "nas"
+    tgt.mkdir()
+    (tgt / mail_backup.TARGET_MARKER).write_text("")
+    monkeypatch.setattr(get_settings(), "backup_target", str(tgt))
+    first = await backup.export_user(user.id)
+    a = backup.export_dir(user.id) / first["snapshot"]
+    m = json.loads((a / backup.MANIFEST).read_text())
+    files = {c["name"]: c["file"] for c in m["collections"]}
+    assert (a / (files["Work"] + ".gz")).is_file() and not (a / files["Work"]).exists()
+    ino = os.stat(a / (files["Work"] + ".gz")).st_ino
+    tino = os.stat(backup.target_dir(user.id) / first["snapshot"] / (files["Work"] + ".gz")).st_ino
+
+    built = []
+    real = backup.collect_user
+
+    async def counted(uid):
+        built.append(uid)
+        return await real(uid)
+
+    monkeypatch.setattr(backup, "collect_user", counted)
+    assert (await backup.export_user(user.id))["snapshot"] is None and built == []
+    async with sessionmaker()() as db:
+        o = (await db.execute(select(CalObject).where(CalObject.user_id == user.id, CalObject.uid == "ev-a"))).scalar_one()
+        o.ics = _event("ev-a", "Standup (moved)")
+        o.rev = text("nextval('cal_rev_seq')")
+        await db.commit()
+    second = await backup.export_user(user.id)
+    assert second["snapshot"] and built == [user.id]
+    b = backup.export_dir(user.id) / second["snapshot"]
+    assert os.stat(b / (files["Work"] + ".gz")).st_ino == ino
+    assert "moved" in backup.read_text(b, files["Calendar"])
+    assert os.stat(backup.target_dir(user.id) / second["snapshot"] / (files["Work"] + ".gz")).st_ino == tino
+
+
+async def test_group_export_is_the_same_whichever_member_synced_last(app, user, dirs):
+    """Two members' mirrors list the same group calendar in a different row order: the export's
+    bytes do not depend on which of them synced last."""
+    from mailr.core.users import create_user
+
+    async with sessionmaker()() as db:
+        other = await create_user(db, f"t-{uuid.uuid4().hex[:8]}@example.com", "Other", password="test-password-123")
+    group = f"Fam {uuid.uuid4().hex[:6]}"
+    path = f"/dav/cal/grp-{uuid.uuid4().hex[:6]}%40example.test/fam/"
+    a = await _builtin(user, f"a{uuid.uuid4().hex[:6]}@example.test")
+    b = await _builtin(other, f"b{uuid.uuid4().hex[:6]}@example.test")
+    items = [("p.ics", "event", _event("picnic", "Picnic")), ("z.ics", "event", _event("zoo", "Zoo"))]
+    ca = await _collection(a, path, "Family", items, last_sync_at=datetime.now(UTC))
+    cb = await _collection(b, path, "Family", items[::-1], last_sync_at=datetime.now(UTC) - timedelta(hours=1))
+    async with sessionmaker()() as db:
+        db.add(GroupCalendar(group_name=group, name="Family", access="read", href=path, color="#123456", editors=[]))
+        await db.commit()
+    try:
+        first = await backup.export_groups()
+        async with sessionmaker()() as db:  # now the other member is the freshest
+            await db.execute(text("UPDATE cal_collections SET last_sync_at = now() + interval '1 hour' WHERE id = :i"),
+                             {"i": cb})
+            await db.commit()
+        second = await backup.export_groups()
+        assert first["snapshot"] and second["snapshot"] is None
+        assert ca != cb
+    finally:
+        async with sessionmaker()() as db:
+            await db.execute(text("DELETE FROM group_calendars WHERE group_name = :g"), {"g": group})
+            await db.commit()
 
 
 async def test_forced_resync_clears_tokens_and_queues_full_syncs(app, user, dirs):

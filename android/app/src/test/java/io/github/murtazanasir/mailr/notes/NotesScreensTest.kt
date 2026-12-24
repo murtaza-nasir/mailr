@@ -267,6 +267,49 @@ class NotesScreensTest {
         serverSees("checkitem.edit") { fake.items[shop.id]!!.first { it.id == eggs.id }.text == "free-range eggs" }
     }
 
+    /** Back right after Enter on the add line: the item is still added. */
+    @Test fun anItemAddedJustBeforeLeavingIsKept() {
+        val shop = fake.note("checklist", "Shopping", listOf("milk"))
+        runBlocking { g.notes.repo.pull() }
+        show()
+        open(NotesPage.OpenNote(shop.id))
+        waitTag("add-top")
+        compose.onNodeWithTag("add-top").performTextInput("coffee")
+        compose.onNodeWithTag("add-top").performImeAction()
+        compose.runOnIdle { vm.back() }
+        serverSees("checkitem.add after leaving") { fake.items[shop.id]!!.any { it.text == "coffee" } }
+    }
+
+    /** A line already on the list with another unit: the snackbar offers "Add anyway". */
+    @Test fun aDuplicateLineCanBeAddedAnyway() {
+        val shop = fake.note("checklist", "Shopping", listOf("milk"))
+        runBlocking { g.notes.repo.pull() }
+        show()
+        open(NotesPage.OpenNote(shop.id))
+        waitTag("add-top")
+        compose.onNodeWithTag("add-top").performTextInput("2 l milk")
+        compose.onNodeWithTag("add-top").performImeAction()
+        waitText("Milk is already on the list")
+        compose.onNodeWithText("Add anyway").performClick()
+        serverSees("checkitem.add forced") { fake.items[shop.id]!!.count { it.text == "milk" } == 2 }
+    }
+
+    /** Several lines with one duplicate: the others are added, with Undo. */
+    @Test fun theOtherLinesOfAnAddWithADuplicateCanBeUndone() {
+        val shop = fake.note("checklist", "Shopping", listOf("milk"))
+        runBlocking { g.notes.repo.pull() }
+        show()
+        open(NotesPage.OpenNote(shop.id))
+        waitTag("add-top")
+        compose.onNodeWithTag("add-top").performTextInput("bread\n2 l milk")
+        compose.eventually("the snackbar names both") {
+            compose.onAllNodes(hasText("Milk is already on the list", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitText("bread")
+        compose.onNodeWithText("Undo").performClick()
+        compose.eventually("bread is gone") { compose.onAllNodes(hasText("bread")).fetchSemanticsNodes().isEmpty() }
+    }
+
     @Test fun aTextNoteAutosavesAndBecomesAList() {
         val n = fake.note("text", "Plan")
         runBlocking { g.notes.repo.pull() }
@@ -279,9 +322,38 @@ class NotesScreensTest {
         serverSees("note.edit") { fake.notes[n.id]!!.body == "buy paint\nfix shelf" }
         // note.to_checklist from ⋮.
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Make it a list").performClick()
+        compose.onNodeWithText("Make into a list").performClick()
         waitText("fix shelf")
         serverSees("note.to_checklist") { fake.notes[n.id]!!.kind == "checklist" }
+    }
+
+    /** Leaving the note right after typing (before the 1.5 s autosave) keeps the last words. */
+    @Test fun leavingRightAfterTypingKeepsTheLastWords() {
+        val n = fake.note("text", "Plan")
+        runBlocking { g.notes.repo.pull() }
+        show()
+        open(NotesPage.OpenNote(n.id))
+        waitTag("note-body")
+        // One autosave first, so a stale save on leaving would also put this text back.
+        compose.onNodeWithTag("note-body").performTextInput("buy paint")
+        compose.mainClock.advanceTimeBy(2_000)
+        serverSees("note.edit") { fake.notes[n.id]!!.body == "buy paint" }
+        compose.onNodeWithTag("note-body").performTextReplacement("buy paint and brushes")
+        compose.onNodeWithTag("note-title").performTextReplacement("Plan B")
+        compose.runOnIdle { vm.back() }
+        serverSees("note.edit on leaving") { fake.notes[n.id]!!.body == "buy paint and brushes" && fake.notes[n.id]!!.title == "Plan B" }
+    }
+
+    /** A list's title typed and left before the 1.5 s autosave is saved too. */
+    @Test fun leavingAListRightAfterTypingItsTitleKeepsIt() {
+        val n = fake.note("checklist", "Groceries")
+        runBlocking { g.notes.repo.pull() }
+        show()
+        open(NotesPage.OpenNote(n.id))
+        waitTag("note-title")
+        compose.onNodeWithTag("note-title").performTextReplacement("Groceries for Sunday")
+        compose.runOnIdle { vm.back() }
+        serverSees("note.edit of the title on leaving") { fake.notes[n.id]!!.title == "Groceries for Sunday" }
     }
 
     @Test fun labelsMenuSetsALabel() {

@@ -20,10 +20,11 @@ import { inboxNavCounts } from '../../lib/inboxCount'
 import { useAmbroseReturn } from '../rail/assistant/ambroseNav'
 import { ArrowLeft } from 'lucide-react'
 import { t } from '../../i18n'
+import { PHONE_QUERY } from '../../lib/breakpoints'
 
 /** The phone frame is on: phone width (the installed app on a tablet keeps the desktop frame). */
 export function usePhoneChrome(): boolean {
-  return useMediaQuery('(max-width: 900px)')
+  return useMediaQuery(PHONE_QUERY)
 }
 
 function badge(n: number | undefined) {

@@ -25,7 +25,7 @@ Contributors keep the copyright of their contributions; the CLA grants permissio
 **By submitting a pull request to this repository, you agree to the terms of the [Contributor License Agreement](CLA.md).**
 
 Please read the [CLA](CLA.md) before you submit a contribution. A reminder of its terms is posted
-on each new pull request.
+on every open pull request, and the pull request form repeats them.
 
 ## Pull requests
 

@@ -473,3 +473,49 @@ async def _max_change(user_id: int) -> int:
     async with sessionmaker()() as db:
         return (await db.execute(text("SELECT coalesce(max(id), 0) FROM change_log WHERE user_id=:u"),
                                  {"u": user_id})).scalar_one()
+
+
+async def test_removing_an_account_makes_phones_start_again(client, user):
+    """The account's rows go without tombstones, so a client's delta cursor from before the
+    removal gets `reset` (a full resync) instead of keeping the account's events."""
+    _, _, cid = await _connect(client)
+    start = datetime.now(UTC).replace(microsecond=0) + timedelta(days=1)
+    await client.post("/api/v1/calendar/events", json={"summary": "Gone with it", "start": start.isoformat()})
+    cur = (await client.get("/api/v1/calendar/delta")).json()["cursor"]
+    assert (await client.delete(f"/api/v1/calendar/accounts/{cid}")).status_code == 200
+    d = (await client.get("/api/v1/calendar/delta", params={"cursor": cur})).json()
+    assert d["reset"] is True
+    fresh = (await client.get("/api/v1/calendar/delta")).json()
+    assert fresh["objects"] == [] and not fresh["reset"]
+    assert (await client.get("/api/v1/calendar/delta", params={"cursor": fresh["cursor"]})).json()["reset"] is False
+
+
+async def test_lookup_misses_do_not_list_every_server_each_time(client, user, monkeypatch):
+    """An unknown uid syncs again only when the last check is older than a few seconds."""
+    from mailr.calendar import mirror, sync
+
+    await _connect(client)
+    await client.get("/api/v1/tasks")  # a first check
+    monkeypatch.setattr(mirror, "read_refresh_seconds", lambda: 60.0)
+    monkeypatch.setattr(mirror, "miss_refresh_seconds", lambda: 5.0)
+    runs = []
+    real = sync.run_inline
+
+    async def counted(cid, **kw):
+        runs.append(cid)
+        return await real(cid, **kw)
+
+    monkeypatch.setattr(sync, "run_inline", counted)
+    for _ in range(3):
+        assert (await client.get("/api/v1/tasks/no-such-uid")).status_code == 404
+    assert runs == []
+    # A check older than that: the miss syncs once more.
+    async with sessionmaker()() as db:
+        c = (await db.execute(select(Connector).where(Connector.user_id == user.id,
+                                                      Connector.kind == "caldav"))).scalars().first()
+        st = dict(c.state or {})
+        st["caldav"] = {**st["caldav"], "checked_at": (datetime.now(UTC) - timedelta(seconds=30)).isoformat()}
+        c.state = st
+        await db.commit()
+    assert (await client.get("/api/v1/tasks/no-such-uid")).status_code == 404
+    assert len(runs) == 1

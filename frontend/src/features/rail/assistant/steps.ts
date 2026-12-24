@@ -71,7 +71,7 @@ export function stepResult(s: Step, all: Step[]): string | undefined {
   if (s.status === 'waiting') return tr('rail.assistant.steps.waitingForYourApproval')
   if (s.status !== 'failed') return s.summary
   const i = all.indexOf(s)
-  return all.slice(i + 1).some((x) => x.name === s.name && x.status === 'done') ? 'retried' : undefined
+  return all.slice(i + 1).some((x) => x.name === s.name && x.status === 'done') ? tr('rail.assistant.steps.retried') : undefined
 }
 
 export type StepIcon = 'search' | 'read' | 'person' | 'calendar' | 'task' | 'draft' | 'send' | 'label' | 'context' | 'recording' | 'memory' | 'settings' | 'note' | 'other'

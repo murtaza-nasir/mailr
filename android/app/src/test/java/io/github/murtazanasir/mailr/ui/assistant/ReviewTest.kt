@@ -370,7 +370,7 @@ class ReviewTest {
         compose.onNodeWithTag("review-changed").assertDoesNotExist()
 
         // Northwind Deals (the second sender's menu) to Archive: an Archive group with its 3, Trash keeps 4.
-        compose.onAllNodesWithTag("review-move")[1].assertIsEnabled().assertContentDescriptionEquals("What happens to Northwind Deals")
+        compose.onAllNodesWithTag("review-move")[1].assertIsEnabled().assertContentDescriptionEquals("Move for Northwind Deals")
         compose.onAllNodesWithTag("review-move")[1].performClick()
         compose.onNodeWithTag("review-move-archive").performClick()
         compose.onAllNodesWithText("Archive").assertCountEquals(2)
@@ -389,7 +389,7 @@ class ReviewTest {
         compose.onNodeWithText("4 changed by you").assertExists()
 
         // Northwind Deals back to Move to Trash: no longer a change.
-        compose.onNode(hasTestTag("review-move") and hasContentDescription("What happens to Northwind Deals")).performClick()
+        compose.onNode(hasTestTag("review-move") and hasContentDescription("Move for Northwind Deals")).performClick()
         compose.onNodeWithTag("review-move-trash").performClick()
         compose.onNodeWithText("1 changed by you").assertExists()
         compose.onNodeWithText("Apply").performClick()
@@ -434,7 +434,7 @@ class ReviewTest {
         fun body(g: io.github.murtazanasir.mailr.data.api.ReviewGroup) = filterFor(g, lumen)?.toString()
         assertEquals("""{"name":"Lumen Coffee: Move to Trash","query":"from:news@lumen.example","actions":{"trash":true},"enabled":true}""", body(group("trash")))
         assertEquals("""{"name":"Lumen Coffee: Archive","query":"from:news@lumen.example","actions":{"archive":true},"enabled":true}""", body(group("archive")))
-        assertEquals("""{"name":"Lumen Coffee: Mark read","query":"from:news@lumen.example","actions":{"mark_read":true},"enabled":true}""", body(group("read")))
+        assertEquals("""{"name":"Lumen Coffee: Mark as read","query":"from:news@lumen.example","actions":{"mark_read":true},"enabled":true}""", body(group("read")))
         assertEquals("""{"name":"Lumen Coffee: Label “Receipts”","query":"from:news@lumen.example","actions":{"add_labels":[7]},"enabled":true}""",
             body(group("label", "Receipts", 7)))
         // No label id, or no address: no filter.
@@ -478,7 +478,7 @@ class ReviewTest {
         graphs.scope().launch { vm.notices.collect { notices += it } }
         vm.makeReviewFilter(5, group("archive"), lumen)
         until("failed") { notices.isNotEmpty() }
-        assertEquals("Could not make the filter", notices[0])
+        assertEquals("Couldn't make the filter", notices[0])
         assertTrue(vm.state.value.filtersMade.isEmpty())
         assertTrue(vm.state.value.filtersBusy.isEmpty())
     }

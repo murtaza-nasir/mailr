@@ -33,7 +33,7 @@ test('archive in an all-mail label section: the head says All mail and the toast
   const row = fin.getByRole('row').filter({ hasText: KEEP }).first()
   await row.hover()
   await row.getByRole('button', { name: 'Archive', exact: true }).click()
-  await expect(page.locator('.toast').filter({ hasText: 'It is still listed in Financial' })).toBeVisible()
+  await expect(page.locator('.toast').filter({ hasText: 'Mail with this label is still listed in Financial' })).toBeVisible()
 })
 
 test('z replaces the archive toast with "Action undone"; no stale Undo stays', async ({ page }) => {

@@ -59,11 +59,6 @@ def url_for(conversation_id: int | None, message_id: int | None = None, quote: s
     return u + ("?" + "&".join(params) if params else "")
 
 
-def find_markers(text: str) -> list[tuple[str, int, str | None]]:
-    """The message, passage and conversation markers in `text`: (kind, id, quote)."""
-    return [(m.kind, int(m.id), m.quote) for m in cg.scan(text) if m.kind in ("m", "p", "c")]
-
-
 async def _visible_message(db: AsyncSession, principal, mid: int) -> Message | None:
     q = select(Message).where(Message.id == mid, Message.user_id == principal.user_id, Message.deleted.is_(False))
     if principal.token is not None:
@@ -653,7 +648,7 @@ async def table_cite(db: AsyncSession, principal, pid: str, row_id: str | None) 
                            "subject": t.name or "Untitled table", "from": "Table", "local_only": bool(t.local_only),
                            "date": t.updated_at.isoformat() if t.updated_at else None, "conversation_id": None,
                            "message_id": None, "quote": None, "verified": True, "start": None, "end": None,
-                           "url": f"{base}/tables/t/{t.pid}"}
+                           "url": f"{base}/notes/tables/{t.pid}"}
     if row_id:
         r = await db.get(TableRow, row_id)
         if r is None or r.table_id != t.id or r.deleted_at is not None:
@@ -661,5 +656,5 @@ async def table_cite(db: AsyncSession, principal, pid: str, row_id: str | None) 
         cols = core.cols_map(await core.columns_of(db, t))
         title = core.row_title(t, cols, r)
         out.update(row=r.id, title=title, subject=title, **{"from": t.name or "Table"},
-                   date=r.updated_at.isoformat() if r.updated_at else None, url=f"{base}/tables/t/{t.pid}/r/{r.id}")
+                   date=r.updated_at.isoformat() if r.updated_at else None, url=f"{base}/notes/tables/{t.pid}/r/{r.id}")
     return out

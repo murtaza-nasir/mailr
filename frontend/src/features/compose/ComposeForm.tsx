@@ -20,12 +20,12 @@ import { byName, noteVersion } from '../../lib/live/store'
 import { fetchLive, reportTyping, useLiveItem } from '../../lib/live/useLiveItem'
 import { toast, toastError } from '../../stores/ui'
 import { ConflictBar, EditingBanner } from '../live/LiveBars'
-import { plainSendError, unwatchSend, useOutboxActions, watchSend } from '../mail/outbox'
+import { ACCOUNTS_PATH, cancelToReopen, noOutgoingServer, plainSendError, unwatchSend, useOutboxActions, watchSend } from '../mail/outbox'
 import { useSkillPicker } from '../rail/assistant/SkillPicker'
 import { assistantNameNow } from '../rail/assistant/useAssistantName'
 import { AssistNoteBar, RecipientProposalBar } from './AssistBars'
 import { AttachmentList } from './AttachmentList'
-import { ComposeFooter, type HeldSend } from './ComposeFooter'
+import { ComposeFooter, type HeldFailed, type HeldLarge, type HeldSend } from './ComposeFooter'
 import { ComposeHeader } from './ComposeHeader'
 import { DraftGoneNotice, DraftLoadingNotice, DraftRestoredNotice, NoIdentityNotice } from './ComposeNotices'
 import { attKey, heldAttachment, type AssistNote, type RecipientProposal, type Snapshot } from './composeModel'
@@ -34,7 +34,7 @@ import { EditorArea, FormatBar, useMailEditor } from './Editor'
 import { HelpMeWriteBar } from './HelpMeWriteBar'
 import { ImageToolbar } from './ImageToolbar'
 import { sendAttempt } from './sendAttempt'
-import { useAttachments } from './useAttachments'
+import { DEFAULT_MAX_ATTACHMENT, overTotal, useAttachments } from './useAttachments'
 import { useComposeTemplates } from './useComposeTemplates'
 import { draftJson, useDraftLocalCopy } from './useDraftLocalCopy'
 import { useInlineImages } from './useInlineImages'
@@ -109,8 +109,12 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
   const [showCc, setShowCc] = useState((initial.cc ?? []).length > 0)
   const [showBcc, setShowBcc] = useState((initial.bcc ?? []).length > 0)
   const [showFormat, setShowFormat] = useState(false)
-  const [includeSig, setIncludeSig] = useState(true)
-  const { atts, setAtts, addFiles, uploading } = useAttachments(initial.attachments, () => setDirty(true))
+  // Signature off is kept in the payload (`signature: false`), so a reopened draft or an undone
+  // send keeps it off; a payload from a send (signature included in the HTML) says so through the marker.
+  const [includeSig, setIncludeSig] = useState(() => initial.signature !== false)
+  const attachLimit = me?.features?.max_attachment_bytes ?? DEFAULT_MAX_ATTACHMENT
+  const { atts, setAtts, addFiles, retry: retryUpload, uploading } = useAttachments(initial.attachments, () => setDirty(true), attachLimit)
+  const [confirmLarge, setConfirmLarge] = useState<HeldLarge>(null)
   const [draftId, setDraftId] = useState<number | null>(initialDraftId)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>(initialDraftId ? 'saved' : 'idle')
   const [saveError, setSaveError] = useState('')
@@ -134,6 +138,7 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
   const picker = useSkillPicker(aiText, setAiText, aiRef)
   const [confirmEmpty, setConfirmEmpty] = useState<HeldSend>(null)
   const [confirmAttach, setConfirmAttach] = useState<HeldSend>(null)
+  const [confirmFailed, setConfirmFailed] = useState<HeldFailed>(null)
   const saveChain = useRef<Promise<unknown>>(Promise.resolve())
   const draftIdRef = useRef(draftId)
   useEffect(() => {
@@ -158,10 +163,30 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
   const addFilesRef = useRef<(files: File[]) => void>(() => {})
   const insertImagesRef = useRef<(files: File[], pos?: number) => void>(() => {})
   const templateKeyRef = useRef<(ed: TiptapEditor, e: KeyboardEvent) => boolean>(() => false)
+  // The body as state follows the editor 150 ms after typing stops: a key press no longer
+  // serialises the whole body (a forward of a long newsletter is hundreds of kB), rebuilds the
+  // payload and renders the form. What is saved or sent reads the editor itself (bodyNow).
+  const bodyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const editorRef = useRef<TiptapEditor | null>(null)
+  const bodyRef = useRef(body)
+  bodyRef.current = body
+  const bodyNow = useCallback((): string => {
+    const ed = editorRef.current
+    return ed && !ed.isDestroyed ? (ed.isEmpty ? '' : ed.getHTML()) : bodyRef.current
+  }, [])
+  useEffect(() => () => {
+    if (bodyTimer.current) clearTimeout(bodyTimer.current)
+  }, [])
   const editor = useMailEditor({
     html: split.body,
-    onChange: (h) => {
-      setBody(h)
+    onChange: setBody,
+    onEdit: () => {
+      if (!bodyTimer.current) {
+        bodyTimer.current = setTimeout(() => {
+          bodyTimer.current = null
+          setBody(bodyNow())
+        }, 150)
+      }
       touch()
       reportTyping('draft', draftIdRef.current)
     },
@@ -172,6 +197,7 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
     onInsertImages: (f, pos) => insertImagesRef.current(f, pos),
     onKeyDown: (ed, e) => templateKeyRef.current(ed, e),
   })
+  editorRef.current = editor
 
   // ACT mail.insert_image @web.editor: images in the body (upload, placeholder, resize, attachment).
   const images = useInlineImages(editor, {
@@ -197,13 +223,16 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
       bcc,
       subject,
       // A placeholder still uploading (blob: source) is left out.
-      html: joinQuote(body.replace(/<img\b[^>]*\ssrc="blob:[^"]*"[^>]*>/g, ''), showQuote ? '' : quote, withSignature && includeSig && identity?.signature_html ? identity.signature_html : undefined),
+      html: joinQuote(bodyNow().replace(/<img\b[^>]*\ssrc="blob:[^"]*"[^>]*>/g, ''), showQuote ? '' : quote, withSignature && includeSig && identity?.signature_html ? identity.signature_html : undefined),
       in_reply_to_message_id: initial.in_reply_to_message_id ?? null,
       forward_of_message_id: initial.forward_of_message_id ?? null,
       attachments: atts.filter((a) => a.blob).map((a) => ({ blob: a.blob!, filename: a.filename, type: a.type, size: a.size })),
       headers: initial.headers,
+      ...(includeSig ? {} : { signature: false as const }),
     }),
-    [identity, to, cc, bcc, subject, body, quote, showQuote, includeSig, atts, initial],
+    // `body` stays a dependency: the payload changes when the body (state) follows the editor.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [identity, to, cc, bcc, subject, body, quote, showQuote, includeSig, atts, initial, bodyNow],
   )
 
   const hasContent = !isEmptyHtml(body) || subject.trim() !== '' || to.length + cc.length + bcc.length > 0 || atts.length > 0
@@ -524,6 +553,23 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
     [onDraftId, qc, localId, writeLocal, doc, applyContent, settleSaveState, latest, pinnedRef, serverJson],
   )
 
+  // Leaving without a blur (a back gesture, a route change, another conversation opened while the
+  // focus stays in the editor) clears the timers below: keep what was typed, locally and on the server.
+  const saveDraftRef = useRef(saveDraft)
+  saveDraftRef.current = saveDraft
+  const writeLocalRef = useRef(writeLocal)
+  writeLocalRef.current = writeLocal
+  useEffect(
+    () => () => {
+      if (doneRef.current || conflictRef.current || !hasContentRef.current) return
+      if (!dirtyRef.current && !unsavedNow()) return
+      writeLocalRef.current()
+      void saveDraftRef.current().catch(() => {})
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  )
+
   // Autosave (debounced) after the user changes something.
   useEffect(() => {
     if (!dirty || !hasContent || sending || images.busy || conflict) return
@@ -638,13 +684,26 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
         chip?.querySelector('button')?.focus()
         return
       }
+      // A file whose upload failed is not in the payload: never send without it unasked.
+      const failed = atts.filter((a) => a.error && !a.blob)
+      if (!force && failed.length) {
+        setConfirmFailed({ at: sendAt, files: failed.map((a) => a.filename) })
+        return
+      }
+      // Files that add up to more than one file may be: many servers refuse such a message.
+      const large = overTotal(atts.filter((a) => a.blob), attachLimit)
+      if (!force && large != null) {
+        setConfirmLarge({ at: sendAt, total: large, limit: attachLimit })
+        return
+      }
       if (uploading || images.busy) {
         toast({ message: images.busy ? tr('compose.composeForm.waitForImagesToFinish') : tr('compose.composeForm.waitForAttachmentsToFinish'), error: true })
         return
       }
       // The server refuses a message with no subject, text or file (core/sendgate.py): say so instead
       // of offering a Send that cannot work. With a text or a file and no subject, ask once.
-      if (!subject.trim() && isEmptyHtml(body) && !atts.length) {
+      const text = bodyNow()
+      if (!subject.trim() && isEmptyHtml(text) && !atts.length) {
         toast({ message: tr('compose.composeForm.theMessageIsEmpty'), error: true })
         return
       }
@@ -653,7 +712,7 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
         return
       }
       // What you wrote (not the quoted message) says "attached" but nothing is attached.
-      if (!force && atts.length === 0 && mentionsAttachment(body)) {
+      if (!force && !atts.some((a) => a.blob) && mentionsAttachment(text)) {
         setConfirmAttach({ at: sendAt })
         return
       }
@@ -661,7 +720,8 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
       sendingRef.current = true
       try {
         await saveChain.current
-        const p = payload(true)
+        // The form as it is after that save's answer (which may have merged another edit in).
+        const p = payloadRef.current(true)
         let res: { outbox: Outbox }
         try {
           res = await api.post<{ outbox: Outbox }>('/send', {
@@ -675,6 +735,7 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
         }
         attempt.current.settle()
         const ob = res.outbox
+        const archiveAfter = !!settings.send_and_archive
         finished()
         onClose('sent')
         void qc.invalidateQueries({ queryKey: qk.conversations })
@@ -683,8 +744,9 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
         const undo = async () => {
           unwatchSend(ob.id)
           try {
-            const r = await api.post<{ payload: ComposePayload; draft_id?: number | null }>(`/outbox/${ob.id}/cancel`)
-            openCompose({ payload: r.payload ?? p, draftId: r.draft_id ?? null, conversationId })
+            // A message sent before its first autosave has no draft: the server saves one.
+            const r = await cancelToReopen(ob.id, p)
+            openCompose({ ...r, conversationId })
             toast({ message: sendAt ? tr('compose.composeForm.scheduledSendCancelled') : tr('compose.composeForm.sendingUndone') })
             void qc.invalidateQueries({ queryKey: qk.conversations })
           } catch (e) {
@@ -708,6 +770,9 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
             })
             watchSend(ob, tid, (row) => {
               const cid = row.conversation_id ?? ob.conversation_id
+              // ACT mail.archive: Send and archive (Settings → Mail) archives the conversation once the
+              // message has left: an Undo or a failed send leaves it where it was.
+              if (conversationId && archiveAfter) void run({ ids: [conversationId], action: 'archive' }, { silent: true })
               toast({
                 message: tr('compose.composeForm.messageSent'),
                 actionLabel: cid ? tr('compose.composeForm.viewMessage') : undefined,
@@ -717,13 +782,13 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
             }, (row) => {
               toast({
                 message: tr('compose.composeForm.notSent', { plainSendError: plainSendError(row.error) }), error: true, duration: 0,
-                actionLabel: tr('common.retry'), onAction: () => void outbox.retry(row),
+                ...(noOutgoingServer(row.error)
+                  ? { actionLabel: tr('common.mailAccounts'), onAction: () => nav(ACCOUNTS_PATH) }
+                  : { actionLabel: tr('common.retry'), onAction: () => void outbox.retry(row) }),
                 secondaryLabel: tr('common.edit2'), onSecondary: () => void outbox.edit(row),
               })
             })
           }
-          // ACT mail.archive: Send and archive (Settings → Mail) archives the conversation after the send.
-          if (conversationId && settings.send_and_archive) void run({ ids: [conversationId], action: 'archive' }, { silent: true })
         }
       } catch (e) {
         toastError(e, tr('compose.composeForm.messageNotSent'))
@@ -732,7 +797,7 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
         sendingRef.current = false
       }
     },
-    [sending, to, cc, bcc, uploading, images.busy, atts.length, subject, body, payload, onClose, qc, openCompose, conversationId, nav, settings.send_and_archive, run, finished, outbox],
+    [sending, to, cc, bcc, uploading, images.busy, atts, subject, bodyNow, onClose, qc, openCompose, conversationId, nav, settings.send_and_archive, run, finished, outbox, attachLimit],
   )
   useEffect(() => {
     sendRef.current = () => void send()
@@ -766,12 +831,13 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
     // What the form holds, for the toast's Undo (the server forgets a discarded draft at once).
     const kept = hasContent ? payload(false) : null
     atts.forEach((a) => a.abort?.())
-    const id = draftIdRef.current
     finished()
     onClose('discarded')
+    // A first save still on its way creates the draft: wait for it, then delete what it made.
+    await saveChain.current
+    const id = draftIdRef.current
     if (id) {
       try {
-        await saveChain.current
         await api.del(`/drafts/${id}`)
         void qc.invalidateQueries({ queryKey: qk.conversations })
       } catch {
@@ -799,7 +865,7 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
       const p = res.payload ?? {}
       const newBody = splitQuote(p.html ?? '').body
       const undo = snapshot()
-      const hadText = !isEmptyHtml(body)
+      const hadText = !isEmptyHtml(bodyNow())
       if (newBody) editor?.commands.setContent(asEditorHtml(newBody), { emitUpdate: true })
       if (p.subject && (!subject.trim() || res.edit)) setSubject(p.subject)
       if (p.to?.length && !to.length) setTo(p.to)
@@ -970,6 +1036,7 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
       {atts.length > 0 && (
         <AttachmentList
           atts={atts}
+          onRetry={retryUpload}
           onRemove={(a) => {
             a.abort?.()
             setAtts((l) => l.filter((x) => x.key !== a.key))
@@ -994,6 +1061,10 @@ export function ComposeForm({ initial, draftId: initialDraftId, conversationId, 
         setConfirmEmpty={setConfirmEmpty}
         confirmAttach={confirmAttach}
         setConfirmAttach={setConfirmAttach}
+        confirmFailed={confirmFailed}
+        setConfirmFailed={setConfirmFailed}
+        confirmLarge={confirmLarge}
+        setConfirmLarge={setConfirmLarge}
         showFormat={showFormat}
         onToggleFormat={() => setShowFormat(!showFormat)}
         onAddFiles={addFiles}

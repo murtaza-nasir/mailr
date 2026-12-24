@@ -131,6 +131,14 @@ class AgendaWidgetTest {
         assertEquals("17:00", AgendaModel.build(events, tasks, noon, h24 = true).tasks[1].note)
     }
 
+    /** An event coloured on its own keeps that colour on the widget; the calendar's colour is the fallback. */
+    @Test fun anEventsOwnColourWinsOnTheWidget() {
+        val red = ev("c1", "Dentist", at(15), at(16)).copy(color = "#d50000", calendarColor = "#1a73e8")
+        val plain = ev("c2", "Call", at(17), at(17, 30)).copy(calendarColor = "#1a73e8")
+        val m = AgendaModel.build(listOf(red, plain), emptyList(), noon)
+        assertEquals(listOf("#d50000", "#1a73e8"), m.days[0].events.map { it.colour })
+    }
+
     @Test fun anEmptyWeekAndSignedOutAreCalm() {
         val m = AgendaModel.build(emptyList(), emptyList(), noon)
         assertTrue(m.empty)

@@ -76,7 +76,7 @@ function overdueDue(): Date {
 async function openSheet(page: Page, title: string) {
   await page.goto('/mail/inbox')
   await page.getByTestId('waiting-bell').click()
-  const tray = page.getByRole('dialog', { name: 'Waiting for you' })
+  const tray = page.getByRole('dialog', { name: 'Waiting' })
   await tray.getByTestId('reminder-row').filter({ hasText: title }).click()
   return tray.getByTestId('reminder-sheet')
 }
@@ -128,7 +128,7 @@ test('task.reschedule: From due time by default, Pick date & time… keeps the t
   const sheet = await openSheet(page, 'Record the class')
   await sheet.getByRole('button', { name: 'Reschedule' }).click()
   const ws = sheet.getByTestId('when-sheet')
-  await expect(ws).toContainText('The due moves.')
+  await expect(ws).toContainText('The due date and its reminders move.')
   await expect(ws.getByRole('radio', { name: 'From due time' })).toHaveAttribute('aria-checked', 'true')
   await page.waitForTimeout(250)
   await sheet.screenshot({ path: `${SHOTS}/web-reschedule-light.png` })

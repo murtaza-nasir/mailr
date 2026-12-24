@@ -7,12 +7,13 @@ import json
 import logging
 import re
 import time
+from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select, update
+from sqlalchemy import and_, false, or_, select, update
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sse_starlette.sse import EventSourceResponse
@@ -152,13 +153,17 @@ async def chat(body: ChatIn, request: Request, p: Principal = Depends(scope("rea
     from mailr.models import ChatSession
 
     own = await db.get(ChatSession, body.session_id) if body.session_id else None
+    if own is not None and not _owns(p, own.user_id, own.token_id):
+        # Another actor's chat (the user's, for a token, or the other way round): never listed
+        # as this run, so it cannot replace the owner's running turn.
+        raise ApiError(404, "assistant.unknown_session")
     busy = _RUNS.get(body.session_id) if body.session_id else None
     if busy is not None and not busy.done and _owns(p, busy.user_id, busy.token_id):
         raise ApiError(409, "assistant.still_answering")
     run = _Run()
     run.user_id = p.user_id
     run.token_id = _token_id(p)
-    if own is not None and own.user_id == p.user_id:
+    if own is not None:
         # Listed before the run starts (no await since the check above), so a second Send right
         # after this one finds the chat busy.
         run.session_id = own.id
@@ -444,18 +449,26 @@ async def retitle_chat(session_id: str, p: Principal = Depends(scope("read")), d
 @router.get("/agent/sessions")
 async def chat_sessions(limit: Annotated[int, Query(ge=1, le=100)] = 30,
                         q: Annotated[str | None, Query(max_length=200)] = None,
+                        before: datetime | None = None,
+                        before_id: Annotated[str | None, Query(max_length=40)] = None,
                         p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
     """The actor's chats, newest first. With `q`, the chats whose title, questions or answers
     match, each with `match` (title, question or answer), `snippet` (a
-    plain line around the hit) and its parts with the hits marked (`snippet_parts`, `title_parts`)."""
+    plain line around the hit) and its parts with the hits marked (`snippet_parts`, `title_parts`).
+    Without `q`, `before` (and `before_id`, the last chat shown) gives the next older page."""
     from mailr.agent import chat_search
 
     found: list[tuple[ChatSession, dict[str, Any]]]
     if q and q.strip():
         found = await chat_search.search(db, p, q.strip(), min(limit, 100))
     else:
-        rows = (await db.execute(select(ChatSession).where(*chat_search.owned(p))
-                                 .order_by(ChatSession.updated_at.desc()).limit(min(limit, 100)))).scalars()
+        older = []
+        if before is not None:
+            older = [or_(ChatSession.updated_at < before,
+                         and_(ChatSession.updated_at == before, ChatSession.id < before_id) if before_id else false())]
+        rows = (await db.execute(select(ChatSession).where(*chat_search.owned(p), *older)
+                                 .order_by(ChatSession.updated_at.desc(), ChatSession.id.desc())
+                                 .limit(min(limit, 100)))).scalars()
         found = [(s, {}) for s in rows]
     previews = await _previews(db, [s.id for s, _ in found])
     return [{"id": s.id, "title": s.title, "renamed": bool(s.title_custom), "updated_at": s.updated_at.isoformat(),

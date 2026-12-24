@@ -2,7 +2,12 @@
 
 The instance key (MAILR_SECRET_KEY) wraps a random data key per user. Secrets such as
 provider passwords, OAuth refresh tokens, and the user's Stalwart password are encrypted
-with that data key using AES-256-GCM. Rotating the instance key only re-wraps data keys.
+with that data key using AES-256-GCM. The instance key also seals the instance-level secrets
+(model endpoint and web-search API keys, the egress proxy, the push key) directly.
+
+There is no rotation command. A rotation would have to re-wrap every data key and reseal the
+instance secrets, and it would end the sign-in cookies, OIDC state and invite links keyed by
+the same secret.
 """
 
 from __future__ import annotations

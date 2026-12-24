@@ -153,6 +153,8 @@ export interface ConversationPage {
   total?: number
   /** Counting stopped at `total` (shown as 200,000+). */
   total_capped?: boolean
+  /** Search operators whose value could not be read, as typed ("is:bogus", "before:2026/13/45"); only when there are some. */
+  not_understood?: string[]
 }
 
 /** One list of GET /conversation-lists: its page, or the error GET /conversations would answer. */
@@ -278,6 +280,7 @@ export interface Features {
   transcribe: boolean
   store_mode: boolean
   store_backup_check: boolean
+  max_attachment_bytes?: number | null
 }
 
 export interface HTTPValidationError {
@@ -404,6 +407,7 @@ export interface Me {
   /** What the user's access policy allows. */
   access?: Record<string, unknown>
   setup?: SetupInfo
+  sign_in?: SignInInfo
   /** The server's version: the release it was built from (MAILR_RELEASE), else the package version. */
   version?: string
 }
@@ -673,6 +677,11 @@ export interface SidebarCounts {
   approvals: number
   failed: number
   accounts: MailAccount[]
+}
+
+export interface SignInInfo {
+  /** The user signs in with a password that Change password can change (they have one and password sign-in is on). */
+  password: boolean
 }
 
 /** A triage signal on the newest message (Reply needed, Waiting, Due). */

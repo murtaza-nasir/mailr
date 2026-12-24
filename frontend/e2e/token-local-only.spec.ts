@@ -66,7 +66,7 @@ test('the local-only box follows local-only accounts and the policy switch', asy
   await page.unroute('**/api/v1/connectors')
   await accounts(page, true)
   d = await openDialog(page)
-  await expect(d.getByTestId('token-local-only-note')).toContainText('Your administrator decides whether agents may read local-only accounts')
+  await expect(d.getByTestId('token-local-only-note')).toContainText('Agent access to local-only accounts is set by the administrator')
   await expect(d.getByRole('checkbox', { name: /local models only/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
 

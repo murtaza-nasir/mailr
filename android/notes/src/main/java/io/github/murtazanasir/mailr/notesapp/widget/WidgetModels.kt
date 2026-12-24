@@ -76,9 +76,10 @@ object WidgetModels {
         val groups = layout.groups.filter { it.items.isNotEmpty() }.map { g ->
             g.section?.name to g.items.map { WidgetModel.ChecklistModel.Row(it.id, it.text, it.qty?.chip) }
         }
-        // The usual items: read again when there is a network, else the last ones kept on the phone.
+        // The usual items kept on the phone (read again whenever the list opens); the server is asked
+        // only when the phone has none yet, so a redraw makes no request.
         val usual = if (withUsual && n.suggestUsual && n.canEdit) {
-            (withTimeoutOrNull(2_000) { repo.usual(id) } ?: repo.cachedUsual(id))?.takeIf { it.enabled }?.items.orEmpty()
+            (repo.cachedUsual(id) ?: withTimeoutOrNull(2_000) { repo.usual(id) })?.takeIf { it.enabled }?.items.orEmpty()
         } else emptyList()
         val waiting = repo.ops.first().count { it.parent == id }
         return WidgetModel.ChecklistModel(n.id, n.title.ifBlank { AppText.get(io.github.murtazanasir.mailr.notes.R.string.notes_untitled_list) }, n.color, groups,
@@ -107,7 +108,10 @@ object WidgetModels {
         val cols = listOfNotNull(primary) + extra.filter { it.id != primary?.id }
         val page = repo.viewPage(id, view?.id).first()
         val local = repo.rows(id).first().map { it.row }
-        val ordered = page?.rows?.mapNotNull { r -> local.firstOrNull { it.id == r.id } ?: r }?.ifEmpty { null } ?: local.sortedBy { it.order }
+        // The view's order with the phone's copy of each row; a row deleted on the phone (or gone
+        // since that read) is left out.
+        val byId = local.associateBy { it.id }
+        val ordered = page?.rows?.mapNotNull { r -> byId[r.id] }?.ifEmpty { null } ?: local.sortedBy { it.order }
         val refs = page?.refs.orEmpty()
         val rows = ordered.take(MAX_ROWS).map { r -> r.id to cols.map { c -> Cells.text(c, r.cells[c.id], refs) } }
         val footer = page?.footers?.entries?.firstOrNull { it.value.value != null && it.value.value !is JsonNull }?.let { (col, f) ->

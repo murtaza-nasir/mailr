@@ -14,7 +14,7 @@ export function KeyHints() {
   const scope: ShortcutScope = app === 'calendar' || app === 'tasks' || app === 'recordings' || app === 'notes' ? app : 'mail'
   const keys = !shortcuts ? [] : hintsFor(scope, app === 'calendar' ? CALENDAR : app === 'tasks' ? TASKS : app === 'recordings' ? RECORDINGS : app === 'notes' ? NOTES : any ? SELECTED : convId ? CONV : LIST)
   return (
-    <div className="f-hints no-print" aria-label={t('common.keyboardShortcuts')} data-hints={app}>
+    <footer className="f-hints no-print" aria-label={t('common.keyboardShortcuts')} data-hints={app}>
       {keys.map(([k, what]) => (
         <span key={what}>
           {k.map((p, i) => (
@@ -31,6 +31,6 @@ export function KeyHints() {
           {tx('themes.focus.keyHints.allKeys', undefined, { kbd: (c) => <kbd>{c}</kbd> })}
         </span>
       )}
-    </div>
+    </footer>
   )
 }

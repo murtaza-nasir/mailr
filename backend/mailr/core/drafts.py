@@ -23,6 +23,7 @@ from mailr.core import threading
 from mailr.core.compose import build_message, clean_html, quote_block, reply_subject, sniff_image
 from mailr.core.mime import inline_images, norm_subject, parse
 from mailr.core.store import user_store
+from mailr.i18n import ApiError
 from mailr.models import Identity, Message
 
 
@@ -134,16 +135,25 @@ async def build_for_payload(db: AsyncSession, p, payload: dict[str, Any],
     # A reply's parent is the message it answers; a forward's is the message it carries. Both go out
     # with In-Reply-To and References to it and stay in its conversation, as Gmail files a forward.
     parent_id = payload.get("in_reply_to_message_id") or payload.get("forward_of_message_id")
+    kept = payload.get("_parent") or {}
     if parent_id:
         from mailr.api.mail_read import load_message
 
-        parent = await load_message(db, p, int(parent_id))
+        try:
+            parent = await load_message(db, p, int(parent_id))
+        except HTTPException as e:
+            # Deleted for good since the send was queued: the headers kept at submit still place
+            # the message in its conversation (the content of a forward is in the payload).
+            if e.status_code != 404 or not kept:
+                raise
+    in_reply_to = parent.message_id_hdr if parent else (kept.get("message_id") or None)
+    references = list(parent.references or []) if parent else (list(kept.get("references") or []) if kept else None)
     msg = build_message(
         payload,
         from_addr={"email": ident.email, "name": ident.name or p.user.name},
         reply_to=ident.reply_to,
-        in_reply_to=parent.message_id_hdr if parent else None,
-        references=list(parent.references or []) if parent else None,
+        in_reply_to=in_reply_to,
+        references=references,
         attachments=await _attachments(p, payload),
         message_id=message_id,
         inline_loader=_upload_loader(p.user_id),
@@ -196,6 +206,12 @@ async def save_draft(db: AsyncSession, p, payload: dict[str, Any], mid: int | No
     merged = False
     if mid is not None:
         m = await load_draft(db, p, mid)
+        from mailr.core.sendgate import pending_send
+
+        if (ob := await pending_send(db, p.user_id, m.id)) is not None:
+            # The send goes out with the content it was given: a change saved now would be lost.
+            # Cancelling the send (Undo, Edit in Outbox or Scheduled) frees the draft.
+            raise ApiError(409, "outbox.draft_pending", outbox_id=ob.id, status=ob.status)
         # The draft is read again under the item's lock (live.resolve): a save that committed after
         # load_draft is merged with, never stored over.
         payload, merged = await live.resolve(db, p.user_id, "draft", m.id, live_loader(db, p, m),
@@ -350,6 +366,27 @@ async def quote_date(db: AsyncSession, user: Any, when: Any, lang: str) -> str:
     return i18n.t("mail.date.day_time", lang, date=i18n.day_text(local, lang), time=clock)
 
 
+def _forward_uploads(user_id: int, raw: bytes, parts: list[int]) -> list[dict[str, Any]]:
+    import hashlib
+
+    from mailr.api.mail_write import upload_dir
+    from mailr.core import mime
+
+    got = mime.get_parts(raw, parts)
+    out = []
+    for i in parts:
+        if i not in got:
+            continue
+        data, ctype, fname = got[i]
+        blob = hashlib.sha256(data).hexdigest()[:32]
+        d = upload_dir(user_id)
+        if not (d / blob).exists():
+            (d / blob).write_bytes(data)
+        (d / f"{blob}.json").write_text(json.dumps({"filename": fname, "type": ctype, "size": len(data)}))
+        out.append({"blob": blob, "filename": fname, "type": ctype, "size": len(data)})
+    return out
+
+
 async def reply_payload(db: AsyncSession, p, message_id: int, mode: str, images: str = "blocked") -> dict[str, Any]:
     import asyncio
 
@@ -382,28 +419,22 @@ async def reply_payload(db: AsyncSession, p, message_id: int, mode: str, images:
         # The original's inline images go along as uploads, and out again as cid: parts.
         payload["html"] = "<div><br></div>" + hdr + data_images_to_uploads(p.user_id, clean_html(body["html"]))
         payload["forward_of_message_id"] = m.id
-        # Carry the original attachments into the upload area.
-        import hashlib
-
-        from mailr.api.mail_write import upload_dir
-        from mailr.core.mime import get_part
-
-        for a in m.attachments or []:
-            if a.get("inline"):
-                continue
-            data, ctype, fname = get_part(raw, a["part"])
-            blob = hashlib.sha256(data).hexdigest()[:32]
-            (upload_dir(p.user_id) / blob).write_bytes(data)
-            (upload_dir(p.user_id) / f"{blob}.json").write_text(json.dumps({"filename": fname, "type": ctype, "size": len(data)}))
-            payload["attachments"].append({"blob": blob, "filename": fname, "type": ctype, "size": len(data)})
+        # The original attachments go into the upload area: one parse of the message, off the
+        # event loop, and a file already there (forwarded before) is not written again.
+        wanted = [a["part"] for a in m.attachments or [] if not a.get("inline")]
+        payload["attachments"] = await asyncio.to_thread(_forward_uploads, p.user_id, raw, wanted)
         return payload
 
     payload["subject"] = reply_subject(m.subject)
     payload["in_reply_to_message_id"] = m.id
     if m.sent_by_me:
-        payload["to"] = list(m.to or [])
+        # A reply to my own message goes to its recipients again, without my own addresses
+        # (a copy to myself, another identity); a note to myself keeps me as the recipient.
+        others = lambda xs: [a for a in xs or [] if a["email"].lower() not in mine]  # noqa: E731
+        payload["to"] = others(m.to) or list(m.to or [])
         if mode == "reply_all":
-            payload["cc"] = list(m.cc or [])
+            seen = {a["email"].lower() for a in payload["to"]}
+            payload["cc"] = [a for a in others(m.cc) if a["email"].lower() not in seen]
     else:
         payload["to"] = list(m.reply_to or []) or [{"email": m.from_email, "name": m.from_name}]
         if mode == "reply_all":

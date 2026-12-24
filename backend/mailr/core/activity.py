@@ -144,20 +144,34 @@ MAIL_PAST = frozenset({
 MAIL_QUIET = frozenset({"read", "unread"})
 
 
-def mail(action: str, msgs: list[Any], ids: list[int], by: str, undo: dict[str, Any] | None) -> dict[str, Any] | None:
-    """The entry of a mail action on `ids` (conversations or messages, as `by` says)."""
+def mail(action: str, msgs: list[Any], ids: list[int], by: str, undo: dict[str, Any] | None,
+         subject: str | None = None) -> dict[str, Any] | None:
+    """The entry of a mail action on `ids` (conversations or messages, as `by` says). `subject`:
+    the conversation's own subject, as the list shows it (conversation_subject); else the first
+    message's."""
     if action in MAIL_QUIET or not msgs:
         return None
     convs = sorted({m.conversation_id for m in msgs if m.conversation_id})
-    what = quoted(msgs[0].subject, "a_conversation") if len(convs) <= 1 else \
+    title = subject or msgs[0].subject
+    what = quoted(title, "a_conversation") if len(convs) <= 1 else \
         i18n.msg("activity.what.conversations", count=len(convs))
     stored = {"mail": {**undo, "ids": [int(i) for i in ids][:500], "by": by}} if undo else None
     first = convs[0] if convs else None
     phrase = i18n.msg(f"activity.mail.{action if action in MAIL_PAST else 'other'}", what=what)
     return entry("mail", phrase, undo=stored,
                  kind="conversation" if len(convs) == 1 else None, ref=first if len(convs) == 1 else None,
-                 title=msgs[0].subject if len(convs) == 1 else None,
+                 title=title if len(convs) == 1 else None,
                  key="mail:" + ",".join(map(str, convs[:30])))
+
+
+async def conversation_subject(db: AsyncSession, msgs: list[Any]) -> str | None:
+    """The subject the list shows for the one conversation of `msgs` (None for several)."""
+    from mailr.models import Conversation
+
+    convs = {m.conversation_id for m in msgs if m.conversation_id}
+    if len(convs) != 1:
+        return None
+    return (await db.execute(select(Conversation.subject).where(Conversation.id == next(iter(convs))))).scalar() or None
 
 
 def _mail_request(u: dict[str, Any]) -> dict[str, Any] | None:

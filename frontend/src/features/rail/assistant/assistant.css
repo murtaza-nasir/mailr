@@ -1820,9 +1820,6 @@ a.chat-file:focus-visible {
 .review-item {
   overflow-wrap: anywhere;
 }
-.review-kind {
-  font-size: 11.5px;
-}
 .review-actions {
   display: flex;
   flex-wrap: wrap;

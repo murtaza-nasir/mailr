@@ -97,7 +97,7 @@ test('smart lists: sections, counts and what each list holds', async ({ page, se
   await expect(page.getByTestId('task-row')).toHaveCount(5)
   await nav(page, 'all').click()
   await expect(page.getByTestId('task-row')).toHaveCount(5)
-  await page.getByRole('button', { name: 'More list actions' }).click()
+  await page.getByRole('button', { name: 'More task list actions' }).click()
   await page.getByRole('menuitemcheckbox', { name: 'Show deferred' }).click()
   await expect(page.getByTestId('task-row')).toHaveCount(6)
 
@@ -648,7 +648,7 @@ test('waiting for reply: follow-ups as rows, made into a task', async ({ page, s
   const fu = page.getByTestId('followup-row').filter({ hasText: 'E2E Follow me' })
   await expect(fu).toBeVisible()
   await expect(nav(page, 'waiting').locator('.tk-nav-count')).toHaveText('1')
-  await fu.getByRole('button', { name: 'Make it a task' }).click()
+  await fu.getByRole('button', { name: 'Turn into a task' }).click()
   await expect.poll(async () => (await one(page.request, 'Follow up: E2E Follow me'))?.conversation_id).toBeTruthy()
   await expect(fu).toHaveCount(0)
 })

@@ -12,9 +12,9 @@ import { taskPath } from '../../lib/routes'
 import { mailPath } from '../../lib/views'
 import { useRecordingSheet } from '../speakr/store'
 import { fetchPrepSummary, guestName, prepCounts, prepEmpty, usePrep, type PrepPack, type PrepSummary } from './prep'
-import { t as tr, appLocale } from '../../i18n'
+import { t as tr, dateLocale } from '../../i18n'
 
-const day = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }) : '')
+const day = (s: string | null | undefined) => (s ? new Date(s).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' }) : '')
 
 // ACT event.prep @web.calendar @web.sheet
 export function MeetingPrep({ uid, occurrence, initiallyOpen, onLeave }: {

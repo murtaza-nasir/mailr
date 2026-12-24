@@ -130,6 +130,20 @@ class TaskEditorState(original: TaskItem?, list: String?, parent: String?, val u
     var repeatFrom by mutableStateOf(o?.repeatFrom ?: draft?.repeatFrom ?: "due")
     var tags by mutableStateOf(o?.categories ?: draft?.categories.orEmpty())
     var showErrors by mutableStateOf(false)
+    /**
+     * The typed fields as strings, kept by the screen (rememberSaveable) so a recreated activity or
+     * a process the system ended reopens the editor with them.
+     */
+    fun keptFields(): ArrayList<String> = arrayListOf(title, notes, dueDate?.toString().orEmpty(), dueTime?.toString().orEmpty())
+
+    /** Puts back what [keptFields] kept. */
+    fun restoreKept(f: List<String>) {
+        if (f.size < 4) return
+        title = f[0]; notes = f[1]
+        dueDate = f[2].takeIf { it.isNotEmpty() }?.let { catching { java.time.LocalDate.parse(it) }.getOrNull() }
+        dueTime = f[3].takeIf { it.isNotEmpty() }?.let { catching { java.time.LocalTime.parse(it) }.getOrNull() }
+    }
+
     private var initial = snapshot()
     private var initialRule = recurrence?.toRRule()
 

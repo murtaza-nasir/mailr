@@ -4,6 +4,8 @@
 import { t } from '../i18n'
 
 const AREAS: [RegExp, () => string][] = [
+  // A table (/notes/tables/<id>) before the rest of Notes; /tables/… is the old address of one.
+  [/^\/notes\/tables\/[^/?#]/, () => t('lib.appLinks.openInTables')],
   [/^\/notes\//, () => t('lib.appLinks.openInNotes')],
   [/^\/tables\//, () => t('lib.appLinks.openInTables')],
   [/^\/mail\//, () => t('lib.appLinks.openInMail')],

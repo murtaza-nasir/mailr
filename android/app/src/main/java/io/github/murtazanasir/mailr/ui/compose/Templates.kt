@@ -93,3 +93,10 @@ fun TemplatesSheet(load: suspend () -> List<MailTemplate>, onDismiss: () -> Unit
         }
     }
 }
+
+/** A free time as a line of the message: "Tue 6 Oct, 3:00 PM – 3:30 PM" in the phone's own forms. */
+fun freeTimeLine(start: java.time.LocalDateTime, end: java.time.LocalDateTime, locale: java.util.Locale): String {
+    val day = start.format(io.github.murtazanasir.mailr.i18n.LocaleFormats.date("EEEdMMM", "EEE d MMM"))
+    val tf = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(locale)
+    return "$day, ${start.toLocalTime().format(tf)} – ${end.toLocalTime().format(tf)}"
+}

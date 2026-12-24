@@ -56,9 +56,6 @@ fun MailrRoot(deepLinks: StateFlow<Destination?>, consume: () -> Unit,
     val prefs by g.settings.prefs.collectAsStateWithLifecycle(io.github.murtazanasir.mailr.data.settings.Prefs())
     val loaded by g.settings.prefs.collectAsStateWithLifecycle(null)
     val session by g.sessions.session.collectAsStateWithLifecycle()
-    // The session ended on the server (401): sign-in again, with the cached mail gone.
-    // Queued changes and local drafts wait for the next sign-in.
-    LaunchedEffect(Unit) { g.client.signedOut.collect { g.sessionExpired() } }
     MailrTheme(prefs.theme, prefs.dynamicColor, prefs.webColours(), prefs.webLook) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             val setupDue = loaded?.let { !it.phoneSetupDone && !it.notificationsAsked } == true
@@ -234,7 +231,10 @@ private fun Home(g: AppGraph, deepLinks: StateFlow<Destination?>, consume: () ->
                 nav.popBackStack()
             }, onBack = { nav.popBackStack() })
         }
-        composable(Routes.SETTINGS) { SettingsRoute(g, nav, scope, assistantName = assistant.state.collectAsStateWithLifecycle().value.name) { show(it) } }
+        composable(Routes.SETTINGS_GROUP) { entry ->
+            val group = entry.arguments?.getString("group")?.let { v -> io.github.murtazanasir.mailr.ui.settings.SettingsGroup.entries.firstOrNull { it.name.equals(v, ignoreCase = true) } }
+            SettingsRoute(g, nav, scope, assistantName = assistant.state.collectAsStateWithLifecycle().value.name, group = group) { show(it) }
+        }
         // The Memory page: Ambrose's ⋮ menu and Settings → Ambrose open it.
         composable(Routes.MEMORY) {
             io.github.murtazanasir.mailr.ui.memory.MemoryRoute(g, assistant.state.collectAsStateWithLifecycle().value.name,

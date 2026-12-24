@@ -31,7 +31,7 @@ test('add an address, confirm it with the mailed code, name an address another a
   await expect(page.locator('.toast').filter({ hasText: `${addr} confirmed` })).toBeVisible()
 
   // The identity page only: the note's handling is a standing order, one link away.
-  await expect(page.getByTestId('trusted-order-link').getByRole('link')).toHaveAttribute('href', '/settings/ambrose/orders')
+  await expect(page.getByTestId('trusted-order-link').getByRole('link')).toHaveAttribute('href', '/settings/ambrose/routines#orders')
   await expect(page.getByRole('radio', { name: /Allow/ })).toHaveCount(0)
 
   const elsewhere = page.getByTestId('handled-elsewhere')
@@ -59,6 +59,6 @@ test('a wrong code is refused and the address keeps waiting', async ({ page }) =
   const row = page.getByTestId('trusted-address').filter({ hasText: addr })
   await row.getByLabel(`Code for ${addr}`).fill('000000x')
   await row.getByRole('button', { name: 'Confirm' }).click()
-  await expect(page.locator('.toast').filter({ hasText: 'wrong code' })).toBeVisible()
+  await expect(page.locator('.toast').filter({ hasText: 'Wrong code' })).toBeVisible()
   await expect(row).toHaveAttribute('data-state', 'pending')
 })

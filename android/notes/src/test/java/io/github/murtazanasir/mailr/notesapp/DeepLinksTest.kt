@@ -36,6 +36,8 @@ class DeepLinksTest {
         assertEquals("mail.example.com", l.host)
         assertEquals(NotesTarget.Row("t3", "r9"), t("https://mail.example.com/tables/t/t3/r/r9"))
         assertEquals(NotesTarget.Table("t3"), t("https://mail.example.com/tables/t/t3"))
+        assertEquals(NotesTarget.Table("t3"), t("https://mail.example.com/notes/tables/t3"))
+        assertEquals(NotesTarget.Row("t3", "r9"), t("https://mail.example.com/notes/tables/t3/r/r9"))
         assertEquals(NotesTarget.Note("n12"), t("https://mail.example.com/notes/n/n12"))
     }
 

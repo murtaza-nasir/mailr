@@ -25,7 +25,7 @@ object CardSamples {
         display = Display(icon = "task", title = "Add task “${name.take(80)}”", reason = TAINTED,
             fields = listOf(f("Due", due, "when"), f("List", "Calendar"))),
         alsoCovers = AlsoCovers(session = 1, always = 1, alwaysDerived = 1),
-        head = ApprovalHead("task_new", "New task", name = name, reasonShort = "Asks first: written through an API token"))
+        head = ApprovalHead("task_new", "New task", name = name, reasonShort = "Held for approval: written through an API token"))
 
     /** Two tasks from claude-code, newest first: one group. */
     val tasks = listOf(

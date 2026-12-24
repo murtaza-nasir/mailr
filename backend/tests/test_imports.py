@@ -184,6 +184,48 @@ async def test_ics_preview_import_and_undo(client):
     assert (await client.get(f"{API}/calendar/events/{a}")).status_code == 404
 
 
+@pytest.mark.skipif(not _radicale_up(), reason="Radicale dev server not running on :15232")
+async def test_a_large_ics_import_runs_as_a_job_with_progress(client, user, monkeypatch):
+    """ACT event.import_ics: more than ICS_INLINE events are written by a job; the dialog reads its
+    progress; Undo waits for the end, then takes every event back."""
+    from mailr.core.jobs import JobContext
+    from mailr.db import sessionmaker
+    from mailr.models import Job
+
+    monkeypatch.setattr(imports, "ICS_INLINE", 5)
+    monkeypatch.setattr(imports, "ICS_COMMIT_EVERY", 4)
+    await _connect(client, "Family")
+    d = (date.today() + timedelta(days=10)).strftime("%Y%m%d")
+    tag = uuid.uuid4().hex[:8]
+    evs = "".join(f"BEGIN:VEVENT\r\nUID:big-{tag}-{i}\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:{d}T{9 + i % 8:02d}0000Z\r\n"
+                  f"SUMMARY:Session {i}\r\nEND:VEVENT\r\n" for i in range(12))
+    blob = await _upload(client, "big.ics", f"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\n{evs}END:VCALENDAR\r\n".encode(),
+                         "text/calendar")
+    batch = (await client.post(f"{API}/imports", json={"kind": "ics", "blobs": [blob]})).json()
+    assert batch["running"] and batch["counts"]["total"] == 12 and batch["counts"]["done"] == 0
+    r = await client.post(f"{API}/imports/{batch['id']}/undo")
+    assert r.status_code == 409 and r.json()["code"] == "import.still_running"
+    seen = []
+    real = imports._run_ics
+
+    async def watched(db, user_, p, pl, b):
+        seen.append(dict(b.counts))
+        return await real(db, user_, p, pl, b)
+
+    monkeypatch.setattr(imports, "_run_ics", watched)
+    async with sessionmaker()() as db:
+        from sqlalchemy import select
+
+        job = (await db.execute(select(Job).where(Job.kind == "import.ics", Job.user_id == user.id))).scalar_one()
+    await imports.ics_job(job.payload, JobContext(job.id, job.kind, user.id, 1))
+    done = (await client.get(f"{API}/imports/{batch['id']}")).json()
+    assert not done["running"] and done["counts"]["events"] == 12 and done["counts"]["done"] == 12
+    assert "partial" not in done["counts"]
+    assert (await client.get(f"{API}/calendar/events/big-{tag}-3")).status_code == 200
+    u = (await client.post(f"{API}/imports/{batch['id']}/undo")).json()
+    assert u["undone"]["events"] == 12
+
+
 async def test_imports_refuse_tokens_and_bad_kinds(client):
     r = await client.post(f"{API}/imports/preview", json={"kind": "csv", "blobs": ["0" * 32]})
     assert r.status_code == 422
@@ -252,7 +294,7 @@ async def test_subscribe_refuses_private_and_bad_links(client):
     assert r.status_code == 400
 
 
-def _feed(n: int, *, stamp: str = "20261001T000000Z", series: bool = True) -> bytes:
+def _feed(n: int, *, stamp: str = "20261001T000000Z", series: bool = True, mark: str = "") -> bytes:
     """A calendar link's file: n single events (one all-day, one with a VALARM) and a weekly series."""
     d = (datetime.now(UTC).date() + timedelta(days=20)).strftime("%Y%m%d")
     ev = []
@@ -260,10 +302,11 @@ def _feed(n: int, *, stamp: str = "20261001T000000Z", series: bool = True) -> by
         when = f"DTSTART;VALUE=DATE:{d}\r\n" if i == 0 else f"DTSTART:{d}T{9 + i % 8:02d}0000Z\r\nDTEND:{d}T{10 + i % 8:02d}0000Z\r\n"
         alarm = "BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT5M\r\nEND:VALARM\r\n" if i == 1 else ""
         ev.append(f"BEGIN:VEVENT\r\nUID:bulk-{i}@feed.example\r\nDTSTAMP:{stamp}\r\n{when}SUMMARY:Event {i}\r\n"
-                  f"LOCATION:Room {i}\r\nTRANSP:{'TRANSPARENT' if i % 5 == 0 else 'OPAQUE'}\r\n{alarm}END:VEVENT\r\n")
+                  f"LOCATION:Room {i}{mark}\r\nTRANSP:{'TRANSPARENT' if i % 5 == 0 else 'OPAQUE'}\r\n{alarm}END:VEVENT\r\n")
     if series:
         ev.append(f"BEGIN:VEVENT\r\nUID:bulk-series@feed.example\r\nDTSTAMP:{stamp}\r\nDTSTART:{d}T070000Z\r\n"
-                  "DTEND:{d}T080000Z\r\nRRULE:FREQ=WEEKLY;COUNT=5\r\nSUMMARY:Weekly\r\nEND:VEVENT\r\n".replace("{d}", d))
+                  "DTEND:{d}T080000Z\r\nRRULE:FREQ=WEEKLY;COUNT=5\r\nSUMMARY:Weekly{m}\r\nEND:VEVENT\r\n"
+                  .replace("{d}", d).replace("{m}", mark))
     return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nX-WR-CALNAME:Bulk\r\n" + "".join(ev) + "END:VCALENDAR\r\n").encode()
 
 
@@ -303,9 +346,9 @@ async def test_a_large_calendar_link_is_written_in_bulk(client, user, monkeypatc
         assert len(set(revs)) == len(revs) and all(revs)
         await _same_as_one_at_a_time(db, user, coll_id, coll_href)
 
-    # A refresh where every event changed (a new DTSTAMP, as many feeds send on each fetch) and a
-    # third of them are gone: in bulk too.
-    body["v"] = _feed(400, stamp="20261002T000000Z")
+    # A refresh where every event changed (a new room; the new DTSTAMP alone would change nothing)
+    # and a third of them are gone: in bulk too.
+    body["v"] = _feed(400, stamp="20261002T000000Z", mark="b")
     with counting() as c:
         out = (await client.post(f"{API}/calendar/subscriptions/{sub['connector_id']}/refresh")).json()
     assert out["error"] is None and out["changed"] == 401 and out["removed"] == 200, out

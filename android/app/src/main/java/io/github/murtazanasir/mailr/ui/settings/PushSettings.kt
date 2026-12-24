@@ -1,5 +1,7 @@
 package io.github.murtazanasir.mailr.ui.settings
 
+import io.github.murtazanasir.mailr.time.AppClock
+import io.github.murtazanasir.mailr.data.sync.BackgroundSchedule
 import io.github.murtazanasir.mailr.util.catching
 
 import io.github.murtazanasir.mailr.i18n.AppText
@@ -82,15 +84,17 @@ fun liveConnectionText(info: PushInfo, on: Boolean): String = when {
 }
 
 /** Offer the live connection when push does not work, or when it is on. */
-fun liveConnectionShown(info: PushInfo, on: Boolean): Boolean = on || (info.status != PushStatus.CONNECTED && info.status != PushStatus.REGISTERING)
+fun liveConnectionShown(info: PushInfo, on: Boolean, now: Long = AppClock.millis()): Boolean =
+    on || (info.status != PushStatus.REGISTERING && !BackgroundSchedule.pushWorking(info, now))
 
 /** The status line of the Push row, for each state. */
-fun pushStatusText(info: PushInfo, live: Boolean = false): String {
+fun pushStatusText(info: PushInfo, live: Boolean = false, now: Long = AppClock.millis()): String {
     val app = info.distributorName ?: AppText.get(R.string.settings_push_helper_app)
-    if (live && !info.healthy && info.status != PushStatus.REGISTERING)
+    if (live && !BackgroundSchedule.pushWorking(info, now) && info.status != PushStatus.REGISTERING)
         return AppText.get(R.string.settings_push_live_instead)
     return when (info.status) {
-        PushStatus.CONNECTED -> AppText.get(R.string.settings_push_connected, app)
+        PushStatus.CONNECTED -> if (BackgroundSchedule.pushQuiet(info, now)) AppText.get(R.string.settings_push_quiet, app)
+            else AppText.get(R.string.settings_push_connected, app)
         PushStatus.REGISTERING -> AppText.get(R.string.settings_push_registering, app)
         PushStatus.NO_DISTRIBUTOR -> AppText.get(R.string.settings_push_no_distributor)
         PushStatus.CHOOSE -> AppText.get(R.string.settings_push_choose)

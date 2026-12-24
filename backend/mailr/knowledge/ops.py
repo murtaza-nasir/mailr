@@ -17,7 +17,6 @@ from mailr.knowledge import memory, skills
 from mailr.models import Skill, User
 
 SKILL_OPS = {"create_skill", "update_skill"}
-MEMORY_OPS = {"remember", "forget", "upsert_entity", "delete_entity"}
 
 
 # A memory note's fields as a live-edited item (core/live.py).
@@ -208,6 +207,12 @@ def provenance(op: str, args: dict[str, Any], target: Any) -> tuple[str, str | N
         return ("suggested" if target is None else "active"), None
     if op == "forget" and target is not None and getattr(target, "source", "agent") != "agent":
         return "active", "forgetting a note you wrote, after reading mail, needs your approval"
+    if op == "create_skill":
+        # A skill becomes instructions for later chats: the strongest lasting path for an
+        # instruction hidden in an email.
+        return "active", "creating a skill after reading other people's text needs your approval"
+    if op == "update_skill":
+        return "active", "changing a skill after reading other people's text needs your approval"
     if op == "upsert_entity":
         if target is None:
             return "active", "saving a new person or thing after reading mail needs your approval"
@@ -216,6 +221,22 @@ def provenance(op: str, args: dict[str, Any], target: Any) -> tuple[str, str | N
         if new_emails or new_domains:
             return "active", "adding addresses to a person or thing after reading mail needs your approval"
     return "active", None
+
+
+def skill_widens(op: str, args: dict[str, Any], target: Any) -> str | None:
+    """A reason to ask when an agent turns a skill on for every chat (auto) or for more places
+    (applies_to), whatever the turn read: such a skill reaches prompts the user did not ask for."""
+    if op not in SKILL_OPS:
+        return None
+    if args.get("auto") and not (target is not None and target.auto):
+        return "turning a skill on for every chat needs your approval"
+    if op == "update_skill" and target is not None and args.get("applies_to") is not None:
+        new = args["applies_to"]
+        new = {new} if isinstance(new, str) else set(new or [])
+        old = set(target.applies_to or [])
+        if old and (not new or new - old):  # empty means every context
+            return "letting a skill apply in more places needs your approval"
+    return None
 
 
 async def gated(db: AsyncSession, p, op: str, args: dict[str, Any], *, actor: permissions.Actor,
@@ -230,6 +251,7 @@ async def gated(db: AsyncSession, p, op: str, args: dict[str, Any], *, actor: pe
     if target is ...:
         target = await target_of(db, p, op, args)
     status, reason = provenance(op, args, target) if untrusted else ("active", None)
+    reason = reason or skill_widens(op, args, target)
     decision = await permissions.check(db, actor, action, target=op, ctx={},
                                        payload={"op": op, "args": args, "source": source, "sensitive": sensitive,
                                                 "refs": refs or [], "status": status},

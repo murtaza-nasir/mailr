@@ -5,7 +5,7 @@
     <string name="asst_connection_lost">Conexión perdida.</string>
     <string name="asst_retry">Reintentar</string>
     <string name="asst_retry_cd">Reintentar: vuelve a hacer la misma pregunta</string>
-    <string name="asst_needs_ok">Esperando tu aprobación</string>
+    <string name="asst_needs_ok">Esperando aprobación</string>
     <string name="asst_failed">No se pudo obtener una respuesta.</string>
     <string name="asst_suggest_reply">¿Qué necesita una respuesta de mi parte esta semana?</string>
     <string name="asst_suggest_summary">Resume el correo importante de hoy</string>
@@ -16,7 +16,7 @@
     <string name="asst_jump_latest">Ir al más reciente</string>
     <string name="asst_off">%1$s está desactivado</string>
     <string name="asst_mail_works">El correo funciona con normalidad.</string>
-    <string name="asst_welcome">Pregunta sobre tu correo, calendario y tareas</string>
+    <string name="asst_welcome">Pregunta sobre el correo, el calendario y las tareas</string>
     <string name="asst_welcome_sub">Las respuestas incluyen enlaces a sus fuentes.</string>
     <string name="asst_open_draft">Abrir borrador: %1$s</string>
     <string name="asst_no_subject">(sin asunto)</string>
@@ -37,14 +37,14 @@
     </plurals>
     <string name="asst_waiting_approval">esperando aprobación</string>
     <string name="asst_failed_desc">Fallido</string>
-    <string name="asst_tool_search_mail">Buscando en tu correo</string>
+    <string name="asst_tool_search_mail">Buscando en el correo</string>
     <string name="asst_tool_passages">Buscando pasajes relevantes</string>
     <string name="asst_tool_read_conversation">Leyendo una conversación</string>
     <string name="asst_tool_read_message">Leyendo un mensaje</string>
     <string name="asst_tool_person">Buscando a una persona</string>
     <string name="asst_tool_context">Recopilando contexto</string>
-    <string name="asst_tool_calendar">Comprobando tu calendario</string>
-    <string name="asst_tool_tasks">Comprobando tus tareas</string>
+    <string name="asst_tool_calendar">Comprobando el calendario</string>
+    <string name="asst_tool_tasks">Comprobando las tareas</string>
     <string name="asst_tool_draft">Redactando un borrador</string>
     <string name="asst_sources">Fuentes</string>
     <string name="asst_quote_not_verified">Cita no verificada</string>
@@ -82,7 +82,7 @@
     <string name="asst_voice_listening">Escuchando…</string>
     <string name="asst_voice_transcribing">Transcribiendo…</string>
     <string name="asst_get_model">Obtener el modelo</string>
-    <string name="asst_after_approval">Después de tu aprobación</string>
+    <string name="asst_after_approval">Después de la aprobación</string>
     <string name="asst_step_approved">aprobado</string>
     <string name="asst_step_denied">denegado</string>
     <string name="asst_step_expired">caducado</string>
@@ -110,17 +110,17 @@
     <string name="asst_cmd_picker">Comandos y habilidades</string>
     <string name="asst_cmd_needs_chat">Inicia un chat primero: %1$s funciona en el chat abierto.</string>
     <string name="asst_cmd_needs_text">Escribe lo que quieres decir después de %1$s, por ejemplo: %2$s</string>
-    <string name="asst_cmd_no_answer">Todavía no hay ninguna respuesta en este chat.</string>
-    <string name="asst_cmd_no_title">No se pudo generar un título corto ahora. Inténtalo más tarde.</string>
-    <string name="asst_cmd_local_on">A partir de tu próximo mensaje, %1$s responderá en este chat solo con tu modelo local.</string>
-    <string name="asst_cmd_local_already">Este chat ya se mantiene en tu modelo local.</string>
+    <string name="asst_cmd_no_answer">Aún no hay ninguna respuesta en este chat.</string>
+    <string name="asst_cmd_no_title">No se pudo crear un título corto. Inténtalo más tarde.</string>
+    <string name="asst_cmd_local_on">A partir del próximo mensaje, %1$s responderá en este chat solo con el modelo local.</string>
+    <string name="asst_cmd_local_already">Este chat ya se mantiene en el modelo local.</string>
     <string name="asst_cmd_local_chip">Solo local</string>
     <string name="asst_cmd_local_off">Dejar de mantener este chat local</string>
     <string name="asst_cmd_group_chat">Este chat</string>
     <string name="asst_cmd_group_add">Añadir</string>
     <string name="asst_cmd_group_ask">Preguntar</string>
     <string name="asst_cmd_group_skills">Habilidades</string>
-    <string name="asst_cmd_help_hint">Escribe / al principio de un mensaje para verlos mientras escribes.</string>
+    <string name="asst_cmd_help_hint">Escribe / al principio de un mensaje para ver los comandos mientras escribes.</string>
     <string name="asst_cmd_copy_sources">%1$s\n\nFuentes:\n%2$s</string>
     <string name="asst_cmd_copy_failed">No se pudo copiar la respuesta.</string>
     <string name="asst_note_saved">Guardado en una nota</string>
@@ -161,7 +161,7 @@
     <string name="asst_review_move_label">Etiqueta “%1$s”</string>
     <string name="asst_review_keep">Conservar</string>
     <string name="asst_review_not_sure">No estoy seguro</string>
-    <string name="asst_review_move_for">Qué pasa con %1$s</string>
+    <string name="asst_review_move_for">Movimiento para %1$s</string>
     <string name="asst_review_conversations_from">Conversaciones de %1$s</string>
     <string name="asst_review_always_trash">Mover siempre a la Papelera</string>
     <string name="asst_review_always_archive">Archivar siempre</string>
@@ -234,8 +234,8 @@
     <string name="asst_attach">Adjuntar archivos o imágenes</string>
     <string name="asst_attach_too_big">%1$s supera los %2$d MB y no se puede adjuntar.</string>
     <plurals name="asst_attach_limit">
-        <item quantity="one">Un mensaje puede adjuntar como máximo %1$d archivo.</item>
-        <item quantity="other">Un mensaje puede adjuntar como máximo %1$d archivos.</item>
+        <item quantity="one">Un mensaje puede tener como máximo %1$d archivo.</item>
+        <item quantity="other">Un mensaje puede tener como máximo %1$d archivos.</item>
     </plurals>
     <string name="asst_attach_remove">Quitar %1$s</string>
     <string name="asst_attach_uploading">Adjuntando…</string>

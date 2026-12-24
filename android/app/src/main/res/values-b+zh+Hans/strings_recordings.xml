@@ -26,7 +26,7 @@
     <string name="rec_hide_details">隐藏详细信息</string>
     <string name="rec_show_details">显示详细信息</string>
     <string name="rec_title_label">标题</string>
-    <string name="rec_title_sub">留空将根据摘要自动命名</string>
+    <string name="rec_title_sub">留空则使用摘要中的标题</string>
     <string name="rec_participants">参与者</string>
     <string name="rec_meeting_date">会议日期</string>
     <string name="rec_change_date">更改会议日期</string>
@@ -112,7 +112,7 @@
     <string name="rec_events_then">该时间的活动</string>
     <string name="rec_link">链接</string>
     <string name="rec_followup_reply">已起草跟进邮件作为回复。</string>
-    <string name="rec_followup_drafted">已起草跟进邮件。在您发送之前不会发送任何内容。</string>
+    <string name="rec_followup_drafted">已起草跟进邮件。尚未发送。</string>
     <string name="rec_followup_failed">无法起草跟进邮件：%1$s</string>
     <plurals name="rec_tasks_added">
         <item quantity="other">已添加 %d 个任务。</item>
@@ -149,6 +149,6 @@
     <string name="rec_italic">斜体</string>
     <string name="rec_heading">标题</string>
     <string name="rec_bulleted">项目符号列表</string>
-    <string name="rec_checklist">检查清单项</string>
+    <string name="rec_checklist">列表项</string>
     <string name="rec_insert_time">插入录音时间</string>
 </resources>

@@ -35,7 +35,7 @@ test('web.list and web.reader: a conversation that came back shows No reply; Dis
   await expect(row(page, 'E2E Follow me').locator('.nudge-chip')).toHaveCount(0)
   await row(page, 'E2E Nudged me').click()
   const banner = page.locator('.nudge-banner')
-  await expect(banner).toContainText('No reply since you wrote')
+  await expect(banner).toContainText('No reply since')
   await banner.getByRole('button', { name: 'Write a follow-up' }).click()
   await expect(page.locator('[data-inline-reply]')).toContainText('dana@example.org')
   await banner.getByRole('button', { name: 'Dismiss' }).click()

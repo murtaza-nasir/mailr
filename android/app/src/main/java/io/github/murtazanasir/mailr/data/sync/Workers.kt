@@ -136,6 +136,7 @@ suspend fun backgroundSync(g: AppGraph): Boolean {
     catching { g.notes.repo.drain(); if (g.notesPullHere()) g.notes.repo.pull() }
     val prefs = g.settings.prefs.first()
     if (!g.foreground.value) {
+        catching { g.mail.trimLists() }
         if (!pollNewMail(g, prefs.mailNotify())) return false
         if (prefs.notifyApprovals) pollApprovals(g)
         notifyAssistant(g)
@@ -172,9 +173,9 @@ suspend fun pollNewMail(g: AppGraph, mode: NotifyMode): Boolean {
             limit = 10,
         ) }.getOrElse { return@withLock false }
         val seen = notifiedConversations(g)
-        val fresh = page.items.filter { it.unread && it.id !in seen && !it.muted }
+        val (fresh, keep) = NotifyDecisions.freshMail(page.items, seen)
         if (fresh.isNotEmpty()) Notifier.newMail(g.context, fresh)
-        g.mail.putKv(KV_NOTIFIED, (page.items.map { it.id } + seen).distinct().take(200).joinToString(","))
+        g.mail.putKv(KV_NOTIFIED, keep)
         true
     }.also {
         // What was read or archived on another device leaves the shade.
@@ -182,8 +183,16 @@ suspend fun pollNewMail(g: AppGraph, mode: NotifyMode): Boolean {
     }
 }
 
-suspend fun notifiedConversations(g: AppGraph): Set<Long> =
-    g.mail.kv(KV_NOTIFIED)?.split(',')?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
+/** The "already notified" list: "<conversation>@<newest message date>" per notified conversation,
+ *  and "<conversation>#<message>" for a push message's hint (NotifyDecisions). */
+suspend fun notifiedConversations(g: AppGraph): Set<String> =
+    g.mail.kv(KV_NOTIFIED)?.split(',')?.filter { it.isNotBlank() }?.toSet() ?: emptySet()
+
+/** Records a push message's hint for [conversationId], so the same message is not hinted twice. */
+suspend fun rememberHint(g: AppGraph, conversationId: Long, messageId: Long?) {
+    val seen = notifiedConversations(g)
+    g.mail.putKv(KV_NOTIFIED, (listOf(NotifyDecisions.hintKey(conversationId, messageId)) + seen).distinct().take(200).joinToString(","))
+}
 
 /** Results the assistant delivered as notifications (standing orders and routines). */
 suspend fun notifyAssistant(g: AppGraph) = notifyLock.withLock {
@@ -205,6 +214,27 @@ suspend fun notifyAssistant(g: AppGraph) = notifyLock.withLock {
 object NotifyDecisions {
     /** ACT mail.follow_up @android.notification: the inbox search for conversations a follow-up brought back with no reply. */
     const val NUDGED_QUERY = "is:nudged"
+
+    /** A conversation is new until notified; a later message in it (a reply) makes it new again. */
+    fun mailKey(c: ConversationSummary) = "${c.id}@${c.lastDate ?: c.messageCount}"
+
+    /** A push message's hint, for when the server could not be read: one per message. */
+    fun hintKey(conversationId: Long, messageId: Long?) = "$conversationId#${messageId ?: ""}"
+
+    /** Unread, unmuted conversations not notified at their newest message, and the list to store.
+     *  Ids from older versions (no "@") are taken as notified once and then replaced by keys. */
+    fun freshMail(items: List<ConversationSummary>, seen: Set<String>): Pair<List<ConversationSummary>, String> {
+        val legacy = seen.filter { '@' !in it && '#' !in it }.toSet()
+        val fresh = items.filter { it.unread && !it.muted && mailKey(it) !in seen && it.id.toString() !in legacy }
+        val keep = (items.map(::mailKey) + seen.filter { it !in legacy }).distinct().take(200).joinToString(",")
+        return fresh to keep
+    }
+
+    /** Whether a push message's hint is still to show: not hinted for this message before, and
+     *  (without a message id) the conversation was not notified before. */
+    fun hintWanted(conversationId: Long, messageId: Long?, seen: Set<String>): Boolean =
+        if (messageId != null) hintKey(conversationId, messageId) !in seen
+        else seen.none { it == "$conversationId" || it.startsWith("$conversationId@") || it.startsWith("$conversationId#") }
 
     /** A nudge is new until notified; a later nudge on the same conversation is a new one. */
     fun nudgeKey(c: ConversationSummary) = "${c.id}@${c.nudgedAt}"
@@ -435,7 +465,7 @@ object Notifier {
         val key = NotifyDecisions.approvalKey(a)
         // The display model's plain text (agent/present.py): the title, then one line per field.
         val d = a.shown
-        val title = d?.title ?: a.preview.title.ifBlank { a.subject.ifBlank { context.getString(R.string.sync_agent_wants, a.actor.ifBlank { context.getString(R.string.sync_an_agent) }, a.action) } }
+        val title = d?.title ?: a.preview.title.ifBlank { a.subject.ifBlank { context.getString(R.string.sync_agent_wants, a.actor.ifBlank { context.getString(R.string.appr_an_agent) }, a.action) } }
         val lines = (d?.text?.lines()?.drop(1) ?: a.preview.lines).filter { it.isNotBlank() }
         val style = NotificationCompat.InboxStyle().setBigContentTitle(title)
         lines.take(6).forEach { style.addLine(it) }
@@ -460,7 +490,7 @@ object Notifier {
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(context, Channels.APPROVALS)
                 .setSmallIcon(R.drawable.ic_launcher_monochrome)
-                .setContentTitle(context.getString(R.string.sync_agent_waiting_ok)).build())
+                .setContentTitle(context.getString(R.string.sync_waiting_ok)).build())
             .setContentIntent(open(context, "mailr://approvals/$key", ("approvals" + key).hashCode()))
             .addAction(answer(ApprovalActionReceiver.APPROVE, context.getString(R.string.sync_allow_once)))
             .addAction(answer(ApprovalActionReceiver.DENY, context.getString(R.string.sync_deny)))
@@ -585,6 +615,23 @@ object Notifier {
             .setContentIntent(open)
             .build())
     }
+
+    /** The session ended on the server while the app was in the background (MailrApp). */
+    fun signedOut(context: Context) {
+        if (!allowed(context)) return
+        val body = context.getString(R.string.sync_signed_out_body)
+        io.github.murtazanasir.mailr.util.Notify.post(context, SIGNED_OUT_TAG, SIGNED_OUT_ID, NotificationCompat.Builder(context, Channels.APPROVALS)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
+            .setContentTitle(context.getString(R.string.sync_signed_out))
+            .setContentText(body)
+            .setCategory(NotificationCompat.CATEGORY_ERROR)
+            .setAutoCancel(true)
+            .setContentIntent(open(context, "mailr://inbox", SIGNED_OUT_ID))
+            .build())
+    }
+
+    const val SIGNED_OUT_TAG = "signed-out"
+    const val SIGNED_OUT_ID = 9
 
     const val ACCOUNT_TAG = "account-signin"
     const val ACCOUNT_ID = 8

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { ComposePayload } from '../../api/types'
 import { newLocalId, registerOpenForm, removeLocalDraft, saveLocalDraft, tabId } from '../../lib/draftStore'
+import { isEmptyHtml } from '../../lib/html'
 import { canon } from '../../lib/live/merge3'
 
 /** A draft payload as the form compares it with the server's copy: keys in a fixed order, and an
@@ -72,17 +73,29 @@ export function useDraftLocalCopy({ givenLocalId, carried, owner, conversationId
     }, 300)
     return () => clearTimeout(t)
   }, [payload, hasContent, dirty, localId, unsavedNow, writeLocal])
+  // The form follows the editor a moment after typing stops: a flush reads the payload now, so the
+  // last words typed before a sign-out or reload are in the copy.
+  const payloadRef = useRef(payload)
+  payloadRef.current = payload
+  const catchUp = useCallback(() => {
+    const p = payloadRef.current(false)
+    latest.current = { json: draftJson(p), p, has: !!latest.current?.has || !isEmptyHtml(p.html ?? '') }
+  }, [])
   useEffect(
     () =>
       registerOpenForm(localId, {
-        unsaved: unsavedNow,
+        unsaved: () => {
+          catchUp()
+          return unsavedNow()
+        },
         flush: (all) => {
           if (all) pinnedRef.current = true
+          catchUp()
           if (doneRef.current || !latest.current?.has) return
           if (all ? touchedRef.current || !draftIdRef.current : unsavedNow()) writeLocal()
         },
       }),
-    [localId, unsavedNow, writeLocal, draftIdRef],
+    [localId, unsavedNow, writeLocal, draftIdRef, catchUp],
   )
   /** The form is finished with (sent, discarded, or closed after a save): drop the local copy. */
   const finished = useCallback(() => {

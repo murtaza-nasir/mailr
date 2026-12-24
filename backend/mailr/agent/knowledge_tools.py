@@ -130,7 +130,7 @@ _SKILL_PROPS = {
 
 
 @tool("create_skill",
-      "Save a new skill (a reusable instruction set the user invokes as /name). The user approves it in mailr.",
+      "Save a new skill (a reusable instruction set the user invokes as /name). Usually waits for the user's approval.",
       _obj(_SKILL_PROPS, ["name", "description", "instructions"]), scope="memory")
 async def create_skill(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
     return await _write(ctx, "create_skill", {k: v for k, v in args.items() if k in _SKILL_PROPS})

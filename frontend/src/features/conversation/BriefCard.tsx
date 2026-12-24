@@ -36,7 +36,7 @@ export function useBrief(id: number) {
   })
 }
 
-/** Where briefs sit (Settings → Ambrose → Briefs & replies, or the button on the card); saved with the settings. */
+/** Where briefs sit (Settings → Ambrose → Mail help, or the button on the card); saved with the settings. */
 export function useBriefSide(): [boolean, (side: boolean) => void] {
   const side = useSettings().brief_position === 'side'
   const update = useUpdateSettings()
@@ -71,15 +71,18 @@ export function BriefCard({ id, input, onOpenCitation }: { id: number; input: Ai
   if (!b || !b.output) return null
   return (
     <div className={`summary-card brief-card no-print${open ? ' open' : ''}`}>
-      <div className="head" role="button" tabIndex={0} aria-expanded={open} onClick={() => setOpen(!open)}
-        onKeyDown={(e) => e.key === 'Enter' && setOpen(!open)}>
-        <Bot />
-        <span style={{ flex: open ? 1 : 'none' }}>
-          {name}
-          {b.order_name ? <span className="muted"> · {orderName({ name: b.order_name, builtin: b.order_builtin })}</span> : null}
-        </span>
-        {!open && <span className="brief-teaser muted" dir="auto">{teaser(b.output)}</span>}
-        {b.finished_at && <span className="muted" style={{ fontSize: 12, marginInlineEnd: 4 }}>{formatRelative(b.finished_at)}</span>}
+      {/* The whole strip opens and closes the card; the toggle is its own button beside the dock
+          button, so neither sits inside the other. */}
+      <div className="head" onClick={() => setOpen(!open)}>
+        <button type="button" className="brief-toggle" aria-expanded={open}>
+          <Bot />
+          <span style={{ flex: open ? 1 : 'none' }}>
+            {name}
+            {b.order_name ? <span className="muted"> · {orderName({ name: b.order_name, builtin: b.order_builtin })}</span> : null}
+          </span>
+          {!open && <span className="brief-teaser muted" dir="auto">{teaser(b.output)}</span>}
+          {b.finished_at && <span className="muted brief-when">{formatRelative(b.finished_at)}</span>}
+        </button>
         <button type="button" className="icon-btn sm brief-dock" aria-label={side ? t('conversation.briefCard.showAboveTheMessages') : t('conversation.briefCard.showBesideTheMessages')}
           data-tip={side ? t('conversation.briefCard.showAboveTheMessages') : t('conversation.briefCard.showBesideTheMessages')}
           onClick={(e) => { e.stopPropagation(); setSide(!side) }} onKeyDown={(e) => e.stopPropagation()}>
@@ -95,7 +98,7 @@ export function BriefCard({ id, input, onOpenCitation }: { id: number; input: Ai
               {b.approvals.map((a, i) => <ApprovalLine key={i} a={a} />)}
             </ul>
           )}
-          <Link className="brief-how muted" to={`/settings/ambrose/orders?run=${b.id}`}>
+          <Link className="brief-how muted" to={`/settings/ambrose/routines?run=${b.id}#orders`}>
             <History size={14} />{' '}{t('conversation.briefCard.howGotThis', { name })}
           </Link>
         </div>

@@ -12,11 +12,12 @@
     <string name="compose_image_unreadable">Couldn\'t read \"%1$s\" as an image.</string>
     <string name="compose_image_not_inserted">Couldn\'t insert \"%1$s\": %2$s</string>
     <string name="compose_template_failed">Couldn\'t insert the template: %1$s</string>
+    <string name="compose_help_failed">Couldn\'t write the message: %1$s</string>
     <string name="compose_attach_failed">Couldn\'t attach a file: %1$s</string>
     <string name="compose_need_recipient">Add at least one recipient.</string>
     <string name="compose_wait_images">Images are still uploading.</string>
     <string name="compose_wait_attachments">Attachments are still uploading.</string>
-    <string name="compose_offline_not_sent">Not sent: you\'re offline. Saved on this phone.</string>
+    <string name="compose_offline_not_sent">Not sent: offline. Saved on this phone.</string>
     <string name="compose_title_draft">Draft</string>
     <string name="compose_title_forward">Forward</string>
     <string name="compose_title_reply_all">Reply all</string>
@@ -40,6 +41,13 @@
     <string name="compose_send">Send</string>
     <string name="compose_more">More</string>
     <string name="compose_insert_template">Insert template…</string>
+    <string name="compose_help_me_write">Help me write…</string>
+    <string name="compose_insert_free_times">Insert free times…</string>
+    <string name="compose_help_hint">What should the message say?</string>
+    <string name="compose_help_write">Write</string>
+    <string name="compose_help_from">Text from %1$s</string>
+    <string name="compose_help_keep">Keep</string>
+    <string name="compose_close_help">Close Help me write</string>
     <string name="compose_schedule_send">Schedule send</string>
     <string name="compose_discard">Discard</string>
     <string name="compose_pick_date_time">Pick date &amp; time</string>

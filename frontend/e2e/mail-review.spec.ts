@@ -124,16 +124,16 @@ test('a review shows its scope and progress, then a card whose moves can be chan
   await expect(page.getByText('Filter made for future mail from Stridewell')).toBeVisible()
 
   // A sender from Archive to Trash: the row moves to the Trash group, the counts follow.
-  await ap.getByRole('combobox', { name: 'What happens to Amazon' }).selectOption('trash')
+  await ap.getByRole('combobox', { name: 'Action for Amazon' }).selectOption('trash')
   await expect(ap.locator('.rv-group.trash h4')).toHaveText('Move to Trash 6')
   await expect(ap.locator('.rv-group.archive')).toHaveCount(0)
   // A kept row to Archive.
   await ap.getByRole('button', { name: '1 kept: still useful' }).click()
-  await ap.getByRole('combobox', { name: 'What happens to REI: Member dividend' }).selectOption('archive')
+  await ap.getByRole('combobox', { name: 'Action for REI: Member dividend' }).selectOption('archive')
   await expect(ap.locator('.rv-group.archive h4')).toHaveText('Archive 1')
   // One conversation of a sender with several: Keep.
   await ap.getByRole('button', { name: 'Conversations from Stridewell' }).click()
-  await ap.getByRole('combobox', { name: 'What happens to New colours' }).selectOption('keep')
+  await ap.getByRole('combobox', { name: 'Action for New colours' }).selectOption('keep')
   await expect(ap.locator('.rv-group.trash h4')).toHaveText('Move to Trash 5')
   await expect(ap.getByRole('button', { name: '1 kept: you chose Keep' })).toBeVisible()
   await expect(ap.locator('.rv-changed')).toHaveText('3 changed by you')
@@ -277,7 +277,7 @@ test('a subject on a review card opens its conversation beside the chat; the car
   await expect(ap.locator('.rv-group.trash h4')).toHaveText('Move to Trash 2')
   // A change first, then a sample subject under the sender: its conversation opens in the reader.
   await ap.getByRole('button', { name: '1 kept: still useful' }).click()
-  await ap.getByRole('combobox', { name: 'What happens to REI: Member dividend' }).selectOption('archive')
+  await ap.getByRole('combobox', { name: 'Action for REI: Member dividend' }).selectOption('archive')
   await expect(ap.locator('.rv-changed')).toHaveText('1 changed by you')
   const link = ap.locator('.rv-samples').getByRole('link', { name: 'E2E Read me' })
   const href = await link.getAttribute('href')

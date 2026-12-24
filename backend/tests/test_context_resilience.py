@@ -53,11 +53,11 @@ def test_unparsable_event_is_logged_with_its_uid(caplog):
 
 
 def test_unloadable_label_model_is_logged(caplog):
-    """A joblib load error meant the label model stopped applying, without a trace."""
+    """A load error meant the label model stopped applying, without a trace."""
     from mailr.intel import learn
 
     with caplog.at_level(logging.WARNING, logger=learn.log.name):
-        assert learn.loads(b"not a joblib blob", "user 7, label:42") is None
+        assert learn.loads(b"{not json", "user 7, label:42") is None
     assert any("label:42" in r.getMessage() for r in caplog.records)
 
 

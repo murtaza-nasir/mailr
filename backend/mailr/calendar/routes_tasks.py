@@ -24,6 +24,7 @@ from mailr.calendar.describe import change_lines, name_list
 from mailr.calendar.routes import (
     _UID,
     EXECUTORS,
+    _check_instants,
     _check_rrule,
     _check_tz,
     _check_when,
@@ -192,6 +193,36 @@ class TagPatch(BaseModel):
     pinned: bool | None = None
 
 
+async def _source_lists(db: AsyncSession, p: Principal, *, uids: list[str] | None = None,
+                        tag: str | None = None) -> list[str]:
+    """The task lists that hold the named tasks, or the tasks with a tag, among those p may see.
+    A token's `lists` limits are matched against them: a bulk or tag change touches every one."""
+    from sqlalchemy import select
+
+    from mailr.models import CalCollection, CalObject
+
+    if tag is not None:
+        ids = {o.collection_id for o in await todo.tagged(db, p.user_id, p, tag)}
+    else:
+        from mailr.calendar import mirror
+
+        cids = await mirror.visible_connector_ids(db, p.user_id, p)
+        ids = set((await db.execute(select(CalObject.collection_id).where(
+            CalObject.user_id == p.user_id, CalObject.kind == "task", CalObject.deleted_at.is_(None),
+            CalObject.connector_id.in_(cids), CalObject.uid.in_(list(uids or []))))).scalars())
+    if not ids:
+        return []
+    return sorted(set((await db.execute(select(CalCollection.href).where(CalCollection.id.in_(ids)))).scalars()))
+
+
+def _lists_ctx(lists: list[str], dest: str | None = None) -> dict[str, Any]:
+    both = sorted(set(lists) | ({dest} if dest else set()))
+    out: dict[str, Any] = {"lists": both}
+    if dest or lists:
+        out["list"] = dest or lists[0]
+    return out
+
+
 # ACT tag.rename @api, ACT tag.color @api
 @router.patch("/tasks/tags/{name}")
 async def patch_tag(name: str, body: TagPatch, p: Principal = Depends(scope("calendar")),
@@ -202,7 +233,8 @@ async def patch_tag(name: str, body: TagPatch, p: Principal = Depends(scope("cal
     payload = {"op": "tag", "tag": name, **{("new_name" if k == "name" else k): v
                                             for k, v in body.model_dump(exclude_none=True).items()}}
     lines = [f"{k}: {v}" for k, v in body.model_dump(exclude_none=True).items()]
-    return await gated(db, p, "tasks.bulk", payload, target=f"tag:{name}", ctx={},
+    ctx = _lists_ctx(await _source_lists(db, p, tag=name)) if p.is_token and "new_name" in payload else {}
+    return await gated(db, p, "tasks.bulk", payload, target=f"tag:{name}", ctx=ctx,
                        preview={"title": f"Change tag “{name}”", "kind": "task", "lines": lines})
 
 
@@ -210,7 +242,8 @@ async def patch_tag(name: str, body: TagPatch, p: Principal = Depends(scope("cal
 @router.delete("/tasks/tags/{name}")
 async def delete_tag(name: str, p: Principal = Depends(scope("calendar")), db: AsyncSession = Depends(get_db)):
     """Remove the tag from every task (and forget its colour)."""
-    return await gated(db, p, "tasks.bulk", {"op": "tag_delete", "tag": name}, target=f"tag:{name}", ctx={},
+    ctx = _lists_ctx(await _source_lists(db, p, tag=name)) if p.is_token else {}
+    return await gated(db, p, "tasks.bulk", {"op": "tag_delete", "tag": name}, target=f"tag:{name}", ctx=ctx,
                        preview={"title": f"Delete tag “{name}”", "kind": "task", "danger": True,
                                 "lines": [f"Removes {name} from every task"]},
                        ask_by_default="removing a tag from every task asks by default")
@@ -242,7 +275,8 @@ class TaskIn(BaseModel):
 
 
 async def create_task_for(db: AsyncSession, p: Principal, body: TaskIn):
-    _check_when(body.due, body.start, *(body.reminders_at or []))
+    _check_when(body.due, body.start)
+    _check_instants(body.reminders_at)
     _check_tz(body.tz)
     if body.recurrence:
         _check_rrule(body.recurrence)
@@ -254,7 +288,10 @@ async def create_task_for(db: AsyncSession, p: Principal, body: TaskIn):
 
         body.summary, body.notes = strip_markdown_images(body.summary), strip_markdown_images(body.notes)
     payload = {k: v for k, v in body.model_dump().items() if v not in (None, "")}
-    target = body.list or (await cal.defaults(db, p.user_id, p=p))["task_list"] or "default task list"
+    default = None if body.list else (await cal.defaults(db, p.user_id, p=p))["task_list"]
+    target = body.list or default or "default task list"
+    if default:
+        payload["list"] = default  # the list the preview names; the write uses it as it is
     return await gated(db, p, "tasks.create", payload, target=target, ctx={"list": target},
                        preview={"title": f"Add task “{body.summary[:80]}”", "kind": "task",
                                 "title_msg": i18n.msg("approvals.task.add", name=i18n.msg(
@@ -274,7 +311,7 @@ class TaskPatch(BaseModel):
     completed: bool | None = None
     status: str | None = None  # "completed" | "open" ("needs-action" is accepted as open)
     occurrence: str | None = None  # the due this completion is for (idempotent per uid + due)
-    summary: str | None = None
+    summary: str | None = Field(None, max_length=500)
     due: str | None = None
     notes: str | None = None
     priority: int | None = Field(None, ge=0, le=9)
@@ -304,7 +341,8 @@ async def patch_task(uid: str, body: TaskPatch, p: Principal = Depends(scope("ca
     """Change a task. `completed: true` on a repeating task advances it and answers with the
     task plus `next` and `history_uid`; `completed: false` on it undoes the last advance (the
     due and COUNT come back, the history copy is deleted)."""
-    _check_when(body.due, body.start, body.occurrence, *(body.reminders_at or []))
+    _check_when(body.due, body.start, body.occurrence)
+    _check_instants(body.reminders_at)
     _check_tz(body.tz)
     if body.recurrence:
         _check_rrule(body.recurrence)
@@ -446,8 +484,8 @@ async def bulk_tasks(body: BulkIn, p: Principal = Depends(scope("calendar")), db
         await _collection_visible(db, p, a["list"])
     payload = {"op": "bulk", "bulk_op": body.op, "uids": body.uids, "args": a}
     ctx: dict[str, Any] = {}
-    if p.is_token and body.op == "move":
-        ctx = {"list": a["list"], "lists": [a["list"]]}
+    if p.is_token:
+        ctx = _lists_ctx(await _source_lists(db, p, uids=body.uids), a["list"] if body.op == "move" else None)
     return await gated(db, p, "tasks.bulk", payload, target=f"{len(body.uids)} tasks", ctx=ctx,
                        preview={"title": f"{body.op.capitalize()} {len(body.uids)} tasks", "kind": "task",
                                 "danger": body.op == "delete", "lines": body.uids[:20]},
@@ -503,7 +541,8 @@ async def _x_tasks_bulk(db, user, payload):
     if op == "tag_delete":
         rows = await todo.tagged(db, user.id, p, name)
         if len(rows) > todo.INLINE_RETAG:
-            await enqueue(db, "calendar.retag", {"user_id": user.id, "name": name, "new_name": None}, user_id=user.id)
+            await enqueue(db, "calendar.retag", permissions.stamp({"user_id": user.id, "name": name,
+                                                                 "new_name": None}, p), user_id=user.id)
             return {"ok": True, "name": name, "queued": True, "count": len(rows)}
         res = await todo.retag_all(db, user, p, name, None)
         return {"ok": True, "name": name, "queued": False, **res}
@@ -522,7 +561,8 @@ async def _x_tasks_bulk(db, user, payload):
     if op == "tag" and new and new != name:
         rows = await todo.tagged(db, user.id, p, name)
         if len(rows) > todo.INLINE_RETAG:
-            await enqueue(db, "calendar.retag", {"user_id": user.id, "name": name, "new_name": new}, user_id=user.id)
+            await enqueue(db, "calendar.retag", permissions.stamp({"user_id": user.id, "name": name,
+                                                                 "new_name": new}, p), user_id=user.id)
             out.update(queued=True, count=len(rows))
         else:
             out.update(await todo.retag_all(db, user, p, name, new))

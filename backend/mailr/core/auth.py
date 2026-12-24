@@ -208,7 +208,7 @@ async def create_token(
     return raw, t
 
 
-async def _token_principal(db: AsyncSession, raw: str) -> Principal | None:
+async def _token_principal(db: AsyncSession, raw: str, *, touch: bool = True) -> Principal | None:
     t = (
         await db.execute(select(ApiToken).where(ApiToken.token_hash == sha256_hex(raw)))
     ).scalar_one_or_none()
@@ -230,10 +230,12 @@ async def _token_principal(db: AsyncSession, raw: str) -> Principal | None:
     # (set_committed_value does not mark the row dirty), so turning the switch back on restores it.
     if t.local_only and not acc.feature("local_only_tokens"):
         set_committed_value(t, "local_only", False)
-    await db.execute(
-        update(ApiToken).where(ApiToken.id == t.id).values(last_used_at=datetime.now(UTC))
-    )
-    await db.commit()
+    # Recorded at most once a minute, as sessions are every five: an agent makes dozens of calls a
+    # minute, and each write locked the same row.
+    now = datetime.now(UTC)
+    if touch and (t.last_used_at is None or (now - t.last_used_at).total_seconds() > 60):
+        await db.execute(update(ApiToken).where(ApiToken.id == t.id).values(last_used_at=now))
+        await db.commit()
     return Principal(user=user, token=t, scopes=set(t.scopes))
 
 
@@ -299,7 +301,8 @@ def _author(p: Principal, request: Request | None = None) -> None:
     from mailr.core.visibility import viewer_var
 
     viewer_var.set(p)
-    i18n.set_request_language(p.user.id, request.headers.get("accept-language") if request is not None else None)
+    i18n.set_request_language(p.user.id, request.headers.get("accept-language") if request is not None else None,
+                              p.user.settings or {})
 
 
 async def current(p: Principal | None = Depends(optional_principal)) -> Principal:

@@ -1,6 +1,9 @@
 // ACT-SURFACES: android.editor android.tasks android.share
 package io.github.murtazanasir.mailr
 
+import io.github.murtazanasir.mailr.data.api.toDraft
+import kotlinx.serialization.json.int
+import org.junit.Assert.assertNotNull
 import io.github.murtazanasir.mailr.time.AppClock
 import android.app.Application
 import androidx.compose.foundation.layout.Column
@@ -153,6 +156,30 @@ class TasksScreenTest {
             open = {}, toggle = { if (it.completed) v.reopen(it) else v.complete(it) }, select = { v.toggleSelect(it.uid) },
             swipe = onSwipe, reschedule = {}, reorder = { t, a, b -> v.reorder(t, a, b) }, reparent = { t, p -> v.reparent(t, p) },
             openEmail = { emails += it }, openTag = {}, addToDay = {})
+
+    /** A repeating task's new due from the editor: once the series question is answered, the save keeps the editor's live base. */
+    @Test fun aRepeatingTasksNewDueKeepsItsLiveBase() {
+        val t = TaskItem("rp", "Water plants", today.toString(), list = "L1", recurring = true, rrule = "FREQ=WEEKLY")
+        seed(t)
+        val v = vm()
+        v.save(t, t.toDraft().copy(due = today.plusDays(2).toString()),
+            live = io.github.murtazanasir.mailr.data.cal.LiveSave(7, null))
+        assertNotNull(v.duePrompt.value)
+        v.answerDueScope("all")
+        assertEquals(7, body("PATCH", "tasks/rp")["base_version"]!!.jsonPrimitive.int)
+    }
+
+    /** Shift by a day keeps the wall-clock time across a DST change. */
+    @Test fun shiftByADayKeepsTheTimeAcrossDst() {
+        val saved = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/Chicago"))
+            val v = vm()
+            assertEquals("2027-03-14T09:00-05:00", v.shift("2027-03-13T09:00-06:00", 1))
+        } finally {
+            java.util.TimeZone.setDefault(saved)
+        }
+    }
 
     // ---------------- smart lists ----------------
 
@@ -427,7 +454,7 @@ class TasksScreenTest {
         // Delete: its task moves to Home first, then the list goes (confirmed twice).
         compose.onNodeWithContentDescription("More for Work").performClick()
         compose.onNodeWithText("Delete").performClick()
-        compose.onNodeWithText("Delete list").performClick()
+        compose.onNodeWithText("Delete task list").performClick()
         compose.onNodeWithText("Delete").performClick()
         h.until("delete list") { h.requests.any { it.first.method == "DELETE" && it.first.path!!.startsWith("/api/v1/calendar/collections/11") } }
         val move = body("POST", "tasks/bulk")

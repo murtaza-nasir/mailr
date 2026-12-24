@@ -29,10 +29,12 @@ from fastapi import HTTPException
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from mailr import i18n
 from mailr.core import merge3
 from mailr.i18n import ApiError
 from mailr.models import User
 from mailr.notes import localonly
+from mailr.notes.actions import said
 from mailr.tables import actions, core
 from mailr.tables import types as ty
 from mailr.tables.core import Log
@@ -260,16 +262,25 @@ def _by_name(by: dict[str, Any] | None, source: str, names: dict[int, str] | Non
     (`_assistant_names`), so a change by someone's assistant shows the name they gave it."""
     by = by or {}
     if by.get("kind") == "restore":
-        return "Restore"
+        return _h("by_restore")
     if by.get("kind") == "import":
-        return "Import"
+        return _h("by_import")
     if by.get("kind") == "assistant":
         from mailr.knowledge.profile import DEFAULT_NAME
 
         return (names or {}).get(by.get("id"), DEFAULT_NAME) if isinstance(by.get("id"), int) else DEFAULT_NAME
     if by.get("kind") == "agent":
-        return f"Agent {by.get('agent') or ''}".strip()
-    return by.get("name") or "Someone"
+        return _h("by_agent", name=by["agent"]) if by.get("agent") else _h("by_agent_unnamed")
+    return by.get("name") or _h("by_someone")
+
+
+def _h(key: str, /, **params: Any) -> str:
+    """A history text (`tables_history.<key>`) in the language of this request."""
+    return i18n.says(f"tables_history.{key}", **params)
+
+
+def _join(parts: list[str]) -> str:
+    return _h("list_separator").join(parts)
 
 
 def _cell_text(col: dict[str, Any] | None, v: Any, raw: Any = None) -> str:
@@ -281,52 +292,55 @@ def _cell_text(col: dict[str, Any] | None, v: Any, raw: Any = None) -> str:
 
 
 def describe_row_change(ch: TableRowChange, cols: dict[str, dict[str, Any]]) -> str:
-    if ch.op == "add":
-        return "Added"
-    if ch.op == "delete":
-        return "Deleted"
-    if ch.op == "restore":
-        return "Restored"
-    if ch.op == "move":
-        return "Moved"
+    if ch.op in ("add", "delete", "restore", "move"):
+        return _h(f"row_{ch.op}")
     parts = []
     b, a = ch.before or {}, ch.after or {}
     keys = list(dict.fromkeys(list((a.get("cells") or {}).keys()) + list((a.get("raw") or {}).keys())))
     for k in keys[:4]:
         col = cols.get(k)
-        name = (col or {}).get("name") or "a deleted column"
+        name = (col or {}).get("name") or _h("deleted_column_name")
         old = _cell_text(col, (b.get("cells") or {}).get(k), (b.get("raw") or {}).get(k))
         new = _cell_text(col, (a.get("cells") or {}).get(k), (a.get("raw") or {}).get(k))
         if (col or {}).get("type") == "text" and (len(old) > 40 or len(new) > 40):
-            parts.append(f"{name} changed")
+            parts.append(_h("cell_changed", name=name))
         else:
-            parts.append(f"{name} {old or '(empty)'} → {new or '(empty)'}")
+            empty = _h("empty")
+            parts.append(_h("cell_from_to", name=name, old=old or empty, new=new or empty))
     if len(keys) > 4:
-        parts.append(f"+{len(keys) - 4} more")
-    return ", ".join(parts) or "Edited"
+        parts.append(_h("more_cells", count=len(keys) - 4))
+    return _join(parts) or _h("row_edit")
 
 
-def describe_schema_change(ch: TableSchemaChange, cols: dict[str, dict[str, Any]]) -> str:
+def describe_schema_change(ch: TableSchemaChange, cols: dict[str, dict[str, Any]], *, part: bool = False) -> str:
+    """One change of a column, a view or the table, as a line of the history ("Deleted column
+    Weight"); `part`: as a phrase after a name in a session line ("Dana deleted column Weight")."""
     b, a = ch.before or {}, ch.after or {}
-    name = (cols.get(ch.col_id or "") or a or b).get("name") or "a column"
-    return {
-        "add": f"Added column {a.get('name') or name}",
-        "rename": f"Renamed column {b.get('name')} to {a.get('name')}",
-        "retype": f"Changed {name} from {ty.LABELS.get(b.get('type'), b.get('type'))} to "
-                  f"{ty.LABELS.get(a.get('type'), a.get('type'))}",
-        "define": f"Set column {name} back",
-        "config": f"Changed the settings of {name}",
-        "options": f"Changed the options of {name}",
-        "reorder": f"Moved column {name}",
-        "delete": f"Deleted column {name}",
-        "restore": f"Restored column {name}",
-        "primary": "Changed the primary column",
-        "table": "Renamed the table" if "name" in a else (
-            ("Turned Local models only " + ("on" if a["local_only"] else "off")) if "local_only" in a
-            else "Changed the table"),
-        "view_save": f"Saved view {a.get('name') or ''}".strip(),
-        "view_delete": f"Deleted view {b.get('name') or ''}".strip(),
-    }.get(ch.op, ch.op)
+    name = (cols.get(ch.col_id or "") or a or b).get("name") or _h("a_column")
+    from mailr.tables.actions import type_name
+
+    params: dict[str, Any] = {"name": name}
+    op = ch.op
+    if op == "add":
+        params["name"] = a.get("name") or name
+    elif op == "rename":
+        params = {"old": b.get("name"), "new": a.get("name")}
+    elif op == "retype":
+        params["old"] = type_name(b.get("type"))
+        params["new"] = type_name(a.get("type"))
+    elif op == "table":
+        op = "table_name" if "name" in a else (
+            ("local_only_on" if a["local_only"] else "local_only_off") if "local_only" in a else "table")
+    elif op in ("view_save", "view_delete"):
+        params["name"] = (a if op == "view_save" else b).get("name") or ""
+        if not params["name"]:
+            op += "_unnamed"
+    known = {"add", "rename", "retype", "define", "config", "options", "reorder", "delete", "restore", "primary",
+             "table", "table_name", "local_only_on", "local_only_off", "view_save", "view_delete",
+             "view_save_unnamed", "view_delete_unnamed"}
+    if op not in known:
+        return ch.op
+    return _h(f"{'did' if part else 'change'}.{op}", **params)
 
 
 async def _col_defs(db: AsyncSession, t: DataTable) -> dict[str, dict[str, Any]]:
@@ -356,21 +370,21 @@ def _session_summary(who: str, items: list[Any]) -> str:
     """One line for a session: "Dana edited 12 rows", "Dana imported 480 rows", "Dana created
     the table, added 3 rows", "Dana deleted column Weight"."""
     rows: dict[str, set[str]] = {}
-    other: list[str] = []
+    other: list[TableSchemaChange] = []
     created = {ch.batch for ch in items if isinstance(ch, TableSchemaChange) and ch.op == "table" and not ch.before}
     for ch in sorted(items, key=lambda c: c.seq):
         if isinstance(ch, TableRowChange):
             op = "import" if ch.op == "add" and ch.source == "import" else ch.op
             rows.setdefault(op, set()).add(ch.row_id)
         elif ch.batch not in created:
-            other.append(describe_schema_change(ch, {}))
-    verbs = {"import": "imported", "add": "added", "edit": "edited", "delete": "deleted", "restore": "restored",
-             "move": "moved"}
-    parts = ["created the table"] if created else []
-    parts += [f"{verbs[op]} {actions._plural(len(rows[op]), 'row')}" for op in verbs if op in rows]
+            other.append(ch)
+    parts = [_h("did.created_table")] if created else []
+    parts += [_h(f"did.rows_{op}", count=len(rows[op]))
+              for op in ("import", "add", "edit", "delete", "restore", "move") if op in rows]
     if other:
-        parts.append(other[0][0].lower() + other[0][1:] if len(other) == 1 else f"made {len(other)} other changes")
-    return f"{who} " + ", ".join(parts) if parts else who
+        parts.append(describe_schema_change(other[0], {}, part=True) if len(other) == 1
+                     else _h("did.other_changes", count=len(other)))
+    return _h("session", who=who, actions=_join(parts)) if parts else who
 
 
 async def table_history(db: AsyncSession, t: DataTable, *, before_seq: int | None = None, limit: int = 50
@@ -509,7 +523,7 @@ async def restore_version(db: AsyncSession, user: User, t: DataTable, row_id: st
         await db.flush()
         await log.row(r.id, "edit", before, after)
     v = await core.commit_row(db, t, r)
-    label = "Value restored" if col else "Row restored"
+    label = said("value_restored") if col else said("row_restored")
     return {"row": core.row_out(r, {}, v), "undo": actions.revert_undo(t, log.batch, label) if log.count else None}
 
 
@@ -547,7 +561,7 @@ async def revert(db: AsyncSession, user: User, t: DataTable, batch: str) -> dict
     if any(isinstance(c, TableSchemaChange) for c in items):
         await core.touch(db, t, rows=True)
     return {"ok": True, "reverted": len(items), "batch": log.batch,
-            "undo": actions.revert_undo(t, log.batch, "Redone") if log.count else None}
+            "undo": actions.revert_undo(t, log.batch, said("redone")) if log.count else None}
 
 
 async def _revert_row(db: AsyncSession, user: User, t: DataTable, ch: TableRowChange, log: Log, touched: set[str],
@@ -741,26 +755,12 @@ def _diff(target: State, cur: State) -> dict[str, Any]:
 
 
 def _sentence(when: str, d: dict[str, Any]) -> str:
-    parts = []
-    if d["rows_back"]:
-        parts.append(f"{actions._plural(len(d['rows_back']), 'row')} come{'s' if len(d['rows_back']) == 1 else ''} back")
-    if d["rows_changed"]:
-        parts.append(f"{actions._plural(len(d['rows_changed']), 'row')} change{'s' if len(d['rows_changed']) == 1 else ''}")
-    if d["rows_gone"]:
-        n = len(d["rows_gone"])
-        parts.append(f"{actions._plural(n, 'row')} {'is' if n == 1 else 'are'} removed")
-    if d["columns_back"]:
-        n = len(d["columns_back"])
-        parts.append(f"{actions._plural(n, 'column')} come{'s' if n == 1 else ''} back")
-    if d["columns_gone"]:
-        n = len(d["columns_gone"])
-        parts.append(f"{actions._plural(n, 'column')} {'is' if n == 1 else 'are'} removed")
-    if d["columns_changed"]:
-        n = len(d["columns_changed"])
-        parts.append(f"{actions._plural(n, 'column')} change{'s' if n == 1 else ''}")
+    """What a restore to `when` does, as one sentence ("Going back to 14:02: 2 rows come back")."""
+    parts = [_h(f"back.{k}", count=len(d[k])) for k in
+             ("rows_back", "rows_changed", "rows_gone", "columns_back", "columns_gone", "columns_changed") if d[k]]
     if d["views_changed"] or d["fields_changed"]:
-        parts.append("views and the name are put back" if d["fields_changed"] else "views are put back")
-    return f"Going back to {when}: " + (", ".join(parts) if parts else "nothing changes")
+        parts.append(_h("back.views_and_name") if d["fields_changed"] else _h("back.views"))
+    return _h("going_back", when=when, changes=_join(parts)) if parts else _h("going_back_nothing", when=when)
 
 
 async def restore_point(db: AsyncSession, user: User, t: DataTable, *, at: datetime | None = None,
@@ -781,7 +781,7 @@ async def restore_point(db: AsyncSession, user: User, t: DataTable, *, at: datet
         raise HTTPException(409, "The table did not exist at that moment")
     cur = await current_state(db, t)
     d = _diff(target, cur)
-    when = when_text or (at.isoformat(timespec="minutes") if at else f"change {seq}")
+    when = when_text or (at.isoformat(timespec="minutes") if at else _h("change_number", seq=seq))
     summary = _sentence(when, d)
     counts = {k: len(v) for k, v in d.items()}
     if preview:
@@ -889,4 +889,4 @@ async def restore_point(db: AsyncSession, user: User, t: DataTable, *, at: datet
     await core.commit_table(db, t)
     await core.touch(db, t, rows=True)
     return {"ok": True, "summary": summary, "counts": counts, "batch": log.batch,
-            "undo": actions.revert_undo(t, log.batch, "Table restored") if log.count else None}
+            "undo": actions.revert_undo(t, log.batch, said("table_restored")) if log.count else None}

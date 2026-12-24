@@ -36,8 +36,10 @@ from typing import Any
 
 from icalendar import Calendar
 from sqlalchemy import delete, or_, select, text, tuple_
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from mailr import i18n
 from mailr.calendar import expand, ical
 from mailr.core.jobs import handler
 from mailr.models import CalCollection, CalObject, Connector, ReminderSchedule, ReminderState, User
@@ -267,7 +269,7 @@ def plan_event(ics: str, uid: str, cfg: dict[str, Any], now: datetime, zone: tzi
         if not alarms and not ical.no_reminder(comp):
             d = cfg["default_all_day_event"] if i.all_day else cfg["default_timed_event"]
             alarms, source = ([d] if d is not None else []), "default"
-        title = ical.text_of(comp, "summary").strip() or "(no title)"
+        title = ical.text_of(comp, "summary").strip() or i18n.t("reminders.no_title", cfg.get("lang"))
         detail = event_detail(start, end, i.all_day, ical.text_of(comp, "location"), zone, cfg.get("clock24", True),
                               cfg.get("lang"))
         for m in dict.fromkeys(alarms):
@@ -349,7 +351,7 @@ def plan_task(obj: CalObject, cfg: dict[str, Any], now: datetime, zone: tzinfo) 
     date_only = not isinstance(due, datetime)
     anchor = _midnight(due, zone) if date_only else due.astimezone(UTC)
     due_key = ical.canonical_occurrence(due)
-    title = (obj.summary or "").strip() or "(untitled task)"
+    title = (obj.summary or "").strip() or i18n.t("reminders.no_title", cfg.get("lang"))
     out = []
     for m in alarms:
         fire = fire_time(due, m, zone)
@@ -395,10 +397,14 @@ async def plan_object(db: AsyncSession, obj: CalObject, *, now: datetime | None 
     for p in planned:
         r = rows.get(p.key)
         if r is None:
-            db.add(ReminderSchedule(user_id=obj.user_id, key=p.key, kind=p.kind, object_id=obj.id, uid=p.uid,
-                                    occurrence=p.occurrence, minutes=p.minutes, anchor_at=p.anchor_at,
-                                    fire_at=p.fire_at, title=p.title, detail=p.detail, source=p.source,
-                                    local_only=local_only, planned_at=now))
+            # ON CONFLICT: a sync and the hourly replan may plan the same new key at once; the
+            # second insert would fail its whole transaction on the unique key.
+            vals = dict(user_id=obj.user_id, key=p.key, kind=p.kind, object_id=obj.id, uid=p.uid,
+                        occurrence=p.occurrence, minutes=p.minutes, anchor_at=p.anchor_at, fire_at=p.fire_at,
+                        title=p.title, detail=p.detail, source=p.source, local_only=local_only, planned_at=now)
+            await db.execute(pg_insert(ReminderSchedule).values(**vals).on_conflict_do_update(
+                constraint="uq_reminder_schedule_user_key",
+                set_={k: vals[k] for k in ("object_id", "anchor_at", "title", "detail", "local_only", "planned_at")}))
             continue
         r.object_id, r.title, r.detail, r.anchor_at, r.local_only = obj.id, p.title, p.detail, p.anchor_at, local_only
         if r.source in ("snooze", "oneoff"):
@@ -421,8 +427,11 @@ async def replan_user(db: AsyncSession, user_id: int, *, now: datetime | None = 
     """Plan every live event and task of the user that may remind inside the horizon."""
     now = now or datetime.now(UTC)
     lo, hi = now - LOOKBACK - timedelta(days=2), now + HORIZON + MAX_OFFSET
+    # Calendars with reminders off (every calendar link among them) plan nothing: left out here.
+    # Their rows already planned never fire (_still_relevant reads `notify`).
     ids = (await db.execute(text(
-        "SELECT o.id FROM cal_objects o WHERE o.user_id=:u AND o.deleted_at IS NULL AND ("
+        "SELECT o.id FROM cal_objects o JOIN cal_collections k ON k.id = o.collection_id"
+        " WHERE o.user_id=:u AND o.deleted_at IS NULL AND k.notify AND k.deleted_at IS NULL AND ("
         " (o.kind='task' AND (o.due_at BETWEEN :lo AND :hi))"
         # An absolute reminder may fire long after (or before) the due: such tasks are planned too.
         " OR (o.kind='task' AND o.completed_at IS NULL AND o.ics LIKE '%VALUE=DATE-TIME%'"
@@ -432,10 +441,18 @@ async def replan_user(db: AsyncSession, user_id: int, *, now: datetime | None = 
         " OR (o.kind='event' AND o.recurring AND (o.expanded_until IS NULL OR o.expanded_until < :hi)))"),
         {"u": user_id, "lo": lo, "hi": hi})).scalars().all()
     ctx = await _context(db, user_id)
-    for oid in ids:
-        obj = await db.get(CalObject, oid)
-        if obj is not None:
+    for i in range(0, len(ids), 500):
+        # One query per 500 rows, with their calendars and accounts: plan_object's lookups then
+        # come from the session (it read each row, its calendar and its account one at a time).
+        objs = (await db.execute(select(CalObject).where(CalObject.id.in_(ids[i:i + 500])))).scalars().all()
+        # Held here: the session keeps loaded rows only while something refers to them.
+        held = [*(await db.execute(select(CalCollection).where(
+                    CalCollection.id.in_({o.collection_id for o in objs} or {0})))).scalars().all(),
+                *(await db.execute(select(Connector).where(
+                    Connector.id.in_({o.connector_id for o in objs} or {0})))).scalars().all()]
+        for obj in objs:
             await plan_object(db, obj, now=now, ctx=ctx)
+        del held
     return len(ids)
 
 
@@ -454,7 +471,8 @@ async def replan_horizon() -> None:
 
     async with session_scope() as db:
         users = (await db.execute(text(
-            "SELECT DISTINCT user_id FROM cal_objects WHERE deleted_at IS NULL"))).scalars().all()
+            "SELECT u.id FROM users u WHERE NOT u.disabled AND EXISTS (SELECT 1 FROM cal_objects o"
+            " WHERE o.user_id = u.id AND o.deleted_at IS NULL)"))).scalars().all()
         await db.execute(delete(ReminderSchedule).where(
             ReminderSchedule.fire_at < datetime.now(UTC) - KEEP_FIRED))
     for uid in users:
@@ -475,6 +493,7 @@ async def sync_states(db: AsyncSession, user_id: int, rows: list[ReminderState])
     from mailr.calendar import tz as tzmod
 
     zone = await tzmod.user_zone(db, user_id)
+    lang = i18n.user_language(await db.get(User, user_id))
     replan: set[int] = set()
     for st in rows:
         r = (await db.execute(select(ReminderSchedule).where(ReminderSchedule.user_id == user_id,
@@ -505,7 +524,7 @@ async def sync_states(db: AsyncSession, user_id: int, rows: list[ReminderState])
         if obj is not None:
             r.object_id = obj.id
             if not r.title:
-                r.title = obj.summary or ("(no title)" if st.kind == "e" else "(untitled task)")
+                r.title = obj.summary or i18n.t("reminders.no_title", lang)
             conn = await db.get(Connector, obj.connector_id)
             r.local_only = bool(conn and conn.data_class == "local_only")
         if r.anchor_at is None and st.occurrence:
@@ -879,7 +898,11 @@ async def active(db: AsyncSession, user_id: int, p: Any = None, now: datetime | 
     for r, st in rows:
         # A reminder put back by an undo after it fired (state pending, changed after the firing) is
         # listed again: the undo restores the tray. It does not alert again (may_repeat).
-        if not await _still_relevant(db, r, cfg, now, loaded) and not (r.kind == "t"):
+        # A task completed or deleted elsewhere (Tasks, the phone, the agent) leaves the tray. The one
+        # exception: a task's own "Done" whose undo is waiting (state pending, changed after the firing).
+        undo_waiting = (r.kind == "t" and st is not None and st.state == "pending" and r.fired_at is not None
+                        and st.updated_at is not None and st.updated_at > r.fired_at)
+        if not undo_waiting and not await _still_relevant(db, r, cfg, now, loaded):
             continue
         if r.kind == "n":
             from mailr.notes.reminders import visible_to

@@ -1,4 +1,4 @@
-// Settings → Ambrose → Trusted addresses (backend/mailr/core/trusted.py, decisions
+// Settings → Ambrose → Mail help → Trusted addresses (backend/mailr/core/trusted.py, decisions
 // 2026-10-09-trusted-forwards and 2026-10-09-orders-consolidate). The identity page only: addresses of
 // yours that mailr is not connected to (a work account), each confirmed with the code mailr mails to
 // it, and the addresses another assistant handles. What Ambrose does with a note you forward is the
@@ -143,7 +143,7 @@ export function TrustedAddressesSection() {
           <p className="as-hint">{t('settings.assistant.trustedSection.howItWorks', { count: d.code_minutes })}</p>
           <p className="as-hint tr-order" data-testid="trusted-order-link">
             {t('settings.assistant.trustedSection.followOrder', { name })}{' '}
-            <Link to="/settings/ambrose/orders">{t('settings.groups.standingOrdersRoutines')}</Link>
+            <Link to="/settings/ambrose/routines#orders">{t('settings.groups.standingOrdersRoutines')}</Link>
           </p>
           {d.suggestions.length > 0 && (
             <div className="tr-suggest" data-testid="trusted-suggestions">
@@ -167,7 +167,7 @@ export function TrustedAddressesSection() {
   )
 }
 
-/** Settings → Ambrose → Trusted addresses → Addresses for other assistants (the user
+/** Settings → Ambrose → Mail help → Trusted addresses → Addresses for other assistants (the user
  * setting handled_elsewhere): standing orders leave mail sent only to these alone, unless an order
  * names the address. Another program (say one that reads memory@) acts on that mail instead. */
 export function HandledElsewhereSection() {

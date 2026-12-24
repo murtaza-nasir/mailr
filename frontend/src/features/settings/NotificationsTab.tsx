@@ -1,10 +1,12 @@
 import { assistantNameNow } from '../rail/assistant/useAssistantName'
-// Settings → Notifications. "Notification types" is one choice per kind for
+// Settings → Notifications, four sections. "Notification types" is one choice per kind for
 // every device: web push, the open windows and the Android app (PATCH /me/settings, backend
-// core/notifyprefs.py). "On this computer" holds what only this browser decides: the
-// browser's permission, Web Push to it (asked only from these switches, which are user gestures)
-// and its one override, no mail here. Then the reminder switches (PUT /reminders/settings), sound
-// and a test notification.
+// core/notifyprefs.py). "Quiet hours" hold the assistant's notifications back (profile options
+// quiet_from / quiet_to, assistant/notify.py). "On this device" holds what only this browser
+// decides: the browser's permission, Web Push to it (asked only from these switches, which are
+// user gestures) and its one override, no mail here, and a test notification. "Reminders" are the
+// account's reminder switches (PUT /reminders/settings), sound and the missed notice included:
+// they apply on every browser and the phone.
 // ACT notification.subscribe @web.settings
 
 import { BellRing, CheckCircle2, AlertTriangle } from 'lucide-react'
@@ -22,29 +24,12 @@ import {
   notificationsSupported, permission, pushEvents, pushSupported, setPushEvents, showTest,
 } from '../reminders/notify'
 import { Section, SetRow } from './common'
+import { Skeleton } from '../../components/bits'
+import { useVisibility } from './useVisibility'
+import { useAssistantProfile, useSaveProfileOptions } from './assistant/ProfileSection'
 import { useSaveReminders, useSaveSettings } from './save'
 import { installPlatform, isStandalone, platformInput, useInstall } from '../../lib/pwa'
 import { t, tx } from '../../i18n'
-
-const SOUND = 'mailr.reminders.sound'
-const MISSED = 'mailr.reminders.missedNotice'
-
-function readFlag(k: string, dflt: boolean): boolean {
-  try {
-    const v = localStorage.getItem(k)
-    return v == null ? dflt : v === '1'
-  } catch {
-    return dflt
-  }
-}
-
-function writeFlag(k: string, v: boolean) {
-  try {
-    localStorage.setItem(k, v ? '1' : '0')
-  } catch {
-    /* private mode */
-  }
-}
 
 /** A switch with its words beside it (a click on the words flips it too). */
 function Toggle(p: ComponentProps<typeof Switch>) {
@@ -65,30 +50,90 @@ export const MAIL_LEVELS: { id: MailNotify; label: string }[] = [
   { id: 'all', label: t('settings.notificationsTab.allNewMail') },
 ]
 
-export function NotificationsTab() {
-  const q = useReminderSettings()
-  // Every choice saves at once with Undo (save.ts). The browser's own permission and push
-  // subscription are not settings of the account: they change with their own message.
-  const saveR = useSaveReminders()
-  const save = { mutate: (p: Parameters<typeof saveR>[0]) => void saveR(p) }
-  const saveDevice = useSaveReminderSettings() // this browser's switches: no Undo (they follow the subscription)
+export function NotificationTypesSection() {
   const settings = useSettings()
   const saveS = useSaveSettings()
   const upd = { mutate: (p: Parameters<typeof saveS>[0]) => void saveS(p) }
+  const v = useVisibility()
+  return (
+    <>
+      {/* ACT notification.choose @web.settings: the account's per-kind choices */}
+      <Section
+        title={t('settings.notificationsTab.whatNotifiesYou')}
+        id="what"
+        desc={t('settings.notificationsTab.oneChoiceForEveryDevice')}
+      >
+        <SetRow k={t('settings.notificationsTab.newMail')} sub={<>{tx('settings.notificationsTab.vipSendersAreSetUnder', undefined, { link: (c) => <Link to="/settings/mail/importance#vip">{c}</Link> })}</>}>
+          <select
+            className="select" style={{ maxWidth: 300 }} aria-label={t('settings.notificationsTab.newMailNotifications')} data-testid="notify-mail"
+            value={settings.mail_notifications} onChange={(e) => upd.mutate({ mail_notifications: e.target.value as MailNotify })}
+          >
+            {MAIL_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+          </select>
+        </SetRow>
+        <SetRow k={t('settings.notificationsTab.approvals')} sub={t('settings.notificationsTab.anAgentOrWaitsFor', { name: assistantNameNow() })}>
+          <Toggle label={t('settings.notificationsTab.approvalsAndFailedSends')} checked={settings.notify_approvals !== false} onChange={(x) => upd.mutate({ notify_approvals: x })} />
+        </SetRow>
+        {v.assistant && (
+          <SetRow k={assistantNameNow()} sub={t('settings.notificationsTab.messagesAndResultsFromAnd', { name: assistantNameNow() })}>
+            <Toggle label={t('settings.notificationsTab.messagesFrom', { name: assistantNameNow() })} checked={settings.notify_assistant !== false} onChange={(x) => upd.mutate({ notify_assistant: x })} />
+          </SetRow>
+        )}
+        <SetRow k={t('settings.notificationsTab.accounts')} sub={t('settings.notificationsTab.onceWhenAMailAccount')}>
+          <Toggle label={t('settings.notificationsTab.anAccountNeedsItsPassword')} checked={settings.notify_accounts !== false} onChange={(x) => upd.mutate({ notify_accounts: x })} />
+        </SetRow>
+      </Section>
+    </>
+  )
+}
+
+/** Quiet hours for the assistant's notifications: they wait and arrive as one summary
+ *  when the quiet period ends. Profile options quiet_from / quiet_to (PUT /assistant/profile). */
+export function QuietHoursSection() {
+  const v = useVisibility()
+  const q = useAssistantProfile()
+  const put = useSaveProfileOptions()
+  const [from, setFrom] = useState<string | null>(null)
+  const [to, setTo] = useState<string | null>(null)
+  if (!v.assistant) return null
+  const o = q.data?.options
+  const save = (patch: { quiet_from?: string; quiet_to?: string }) => {
+    if (!o) return
+    const undo = { quiet_from: o.quiet_from ?? '', quiet_to: o.quiet_to ?? '' }
+    if ((patch.quiet_from ?? undo.quiet_from) === undo.quiet_from && (patch.quiet_to ?? undo.quiet_to) === undo.quiet_to) return
+    put(patch, undo)
+  }
+  return (
+    <Section title={t('settings.groups.quietHoursTitle')} desc={t('settings.notificationsTab.quietHoursDesc', { name: assistantNameNow() })}>
+      {!o ? <Skeleton height={40} /> : (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }} data-testid="quiet-hours">
+          <input type="time" className="input" style={{ width: 130 }} value={from ?? o.quiet_from ?? ''} aria-label={t('settings.assistant.profileSection.quietFrom')}
+            onChange={(e) => setFrom(e.target.value)} onBlur={() => { if (from !== null) { save({ quiet_from: from }); setFrom(null) } }} />
+          <span>{t('settings.assistant.profileSection.to')}</span>
+          <input type="time" className="input" style={{ width: 130 }} value={to ?? o.quiet_to ?? ''} aria-label={t('settings.assistant.profileSection.quietUntil')}
+            onChange={(e) => setTo(e.target.value)} onBlur={() => { if (to !== null) { save({ quiet_to: to }); setTo(null) } }} />
+          <span className="muted" style={{ fontSize: 12.5 }}>{t('settings.notificationsTab.quietHoursEmpty')}</span>
+        </div>
+      )}
+    </Section>
+  )
+}
+
+/** What only this browser decides: its permission, Web Push to it, and a test notification. */
+export function ThisDeviceSection() {
+  const q = useReminderSettings()
+  const saveDevice = useSaveReminderSettings() // this browser's switches: no Undo (they follow the subscription)
   const [perm, setPerm] = useState(permission())
   // What this browser's push subscription carries (null: none yet). Every kind shares one
   // subscription; the account settings decide what is sent.
   const [events, setEvents] = useState<string[] | null | undefined>(undefined)
   const pushOn = events === undefined ? null : !!events && events.length > 0
   const [busy, setBusy] = useState(false)
-  const [sound, setSound] = useState(() => readFlag(SOUND, false))
-  const [missed, setMissed] = useState(() => readFlag(MISSED, true))
   useEffect(() => {
     void pushEvents().then(setEvents)
   }, [])
   // iPhone and iPad: Web Push only reaches mailr added to the Home Screen (iOS 16.4 and later).
   const iosBrowser = installPlatform(platformInput()) === 'ios' && !isStandalone()
-
   /** Change the subscription's events; the browser asks for permission on the first one. */
   const changeEvents = async (next: string[], done?: string): Promise<boolean> => {
     setBusy(true)
@@ -142,31 +187,6 @@ export function NotificationsTab() {
 
   return (
     <>
-      {/* ACT notification.choose @web.settings: the account's per-kind choices */}
-      <Section
-        title={t('settings.notificationsTab.whatNotifiesYou')}
-        id="what"
-        desc={t('settings.notificationsTab.oneChoiceForEveryDevice')}
-      >
-        <SetRow k={t('settings.notificationsTab.newMail')} sub={<>{tx('settings.notificationsTab.vipSendersAreSetUnder', undefined, { link: (c) => <Link to="/settings/mail/inbox#vip">{c}</Link> })}</>}>
-          <select
-            className="select" style={{ maxWidth: 300 }} aria-label={t('settings.notificationsTab.newMailNotifications')} data-testid="notify-mail"
-            value={settings.mail_notifications} onChange={(e) => upd.mutate({ mail_notifications: e.target.value as MailNotify })}
-          >
-            {MAIL_LEVELS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-          </select>
-        </SetRow>
-        <SetRow k={t('settings.notificationsTab.approvals')} sub={t('settings.notificationsTab.anAgentOrWaitsFor', { name: assistantNameNow() })}>
-          <Toggle label={t('settings.notificationsTab.approvalsAndFailedSends')} checked={settings.notify_approvals !== false} onChange={(v) => upd.mutate({ notify_approvals: v })} />
-        </SetRow>
-        <SetRow k={`${assistantNameNow()}:`} sub={t('settings.notificationsTab.messagesAndResultsFromAnd', { name: assistantNameNow() })}>
-          <Toggle label={t('settings.notificationsTab.messagesFrom', { name: assistantNameNow() })} checked={settings.notify_assistant !== false} onChange={(v) => upd.mutate({ notify_assistant: v })} />
-        </SetRow>
-        <SetRow k={t('settings.notificationsTab.accounts')} sub={t('settings.notificationsTab.onceWhenAMailAccount')}>
-          <Toggle label={t('settings.notificationsTab.anAccountNeedsItsPassword')} checked={settings.notify_accounts !== false} onChange={(v) => upd.mutate({ notify_accounts: v })} />
-        </SetRow>
-      </Section>
-
       <Section title={t('settings.notificationsTab.onThisComputer')} id="push-mail" desc={t('settings.notificationsTab.eachBrowserAndEachInstalled')}>
         <div className={`banner ${perm === 'denied' ? 'error' : ''}`} style={{ marginBottom: 12 }} data-testid="notif-permission">
           {perm === 'granted' ? <CheckCircle2 /> : perm === 'denied' ? <AlertTriangle /> : <BellRing />}
@@ -213,6 +233,19 @@ export function NotificationsTab() {
         )}
       </Section>
 
+    </>
+  )
+}
+
+/** The account's reminder switches (PUT /reminders/settings), the same on every device. */
+export function ReminderNotificationsSection() {
+  const q = useReminderSettings()
+  // Every choice saves at once with Undo (save.ts).
+  const saveR = useSaveReminders()
+  const save = { mutate: (p: Parameters<typeof saveR>[0]) => void saveR(p) }
+  const s = q.data
+  return (
+    <>
       <Section title={t('settings.notificationsTab.whichReminders')} desc={t('settings.notificationsTab.theseSwitchesApplyToEvery')}>
         {/* ACT notification.subscribe (per-kind switches) */}
         <SetRow k={t('settings.notificationsTab.events')}>
@@ -222,7 +255,7 @@ export function NotificationsTab() {
           <Toggle label={t('settings.notificationsTab.taskReminders')} checked={s?.tasks ?? true} disabled={!s} onChange={(v) => save.mutate({ tasks: v })} />
         </SetRow>
         <SetRow k={t('settings.notificationsTab.missed')} sub={t('settings.notificationsTab.remindersThatFiredWhileThis')}>
-          <Toggle label={t('settings.notificationsTab.missedRemindersNotice')} checked={s?.missed ?? missed} onChange={(v) => { setMissed(v); writeFlag(MISSED, v); if (s && s.missed !== undefined) save.mutate({ missed: v }) }} />
+          <Toggle label={t('settings.notificationsTab.missedRemindersNotice')} checked={s?.missed ?? true} disabled={!s} onChange={(v) => save.mutate({ missed: v })} />
         </SetRow>
         {/* ACT reminder.repeat @web.settings: the server alerts this browser again; the phone repeats on its own */}
         <SetRow k={t('settings.notificationsTab.remindAgain')} sub={t('settings.notificationsTab.eventsStop15MinutesAfter', { repeatSummary: repeatSummary(s?.repeat) })}>
@@ -238,7 +271,7 @@ export function NotificationsTab() {
           </select>
         </SetRow>
         <SetRow k={t('settings.notificationsTab.sound')} sub={t('settings.notificationsTab.aShortChimeWithEach')}>
-          <Toggle label={t('settings.notificationsTab.playASound')} checked={s?.sound ?? sound} onChange={(v) => { setSound(v); writeFlag(SOUND, v); if (s && s.sound !== undefined) save.mutate({ sound: v }) }} />
+          <Toggle label={t('settings.notificationsTab.playASound')} checked={s?.sound ?? false} disabled={!s} onChange={(v) => save.mutate({ sound: v })} />
         </SetRow>
       </Section>
     </>

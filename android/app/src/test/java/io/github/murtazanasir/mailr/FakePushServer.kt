@@ -63,7 +63,7 @@ class FakePushServer {
                     p.matches(Regex("/api/v1/push/targets/\\d+")) && call.method == "DELETE" -> {
                         val id = p.substringAfterLast('/').toLong()
                         if (targets.values.remove(id)) MockResponse().setBody("""{"ok":true}""")
-                        else MockResponse().setResponseCode(404).setBody("""{"detail":"push target not found"}""")
+                        else MockResponse().setResponseCode(404).setBody("""{"detail":"Push target not found"}""")
                     }
                     p.matches(Regex("/api/v1/push/targets/\\d+/test")) -> MockResponse().setBody(testAnswer)
                     down -> MockResponse().setResponseCode(503).setBody("""{"detail":"down"}""")

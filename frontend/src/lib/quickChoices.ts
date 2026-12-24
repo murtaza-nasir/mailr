@@ -1,7 +1,7 @@
 // The reminder presets for the web (the Android twin is
 // data/reminders/QuickChoices.kt; both follow the spec, and both have tests for it).
 
-import { t, appLocale } from '../i18n'
+import { t, dateLocale } from '../i18n'
 import { clockOpts } from './dates'
 
 export interface Choice {
@@ -83,7 +83,7 @@ export function describeMoment(at: Date, now: Date, dateOnly = false): string {
   const day0 = atHour(now, 0).getTime()
   const d = atHour(at, 0).getTime()
   const days = Math.round((d - day0) / 86_400_000)
-  const dayText = days === 0 ? t('common.today') : days === 1 ? t('common.tomorrow') : at.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
+  const dayText = days === 0 ? t('common.today') : days === 1 ? t('common.tomorrow') : at.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
   if (dateOnly) return dayText
-  return `${dayText}, ${at.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}`
+  return `${dayText}, ${at.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}`
 }

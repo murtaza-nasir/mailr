@@ -1,7 +1,7 @@
 # Quick-add grammar
 
 With quick add, an event or a task is created from one typed line. The line is read as you type, and
-what was understood is shown as chips under the field; the rest of the line becomes the title. Remove a chip
+what was understood is shown as chips under the field; the rest of the line is used as the title. Remove a chip
 to keep that text in the title instead. Parsing is done on the device; no model is involved.
 
 For a guided tour, see [Quick add](../user-guide/quick-add.md).
@@ -15,7 +15,7 @@ For a guided tour, see [Quick add](../user-guide/quick-add.md).
 | Span | yes | — | Several days (an all-day event across a range). | `12–14 oct`, `oct 28-30`, `oct 30 - nov 2`, `dec 30 to jan 2`, `fri to sun`, `from 12 oct to 14 oct` |
 | Repeat | yes | yes | A repeating event or task. | `every day`, `every other week`, `every 3 days`, `every 2 weeks [on mon and thu]`, `every month [on the 1st / on day 20 / on the last fri]`, `every year`, `every weekday`, `every weekend`, `every mon`, `every mon, wed and fri`, `every first mon`, `every last fri`, `every 15th`, `daily`, `weekly`, `monthly`, `yearly`, `annually`, `weekdays` |
 | Reminder | yes | yes | A reminder before the start, or at a set time. | `remind [me] 10m before`, `… 1 hour before`, `… 1 day before`, `remind [me] at 9am`, `remind 9am`, `remind tom 9am`, `remind fri at 5pm` |
-| Start | — | yes | A task's start date (it stays out of Today until then). | `start mon`, `starts 12 oct`, `starting on fri`, `from oct 10` |
+| Start | — | yes | A task's start date (the task is not shown in Today until then). | `start mon`, `starts 12 oct`, `starting on fri`, `from oct 10` |
 | Location | yes | — | Where an event happens. | `at Café Luna`, `@ Café Luna`, `@Hopleaf`, `in Room 204`, `at home` |
 | Guest | yes (suggestion) | — | People to invite (matching contacts are suggested). | `with Dana`, `with Dana Whitfield`, `with Dana and Lee`, `with Dana, Lee & Sam`, `with dana@lumencoffee.example` |
 | Video | yes | — | A video call link. | `+meet`, `+video`, `video` |
@@ -27,10 +27,10 @@ Notes:
 
 - In a calendar or list name after `#`, type `_`, `-` or `/` for a space: `#Clinic_board`.
 - `[me]` and `[on …]` in the table are optional words.
-- Text in quotes is never parsed: with `"Lunch at noon" fri`, "Lunch at noon" stays in the title, quotes included.
+- Text in quotes is never parsed: with `"Lunch at noon" fri`, "Lunch at noon" is kept in the title, quotes included.
 - `10/12` is read in your locale's date order (month first or day first).
 - Month and weekday names are English, with the usual short forms.
-- A place after `at` or `@` starts with a capital letter and runs to the end of the line, or to a comma, a date, a repeat word or `with`: `Supplier call fri 14:00 at Back office` is on Friday at 14:00, location Back office. After `in`, only words with a capital letter and numbers belong to the place (`in Room 204`). A known place, such as `at home`, needs no capital.
+- A place after `at` or `@` starts with a capital letter and runs to the end of the line, or to a comma, a date, a repeat word or `with`: `Supplier call fri 14:00 at Back office` is on Friday at 14:00, location Back office. After `in`, only words with a capital letter and numbers are read as part of the place (`in Room 204`). No capital is required for a known place, such as `at home`.
 
 ## Examples
 
@@ -42,4 +42,4 @@ Notes:
 | `Offsite oct 28-30 #Work` | A three-day all-day event in the Work calendar. |
 | `Renew studio insurance fri !! @phone` | A task due Friday, medium priority, tagged phone. |
 | `Timesheet every fri 4pm remind 30m before #Studio` | A repeating task in the Studio list with a reminder. |
-| `Book the dentist start mon` | A task that starts on Monday. |
+| `Book the dentist start mon` | A task with a start date of Monday. |

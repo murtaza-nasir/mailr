@@ -14,11 +14,12 @@
     <string name="compose_image_unreadable">Не удалось открыть \"%1$s\" как изображение.</string>
     <string name="compose_image_not_inserted">Не удалось вставить \"%1$s\": %2$s</string>
     <string name="compose_template_failed">Не удалось вставить шаблон: %1$s</string>
+    <string name="compose_help_failed">Не удалось написать сообщение: %1$s</string>
     <string name="compose_attach_failed">Не удалось прикрепить файл: %1$s</string>
     <string name="compose_need_recipient">Добавьте хотя бы одного получателя.</string>
     <string name="compose_wait_images">Изображения еще загружаются.</string>
     <string name="compose_wait_attachments">Вложения еще загружаются.</string>
-    <string name="compose_offline_not_sent">Не отправлено: нет подключения к сети. Сохранено на этом телефоне.</string>
+    <string name="compose_offline_not_sent">Не отправлено: нет сети. Сохранено на этом телефоне.</string>
     <string name="compose_title_draft">Черновик</string>
     <string name="compose_title_forward">Переслать</string>
     <string name="compose_title_reply_all">Ответить всем</string>
@@ -42,6 +43,13 @@
     <string name="compose_send">Отправить</string>
     <string name="compose_more">Ещё</string>
     <string name="compose_insert_template">Вставить шаблон…</string>
+    <string name="compose_help_me_write">Помочь с текстом…</string>
+    <string name="compose_insert_free_times">Вставить свободное время…</string>
+    <string name="compose_help_hint">О чём должно быть сообщение?</string>
+    <string name="compose_help_write">Написать</string>
+    <string name="compose_help_from">Текст от %1$s</string>
+    <string name="compose_help_keep">Оставить</string>
+    <string name="compose_close_help">Закрыть помощь с текстом</string>
     <string name="compose_schedule_send">Запланировать отправку</string>
     <string name="compose_discard">Удалить</string>
     <string name="compose_pick_date_time">Выбрать дату и время</string>

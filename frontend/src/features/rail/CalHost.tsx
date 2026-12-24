@@ -22,6 +22,7 @@ import { useCalUI, type EditorInit } from '../calendar/store'
 import type { CalEvent, Collection } from '../calendar/types'
 import '../calendar/calendar.css'
 import { useNow } from '../../hooks/useNow'
+import { useOnline } from '../../hooks/useOnline'
 import { eventOrder, tabStopOf } from '../calendar/eventNav'
 
 
@@ -41,6 +42,8 @@ export function CalHost({ from, to, date, onOpen, children }: CalHostProps) {
   const dark = useTheme() === 'dark'
   const narrow = useMediaQuery('(max-width: 720px)')
   const now = useNow()
+  // Read-only while offline, and editable again as soon as the connection returns.
+  const online = useOnline()
   const cols = useCollections()
   const collections = useMemo(() => cols.data ?? [], [cols.data])
   const collectionByUrl = useMemo(() => new Map(collections.map((c) => [c.url ?? c.id, c])), [collections])
@@ -54,13 +57,13 @@ export function CalHost({ from, to, date, onOpen, children }: CalHostProps) {
 
   const ctx: CalCtx = useMemo(() => ({
     prefs, dark, view: 'day', date, today: todayISO(prefs.zone, now), now, events, tasks: [], busy, collections, collectionByUrl, hidden,
-    colourOf, actions, readOnly: typeof navigator !== 'undefined' && !navigator.onLine, loading: range.isFetching,
+    colourOf, actions, readOnly: !online, loading: range.isFetching,
     openEvent: onOpen ?? ((e: CalEvent) => nav(eventPath(e.uid, e.occurrence))),
     go: (v, d) => nav(calendarPath(v, d ?? null)),
     narrow,
     // One Tab stop among the day's events (the first; arrows move between them).
     tabStop: tabStopOf(eventOrder(events, [date]), null),
-  }), [prefs, dark, date, now, events, busy, collections, collectionByUrl, hidden, colourOf, actions, range.isFetching, onOpen, nav, narrow])
+  }), [prefs, dark, date, now, events, busy, collections, collectionByUrl, hidden, colourOf, actions, range.isFetching, onOpen, nav, narrow, online])
 
   return <CalContext.Provider value={ctx}>{children}</CalContext.Provider>
 }

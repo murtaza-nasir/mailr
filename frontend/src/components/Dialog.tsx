@@ -1,5 +1,5 @@
 import { X } from 'lucide-react'
-import { useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useModalFocus } from '../hooks/useModalFocus'
 import { t } from '../i18n'
@@ -11,7 +11,9 @@ interface DialogProps {
   children: ReactNode
   footer?: ReactNode
   wide?: boolean
-  /** Prevent closing via scrim click (for forms with unsaved input). */
+  /** Never close on a click outside, even before anything was typed. A dialog closes on a click
+   *  outside only while nothing in it was typed or changed; after that, Escape, the X and the
+   *  footer's buttons close it. */
   modal?: boolean
   initialFocus?: string // CSS selector
 }
@@ -19,17 +21,23 @@ interface DialogProps {
 export function Dialog({ open, onClose, title, children, footer, wide, modal, initialFocus }: DialogProps) {
   const ref = useRef<HTMLDivElement>(null)
   const titleId = useId()
+  // Set by the first input or change inside: a click outside then no longer throws the text away.
+  const touched = useRef(false)
   useModalFocus(ref, open, onClose, { initialFocus })
+  useEffect(() => {
+    if (open) touched.current = false
+  }, [open])
 
   if (!open) return null
   return createPortal(
     <div
       className="scrim"
       onMouseDown={(e) => {
-        if (!modal && e.target === e.currentTarget) onClose()
+        if (!modal && !touched.current && e.target === e.currentTarget) onClose()
       }}
     >
-      <div ref={ref} className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div ref={ref} className={`dialog${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}
+        onInput={() => (touched.current = true)} onChange={() => (touched.current = true)}>
         <div className="dialog-head">
           <h2 id={titleId}>{title}</h2>
           <button type="button" className="icon-btn sm" aria-label={t('common.close')} data-tip={t('common.close')} onClick={onClose}>

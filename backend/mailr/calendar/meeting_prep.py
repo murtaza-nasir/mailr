@@ -67,8 +67,6 @@ ATTACHMENTS = 6
 ATTACHMENT_DAYS = 90
 COMMITMENT_DAYS = 60
 QUESTIONS = 6
-# How far ahead an event counts as "upcoming" for the digest and the reminder's Prep link.
-PREP_WINDOW = timedelta(days=14)
 GRACE = timedelta(minutes=30)
 
 _QUESTION = re.compile(r"[^.!?\n]{8,300}\?")

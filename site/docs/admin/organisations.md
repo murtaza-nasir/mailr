@@ -10,14 +10,14 @@ Mailr can be run for a household as well as for a small business, a club or an o
 
 ## Mailboxes assigned by the organisation
 
-When the organisation assigns mailboxes to people, an admin can connect them:
+When the organisation assigns mailboxes to people, an administrator can connect them:
 
-1. Turn on **Administrators may connect mail accounts for members** in **Settings → Admin → Users**.
+1. Turn on **Administrators may connect mail accounts for members** in **Settings → Admin → Access policies**.
 2. For someone who has signed in: **mail accounts** in their row. For someone who has not: **Connect a mail account for them** in [Prepare a new user](users.md#prepare-a-new-user), connected at their first sign-in.
 
-See [Connect a member's mail account](users.md#connect-a-members-mail-account) for the details. The member sees who connected it and can disconnect it. With the switch off, the default, each person connects their own.
+See [Connect a member's mail account](users.md#connect-a-members-mail-account) for the details. The member can see who connected the mailbox and can disconnect the mailbox. With the switch off, the default, each person connects their own.
 
-Choose **Keep in sync** for mailboxes on the organisation's own mail server, so that server stays the source of truth.
+Choose **Keep in sync** for mailboxes on the organisation's own mail server, so the organisation's mail server is kept as the source of truth.
 
 ## Rules for work mail
 
@@ -27,6 +27,6 @@ Choose **Keep in sync** for mailboxes on the organisation's own mail server, so 
 
 ## Phones
 
-- Publish the [phone apps](phone-apps.md) on the server, so people install them from it.
+- Publish the [phone apps](phone-apps.md) on the server, so people can install them from the server.
 - Push: with a self-hosted ntfy server, each person pastes its address once. See [Member setup](push.md#member-setup).
 - Invite people with a link or QR code: [Invite someone](users.md#invite-someone).

@@ -57,11 +57,15 @@ async def test_a_send_whose_worker_died_is_still_swept(app, user):
     async with session_scope() as db:
         await db.execute(text("UPDATE outbox SET claimed_at = now() - interval '20 minutes' WHERE id = :i"), {"i": oid})
     assert await sendgate.sweep_stuck() == 1
-    assert await _status(oid) == "failed"
+    # The message may be out (A3b-025): uncertain, and the Sent check looks for it.
+    assert await _status(oid) == "uncertain"
+    async with session_scope() as db:
+        jobs = (await db.execute(text("SELECT payload FROM jobs WHERE kind = 'outbox.verify_sent'"))).scalars().all()
+    assert {"outbox_id": oid, "parent_id": None} in jobs
     # A row claimed before claimed_at existed: send_at decides, as before.
     old = await _outbox(user, datetime.now(UTC) - timedelta(hours=1), status="sending")
     assert await sendgate.sweep_stuck() == 1
-    assert await _status(old) == "failed"
+    assert await _status(old) == "uncertain"
 
 
 async def test_a_forward_job_that_runs_again_queues_one_copy(app, user, raw):

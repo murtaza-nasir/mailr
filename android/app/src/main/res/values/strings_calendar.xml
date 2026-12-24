@@ -15,6 +15,14 @@
     <string name="cal_op_skip">Skip %s</string>
     <!-- %s: the calendar's name -->
     <string name="cal_op_change_calendar">Change %s</string>
+    <plurals name="cal_op_bulk_complete"><item quantity="one">Complete %d task</item><item quantity="other">Complete %d tasks</item></plurals>
+    <plurals name="cal_op_bulk_reopen"><item quantity="one">Reopen %d task</item><item quantity="other">Reopen %d tasks</item></plurals>
+    <plurals name="cal_op_bulk_reschedule"><item quantity="one">Change the due date of %d task</item><item quantity="other">Change the due date of %d tasks</item></plurals>
+    <plurals name="cal_op_bulk_move"><item quantity="one">Move %d task</item><item quantity="other">Move %d tasks</item></plurals>
+    <plurals name="cal_op_bulk_tag"><item quantity="one">Tag %d task</item><item quantity="other">Tag %d tasks</item></plurals>
+    <plurals name="cal_op_bulk_untag"><item quantity="one">Remove a tag from %d task</item><item quantity="other">Remove a tag from %d tasks</item></plurals>
+    <plurals name="cal_op_bulk_priority"><item quantity="one">Change the priority of %d task</item><item quantity="other">Change the priority of %d tasks</item></plurals>
+    <plurals name="cal_op_bulk_delete"><item quantity="one">Delete %d task</item><item quantity="other">Delete %d tasks</item></plurals>
     <string name="cal_op_keep_my_change">Keep my change</string>
     <string name="cal_op_snooze_reminder">Snooze reminder</string>
     <string name="cal_op_restore_reminder">Restore reminder</string>
@@ -55,7 +63,7 @@
     <string name="today_date_summary">%1$s · %2$s</string>
     <string name="today_undo">Undo</string>
     <string name="today_undo_cd">Undo: %s is open again</string>
-    <string name="today_sign_in">Sign in to see your day</string>
+    <string name="today_sign_in">Sign in to show today</string>
     <string name="today_now">Now</string>
     <!-- The compact widget's line: %1$s time or "Now", %2$s title -->
     <string name="today_next_line">%1$s · %2$s</string>
@@ -92,11 +100,14 @@
     <string name="cal_banner_reminders_off">Reminders are off</string>
     <string name="cal_banner_reminders_off_body">Allow notifications to get event and task reminders.</string>
     <string name="cal_banner_turn_on">Turn on</string>
+    <string name="cal_banner_event_reminders_off">Event reminders are off</string>
+    <string name="cal_banner_task_reminders_off">Task reminders are off</string>
+    <string name="cal_banner_channel_off_body">This kind of notification is switched off in Android settings, so these reminders don\'t show.</string>
     <string name="cal_banner_late">Reminders may be late</string>
     <string name="cal_banner_late_body">Allow alarms &amp; reminders so they arrive on time.</string>
     <string name="cal_banner_allow">Allow</string>
     <string name="cal_banner_offline">Offline</string>
-    <string name="cal_banner_offline_body">Showing what\'s on this phone. Changes are sent when you\'re back online.</string>
+    <string name="cal_banner_offline_body">Showing what\'s on this phone. Changes are sent once online.</string>
     <!-- Shared calendar words -->
     <string name="cal_could_not_do">Couldn\'t do that: %s</string>
     <string name="cal_error_fallback">error</string>
@@ -154,7 +165,7 @@
     <!-- The full-screen reminder alert (ui/calendar/ReminderAlertActivity.kt) -->
     <string name="cal_alert_close_cd">Close; the reminder stays</string>
     <string name="cal_alert_unlock">Unlock</string>
-    <string name="cal_alert_unlock_to_see">Unlock your phone to see this reminder</string>
+    <string name="cal_alert_unlock_to_see">Unlock to show this reminder</string>
     <string name="cal_alert_snooze_10_min">Snooze 10 min</string>
     <string name="cal_alert_more_choices">More choices</string>
     <plurals name="cal_alert_starts_in">
@@ -180,7 +191,7 @@
     <string name="cal_wheel_unit">Unit</string>
     <!-- A unit on the Remind before wheel: "minutes before" -->
     <string name="cal_wheel_unit_before">%s before</string>
-    <string name="cal_when_custom_before">Custom, before it starts</string>
+    <string name="cal_when_custom_before">Custom, before start</string>
     <string name="cal_when_custom">Custom</string>
     <string name="cal_when_from_now">From now</string>
     <string name="cal_when_result_cd">Result</string>
@@ -240,7 +251,7 @@
     <!-- Wheels (ui/calendar/Wheels.kt) -->
     <!-- "Thu 2 Oct, 9:05 AM (in 2 days)": %1$s the moment, %2$s "in 2 days" -->
     <string name="cal_moment_relative">%1$s (%2$s)</string>
-    <string name="cal_moment_remind">Reminds you %s</string>
+    <string name="cal_moment_remind">Reminder %s</string>
     <string name="cal_moment_arrow">→ %s</string>
     <string name="cal_wheel_day">Day</string>
     <string name="cal_wheel_hour">Hour</string>
@@ -295,8 +306,8 @@
     <string name="cal_prep_counts">" · %s"</string>
     <string name="cal_prep_nothing_yet">Nothing yet</string>
     <string name="cal_prep_gathering">Gathering…</string>
-    <string name="cal_prep_empty">Nothing to prepare: no earlier recordings, threads, tasks or notes with these guests.</string>
-    <string name="cal_prep_empty_hidden">Nothing to prepare: no earlier recordings, threads, tasks or notes with these guests. Some local-only items are hidden.</string>
+    <string name="cal_prep_empty">Nothing to prepare: no earlier recordings, conversations, tasks or notes with these guests.</string>
+    <string name="cal_prep_empty_hidden">Nothing to prepare: no earlier recordings, conversations, tasks or notes with these guests. Some local-only items are hidden.</string>
     <string name="cal_prep_summary_failed">Couldn\'t write the summary.</string>
     <string name="cal_prep_summarising">Summarising…</string>
     <string name="cal_prep_summarise">Summarise</string>
@@ -316,7 +327,7 @@
     <string name="cal_prep_since">since %s</string>
     <string name="cal_prep_no_subject">(no subject)</string>
     <string name="cal_prep_you_said">You said: “%s”</string>
-    <string name="cal_prep_recent_threads">Recent threads</string>
+    <string name="cal_prep_recent_threads">Recent conversations</string>
     <!-- %s: the date of the last message -->
     <string name="cal_prep_you_wrote_last">%s · you wrote last</string>
     <string name="cal_prep_tasks">Tasks</string>
@@ -399,7 +410,7 @@
     <string name="cal_scope_this_event">This event</string>
     <string name="cal_scope_following">This and following events</string>
     <string name="cal_scope_all_events">All events</string>
-    <string name="cal_scope_all_task_hint">Later ones move to the new day too.</string>
+    <string name="cal_scope_all_task_hint">Later occurrences are moved to the new day too.</string>
     <string name="cal_scope_all_event_hint">Changed occurrences keep their own time.</string>
     <plurals name="cal_send_cancellation">
         <item quantity="one">Send cancellation to %d guest?</item>
@@ -414,17 +425,24 @@
         <item quantity="other">Send update to %d guests?</item>
     </plurals>
     <string name="cal_send_cancellation_body">Guests get a cancellation email.</string>
-    <string name="cal_send_invitation_body">Guests get an invitation by email. Your outbox approval rules apply.</string>
+    <string name="cal_send_invitation_body">Guests get an invitation by email. Outbox approval rules apply.</string>
     <string name="cal_send_update_body">Guests get the new details by email.</string>
     <string name="cal_dont_send">Don\'t send</string>
     <string name="cal_conflict_title">Changed elsewhere</string>
-    <string name="cal_conflict_body_task">This task changed on another device while your change was waiting.</string>
-    <string name="cal_conflict_body_event">This event changed on another device while your change was waiting.</string>
+    <string name="cal_conflict_body_task">This task changed on another device before this change was sent.</string>
+    <string name="cal_conflict_body_event">This event changed on another device before this change was sent.</string>
     <string name="cal_conflict_theirs">Their version</string>
-    <string name="cal_conflict_yours">Your version</string>
+    <string name="cal_conflict_yours">This phone\'s version</string>
     <string name="cal_conflict_keep_theirs">Keep theirs</string>
     <string name="cal_conflict_use_mine">Use mine</string>
     <string name="cal_conflict_keep_both">Keep both</string>
+    <string name="cal_conflict_delete_anyway">Delete anyway</string>
+    <string name="cal_conflict_deleted_here">Deleted on this phone</string>
+    <string name="cal_conflict_answered_here">Answered on this phone: %s</string>
+    <string name="cal_conflict_moved_here">Moved on this phone</string>
+    <string name="cal_conflict_skipped_here">Skipped on this phone</string>
+    <string name="cal_conflict_completed_here">Completed on this phone</string>
+    <string name="cal_conflict_reopened_here">Reopened on this phone</string>
     <string name="cal_calendar_colour">Calendar colour</string>
     <string name="cal_previous_year">Previous year</string>
     <string name="cal_next_year">Next year</string>
@@ -432,7 +450,7 @@
     <string name="cal_go_to_month">Go to %1$s %2$d</string>
     <string name="cal_pick_a_day">Pick a day…</string>
     <!-- %s: "Lisbon (UTC+1)" -->
-    <string name="cal_travel_banner">Your phone is in %s. Show times in:</string>
+    <string name="cal_travel_banner">This phone is in %s. Show times in:</string>
     <string name="cal_travel_home">Home (%s)</string>
     <plurals name="cal_offline_waiting">
         <item quantity="one">Offline · %d change waiting</item>
@@ -441,19 +459,19 @@
     <string name="cal_offline_showing">Offline · showing what\'s on this phone</string>
     <!-- A calendar sync failure in plain words (ui/calendar/CalendarGroups.kt SyncProblems; the server's
          calendar/sync_errors.py kinds). %1$s the host of the calendar server, or the account's name. -->
-    <string name="cal_sync_problem_auth">The calendar server at %1$s refused the user name or password. If the password changed, disconnect this account on the web and connect it again with the new password.</string>
-    <string name="cal_sync_problem_not_found">The calendar server at %1$s no longer has calendars at this address. It may have moved or been switched off. Check the address, or disconnect this account if you no longer use it.</string>
-    <string name="cal_sync_problem_tls">The security certificate of %1$s could not be verified, so no connection was made. The certificate may have expired, or the address may now lead to a different server. Check the address, or ask the server\'s administrator to renew the certificate.</string>
-    <string name="cal_sync_problem_unreachable">The calendar server at %1$s could not be reached. It may be offline, or the address may be wrong. Syncing resumes when the server can be reached again.</string>
-    <string name="cal_sync_problem_server">The calendar server at %1$s reported an error. This is usually temporary. Syncing resumes when the server works again.</string>
-    <string name="cal_sync_problem_blocked">This Mailr server does not connect to %1$s, because the address is private or local, or does not use https. Use the calendar server\'s public https address, or ask your administrator.</string>
+    <string name="cal_sync_problem_auth">The user name or password was refused by the calendar server at %1$s. If the password changed, disconnect this account on the web and connect it again with the new password.</string>
+    <string name="cal_sync_problem_not_found">No calendars at this address on %1$s any more. The calendar server may have moved or been switched off. Check the address, or disconnect this account if it is no longer used.</string>
+    <string name="cal_sync_problem_tls">The security certificate of %1$s couldn\'t be verified, so no connection was made. The certificate may have expired, or the address may now lead to a different server. Check the address, or ask the server\'s administrator to renew the certificate.</string>
+    <string name="cal_sync_problem_unreachable">The calendar server at %1$s couldn\'t be reached. It may be offline, or the address may be wrong. Syncing resumes when the server can be reached again.</string>
+    <string name="cal_sync_problem_server">The calendar server at %1$s returned an error, usually a temporary one. Syncing resumes once the server is working again.</string>
+    <string name="cal_sync_problem_blocked">No connection is made to %1$s: the address is private or local, or does not use https. Use the calendar server\'s public https address, or ask an administrator.</string>
     <string name="cal_sync_problem_partial">The calendar server at %1$s listed only part of a calendar. Nothing was removed, and the calendar is read again at the next sync.</string>
     <string name="cal_sync_problem_unknown">Syncing with %1$s failed. The technical message is under Details.</string>
     <string name="cal_sync_problem_somewhere">the account\'s address</string>
     <!-- The drawer's group headings: where the calendars come from. -->
     <string name="cal_group_mailr">Mailr calendar</string>
-    <string name="cal_group_shared">Shared with you</string>
-    <string name="cal_group_phone">Calendars from your phone</string>
+    <string name="cal_group_shared">Shared</string>
+    <string name="cal_group_phone">Phone calendars</string>
     <string name="cal_group_links">Calendar links</string>
     <string name="cal_remove_from_my_calendar">Remove from my calendar</string>
     <string name="cal_open_on_web">Open on web</string>
@@ -495,7 +513,7 @@
     <string name="cal_find_needs_connection">Find a time requires a connection.</string>
     <string name="cal_find_failed">Couldn\'t search for free time.</string>
     <string name="cal_find_title">Find a time</string>
-    <string name="cal_find_subtitle">Free in your calendars, within working hours.</string>
+    <string name="cal_find_subtitle">Free times within working hours</string>
     <string name="cal_find_no_buffer">No buffer</string>
     <plurals name="cal_find_buffer">
         <item quantity="one">%d min buffer</item>
@@ -527,16 +545,16 @@
     <string name="cal_fab_event">Event</string>
     <string name="cal_fab_task">Task</string>
     <string name="cal_not_set_up">Calendar not set up yet</string>
-    <string name="cal_not_set_up_body">Finish setup on the web (Settings → Calendar &amp; tasks).</string>
+    <string name="cal_not_set_up_body">Finish setup on the web (Settings → Calendar &amp; tasks → Accounts).</string>
     <string name="cal_check_again">Check again</string>
     <string name="cal_scope_change_task">Change repeating task</string>
     <string name="cal_move_to">Move to</string>
     <string name="cal_event_colour">Event colour</string>
-    <string name="cal_scope_delete_event">Delete recurring event</string>
-    <string name="cal_scope_change_event">Change recurring event</string>
+    <string name="cal_scope_delete_event">Delete repeating event</string>
+    <string name="cal_scope_change_event">Change repeating event</string>
     <string name="cal_no_guests_to_email">No guests to email</string>
     <string name="cal_discard_title">Discard changes?</string>
-    <string name="cal_discard_body">Your changes will be lost.</string>
+    <string name="cal_discard_body">The changes are not saved.</string>
     <string name="cal_discard">Discard</string>
     <string name="cal_keep_editing">Keep editing</string>
     <!-- Calendar view model messages (ui/calendar/CalendarViewModels.kt) -->
@@ -552,26 +570,26 @@
     <string name="cal_offline_showing_full">Offline. Showing what\'s on this phone.</string>
     <!-- "Overlaps Team sync 3:00–4:00 PM": %1$s the event, %2$s start, %3$s end -->
     <string name="cal_overlaps">Overlaps %1$s %2$s–%3$s</string>
-    <string name="cal_saved_offline_invites">Saved on this phone. Invitations are queued until you\'re back online.</string>
-    <string name="cal_saved_offline">Saved on this phone. Queued until you\'re back online.</string>
+    <string name="cal_saved_offline_invites">Saved on this phone. Invitations are queued until online.</string>
+    <string name="cal_saved_offline">Saved on this phone. Queued until online.</string>
     <string name="cal_event_added_invites">Event added · invitations sent</string>
     <string name="cal_event_added">Event added</string>
     <string name="cal_event_updated">Event updated</string>
     <string name="cal_event_deleted">Event deleted</string>
     <string name="cal_deleted">Deleted</string>
     <!-- %s: Going, Not going or Maybe -->
-    <string name="cal_rsvp_queued">%s · organiser told when you\'re back online</string>
+    <string name="cal_rsvp_queued">%s · organiser told once online</string>
     <string name="cal_rsvp_sent">%s · organiser will be told</string>
     <string name="cal_moved_to">Moved to %s</string>
-    <string name="cal_moved_to_queued">Moved to %s · queued until you\'re back online</string>
+    <string name="cal_moved_to_queued">Moved to %s · queued until online</string>
     <string name="cal_deleted_elsewhere">Event deleted elsewhere</string>
     <string name="cal_restored_as_new">Restored as a new event</string>
     <string name="cal_ends_at">Ends %s</string>
     <string name="cal_all_day_on">All day %s</string>
     <string name="cal_rescheduled_to">Rescheduled to %s</string>
-    <string name="cal_rescheduled_to_queued">Rescheduled to %s · queued until you\'re back online</string>
+    <string name="cal_rescheduled_to_queued">Rescheduled to %s · queued until online</string>
     <string name="cal_event_deleted_cancellation">Event deleted · cancellation sent</string>
-    <string name="cal_syncs_when_online">queued until you\'re back online</string>
+    <string name="cal_syncs_when_online">queued until online</string>
     <string name="cal_duplicated">Duplicated</string>
     <string name="cal_colour_named">Colour: %s</string>
     <string name="cal_completed_task">Completed “%s”</string>
@@ -583,7 +601,7 @@
     <string name="cal_renamed_to">Renamed to %s</string>
     <string name="cal_colour_from_server">Colour from the server</string>
     <string name="cal_new_events_go_to">New events go to %s</string>
-    <string name="cal_offline_try_again">Offline. Try again when you\'re back online.</string>
+    <string name="cal_offline_try_again">Offline. Try again once online.</string>
     <string name="cal_default_reminders_saved">Default reminders saved</string>
     <string name="cal_cannot_delete_read_only">This calendar is read-only.</string>
     <string name="cal_cannot_delete_default">Can\'t delete the default calendar. Choose another default first.</string>
@@ -591,7 +609,7 @@
     <string name="cal_deleted_named">Deleted “%s”</string>
     <string name="cal_offline_delete_calendar">Offline. Deleting a calendar requires a connection.</string>
     <string name="cal_could_not_delete_calendar">Couldn\'t delete the calendar</string>
-    <string name="cal_change_saved">Your change was saved</string>
+    <string name="cal_change_saved">Change saved</string>
     <string name="cal_kept_both">Kept both</string>
     <!-- The calendar drawer (ui/calendar/CalendarDrawer.kt) -->
     <string name="cal_previous_month">Previous month</string>
@@ -640,8 +658,8 @@
     <string name="cal_delete_counting">Counting its events…</string>
     <string name="cal_delete_no_events">No events on this phone.</string>
     <plurals name="cal_delete_events">
-        <item quantity="one">Its %d event is deleted from the server too.</item>
-        <item quantity="other">Its %d events are deleted from the server too.</item>
+        <item quantity="one">The calendar\'s %d event is deleted from the server too.</item>
+        <item quantity="other">The calendar\'s %d events are deleted from the server too.</item>
     </plurals>
     <string name="cal_delete_type_name">Type the name to confirm</string>
     <string name="cal_shared_by">Shared by %s</string>
@@ -754,7 +772,7 @@
     <string name="cal_qa_dismissed">Dismissed</string>
     <string name="cal_qa_no_reminder">No reminder</string>
     <string name="cal_qa_too_soon">The event starts too soon</string>
-    <string name="cal_qa_reminds_at">Reminds you at %s</string>
+    <string name="cal_qa_reminds_at">Reminder at %s</string>
     <string name="cal_qa_event_not_found">Event not found</string>
     <string name="cal_qa_task_deleted">Task deleted</string>
     <string name="cal_qa_snooze">Snooze</string>
@@ -845,7 +863,7 @@
     <string name="cal_task_remind_me_at">Remind me at</string>
     <!-- Task messages (ui/calendar/TasksViewModel.kt) -->
     <!-- %1$s the list, %2$s why -->
-    <string name="cal_tasks_create_list_failed">Couldn\'t create the list %1$s: %2$s</string>
+    <string name="cal_tasks_create_list_failed">Couldn\'t create the task list %1$s: %2$s</string>
     <string name="cal_tasks_fail_duplicate">Couldn\'t duplicate</string>
     <string name="cal_tasks_duplicated">Duplicated “%s”</string>
     <string name="cal_tasks_fail_complete">Couldn\'t complete</string>
@@ -912,18 +930,18 @@
         <item quantity="one">Deleted %d completed task</item>
         <item quantity="other">Deleted %d completed tasks</item>
     </plurals>
-    <string name="cal_tasks_fail_create_list">Couldn\'t create the list</string>
-    <string name="cal_tasks_list_created">List “%s” created</string>
-    <string name="cal_tasks_fail_change_list">Couldn\'t change the list</string>
-    <string name="cal_tasks_list_updated">List updated</string>
-    <string name="cal_tasks_fail_default_list">Couldn\'t change the default list</string>
+    <string name="cal_tasks_fail_create_list">Couldn\'t create the task list</string>
+    <string name="cal_tasks_list_created">Task list “%s” created</string>
+    <string name="cal_tasks_fail_change_list">Couldn\'t change the task list</string>
+    <string name="cal_tasks_list_updated">Task list updated</string>
+    <string name="cal_tasks_fail_default_list">Couldn\'t change the default task list</string>
     <string name="cal_tasks_new_go_to">New tasks go to %s</string>
     <string name="cal_tasks_fail_colour">Couldn\'t change the colour</string>
     <!-- %s: a tag, without its @ -->
     <string name="cal_tasks_colour_removed">Colour removed from @%s</string>
     <string name="cal_tasks_fail_reorder">Couldn\'t reorder</string>
-    <string name="cal_tasks_lists_reordered">Lists reordered</string>
-    <string name="cal_tasks_list_deleted">List “%s” deleted</string>
+    <string name="cal_tasks_lists_reordered">Task lists reordered</string>
+    <string name="cal_tasks_list_deleted">Task list “%s” deleted</string>
     <string name="cal_tasks_fail_rename_tag">Couldn\'t rename the tag</string>
     <string name="cal_tasks_tag_renamed">Renamed to @%s</string>
     <string name="cal_tasks_fail_delete_tag">Couldn\'t delete the tag</string>
@@ -941,7 +959,7 @@
     <string name="cal_tasks_follow_up_title">Follow up: %s</string>
     <string name="cal_tasks_task_added">Task added</string>
     <string name="cal_tasks_fail_resolve">Couldn\'t resolve</string>
-    <string name="cal_tasks_change_kept">Your change was kept</string>
+    <string name="cal_tasks_change_kept">Change kept</string>
     <string name="cal_tasks_copy_title">%s (copy)</string>
     <!-- The tasks screen (ui/calendar/TasksScreen.kt) -->
     <string name="cal_tasks_gone">Task not found. It was deleted, or this account has no access to it.</string>
@@ -967,7 +985,7 @@
     <string name="cal_tasks_hide_deferred">Hide deferred</string>
     <string name="cal_tasks_show_deferred">Show deferred</string>
     <string name="cal_tasks_delete_completed">Delete completed</string>
-    <string name="cal_tasks_edit_lists">Edit lists</string>
+    <string name="cal_tasks_edit_lists">Edit task lists</string>
     <string name="cal_tasks_swipe_actions">Swipe actions</string>
     <string name="cal_tasks_list_read_only">This list is read-only.</string>
     <string name="cal_tasks_none_selected">No task selected</string>
@@ -980,7 +998,7 @@
         <item quantity="other">%d tasks changed elsewhere</item>
     </plurals>
     <string name="cal_tasks_not_set_up">Task lists not set up yet</string>
-    <string name="cal_tasks_not_set_up_body">Finish setup on the web (Settings → Calendar &amp; tasks).</string>
+    <string name="cal_tasks_not_set_up_body">Finish setup on the web (Settings → Calendar &amp; tasks → Accounts).</string>
     <string name="cal_tasks_nobody_to_wait">Nobody to wait for</string>
     <string name="cal_tasks_nobody_to_wait_body">Emails you asked to be reminded about are listed here until their date.</string>
     <string name="cal_tasks_no_match">No tasks match</string>
@@ -1010,7 +1028,6 @@
         <item quantity="one">Delete %d task?</item>
         <item quantity="other">Delete %d tasks?</item>
     </plurals>
-    <string name="cal_tasks_undo_seconds">You can undo for a few seconds.</string>
     <plurals name="cal_tasks_complete_subtasks">
         <item quantity="one">Complete %d subtask too?</item>
         <item quantity="other">Complete %d subtasks too?</item>
@@ -1026,5 +1043,5 @@
     <string name="cal_tasks_nothing_to_delete">Nothing to delete.</string>
     <string name="cal_tasks_deleted_on_server">Deleted from the server. This can\'t be undone.</string>
     <string name="cal_tasks_not_found">Task not found</string>
-    <string name="cal_tasks_not_found_body">It may have been completed or deleted elsewhere.</string>
+    <string name="cal_tasks_not_found_body">The task may have been completed or deleted elsewhere.</string>
 </resources>

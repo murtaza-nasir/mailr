@@ -97,3 +97,13 @@ async def test_fuzz_search_parser(user):
                 await _run(db, user.id, labels, q)
             except Exception as e:
                 raise AssertionError(f"{q!r}: {type(e).__name__}: {e}") from e
+
+
+async def test_a_search_names_the_parts_it_did_not_understand(client, user):
+    """An operator with a value it cannot read (a 13th month, an unknown is:) is named in the answer,
+    so the list can say which part was not understood; what the search matches stays the same."""
+    got = (await client.get("/api/v1/conversations", params={"q": "before:2026/13/45 is:bogus invoice"})).json()
+    assert got["not_understood"] == ["before:2026/13/45", "is:bogus"]
+    ok = (await client.get("/api/v1/conversations", params={"q": "is:unread before:2026/10/01 has:attachment"})).json()
+    assert "not_understood" not in ok
+    assert search.not_understood("-has:nothing (is:read OR is:what)") == ["has:nothing", "is:what"]

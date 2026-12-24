@@ -9,19 +9,24 @@ import { assistantNameNow } from '../rail/assistant/assistantName'
 /** The groups of Settings (groups.ts). */
 export type SettingsTabId = GroupId
 
-export type AssistantPart = 'about' | 'orders' | 'skills' | 'memory' | 'people' | 'models' | 'lab' | 'importance'
+/** The pages of the assistant's group (groups.ts). */
+export type AssistantPart = 'about' | 'memory' | 'routines' | 'mail-help' | 'models' | 'lab'
 
-/** The assistant parts that only make sense while the assistant is on. */
-const NEEDS_ASSISTANT: AssistantPart[] = ['about', 'orders', 'skills', 'memory', 'people']
+/** The assistant pages that only make sense while the assistant is on (the routines, with
+ *  skills and sweep rules, and the mail help with trusted addresses and briefs). Models stays: it
+ *  holds "Local models only", which applies to every model use. */
+const NEEDS_ASSISTANT: AssistantPart[] = ['about', 'memory', 'routines', 'mail-help']
+const PARTS: AssistantPart[] = ['about', 'memory', 'routines', 'mail-help', 'models', 'lab']
 
 export interface SettingsVisibility {
   admin: boolean
   advanced: boolean
   /** Tabs shown in the strip. A hidden tab still opens from a direct link (see `reachable`). */
   tabs: Record<SettingsTabId, boolean>
-  /** Filters (the rules table) on the Filters tab; blocked addresses are always there. */
+  /** Mail → Filters (the rules table), an advanced page. The blocked addresses are under Junk & Screener. */
   filters: boolean
-  /** Agents & API: tokens, connected apps and the audit log. Approvals and failed messages always show. */
+  /** Agents & API: permissions, tokens and the audit log. Approvals and failed messages are in the
+   *  Waiting panel and the Outbox, for everyone. */
   agentTools: boolean
   /** The user may mark an agent token local-only (policy switch "Mark agents as local-only"). */
   localOnlyTokens: boolean
@@ -44,12 +49,12 @@ export function settingsVisibility(me: { user: Pick<User, 'role'>; settings?: Pa
   const f = admin || !me?.access ? ALL_ON : me.access.features
   const assistant = f.assistant
   const parts = {} as Record<AssistantPart, boolean>
-  for (const p of ['about', 'orders', 'skills', 'memory', 'people', 'models', 'lab', 'importance'] as AssistantPart[]) {
+  for (const p of PARTS) {
     parts[p] = NEEDS_ASSISTANT.includes(p) ? assistant : true
   }
   parts.lab = advanced && f.lab
   const tabs: Record<SettingsTabId, boolean> = {
-    you: true, look: true, mail: true, calendar: true, notes: true, notifications: true, ambrose: true,
+    you: true, look: true, mail: true, calendar: true, notifications: true, ambrose: true,
     agents: advanced && f.api_tokens,
     admin,
   }
@@ -65,25 +70,20 @@ export function settingsVisibility(me: { user: Pick<User, 'role'>; settings?: Pa
   }
 }
 
-/** A group opens from a link even when the strip leaves it out (an approval link opens Agents &
- *  API with its approvals), except Admin for a member. */
+/** A group opens from a link even when the strip leaves it out, except Admin for a member. */
 export function reachable(v: SettingsVisibility, group: string): boolean {
   if (group === 'admin') return v.admin
   return group in v.tabs
 }
 
 /** Whether a page of a group shows: Ambrose's pages follow the assistant and the access policy;
- *  Agents & API's own page follows the mode and the policy (a link still opens it: SettingsPage);
- *  every other page shows whenever its group does. */
+ *  Agents & API's own page and Mail → Filters follow the mode (and the policy); a link still opens
+ *  them (SettingsPage). Every other page shows whenever its group does. */
 export function pageVisible(v: SettingsVisibility, group: string, page: string): boolean {
   if (group === 'ambrose' && page in v.parts) return v.parts[page as AssistantPart]
   if (group === 'agents' && page === 'agents') return v.agentTools
+  if (group === 'mail' && page === 'filters') return v.filters
   return true
-}
-
-/** The title of the Filters page: only blocked addresses show in simple mode. */
-export function filtersTitle(v: SettingsVisibility): string {
-  return v.filters ? t('settings.visibility.filtersAndBlocked') : t('settings.visibility.blockedAddresses')
 }
 
 /** The local-only part of the Create token dialog. Hidden without a local-only account (the flag

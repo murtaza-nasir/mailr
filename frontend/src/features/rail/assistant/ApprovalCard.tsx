@@ -23,6 +23,7 @@ import { formatRelative } from '../../../lib/format'
 import { alsoLabel, scopeHelp } from '../../approvals/grant'
 import { headingOf, kindLabel, reasonOf, splitFields } from '../../approvals/cardHead'
 import { postDecision, type Scope } from '../../approvals/decide'
+import { followApprovedSend } from '../../mail/outbox'
 import { openPath, type ApprovalOpen } from '../../approvals/openTarget'
 import { AppLink } from './AppLink'
 import { openDraftById } from './openDraft'
@@ -83,9 +84,9 @@ const DERIVED: Record<string, string> = {
   'tasks.update': tr('rail.assistant.approvalCard.inThisTaskList'),
   'tasks.delete': tr('rail.assistant.approvalCard.inThisTaskList'),
   'mail.label': tr('rail.assistant.approvalCard.withTheseLabels'),
-  'notes.create': 'on this note',
-  'notes.edit': 'on this note',
-  'notes.delete': 'on this note',
+  'notes.create': tr('rail.assistant.approvalCard.onThisNote'),
+  'notes.edit': tr('rail.assistant.approvalCard.onThisNote'),
+  'notes.delete': tr('rail.assistant.approvalCard.onThisNote'),
 }
 
 const DONE = new Set(['executed', 'denied', 'expired', 'failed'])
@@ -278,13 +279,19 @@ export function ApprovalCard({ a, onStatus, onDecided, actorName = assistantName
       const r = await postDecision(a.id, decision, scope, sessionLabel, qc,
         review && changed && decision === 'approve' ? { changes } : {})
       let status = r.status
+      let last: ApprovalCardData = r
       onStatus(a.id, status, r)
       // Wait (briefly) for an approved action to run, then let the chat continue.
       for (let i = 0; i < 30 && (status === 'approved' || status === 'executing'); i++) {
         await new Promise((res) => setTimeout(res, i < 10 ? 400 : 1000))
-        const card = await api.get<ApprovalCardData>(`/approvals/${a.id}`)
-        status = card.status
-        onStatus(a.id, status, card)
+        last = await api.get<ApprovalCardData>(`/approvals/${a.id}`)
+        status = last.status
+        onStatus(a.id, status, last)
+      }
+      // An approved send waits the undo window: "Sending…" with Undo, as after Send.
+      const sent = last.result as { outbox_id?: number; send_at?: string | null } | null | undefined
+      if (decision === 'approve' && a.action === 'mail.send' && status === 'executed' && sent?.outbox_id && sent.send_at) {
+        followApprovedSend(sent.outbox_id, sent.send_at)
       }
       onDecided(a.id)
     } catch (e) {

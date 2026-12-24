@@ -58,6 +58,8 @@ data class PushInfo(
     val uploaded: String? = null,
     val error: String? = null,
     val lastMessageAt: Long? = null,
+    /** When the target last became connected: a new one counts as working before its first message. */
+    val connectedAt: Long? = null,
     /**
      * mailr's VAPID public key as last read from GET /push/targets, which the distributor
      * registration carries (null: the server has none, or it was not read yet).
@@ -143,6 +145,7 @@ class PushStore(
             .putString("endpoint", seal("endpoint", n.endpoint)).putString("pub_key", n.pubKey).putString("auth", seal("auth", n.auth))
             .putLong("target_id", n.targetId ?: -1).putString("uploaded", n.uploaded)
             .putString("error", n.error).putLong("last_message_at", n.lastMessageAt ?: -1)
+            .putLong("connected_at", n.connectedAt ?: -1)
             .putString("vapid", n.vapid).putBoolean("uploaded_vapid", n.uploadedVapid)
             .putLong("vapid_checked_at", n.vapidCheckedAt ?: -1)
             .apply()
@@ -163,6 +166,7 @@ class PushStore(
         uploaded = prefs.getString("uploaded", null),
         error = prefs.getString("error", null),
         lastMessageAt = prefs.getLong("last_message_at", -1).takeIf { it >= 0 },
+        connectedAt = prefs.getLong("connected_at", -1).takeIf { it >= 0 },
         vapid = prefs.getString("vapid", null),
         uploadedVapid = prefs.getBoolean("uploaded_vapid", false),
         vapidCheckedAt = prefs.getLong("vapid_checked_at", -1).takeIf { it >= 0 },
@@ -201,14 +205,17 @@ class PushRegistrar(
     private val lock = Mutex()
     val info: StateFlow<PushInfo> get() = store.info
 
-    fun pollMinutes(): Int = if (store.info.value.healthy) SLOW_POLL else FAST_POLL
+    /** The mail poll: hourly while push works (BackgroundSchedule.pushWorking), else every 15 minutes. */
+    fun pollMinutes(): Int = if (BackgroundSchedule.pushWorking(store.info.value, now())) SLOW_POLL else FAST_POLL
 
     private fun set(block: (PushInfo) -> PushInfo) {
         val was = store.info.value
-        val next = store.update(block)
-        if (was.healthy != next.healthy) pollEvery(if (next.healthy) SLOW_POLL else FAST_POLL)
         val t = now()
-        if (BackgroundSchedule.pushWorking(was, t) != BackgroundSchedule.pushWorking(next, t)) pushWorkingChanged()
+        val next = store.update { i -> block(i).let { n -> if (n.healthy && !i.healthy) n.copy(connectedAt = t) else n } }
+        if (BackgroundSchedule.pushWorking(was, t) != BackgroundSchedule.pushWorking(next, t)) {
+            pollEvery(if (BackgroundSchedule.pushWorking(next, t)) SLOW_POLL else FAST_POLL)
+            pushWorkingChanged()
+        }
     }
 
     /** Register with the saved or default distributor, if there is one. Never shows UI. */

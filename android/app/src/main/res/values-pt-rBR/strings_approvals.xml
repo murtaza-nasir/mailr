@@ -7,7 +7,7 @@
     <string name="appr_verb_mail_delete">excluir e-mail permanentemente</string>
     <string name="appr_verb_mail_label">marcar e organizar e-mails</string>
     <string name="appr_verb_mail_unsubscribe">cancelar inscrição em listas de e-mail</string>
-    <string name="appr_verb_rules_write">alterar seus filtros</string>
+    <string name="appr_verb_rules_write">alterar filtros</string>
     <string name="appr_verb_calendar_create">criar eventos na agenda</string>
     <string name="appr_verb_calendar_update">alterar eventos na agenda</string>
     <string name="appr_verb_calendar_delete">excluir eventos na agenda</string>
@@ -59,14 +59,14 @@
     </plurals>
     <string name="appr_session_help_12h">Este agente pode %1$s por 12 horas, com qualquer entrada, sem perguntar. Solicitações pendentes desse tipo também são aprovadas.</string>
     <string name="appr_session_help_chat">Este agente pode %1$s neste chat, com qualquer entrada, sem perguntar. Solicitações pendentes desse tipo também são aprovadas.</string>
-    <string name="appr_always_help">Uma ordem permanente para este agente e ação. Altere na web, em Configurações → Agentes e API. Solicitações pendentes desse tipo também são aprovadas.</string>
+    <string name="appr_always_help">Uma regra permanente para este agente e ação. Altere na web, em Configurações → Agentes e API → Permissões. Solicitações pendentes desse tipo também são aprovadas.</string>
     <string name="appr_outcome_done">Concluído</string>
     <string name="appr_outcome_running">Em execução</string>
     <string name="appr_outcome_failed">Falhou</string>
     <string name="appr_outcome_denied">Recusada</string>
     <string name="appr_outcome_expired">Expirada</string>
     <string name="appr_sending_again">Enviando novamente…</string>
-    <string name="appr_allowed">Permitida</string>
+    <string name="appr_allowed">Aprovada</string>
     <string name="appr_denied">Recusada</string>
     <plurals name="appr_waiting_description">
         <item quantity="one">%d ação do agente aguardando</item>
@@ -75,8 +75,8 @@
     <string name="appr_source_this_chat">este chat</string>
     <string name="appr_source_an_agent">um agente</string>
     <plurals name="appr_allowed_count">
-        <item quantity="one">Permitiu %d solicitação.</item>
-        <item quantity="other">Permitiu %d solicitações.</item>
+        <item quantity="one">%d solicitação aprovada.</item>
+        <item quantity="other">%d solicitações aprovadas.</item>
     </plurals>
     <plurals name="appr_skipped">
         <item quantity="one"> %d já tinha sido decidida.</item>
@@ -99,15 +99,13 @@
         <item quantity="other">%1$d lembretes (%2$d não vistos)</item>
     </plurals>
     <string name="appr_nothing_waiting">Nada aguardando</string>
-    <string name="appr_waiting_for_you_list">Aguardando você: %1$s</string>
+    <string name="appr_waiting_for_you_list">Aguardando: %1$s</string>
     <string name="appr_an_agent_action">Uma ação do agente</string>
     <string name="appr_review">Revisar</string>
     <string name="appr_an_agent">Um agente</string>
     <string name="appr_arrival_line">Solicitação de aprovação de %1$s</string>
     <string name="appr_arrival_more">%1$s · %2$d mais</string>
-    <string name="appr_allow_each_once">Permitir cada uma destas uma vez?</string>
-    <string name="appr_allow_all_n">Permitir todas as %1$d</string>
-    <string name="appr_allow_all">Permitir tudo</string>
+    <string name="appr_allow_all">Aprovar todas</string>
     <string name="appr_deny_all">Negar tudo</string>
     <plurals name="appr_deny_all_title">
         <item quantity="one">Negar %d solicitação?</item>
@@ -120,7 +118,7 @@
     <string name="appr_group_fold">Ocultar essas solicitações</string>
     <string name="appr_group_unfold">Mostrar essas solicitações</string>
     <string name="appr_cancel">Cancelar</string>
-    <string name="appr_waiting_for_you">Aguardando você</string>
+    <string name="appr_waiting_for_you">Aguardando</string>
     <string name="appr_back">Voltar</string>
     <string name="appr_cant_load">Não foi possível carregar as aprovações</string>
     <string name="appr_try_again">Tentar novamente</string>

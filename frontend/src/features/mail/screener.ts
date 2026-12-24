@@ -100,7 +100,7 @@ export function doneText(d: Decision, who: string, label?: string | null): strin
   return t('mail.screener.goesToOutOfYour', { who, label: label || (d.feed ? t('mail.screener.feed') : t('mail.screener.theLabel')) })
 }
 
-/** A past decision in words (Settings → Mail → Spam & Screener). */
+/** A past decision in words (Settings → Mail → Junk & Screener). */
 export function decisionText(d: Pick<ScreenerDecision, 'status' | 'label' | 'block_to'>): string {
   if (d.status === 'allowed') return t('mail.screener.allowed')
   if (d.status === 'blocked') return d.block_to === 'trash' ? t('mail.screener.blockedToTrash') : t('mail.screener.blockedToSpam')

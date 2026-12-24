@@ -87,7 +87,7 @@ export function ModelUseSection() {
       desc={<>{t('settings.assistant.localModelsSection.whichModelDidEachKind', { count: q.data?.days ?? 30 })}</>}
     >
       {q.isLoading ? <Skeleton height={80} /> : rows.length === 0 ? (
-        <p className="muted" data-testid="model-use-empty">{t('settings.assistant.localModelsSection.noModelHasWorkedOn')}</p>
+        <p className="muted" data-testid="model-use-empty">{t('settings.assistant.localModelsSection.noModelUsed', { count: q.data?.days ?? 30 })}</p>
       ) : (
         <div className="table-wrap">
           <table className="table lm-use" data-testid="model-use">

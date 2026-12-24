@@ -1,7 +1,7 @@
 // Quick add outside the apps (palette and panels): event.create and task.create bodies, the
 // chips shown before Enter, and the palette's "New event: …" / "Go to …" commands.
 import { describe, expect, it } from 'vitest'
-import { createCommand, goToDate, parseLine, quickChips, quickEventBody, quickTaskBody, type QuickCtx } from './quickCreate'
+import { createCommand, goToDate, newListName, parseLine, quickChips, quickEventBody, quickTaskBody, type QuickCtx } from './quickCreate'
 
 // Thursday 1 October 2026, 10:12 in UTC.
 const c: QuickCtx = { prefs: { zone: 'UTC', hour12: true }, now: new Date('2026-10-01T10:12:00Z'), defaultDuration: 60 }
@@ -51,5 +51,24 @@ describe('palette commands', () => {
     expect(goToDate('Go to 12 Dec', c)).toBe('2026-12-12')
     expect(goToDate('go to tomorrow', c)).toBe('2026-10-02')
     expect(goToDate('Go to Calendar', c)).toBeNull()
+  })
+})
+
+describe('palette commands in the app language', () => {
+  // The words the palette fills in for German (rail.paletteItems.newEvent2 and the others).
+  const de = { event: 'Neuer Termin: ', task: 'Neue Aufgabe: ', list: 'Neue Liste: ', goTo: 'Gehe zu ' }
+  const fr = { event: 'Nouvel événement : ', task: 'Nouvelle tâche : ', list: 'Nouvelle liste : ', goTo: 'Aller à ' }
+  it('takes the translated create words', () => {
+    expect(createCommand('Neuer Termin: Mittag fr 13 Uhr', de)).toEqual({ mode: 'event', text: 'Mittag fr 13 Uhr' })
+    expect(createCommand('neue aufgabe Bank anrufen', de)).toEqual({ mode: 'task', text: 'Bank anrufen' })
+    expect(createCommand('Nouvelle tâche : appeler Dana', fr)).toEqual({ mode: 'task', text: 'appeler Dana' })
+    expect(createCommand('Neuer Termin: ', de)).toEqual({ mode: 'event', text: '' })
+    // English keeps working in every language.
+    expect(createCommand('New event: lunch fri', de)).toEqual({ mode: 'event', text: 'lunch fri' })
+    expect(createCommand('Neuer Terminkalender', de)).toBeNull()
+  })
+  it('takes the translated list and go-to words', () => {
+    expect(newListName('Neue Liste: Einkauf', de)).toBe('Einkauf')
+    expect(goToDate('Aller à 12 Dec', c, fr)).toBe('2026-12-12')
   })
 })

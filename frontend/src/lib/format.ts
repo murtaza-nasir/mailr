@@ -2,7 +2,7 @@
 
 import type { Address, Participant } from '../api/types'
 import { nameAddressMismatch, safeText } from './safeText'
-import { t as tr, appLocale, dateLocale } from '../i18n'
+import { t as tr, dateLocale, appLocale } from '../i18n'
 import { clockOpts } from './dates'
 
 const MINUTE = 60_000
@@ -14,7 +14,7 @@ function sameDay(a: Date, b: Date) {
 }
 
 /** Gmail list date: time today, "Sep 24" this year, "9/24/25" older. */
-export function formatListDate(iso: string | null | undefined, now: Date = new Date(), locale = dateLocale('en-US')): string {
+export function formatListDate(iso: string | null | undefined, now: Date = new Date(), locale = dateLocale()): string {
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
@@ -52,7 +52,7 @@ export function formatRelative(iso: string | null | undefined, now: Date = new D
 }
 
 /** Message header date: "Sep 24, 2026, 3:15 PM (2 days ago)". */
-export function formatFullDate(iso: string | null | undefined, now: Date = new Date(), locale = dateLocale('en-US')): string {
+export function formatFullDate(iso: string | null | undefined, now: Date = new Date(), locale = dateLocale()): string {
   if (!iso) return ''
   const d = new Date(iso)
   const abs = d.toLocaleString(locale, {
@@ -66,7 +66,7 @@ export function formatFullDate(iso: string | null | undefined, now: Date = new D
   return now.getTime() - d.getTime() < 30 * DAY ? `${abs} (${rel})` : abs
 }
 
-export function formatDateTime(iso: string | null | undefined, locale = dateLocale('en-US')): string {
+export function formatDateTime(iso: string | null | undefined, locale = dateLocale()): string {
   if (!iso) return ''
   return new Date(iso).toLocaleString(locale, {
     weekday: 'short',
@@ -77,12 +77,15 @@ export function formatDateTime(iso: string | null | undefined, locale = dateLoca
   })
 }
 
+/** A number in the app language's digits and decimal sign, at most one decimal. */
+const sizeNumber = (n: number, digits = 1) => n.toLocaleString(appLocale(), { maximumFractionDigits: digits })
+
 export function formatSize(bytes: number | null | undefined): string {
   if (!bytes || bytes < 0) return '0 B'
-  if (bytes < 1024) return `${bytes} B`
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
-  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1).replace(/\.0$/, '')} GB`
+  if (bytes < 1024) return `${sizeNumber(bytes, 0)} B`
+  if (bytes < 1024 * 1024) return `${sizeNumber(Math.round(bytes / 1024), 0)} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${sizeNumber(bytes / (1024 * 1024))} MB`
+  return `${sizeNumber(bytes / (1024 * 1024 * 1024))} GB`
 }
 
 /** Best display name for an address: name, or local part of the email. */
@@ -190,10 +193,6 @@ export function formatRange(start: number, count: number, total: number, capped 
   const t = `${total.toLocaleString(appLocale())}${capped ? '+' : ''}`
   if (total === 0 || count === 0) return tr('lib.format.n0Of', { t })
   return tr('lib.format.of', { value: (start + 1).toLocaleString(appLocale()), value2: (start + count).toLocaleString(appLocale()), t })
-}
-
-export function plural(n: number, word: string, pluralWord = `${word}s`): string {
-  return `${n.toLocaleString(appLocale())} ${n === 1 ? word : pluralWord}`
 }
 
 /** Label display: last path component for nested labels. */

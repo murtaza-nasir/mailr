@@ -74,7 +74,6 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarDuration
 import io.github.murtazanasir.mailr.look.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import io.github.murtazanasir.mailr.look.TextButton
@@ -90,6 +89,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -117,6 +117,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import io.github.murtazanasir.mailr.data.cal.Zones
+import io.github.murtazanasir.mailr.data.api.MailrJson
 
 /** What the side pane (unfolded) or a sheet (phone) shows. */
 sealed interface CalPane {
@@ -125,6 +126,31 @@ sealed interface CalPane {
     data class Detail(val key: String, val prep: Boolean = false) : CalPane
     data class Edit(val original: CalendarEvent?, val start: LocalDateTime, val allDay: Boolean = false, val seed: QuickSeed? = null) : CalPane
 }
+
+/**
+ * Keeps the open pane across a recreated activity and a process the system ended: the kind, the
+ * event (as JSON) and the editor's start. Quick create's seed is not kept (the editor's fields are).
+ */
+internal val CalPaneSaver = androidx.compose.runtime.saveable.Saver<CalPane, ArrayList<String>>(
+    save = { p ->
+        when (p) {
+            CalPane.None -> arrayListOf("none")
+            is CalPane.Detail -> arrayListOf("detail", p.key, p.prep.toString())
+            is CalPane.Edit -> arrayListOf("edit", p.original?.let { MailrJson.encodeToString(CalendarEvent.serializer(), it) }.orEmpty(),
+                p.start.toString(), p.allDay.toString())
+        }
+    },
+    restore = { l ->
+        when (l.firstOrNull()) {
+            "detail" -> CalPane.Detail(l[1], l[2].toBoolean())
+            "edit" -> catching {
+                CalPane.Edit(l[1].takeIf { it.isNotEmpty() }?.let { MailrJson.decodeFromString(CalendarEvent.serializer(), it) },
+                    LocalDateTime.parse(l[2]), l[3].toBoolean())
+            }.getOrNull() ?: CalPane.None
+            else -> CalPane.None
+        }
+    },
+)
 
 /**
  * Open an event from a notification or link (its UID and occurrence), or a view and date from
@@ -185,7 +211,14 @@ fun CalendarRoute(vm: CalendarViewModel, morningHour: Int, defaultReminder: Int?
     val ctx = LocalContext.current
     val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass != WindowWidthSizeClass.COMPACT
     val drawer = rememberDrawerState(DrawerValue.Closed)
-    var pane by remember { mutableStateOf<CalPane>(CalPane.None) }
+    var pane by rememberSaveable(stateSaver = CalPaneSaver) { mutableStateOf<CalPane>(CalPane.None) }
+    // The side pane's editor has changes (unfolded): leaving it asks first, as the phone's sheet does.
+    var paneDirty by remember { mutableStateOf(false) }
+    var leaveTo by remember { mutableStateOf<CalPane?>(null) }
+    /** Shows [to] in the side pane; an editor with changes asks before they are discarded. */
+    fun go(to: CalPane) {
+        if (wide && pane is CalPane.Edit && paneDirty && to != pane) leaveTo = to else { paneDirty = false; pane = to }
+    }
     var monthPicker by remember { mutableStateOf(false) }
     var jump by remember { mutableStateOf(false) }
     var viewMenu by remember { mutableStateOf(false) }
@@ -200,11 +233,7 @@ fun CalendarRoute(vm: CalendarViewModel, morningHour: Int, defaultReminder: Int?
 
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
-            scope.launch {
-                val r = snackbar.showSnackbar(m.text, m.actionLabel, withDismissAction = m.actionLabel == null,
-                    duration = if (m.actionLabel != null) SnackbarDuration.Long else SnackbarDuration.Short)
-                if (r == SnackbarResult.ActionPerformed) m.action?.invoke()
-            }
+            scope.launch { snackbar.showUiMessage(m, SnackbarDuration.Long) }
         }
     }
     LaunchedEffect(pane) { vm.select((pane as? CalPane.Detail)?.key) }
@@ -218,12 +247,12 @@ fun CalendarRoute(vm: CalendarViewModel, morningHour: Int, defaultReminder: Int?
             if (e != null) {
                 io.github.murtazanasir.mailr.ui.util.Format.parse(e.start)?.toLocalDate()?.let(vm::setAnchor)
                 // One window per event: an editor already open on it stays (with what is typed in it).
-                if (!editing(pane, r.uid)) pane = CalPane.Detail(e.key, prep = r.prep)
+                if (!editing(pane, r.uid)) go(CalPane.Detail(e.key, prep = r.prep))
             }
         }
         consumed()
     }
-    BackHandler(pane != CalPane.None && wide) { pane = CalPane.None }
+    BackHandler(pane != CalPane.None && wide) { go(CalPane.None) }
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
 
     val dayEvs = remember(events, collections, zone) { dayEvents(events.orEmpty(), collections, zone) }
@@ -368,7 +397,7 @@ fun CalendarRoute(vm: CalendarViewModel, morningHour: Int, defaultReminder: Int?
                     else -> PullToRefreshBox(syncing, vm::refresh, Modifier.fillMaxSize()) {
                         // ACT event.edit @android.calendar: a tap opens the event, whose Edit opens the editor.
                         CalendarBody(view, anchor, dayEvs, now, selected, wide, vm, zone, hourHeight, taskChips, pending, grid, motion,
-                            open = { pane = CalPane.Detail(it.key) },
+                            open = { go(CalPane.Detail(it.key)) },
                             createOn = { d -> quickAt(d.atTime(morningHour, 0), d.atTime(morningHour + 1, 0)) })
                     }
                 }
@@ -377,18 +406,22 @@ fun CalendarRoute(vm: CalendarViewModel, morningHour: Int, defaultReminder: Int?
                 VerticalDivider()
                 Box(Modifier.widthIn(min = 360.dp, max = 460.dp).fillMaxWidth(0.42f).fillMaxHeight()) {
                     when (val p = pane) {
-                        CalPane.None -> DayList(anchor, dayEvs, selected, { pane = CalPane.Detail(it.key) },
+                        CalPane.None -> DayList(anchor, dayEvs, selected, { go(CalPane.Detail(it.key)) },
                             { quickAt(anchor.atTime(morningHour, 0), anchor.atTime(morningHour + 1, 0)) }, Modifier.fillMaxSize())
                         is CalPane.Detail -> DetailFor(vm, p.key, dayEvs.map { it.e }, collections, morningHour, zone, now,
                             prepOpen = p.prep, onClose = { pane = CalPane.None }, onEdit = { pane = CalPane.Edit(it, AppClock.localNow()) },
                             onDelete = { e -> pane = CalPane.None; vm.requestDelete(e) }, onColor = { colorFor = it },
                             openEmail = openEmail, dismiss = { pane = CalPane.None }, compose = compose, askAssistant = askAssistant)
                         is CalPane.Edit -> EditorFor(vm, p, eventCollections, defaults.calendar, defaultReminder, morningHour, saving,
-                            onClose = { pane = CalPane.None }, onDone = { pane = CalPane.None }, onSave = { orig, d, sc, rr, lv ->
+                            onDirty = { paneDirty = it },
+                            onClose = { go(CalPane.None) }, onDone = { paneDirty = false; pane = CalPane.None }, onSave = { orig, d, sc, rr, lv ->
                                 saving = true
-                                vm.save(orig, d, sc, rr, live = lv) { ok -> saving = false; if (ok) pane = CalPane.None }
-                            }, onDelete = { e, sc -> pane = CalPane.None; vm.requestDeleteScoped(e, sc) }, onRsvp = vm::rsvp,
-                            openEmail = { id -> pane = CalPane.None; openEmail(id) })
+                                vm.save(orig, d, sc, rr, live = lv) { ok -> saving = false; if (ok) { paneDirty = false; pane = CalPane.None } }
+                            }, onDelete = { e, sc -> paneDirty = false; pane = CalPane.None; vm.requestDeleteScoped(e, sc) }, onRsvp = vm::rsvp,
+                            openEmail = { id -> go(CalPane.None); if (!paneDirty) openEmail(id) })
+                    }
+                    leaveTo?.let { to ->
+                        DiscardDialog({ leaveTo = null }) { leaveTo = null; paneDirty = false; pane = to }
                     }
                 }
             }
@@ -435,7 +468,7 @@ fun CalendarRoute(vm: CalendarViewModel, morningHour: Int, defaultReminder: Int?
             conflict = { s, e -> vm.conflictLine(s, e) }, people = vm::people, newUid = vm::newUid,
             onText = { vm.quickText = it }, onDismiss = { quick = null },
             onSave = { d: EventDraft -> quick = null; vm.save(null, d, "all", false) },
-            onMore = { seed -> quick = null; pane = CalPane.Edit(null, seed.start, seed.allDay, seed) },
+            onMore = { seed -> quick = null; go(CalPane.Edit(null, seed.start, seed.allDay, seed)) },
             userDefaults = { allDay -> vm.userDefaultReminders(allDay, defaultReminder) })
     }
     ChangePrompt(prompt, vm)
@@ -446,7 +479,7 @@ fun CalendarRoute(vm: CalendarViewModel, morningHour: Int, defaultReminder: Int?
     if (searching) CalendarSearch(vm, collections, zone, onOpen = { e ->
         searching = false
         io.github.murtazanasir.mailr.ui.util.Format.parse(e.start)?.withZoneSameInstant(zone)?.toLocalDate()?.let(vm::setAnchor)
-        pane = CalPane.Detail(e.key)
+        go(CalPane.Detail(e.key))
     }, onClose = { searching = false })
     rescheduleFor?.let { e ->
         // TalkBack "Reschedule…": the when picker with the reschedule presets; the duration is kept.
@@ -643,11 +676,15 @@ internal fun EditorFor(
         return
     }
     val zone by vm.displayZone.collectAsStateWithLifecycle()
+    // The typed fields outlive a recreated activity or an ended process (with the pane: CalPaneSaver).
+    var kept by rememberSaveable(p.original?.key, p.start.toString()) { mutableStateOf<ArrayList<String>?>(null) }
     val state = remember(p) {
         EventEditorState(p.original, master.second, p.start, defaultCalendar, defaultReminder, p.original?.uid ?: vm.newUid(), seed = p.seed,
             displayZone = zone, defaultsFor = vm::defaultRemindersOf, userDefaults = { allDay -> vm.userDefaultReminders(allDay, defaultReminder) })
             .also { if (p.allDay && !it.allDay) it.toggleAllDay(true) }
+            .also { s -> kept?.let(s::restore) }
     }
+    LaunchedEffect(state) { androidx.compose.runtime.snapshotFlow { state.fields() }.collect { kept = it } }
     LaunchedEffect(state) { androidx.compose.runtime.snapshotFlow { state.dirty }.collect(onDirty) }
     // Live editing (data/live): changes others make while the editor is open come in; Save sends the
     // version the editor is based on. The event keeps its explicit Save (guests may get mail).

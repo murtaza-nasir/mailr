@@ -82,10 +82,10 @@ class SecurityScreensScreenshotTest(private val dark: Boolean) {
     @Test fun privacySettings() {
         content {
             SettingsScreen(Prefs(), "Alex Morgan", "me@example.com", "https://mail.example.com", emptyList(),
-                SettingsCallbacks({}, {}, {}, {}, {}))
+                SettingsCallbacks({}, {}, {}, {}, {}), group = io.github.murtazanasir.mailr.ui.settings.SettingsGroup.NOTIFICATIONS)
         }
-        // The Privacy header (index 9, after account, Look 4 and Mail 4: header, two swipes, images) at the top.
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(9)
+        // Privacy sits under Notifications, after new mail, approvals and mail on this phone.
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(3)
         compose.onNodeWithText("Privacy").assertExists()
         compose.onNodeWithText("Hide in Recents and screenshots").assertExists()
         shot("settings-privacy")

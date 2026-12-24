@@ -1,4 +1,4 @@
-"""`mailr decisions reattribute-orders`: decisions that standing orders made before 0.40.37, stored
+"""`mailr maintenance reattribute-orders`: decisions that standing orders made before 0.40.37, stored
 as the user's own, become the orders' decisions; the user's own stay theirs.
 
 The old data is made the old way: the order runs with no attribution, as 0.40.36 ran it, so its

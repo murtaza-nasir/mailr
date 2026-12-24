@@ -87,8 +87,8 @@ button.activity-text:hover {
   text-decoration: underline;
 }
 button.activity-text:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
   border-radius: var(--radius-xs);
 }
 .activity-meta {

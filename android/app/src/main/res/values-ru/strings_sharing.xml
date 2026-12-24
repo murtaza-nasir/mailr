@@ -4,7 +4,7 @@
     <string name="sharing_getting_ready">Подготовка…</string>
     <string name="sharing_send_to_yourself">Отправить себе</string>
     <string name="sharing_sent_to_yourself">Отправлено себе</string>
-    <string name="sharing_will_send_online">В очереди до восстановления подключения</string>
+    <string name="sharing_will_send_online">В очереди до появления сети</string>
     <string name="sharing_not_sent">Не отправлено</string>
     <string name="sharing_couldnt_send">Не удалось отправить себе</string>
     <string name="sharing_sign_in_first">Сначала войдите в Mailr</string>
@@ -53,7 +53,7 @@
     <string name="sharing_undoing">Отмена…</string>
     <string name="sharing_too_late_undo">Слишком поздно для отмены</string>
     <string name="sharing_sign_in_to_send">Войдите в Mailr, чтобы отправить это.</string>
-    <string name="sharing_your_share">Ваша отправка</string>
+    <string name="sharing_your_share">Отправленный элемент</string>
     <string name="sharing_no_space">Недостаточно свободного места.</string>
     <string name="sharing_cant_read_file">Не удалось прочитать %1$s</string>
     <plurals name="sharing_images_n">

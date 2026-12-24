@@ -6,7 +6,7 @@ import { doneText, importable, previewLines } from './ImportDialog'
 describe('import preview', () => {
   it('says what comes in and what stays out of a Keep export', () => {
     const l = previewLines({ kind: 'keep', calendar: null, counts: { notes: 2, checklists: 1, labels: 3, new_labels: 2, archived: 1, trashed: 4, attachments: 1, other_files: 0 } })
-    expect(l.in).toEqual(['2 notes', '1 checklist', '3 labels (2 new)', '1 note stays archived'])
+    expect(l.in).toEqual(['2 notes', '1 list', '3 labels (2 new)', '1 note stays archived'])
     expect(l.out).toEqual(["4 notes from Keep's trash", '1 attachment'])
     expect(importable({ kind: 'keep', counts: { notes: 0, checklists: 0 } })).toBe(0)
   })

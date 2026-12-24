@@ -78,7 +78,7 @@ test('activity.list and activity.undo: the bell leads to Activity, and Undo take
   await page.goto('/mail/inbox')
   await page.getByTestId('waiting-bell').click()
   await page.getByTestId('bell-activity').click()
-  await expect(page).toHaveURL(/\/settings\/you\/activity/)
+  await expect(page).toHaveURL(/\/settings\/you\/data#activity$/)
   const row = page.getByTestId('activity-row').filter({ hasText: 'Archived “E2E Archive me”' })
   await expect(row).toContainText('You')
   await row.getByRole('button', { name: /^Undo/ }).click()

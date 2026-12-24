@@ -16,7 +16,7 @@ import { t, dateLocale } from '../../i18n'
 
 type Sig = NonNullable<ConversationSummary['signals']>[number]
 
-const DAY = new Intl.DateTimeFormat(dateLocale('en-US'), { month: 'short', day: 'numeric' })
+const DAY = new Intl.DateTimeFormat(dateLocale(), { month: 'short', day: 'numeric' })
 const LONG_PRESS_MS = 500
 
 /** A deadline is urgent when it falls within the next two days (or has passed). */

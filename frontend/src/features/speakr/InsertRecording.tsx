@@ -14,7 +14,7 @@ import { toastError } from '../../stores/ui'
 import { useRecordingList, useSpeakrStatus, useTranscript, type Recording } from './api'
 import { excerptHtml, fmtT, markdownHtml } from './format'
 import './speakr.css'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 
 export function InsertRecordingButton({ editor }: { editor: Editor | null }) {
   const status = useSpeakrStatus()
@@ -53,7 +53,7 @@ function Picker({ onInsert }: { onInsert: (html: string) => void }) {
               <button type="button" onClick={() => setPicked(r)}>
                 <div>{r.title || t('common.recording')}</div>
                 <div className="muted" style={{ fontSize: 12 }}>
-                  {r.meeting_date ? new Date(r.meeting_date).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }) : ''}
+                  {r.meeting_date ? new Date(r.meeting_date).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' }) : ''}
                   {r.participants.length ? ` · ${r.participants.slice(0, 3).join(', ')}` : ''}
                 </div>
               </button>

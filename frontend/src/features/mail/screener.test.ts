@@ -17,11 +17,11 @@ describe('screener', () => {
   })
 
   it('says what a decision did', () => {
-    expect(doneText({ decision: 'allow' }, 'Ann')).toBe('Allowed Ann: their mail is in your Inbox')
+    expect(doneText({ decision: 'allow' }, 'Ann')).toBe('Allowed Ann: their mail goes to the Inbox')
     expect(doneText({ decision: 'block' }, 'Ann')).toBe('Blocked Ann: their mail goes to Spam')
     expect(doneText({ decision: 'block', block_to: 'trash' }, 'Ann')).toBe('Blocked Ann: their mail goes to Trash')
-    expect(doneText({ decision: 'label', feed: true }, 'Ann')).toBe('Ann goes to Feed, out of your Inbox')
-    expect(doneText({ decision: 'label', label_id: 4 }, 'Ann', 'Shopping')).toBe('Ann goes to Shopping, out of your Inbox')
+    expect(doneText({ decision: 'label', feed: true }, 'Ann')).toBe('Ann goes to Feed, out of the Inbox')
+    expect(doneText({ decision: 'label', label_id: 4 }, 'Ann', 'Shopping')).toBe('Ann goes to Shopping, out of the Inbox')
   })
 
   it('describes past decisions', () => {

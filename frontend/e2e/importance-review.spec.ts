@@ -93,7 +93,7 @@ test('mail.review_importance: the palette opens the queue; buttons judge and the
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox', { name: 'Command' }).fill('Review importance')
   await page.keyboard.press('Enter')
-  await expect(page).toHaveURL(/\/settings\/ambrose\/importance/)
+  await expect(page).toHaveURL(/\/settings\/mail\/importance#importance$/)
   const queue = page.getByRole('list', { name: 'Mail to review' })
   await expect(queue.locator('[data-message-id]')).toHaveCount(3)
 

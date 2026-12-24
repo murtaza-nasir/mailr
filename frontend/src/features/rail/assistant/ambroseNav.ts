@@ -13,7 +13,8 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router'
 import { useUI } from '../../../stores/ui'
 
 /** The phone frame's breakpoint (PhoneChrome's usePhoneChrome). */
-export const PHONE_QUERY = '(max-width: 900px)'
+export { PHONE_QUERY } from '../../../lib/breakpoints'
+import { PHONE_QUERY } from '../../../lib/breakpoints'
 
 export function isPhoneLayout(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches

@@ -1,6 +1,7 @@
 // "Create from email": one menu for everything you make out of a conversation, in the
-// reader's toolbar (Shift+T), in its ⋮ at phone width, and in the row menu. Task and Event open the
-// same editors as before (FromMessageDialog, from the newest message); Meeting with these people
+// reader's toolbar (Shift+T), in its ⋮ at phone width, in the row menu and in a message's ⋮ (there
+// for that message, without the meeting and link choices). Event and Task open the same editors as
+// before (FromMessageDialog, from the newest message or the message given); Meeting with these people
 // opens the meeting step (ScheduleMeetingPicker); Note and Checklist make a note linked to the
 // conversation; Link to a note or table opens the note picker.
 // ACT mail.to_task @web.reader @web.list, ACT mail.to_event @web.reader @web.list, ACT mail.schedule_meeting @web.list
@@ -22,14 +23,16 @@ import { t } from '../../i18n'
 export interface CreateFromHandlers {
   /** Task or Event: the editor, from the newest message. */
   onFromMessage: (kind: 'task' | 'event', m: Message) => void
-  /** Meeting with these people: the meeting step. */
-  onMeeting: () => void
+  /** Meeting with these people: the meeting step (left out where it is not offered). */
+  onMeeting?: () => void
   /** Link to a note or table: the picker (the menu has closed by then). */
-  onLink: () => void
+  onLink?: () => void
 }
 
-export function CreateFromChoices({ convId, online = true, onClose, onFromMessage, onMeeting, onLink }: CreateFromHandlers & {
+export function CreateFromChoices({ convId, message, online = true, onClose, onFromMessage, onMeeting, onLink }: CreateFromHandlers & {
   convId: number
+  /** Event and Task from this message instead of the newest. */
+  message?: Message
   online?: boolean
   onClose: () => void
 }) {
@@ -37,7 +40,7 @@ export function CreateFromChoices({ convId, online = true, onClose, onFromMessag
   const nav = useNavigate()
   const det = useConversation(convId)
   const messages = det.data?.messages ?? []
-  const last = [...messages].reverse().find((m) => !m.draft) ?? null
+  const last = message ?? [...messages].reverse().find((m) => !m.draft) ?? null
   const fromEmail = async (kind: 'text' | 'checklist') => {
     // Read before the menu closes: the text selected in a message goes into the note.
     const sel = window.getSelection()?.toString().trim() || null
@@ -59,15 +62,17 @@ export function CreateFromChoices({ convId, online = true, onClose, onFromMessag
   }
   return (
     <>
-      <MenuItem icon={<ListTodo />} disabled={!last} onSelect={() => { if (!last) return; onClose(); onFromMessage('task', last) }}>
-        {t('common.task')}
-      </MenuItem>
       <MenuItem icon={<CalendarPlus />} disabled={!last} onSelect={() => { if (!last) return; onClose(); onFromMessage('event', last) }}>
         {t('common.event')}
       </MenuItem>
-      <MenuItem icon={<CalendarClock />} disabled={!messages.length} onSelect={() => { onClose(); onMeeting() }}>
-        {t('conversation.createFrom.meetingWithThesePeople')}
+      <MenuItem icon={<ListTodo />} disabled={!last} onSelect={() => { if (!last) return; onClose(); onFromMessage('task', last) }}>
+        {t('common.task')}
       </MenuItem>
+      {onMeeting && (
+        <MenuItem icon={<CalendarClock />} disabled={!messages.length} onSelect={() => { onClose(); onMeeting() }}>
+          {t('conversation.createFrom.meetingWithThesePeople')}
+        </MenuItem>
+      )}
       <MenuSep />
       <MenuItem icon={<StickyNote />} disabled={!online} onSelect={() => void fromEmail('text')}>
         {t('common.note')}
@@ -75,9 +80,11 @@ export function CreateFromChoices({ convId, online = true, onClose, onFromMessag
       <MenuItem icon={<ListChecks />} disabled={!online} onSelect={() => void fromEmail('checklist')}>
         {t('conversation.createFrom.checklist')}
       </MenuItem>
-      <MenuItem icon={<Link2 />} disabled={!online} onSelect={() => { onClose(); onLink() }}>
-        {t('conversation.createFrom.linkToANoteOr')}
-      </MenuItem>
+      {onLink && (
+        <MenuItem icon={<Link2 />} disabled={!online} onSelect={() => { onClose(); onLink() }}>
+          {t('conversation.createFrom.linkToANoteOr')}
+        </MenuItem>
+      )}
     </>
   )
 }

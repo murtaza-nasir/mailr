@@ -20,7 +20,7 @@
     <string name="conv_create_event">Evento</string>
     <string name="conv_create_meeting">Reunião com essas pessoas</string>
     <string name="conv_create_note">Nota</string>
-    <string name="conv_create_checklist">Lista de verificação</string>
+    <string name="conv_create_checklist">Lista</string>
     <string name="conv_link_note">Vincular a uma nota…</string>
     <string name="conv_move_to">Mover para…</string>
     <string name="conv_label_as">Marcar como…</string>
@@ -81,7 +81,7 @@
     <string name="conv_images_hidden">Imagens ocultas.</string>
     <string name="conv_show_images">Mostrar imagens</string>
     <string name="conv_load_images_title">Carregar imagens?</string>
-    <string name="conv_load_images_text">Se você carregar as imagens, o remetente saberá que este endereço está ativo.</string>
+    <string name="conv_load_images_text">Quando as imagens são carregadas, o remetente pode ver que este endereço está ativo.</string>
     <string name="conv_load_images">Carregar imagens</string>
     <string name="conv_cancel">Cancelar</string>
     <string name="conv_hide_quoted">Ocultar texto citado</string>
@@ -114,8 +114,8 @@
         <item quantity="other">%d imagens de rastreamento foram removidas desta mensagem:</item>
     </plurals>
     <plurals name="conv_links_redirect">
-        <item quantity="one">%d link usou um redirecionamento de rastreamento. Agora ele abre o endereço real.</item>
-        <item quantity="other">%d links usaram redirecionamentos de rastreamento. Agora eles abrem os endereços reais.</item>
+        <item quantity="one">%d redirecionamento de rastreamento substituído pelo endereço real.</item>
+        <item quantity="other">%d redirecionamentos de rastreamento substituídos pelos endereços reais.</item>
     </plurals>
     <string name="conv_invite_all_day_range">%1$s – %2$s · o dia todo</string>
     <string name="conv_invite_all_day">%1$s · o dia todo</string>
@@ -136,8 +136,8 @@
     <string name="conv_invite_answered_yes">Sim enviado ao organizador.</string>
     <string name="conv_invite_answered_no">Não enviado ao organizador.</string>
     <string name="conv_invite_answered_maybe">Talvez enviado ao organizador.</string>
-    <string name="conv_invite_calendar_failed_suffix"> Não foi possível atualizar sua agenda.</string>
-    <string name="conv_invite_calendar_failed_because_suffix"> Não foi possível atualizar sua agenda: %1$s.</string>
+    <string name="conv_invite_calendar_failed_suffix"> Agenda não atualizada.</string>
+    <string name="conv_invite_calendar_failed_because_suffix"> Agenda não atualizada: %1$s.</string>
     <string name="conv_move_inbox">Caixa de entrada</string>
     <string name="conv_move_trash">Lixeira</string>
     <string name="conv_move_archive">Arquivar</string>
@@ -156,7 +156,7 @@
     <string name="conv_invite_nothing_changed">Nada alterado.</string>
     <string name="conv_proposal_accepted">Movido para o novo horário. Os convidados foram notificados.</string>
     <string name="conv_proposal_declined">Horário inalterado. %1$s foi notificado.</string>
-    <string name="conv_invite_removed">Removido da sua agenda.</string>
+    <string name="conv_invite_removed">Removido da agenda.</string>
     <string name="conv_change_suggested">Mover sugerido</string>
     <string name="conv_change_move_to">Mover “%1$s” para %2$s?</string>
     <string name="conv_change_now_at">Agora: %1$s</string>
@@ -166,16 +166,16 @@
     <string name="conv_change_not_moved">Não movido</string>
     <string name="conv_change_not_changed">Não alterado</string>
     <string name="conv_invite_link">Link para este convite</string>
-    <string name="conv_invite_linked">Vinculado ao convite. As atualizações do organizador agora se aplicam ao seu evento.</string>
+    <string name="conv_invite_linked">Vinculado ao convite. As atualizações do organizador agora se aplicam a este evento.</string>
     <string name="conv_sending_again">Enviando novamente…</string>
-    <string name="conv_checklist_made">Lista de verificação criada a partir do e-mail</string>
+    <string name="conv_checklist_made">Lista criada a partir do e-mail</string>
     <string name="conv_note_made">Nota criada e vinculada</string>
     <string name="conv_open">Abrir</string>
     <string name="conv_linked_to">Vinculado a “%1$s”</string>
     <string name="conv_the_note">a nota</string>
     <string name="conv_collapse_brief">Recolher resumo</string>
     <string name="conv_expand_brief">Expandir resumo</string>
-    <string name="conv_brief_approval_waiting">Aguardando sua aprovação</string>
+    <string name="conv_brief_approval_waiting">Aguardando aprovação</string>
     <string name="conv_brief_approval_approved">Aprovado</string>
     <string name="conv_brief_approval_done">Aprovado e concluído</string>
     <string name="conv_brief_approval_done_with">Aprovado: %1$s</string>
@@ -245,7 +245,7 @@
     <string name="conv_rsvp_yes">Sim</string>
     <string name="conv_rsvp_maybe">Talvez</string>
     <string name="conv_rsvp_no">Não</string>
-    <string name="conv_in_your_calendar">Na sua agenda</string>
+    <string name="conv_in_your_calendar">Na agenda</string>
     <string name="conv_suggested_replies">Respostas sugeridas</string>
     <string name="conv_not_sent"> Não enviado. %1$s</string>
     <string name="conv_waiting_approval"> Aguardando aprovação</string>
@@ -260,7 +260,7 @@
     <string name="conv_no_notes_yet">Nenhuma nota ainda</string>
     <string name="conv_no_notes_match">Nenhuma nota corresponde</string>
     <string name="conv_untitled">(sem título)</string>
-    <string name="conv_kind_checklist">Lista de verificação</string>
+    <string name="conv_kind_checklist">Lista</string>
     <string name="conv_kind_note">Nota</string>
     <plurals name="conv_invite_organiser_guests">
         <item quantity="one"> %1$s · %2$d convidado</item>
@@ -275,7 +275,7 @@
     <string name="conv_done_snoozed">Adiado</string>
     <string name="conv_done_marked_unread">Marcado como não lido</string>
     <string name="conv_done_muted">Silenciado</string>
-    <string name="conv_done_follow_up_set">Retorna à Caixa de entrada se ninguém responder</string>
+    <string name="conv_done_follow_up_set">Volta à Caixa de entrada se ninguém responder</string>
     <string name="conv_done_moved">Movido</string>
     <string name="conv_done_follow_up_cancelled">Acompanhamento cancelado</string>
     <string name="conv_done">Concluído</string>
@@ -290,7 +290,7 @@
     <string name="conv_no_app_opens">Nenhum app pode abrir %1$s.</string>
     <string name="conv_import_added_one">“%1$s” adicionado à agenda</string>
     <string name="conv_import_one_event">1 evento</string>
-    <string name="conv_import_already">Já está na sua agenda</string>
+    <string name="conv_import_already">Já está na agenda</string>
     <string name="conv_import_separator"> · </string>
     <string name="conv_import_nothing">Nenhum evento no arquivo</string>
     <plurals name="conv_import_added_n">

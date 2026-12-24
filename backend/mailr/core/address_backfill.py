@@ -1,4 +1,4 @@
-"""Clean addresses and names stored before the address cleaning (`mailr address-clean-backfill`).
+"""Clean addresses and names stored before the address cleaning (`mailr maintenance address-clean-backfill`).
 
 Newly parsed mail stores addresses without bidi, invisible or control characters or white
 space (core/textsafe.clean_address) and names without bidi, invisible or control characters

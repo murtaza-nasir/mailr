@@ -16,13 +16,13 @@ import { t as tr } from '../../i18n'
 
 const SECTION_NAMES: Record<PrioritySection, string> = { important: tr('common.important'), important_unread: tr('settings.inboxTab.importantAndUnread'), unread: tr('common.unread'), starred: tr('common.starred'), everything: tr('settings.inboxTab.everythingElse') }
 
-/** Settings → Mail → Inbox: the inbox type and your layouts, the count, sections, categories and
- *  markers. Every change saves at once with Undo; a section's name and search save when you leave
- *  the field (save.ts). The reading pane moved to Look → This layout. */
+/** Settings → Mail → Inbox: one choice of inbox shape (the built-in types and the custom layouts),
+ *  the count, sections and categories. Every change saves at once with Undo; a section's name and
+ *  search save when you leave the field (save.ts). The reading pane is under Look → Options for
+ *  the style; importance markers under Mail → Importance; the accounts in the navigation under
+ *  Mail → Labels & folders. */
 export function InboxTab() {
   const { s, set } = useInstantSettings()
-  const updSettings = useUpdateSettings()
-  const { accounts } = useMailAccounts()
   const sections = s.priority_sections
   const multiSaved = s.multiple_inboxes ?? []
   const multiText = useTextDraft(multiSaved, (v) => set('multiple_inboxes', v))
@@ -100,9 +100,42 @@ export function InboxTab() {
           </button>
         </SetRow>
       )}
+      <SetRow k={tr('settings.inboxTab.categories')} sub={tr('settings.inboxTab.selectWhichCategoriesToShow')}>
+        {CATEGORIES.map((c) => (
+          <Check
+            key={c.id}
+            checked={s.categories.includes(c.id)}
+            disabled={c.id === 'primary'}
+            onChange={(v) => set('categories', v ? [...s.categories, c.id] : s.categories.filter((x) => x !== c.id))}
+            label={c.title}
+          />
+        ))}
+      </SetRow>
+    </Section>
+  )
+}
+
+/** Settings → Mail → Importance → Importance markers: one checkbox. */
+export function ImportanceMarkersSection() {
+  const { s, set } = useInstantSettings()
+  return (
+    <Section title={tr('settings.inboxTab.importanceMarkers')} desc={tr('settings.inboxTab.whatIsImportantIsLearned')}>
+      <Check checked={!!s.importance_markers} onChange={(v) => set('importance_markers', v)} label={tr('settings.inboxTab.showMarkers')} desc={tr('settings.inboxTab.showAMarkerByMessages')} />
+    </Section>
+  )
+}
+
+/** Settings → Mail → Labels & folders → Accounts in the navigation: one unified mailbox, or each
+ *  account with its own folders. */
+export function AccountFoldersSection() {
+  const { s, set } = useInstantSettings()
+  const updSettings = useUpdateSettings()
+  const { accounts } = useMailAccounts()
+  return (
+    <Section title={tr('settings.groups.accountsInTheNavigation')} desc={tr('settings.inboxTab.accountsSub')}>
       {/* ACT mail.account_folders @web.settings: one unified mailbox by default; each account's own
           folders in the navigation when this is on (features/layout/accounts.tsx). */}
-      <SetRow id="set-account-folders" k={tr('settings.inboxTab.accounts')} sub={tr('settings.inboxTab.accountsSub')}>
+      <div className="stack">
         <Check
           checked={!!s.account_folders}
           onChange={(v) => {
@@ -125,25 +158,7 @@ export function InboxTab() {
             desc={tr('settings.inboxTab.showUnreadFoldersAboveMoreDesc')}
           />
         </div>
-      </SetRow>
-      <SetRow k={tr('settings.inboxTab.categories')} sub={tr('settings.inboxTab.selectWhichCategoriesToShow')}>
-        {CATEGORIES.map((c) => (
-          <Check
-            key={c.id}
-            checked={s.categories.includes(c.id)}
-            disabled={c.id === 'primary'}
-            onChange={(v) => set('categories', v ? [...s.categories, c.id] : s.categories.filter((x) => x !== c.id))}
-            label={c.title}
-          />
-        ))}
-      </SetRow>
-      <SetRow k={tr('settings.inboxTab.importanceMarkers')}>
-        <Radio name="im" value="on" current={s.importance_markers ? 'on' : 'off'} onChange={() => set('importance_markers', true)} label={tr('settings.inboxTab.showMarkers')} desc={tr('settings.inboxTab.showAMarkerByMessages')} />
-        <Radio name="im" value="off" current={s.importance_markers ? 'on' : 'off'} onChange={() => set('importance_markers', false)} label={tr('settings.inboxTab.noMarkers')} />
-        <p className="muted" style={{ fontSize: 12.5, margin: 0, maxWidth: 560 }}>
-          {tr('settings.inboxTab.whatIsImportantIsLearned')}
-        </p>
-      </SetRow>
+      </div>
     </Section>
   )
 }

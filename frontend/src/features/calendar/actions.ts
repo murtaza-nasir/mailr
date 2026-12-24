@@ -7,7 +7,7 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useNavigate } from 'react-router'
 import { ApiError } from '../../api/client'
-import { addDaysISO, diffDaysISO, formatDate, formatRange, minutesOfDay, toISODate, utcIsoformat } from '../../lib/dates'
+import { addDaysISO, diffDaysISO, formatRange, minutesOfDay, toISODate, utcIsoformat } from '../../lib/dates'
 import { eventPath } from '../../lib/routes'
 import { toast, toastError } from '../../stores/ui'
 import { calApi, ConflictError, isGone, overridesLoaded, patchCached } from './data'
@@ -490,6 +490,3 @@ export function useCalActions(prefs: CalPrefs, busy: Busy[]) {
 }
 
 export type CalActions = ReturnType<typeof useCalActions>
-
-/** "Tue 6 Oct" for toasts. */
-export const dayLabel = (d: string) => formatDate(d, 'day')

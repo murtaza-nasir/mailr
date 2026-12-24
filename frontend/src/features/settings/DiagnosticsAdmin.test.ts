@@ -47,7 +47,7 @@ describe('Settings → Accounts health line', () => {
     expect(healthSummary([acct('Home', 'ok', 'Up to date')])).toBeNull()
     expect(healthSummary([acct('Home', 'ok', 'Up to date'), acct('Club', 'ok', 'Up to date')])).toBeNull()
     expect(healthSummary([acct('Home', 'syncing', 'First sync in progress')]))
-      .toEqual({ state: 'syncing', text: 'Your account is syncing.' })
+      .toEqual({ state: 'syncing', text: 'The account is syncing.' })
     expect(healthSummary([acct('Home', 'syncing', 'Syncing'), acct('Club', 'syncing', 'Syncing')])?.text).toBe('All 2 accounts are syncing.')
     expect(healthSummary([acct('Home', 'ok', 'Up to date'), acct('Club', 'syncing', 'First sync in progress')]))
       .toEqual({ state: 'syncing', text: 'Club: First sync in progress.' })

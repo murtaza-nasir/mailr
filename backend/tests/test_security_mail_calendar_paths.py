@@ -223,7 +223,7 @@ async def test_away_message_refusal_for_two_from_headers(user):
            b"From: victim@bank.example\r\nFrom: alice@acme.example\r\nTo: me@example.com\r\nSubject: x\r\n\r\nhi")
     async with sessionmaker()() as db:
         u = await db.get(User, user.id)
-        m = Message(user_id=u.id, from_email="alice@acme.example", label_ids=[],
+        m = Message(user_id=u.id, from_email="alice@acme.example", label_ids=[], to=[{"email": u.email}],
                     auth_results={"dmarc": "pass", "dmarc_from": "acme.example"})
         assert await _refusal(db, u, m, raw) == "more than one sender"
 

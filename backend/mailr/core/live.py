@@ -146,7 +146,14 @@ class LiveConflict(Exception):
         who_ = {"assistant": "the assistant", "device": "another device"}.get(self.by or "", "someone else")
         if (self.by or "").startswith("agent:"):
             who_ = f"the agent {self.by[6:]}"
+        by = self.by or ""
+        code, params = (("live.changed_by_agent", {"agent": by[6:]}) if by.startswith("agent:")
+                        else ({"assistant": "live.changed_by_assistant", "device": "live.changed_on_device"}
+                              .get(by, "live.changed_by_someone"), {}))
         return {
+            # `code` and `params` let the apps show the message in their language (`detail` stays
+            # English, with the fields both sides changed).
+            "code": code, "params": params,
             "error": "conflict", "conflict": True, "kind": self.kind,
             "id": public_id(self.kind, self.item),
             "detail": f"This {noun} was changed by {who_} while you edited it; both changed "

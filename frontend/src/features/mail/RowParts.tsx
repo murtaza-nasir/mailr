@@ -32,6 +32,11 @@ import type { RowHandlers } from './ConversationRow'
 import { t } from '../../i18n'
 import { baseView } from '../../lib/views'
 import { useArchiveSlot } from '../../lib/rowArchive'
+import { arrowStep } from '../../lib/rtl'
+import { FOCUSABLE } from '../../hooks/useModalFocus'
+
+/** A row's own controls, Tab stops or not. */
+const FOCUSABLE_IN_ROW = 'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]'
 
 /** The user labels a row shows, in the conversation's order. */
 export function rowLabels(c: Pick<ConversationSummary, 'label_ids'>, labelsById: Map<number, Label>, hideLabelId?: number): Label[] {
@@ -117,6 +122,24 @@ export function RowSignals({ c }: { c: ConversationSummary }) {
   )
 }
 
+/** → and ← on a row: from the row to its first control, along its controls, and from the first
+ *  back to the row (mirrored right to left). True when the key was used. */
+function rowArrow(e: KeyboardEvent<HTMLDivElement>): boolean {
+  const step = e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ? 0 : arrowStep(e.key)
+  if (!step) return false
+  const target = e.target as HTMLElement
+  if (target !== e.currentTarget && target.closest('input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]')) return false
+  const items = [...e.currentTarget.querySelectorAll<HTMLElement>(FOCUSABLE_IN_ROW)].filter((n) => n.getClientRects().length > 0)
+  if (!items.length) return false
+  const at = items.indexOf(target)
+  const next = target === e.currentTarget ? (step > 0 ? items[0] : null) : at + step < 0 ? e.currentTarget : items[at + step]
+  if (next === undefined) return true
+  e.preventDefault()
+  e.stopPropagation()
+  ;(next ?? e.currentTarget).focus({ preventScroll: true })
+  return true
+}
+
 /** Role, selection, position, tab stop and focus for a list row. Spread the result on the row. */
 export function useRowA11y({ focused, selected, tabStop, rowIndex, gone = false, onOpen, name }: {
   focused: boolean
@@ -141,9 +164,12 @@ export function useRowA11y({ focused, selected, tabStop, rowIndex, gone = false,
     const free = !active || active === document.body || !!active.closest?.('[data-mail-list]')
     if (free && active !== el && !el.contains(active)) el.focus({ preventScroll: true })
   }, [focused])
-  // After every render: a part the row draws anew while gone is inert too.
+  // After every render: a part the row draws anew while gone is inert too. The row's own controls
+  // (Select, Star, Importance, chips, quick actions) are no Tab stops: the row is one, and → / ←
+  // move among its controls (rowArrow below); x, s and the other keys act on the row.
   useEffect(() => {
     for (const part of ref.current?.children ?? []) if ((part as HTMLElement).inert !== gone) (part as HTMLElement).inert = gone
+    for (const c of ref.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []) if (c.tabIndex !== -1) c.tabIndex = -1
   })
   return {
     ref,
@@ -156,6 +182,7 @@ export function useRowA11y({ focused, selected, tabStop, rowIndex, gone = false,
     tabIndex: !gone && (tabStop ?? focused) ? 0 : -1,
     onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
       if (gone) return
+      if (rowArrow(e)) return
       if (e.key !== 'Enter' || e.target !== e.currentTarget) return
       e.preventDefault() // the global Enter (open) would open it a second time
       onOpen()

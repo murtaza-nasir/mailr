@@ -37,6 +37,7 @@ budget counts an image as vision.IMAGE_TOKENS, not its base64 text.
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import json
 import logging
 import re
@@ -45,13 +46,22 @@ import time
 from collections.abc import AsyncIterator
 from typing import Any
 
-from fastapi import HTTPException
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from mailr.agent import chat_title, claims, commands, present, screen, when, working_set
-from mailr.agent.prompts import assistant_system
-from mailr.agent.tools import UNTRUSTED_TOOLS, ToolCtx, ToolError, available_tools, run_tool
+from mailr import i18n
+from mailr.agent import (
+    chat_title,
+    claims,
+    commands,
+    present,
+    screen,
+    tool_router,
+    when,
+    working_set,
+)
+from mailr.agent.prompts import assistant_system, clock_line
+from mailr.agent.tools import TOOLS, UNTRUSTED_TOOLS, ToolCtx, ToolError, available_tools, run_tool
 from mailr.config import get_settings
 from mailr.core import outbound
 from mailr.core.visibility import touches_local_only
@@ -77,6 +87,16 @@ MAX_REPEATS = 2
 # each answered to the model as an error, before the turn itself ends with the failure.
 MAX_TOOL_FAILURES = 3
 REPEAT_EXEMPT = ("update_draft", "remember", "get_draft")
+# Web searches in one turn: a reworded query is never a repeat, so without a limit a turn that uses
+# the web searched until the step limit. From WEB_HINT_AFTER on, results say how many ran;
+# after WEB_SEARCH_LIMIT the web tools are taken away for the rest of the turn.
+WEB_TOOLS = ("web_search", "read_page")
+WEB_HINT_AFTER = 3
+WEB_SEARCH_LIMIT = 5
+# One tool call gets the turn's time that is left, but never less than this.
+TOOL_MIN_SECONDS = 5.0
+LENGTH_NOTE = "The answer was cut off. Ask for the rest."
+EMPTY_TEXT = "The model returned an empty answer. Try again, or ask a shorter question."
 
 # About how many characters a token takes in a prompt of prose and JSON (a rough, cautious count).
 CHARS_PER_TOKEN = 3.5
@@ -337,6 +357,29 @@ async def get_session(db: AsyncSession, p, session_id: str | None, context: dict
     return s
 
 
+def _recent_texts(history: list[dict[str, Any]], n: int = 6) -> list[str]:
+    """The text of the last `n` questions and answers of the chat (tool_router: a follow-up such
+    as "yes, do that" leans on them)."""
+    out: list[str] = []
+    for m in reversed(history):
+        if m.get("role") not in ("user", "assistant"):
+            continue
+        c = m.get("content")
+        if isinstance(c, list):
+            c = " ".join(str(b.get("text") or "") for b in c if isinstance(b, dict))
+        if c:
+            out.append(str(c)[:4000])
+        if len(out) >= n:
+            break
+    return out
+
+
+def _called_tools(history: list[dict[str, Any]]) -> set[str]:
+    """The tools the chat's earlier rounds called."""
+    return {str((c.get("function") or {}).get("name")) for m in history for c in m.get("tool_calls") or []
+            if isinstance(c, dict)}
+
+
 async def _history(db: AsyncSession, s: ChatSession, before_id: int | None = None) -> list[dict[str, Any]]:
     q = select(ChatMessage).where(ChatMessage.session_id == s.id)
     if before_id is not None:
@@ -531,6 +574,8 @@ async def build_system(db: AsyncSession, p, s: ChatSession, user_text: str, ui: 
     active += [by_name[n] for n in (s.context or {}).get("skills", []) if n in by_name and by_name[n] not in active]
     active += [x for x in await skills.auto_for(db, p.user_id, "chat") if x not in active]
     info["skills"] = [x.name for x in active]
+    # What the skills ask for picks tool families too (agent/tool_router.py).
+    info["skill_texts"] = [f"{x.title}\n{x.description}\n{x.instructions}" for x in active]
     conv_id = (s.context or {}).get("conversation_id")
     conv_subject = None
     conv_brief = None
@@ -616,7 +661,8 @@ async def build_system(db: AsyncSession, p, s: ChatSession, user_text: str, ui: 
         conversation_id=int(conv_id) if conv_id else None,
         assistant=profile.assistant_name(prof),
         errand=ERRAND_NOTE if (s.context or {}).get("errand") else "",
-        signature=await chat_signature(db, p, bool(info["sensitive"])))
+        signature=await chat_signature(db, p, bool(info["sensitive"])), clock_in_turn=True)
+    info["clock"] = clock_line(p.user, prof.data or {})
     from mailr.integrations.speakr import store as speakr_store
 
     if await speakr_store.has_visible(db, p):
@@ -668,7 +714,21 @@ _TITLES: set[asyncio.Task] = set()
 TITLE_WAIT = 2.0
 
 
-async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | None = None,
+async def run_chat(db: AsyncSession, p, user_text: str, **kw: Any) -> AsyncIterator[dict[str, Any]]:
+    """One assistant turn (_run_chat), with the turn's memo of model endpoints and access
+    policies open (intel/llm.py TURN_MEMO)."""
+    token = llm.TURN_MEMO.set({})
+    try:
+        async for ev in _run_chat(db, p, user_text, **kw):
+            yield ev
+    finally:
+        try:
+            llm.TURN_MEMO.reset(token)
+        except ValueError:  # closed from another context: that context never saw the memo
+            pass
+
+
+async def _run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | None = None,
                    context: dict[str, Any] | None = None, resume: int | None = None,
                    stop: asyncio.Event | None = None, rerun_from: int | None = None,
                    edit_from: int | None = None, errand: int | None = None,
@@ -837,9 +897,12 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                 and not (await db.execute(select(ChatMessage.id).where(
                     ChatMessage.session_id == s.id, ChatMessage.role == "user",
                     ChatMessage.id < user_row.id).limit(1))).first()):
+            # Its own session: never the turn's memo (endpoint rows of this turn's session).
+            title_ctx = contextvars.copy_context()
+            title_ctx.run(llm.TURN_MEMO.set, None)
             title_task = asyncio.create_task(chat_title.retitle(p.user_id, s.id, model_text if command else
                                                                 (inv.text or body_text),
-                                                                sensitive=bool(s.sensitive)))
+                                                                sensitive=bool(s.sensitive)), context=title_ctx)
             _TITLES.add(title_task)
             title_task.add_done_callback(_TITLES.discard)
         if info["memory_ids"]:
@@ -877,8 +940,10 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
             user_content, used = chat_files.model_content(model_text, by.get(user_row.id, files), images=images_ok,
                                                           images_left=images_left)
             images_left -= used
+        # The clock goes with the question, after the tool definitions that chat templates put
+        # after the system text, so an endpoint with prefix caching reuses them.
         convo: list[dict[str, Any]] = [{"role": "system", "content": system}, *history,
-                                       {"role": "user", "content": user_content}]
+                                       {"role": "user", "content": _with_clock(user_content, info["clock"])}]
         tctx = ToolCtx(db=db, p=p, assistant=not p.is_token, chat_session_id=s.id, ui=ui,
                        chat_context=dict(s.context or {}), session_sensitive=s.sensitive,
                        untrusted=errand is not None or info["untrusted"] or bool(files)
@@ -887,7 +952,14 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                        vision=lambda sens: vision.can_view(db, p.user, sensitive=sens),
                        known=lambda: _read_text(convo),
                        user_urls=web_tools.user_urls(body_text) if errand is None else set())
-        tools = [t.schema(p.user) for t in available_tools(p, hidden)]
+        # Tool families by need (agent/tool_router.py): the ones the turn does not touch stay out,
+        # and come back when the model calls one of their tools.
+        families = tool_router.families_for(
+            [body_text, *_recent_texts(history), *info.get("skill_texts", [])], ui, _called_tools(history),
+            everything=bool(errand is not None or command is not None or continuation or files),
+            language=i18n.request_language())
+        deferred = tool_router.left_out(families)
+        tools = [t.schema(p.user) for t in available_tools(p, hidden | deferred)]
         # The prompt's budget: the oldest earlier turns give way first; a question that does not
         # fit even alone is answered with the reason, never sent to fail at the endpoint.
         budget = get_settings().assistant_prompt_tokens
@@ -1000,7 +1072,21 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                                         "local": bool(ev.get("_local"))}
             yield {"type": "_round", "text": "".join(parts), "final": final}
 
+        async def stopped_done() -> AsyncIterator[dict[str, Any]]:
+            async for ev in title_event():
+                yield ev
+            yield {"type": "done", "stopped": True, "steps": len(steps), "conversations": len(conv_seen),
+                   "seconds": round(time.monotonic() - started, 1)}
+
+        web_searches = 0
+        failing: str | None = None  # the tool that failed once too often
         for _round in range(MAX_ROUNDS):
+            if stop.is_set():
+                # Stopped during the tool step: no further model call.
+                status = "stopped"
+                async for ev in stopped_done():
+                    yield ev
+                return
             if time.monotonic() - started > MAX_SECONDS:
                 stop_reason = "time"
                 break
@@ -1029,10 +1115,6 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                                                    "model is configured, so the assistant stopped before sending that "
                                                    "content to a hosted model."}
                 return
-            except HTTPException as e:  # a token's model budget is spent (core/throttle.py)
-                status = "error"
-                yield {"type": "error", "message": str(e.detail)}
-                return
             except Exception as e:  # noqa: BLE001
                 log.warning("assistant model call failed: %s", e)
                 status = "error"
@@ -1060,7 +1142,35 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                 return
             calls = final.get("tool_calls") or []
             if not calls:
-                raw_text, check = await checked(raw_text)
+                cut = final.get("finish") == "length"
+                if not raw_text.strip():
+                    # No text and no calls (a thinking model spent its tokens on thinking): ask once
+                    # more without tools, as the wrap-up does; never an empty bubble.
+                    again, again_final = "", {}
+                    try:
+                        async for ev in stream_round(False, time.monotonic() + WRAP_UP_SECONDS):
+                            if ev["type"] == "_round":
+                                again, again_final = ev["text"], ev["final"]
+                            else:
+                                yield ev
+                    except Exception as e:  # noqa: BLE001
+                        log.warning("assistant retry of an empty answer failed: %s", e)
+                    if again.strip():
+                        raw_text, cut = again, again_final.get("finish") == "length"
+                    else:
+                        raw_text = EMPTY_TEXT
+                if stop.is_set():
+                    status = "stopped"
+                    async for ev in stopped_done():
+                        yield ev
+                    return
+                check: dict[str, Any] = {}
+                if raw_text != EMPTY_TEXT:
+                    raw_text, check = await checked(raw_text)
+                if cut:
+                    # Cut off at the model's length limit: the text stays, and says so.
+                    stop_reason = "length"
+                    check["stop_reason"] = "length"
                 async for ev in finish(raw_text, **check):
                     yield ev
                 status = "done"
@@ -1069,7 +1179,8 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                     yield ev
                 yield {"type": "done", "model": final.get("_model"), "model_info": cur.get("model"),
                        "sensitive": s.sensitive, "memory_ids": info["memory_ids"],
-                       "steps": len(steps), "conversations": len(conv_seen), "seconds": elapsed}
+                       "steps": len(steps), "conversations": len(conv_seen), "seconds": elapsed,
+                       **({"stop_reason": "length", "note": LENGTH_NOTE} if stop_reason == "length" else {})}
                 return
 
             # Text before the tool calls is a segment of its own: finalise it now.
@@ -1094,8 +1205,14 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
 
             for c in tool_calls:
                 name = c["function"]["name"]
-                if stop.is_set():
-                    tm = _tool_message(c["id"], {"error": "stopped by the user"})
+                if name in deferred and (fam := tool_router.family(TOOLS[name])) is not None:
+                    # A tool of a family left out: it runs, and the family is offered from now on.
+                    families = families | {fam}
+                    deferred = tool_router.left_out(families)
+                    tools = [t.schema(p.user) for t in available_tools(p, hidden | deferred)]
+                if stop.is_set() or failing:
+                    tm = _tool_message(c["id"], {"error": "stopped by the user" if stop.is_set() else
+                                                 f"not run: {failing} kept failing"})
                     convo.append(tm)
                     db.add(ChatMessage(session_id=s.id, role="tool", tool_call_id=c["id"], name=name,
                                        content=tm["content"]))
@@ -1104,6 +1221,8 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                     args = json.loads(c["function"]["arguments"] or "{}")
                 except ValueError:
                     args = None
+                    if final.get("finish") == "length":
+                        args = "cut"  # the call was cut off at the model's length limit
                 step: dict[str, Any] = {"id": c["id"], "name": name, "icon": present.step_icon(name),
                                         "args": args, "segment": segment}
                 step["label"] = _with_msg(step, "label_msg", await present.step_msg(
@@ -1120,6 +1239,9 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                     tm = _tool_message(c["id"], repeat_note(name, first_content, last=repeats >= MAX_REPEATS))
                 else:
                     try:
+                        if args == "cut":
+                            raise ToolError("the arguments were cut off at the length limit: make a shorter call, "
+                                            "or split it into several")
                         if not isinstance(args, dict):
                             raise ToolError("arguments were not valid JSON")
                         tctx.session_sensitive = s.sensitive
@@ -1127,7 +1249,14 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                         # them) is undone alone and the turn can go on; a tool that commits ends it.
                         sp = await db.begin_nested()
                         try:
-                            res = await run_tool(tctx, name, args)
+                            res = await _run_bounded(tctx, name, args, stop,
+                                                     max(TOOL_MIN_SECONDS, started + MAX_SECONDS - time.monotonic()))
+                        except _ToolCut as e:
+                            # Too slow, or stopped: what the tool wrote so far is undone.
+                            if sp.is_active:
+                                await sp.rollback()
+                            raise ToolError("stopped by the user" if e.stopped else
+                                            f"the tool took too long (over {int(e.seconds)} s) and was stopped") from None
                         except ToolError:
                             if sp.is_active:
                                 await sp.commit()
@@ -1138,7 +1267,7 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                             tool_failures += 1
                             log.exception("tool %s failed in session %s", name, s.id)
                             if tool_failures > MAX_TOOL_FAILURES:
-                                raise
+                                failing = name  # this round is stored, then the turn ends
                             raise ToolError(f"the tool failed unexpectedly ({type(e).__name__}: {e})"[:500]) from e
                         if sp.is_active:
                             await sp.commit()
@@ -1202,6 +1331,19 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
                                 if isinstance(b, dict) and b.get("type") == "image" and b.get("data"):
                                     round_images.append((c["id"], what, vision.image_part(
                                         str(b.get("mimeType") or "image/jpeg"), str(b["data"]))))
+                        if name == "web_search":
+                            web_searches += 1
+                            if web_searches >= WEB_HINT_AFTER and isinstance(data, dict):
+                                last_web = web_searches >= WEB_SEARCH_LIMIT
+                                data = {**data, "_mailr_hint": f"You have run {web_searches} web searches in this "
+                                        "turn. " + ("That is the limit: the web tools are gone for this question. "
+                                                    "Answer from what you found and say what is missing." if last_web
+                                                    else "Search again only for something new; otherwise answer "
+                                                    "from what you found.")}
+                                if last_web:
+                                    # The web tools leave this turn's tool list.
+                                    hidden = hidden | set(WEB_TOOLS)
+                                    tools = [t.schema(p.user) for t in available_tools(p, hidden | deferred)]
                         if name in SEARCH_TOOLS:
                             searches += 1
                             if searches >= SEARCH_HINT_AFTER and isinstance(data, dict):
@@ -1239,12 +1381,21 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
             await merge_context(db, s)
             await db.commit()
             segment += 1
+            if failing:
+                status = "error"
+                yield {"type": "error", "message": f"A tool kept failing: {failing}. Try again later."}
+                return
             if repeats >= MAX_REPEATS:
                 stop_reason = "repeats"
                 break
         else:
             stop_reason = "rounds"
 
+        if stop.is_set():
+            status = "stopped"
+            async for ev in stopped_done():
+                yield ev
+            return
         # Out of budget: one last call without tools, answering from what was found.
         why = STOP_REASONS.get(stop_reason or "rounds", "")
         convo.append({"role": "user", "content": (
@@ -1286,6 +1437,44 @@ async def run_chat(db: AsyncSession, p, user_text: str, *, session_id: str | Non
         _STOPS.pop(s.id, None)
         if user_row is not None and user_row.id is not None:
             await _record_status(db, user_row, status or "interrupted", stop_reason)
+
+
+class _ToolCut(Exception):
+    def __init__(self, stopped: bool, seconds: float):
+        self.stopped, self.seconds = stopped, seconds
+
+
+async def _run_bounded(tctx: ToolCtx, name: str, args: dict[str, Any], stop: asyncio.Event, seconds: float):
+    """run_tool within `seconds`, ended at once by Stop. It runs in this task (taint
+    and viewer context stay this turn's); Stop moves the deadline to now."""
+
+    async def on_stop(tm: asyncio.Timeout) -> None:
+        await stop.wait()
+        tm.reschedule(asyncio.get_running_loop().time())
+
+    tm = asyncio.timeout(seconds)
+    try:
+        async with tm:
+            watcher = asyncio.create_task(on_stop(tm))
+            try:
+                return await run_tool(tctx, name, args)
+            finally:
+                watcher.cancel()
+    except TimeoutError:
+        if tm.expired():
+            raise _ToolCut(stop.is_set(), seconds) from None
+        raise
+
+
+def _with_clock(content: Any, clock: str) -> Any:
+    """The question with the clock line first (text, or the text part of a question with images)."""
+    if not clock:
+        return content
+    if isinstance(content, list):
+        if content and isinstance(content[0], dict) and content[0].get("type") == "text":
+            return [{**content[0], "text": f"{clock}\n\n{content[0].get('text') or ''}"}, *content[1:]]
+        return [{"type": "text", "text": clock}, *content]
+    return f"{clock}\n\n{content}"
 
 
 async def merge_context(db: AsyncSession, s: ChatSession) -> None:

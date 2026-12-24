@@ -1,19 +1,20 @@
-// The quick-action sheet on the web (surface web.sheet), and the task editor (web.editor; events
-// open in the Calendar app's editor). Same actions, presets and undo as Android; a popover here.
+// The quick-action sheet for a task on the web (surface web.sheet), and the task editor
+// (web.editor; events open in the Calendar app's editor). Same actions, presets and undo as
+// Android; a popover here.
 
 import { useQueryClient } from '@tanstack/react-query'
-import { AlarmClockPlus, ArrowLeft, CalendarClock, Check, Mail, Pencil, Trash2, X } from 'lucide-react'
+import { ArrowLeft, CalendarClock, Check, Mail, Pencil, Trash2, X } from 'lucide-react'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../../api/client'
-import type { CalendarEvent, Task } from '../../api/types'
-import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/fields'
+import type { Task } from '../../api/types'
+import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/dateTimeField'
 import { gridInstant } from '../calendar/geometry'
 import { useFieldPrefs } from '../calendar/prefs'
 import { addDaysISO, todayISO } from '../../lib/dates'
 import { Dialog } from '../../components/Dialog'
 import { Popover } from '../../components/Popover'
-import { describeMoment, offsetLabel, offsets, OFFSETS, type Choice } from '../../lib/quickChoices'
+import { describeMoment, offsetLabel, OFFSETS, type Choice } from '../../lib/quickChoices'
 import { overdueText, type SheetSpec } from '../../lib/whenSheet'
 import { smartOptions, summarizeRRule } from '../../lib/rrule'
 import { taskPath } from '../../lib/routes'
@@ -22,10 +23,11 @@ import { toast, toastError } from '../../stores/ui'
 import { WhenSheet } from '../reminders/WhenSheet'
 import { useReminderPrefs } from '../reminders/ReminderSheet'
 import { useDefaults as useTaskDefaults, useTaskLists } from '../tasks/api'
+import { useTaskActions } from '../tasks/actions'
+import type { TaskItem } from '../tasks/model'
 import { t } from '../../i18n'
 
-type Target = { kind: 'task'; task: Task } | { kind: 'event'; event: CalendarEvent }
-type Mode = 'actions' | 'reschedule' | 'offset'
+type Mode = 'actions' | 'reschedule'
 
 const isDateOnly = (s: string | null | undefined) => !!s && s.length === 10
 const enc = encodeURIComponent
@@ -85,23 +87,19 @@ function WhenPicker({ initial, presets, confirm, allowNoTime, initiallyDateOnly,
   )
 }
 
-/** The popover for one task or event occurrence. */
-export function QuickSheet({ target, anchor, onClose, onEdit }: { target: Target; anchor: HTMLElement | null; onClose: () => void; onEdit: () => void }) {
+/** The popover for one task. */
+export function QuickSheet({ task, anchor, onClose, onEdit }: { task: Task; anchor: HTMLElement | null; onClose: () => void; onEdit: () => void }) {
   const refresh = useRefresh()
   const nav = useNavigate()
+  const actions = useTaskActions()
   const [mode, setMode] = useState<Mode>('actions')
   const prefs = useReminderPrefs()
   const now = new Date()
 
-  const task = target.kind === 'task' ? target.task : null
-  const event = target.kind === 'event' ? target.event : null
-  const due = task?.due ? new Date(isDateOnly(task.due) ? `${task.due}T09:00:00` : task.due) : null
-  const dateOnly = isDateOnly(task?.due)
-  const start = event ? new Date(event.all_day ? `${event.start.slice(0, 10)}T00:00:00` : event.start) : null
-  const end = event?.end ? new Date(event.end) : null
-  const started = !!start && start <= now
-  const title = task?.summary || event?.summary || '(untitled)'
-  const conv = task?.conversation_id ?? event?.conversation_id ?? null
+  const due = task.due ? new Date(isDateOnly(task.due) ? `${task.due}T09:00:00` : task.due) : null
+  const dateOnly = isDateOnly(task.due)
+  const title = task.summary || t('common.noTitle')
+  const conv = task.conversation_id ?? null
 
   /** Runs an action, closes, and offers Undo. */
   const act = async (message: string, fn: () => Promise<unknown>, undo?: () => Promise<unknown>) => {
@@ -117,51 +115,26 @@ export function QuickSheet({ target, anchor, onClose, onEdit }: { target: Target
 
   // ACT task.complete @web.sheet
   const complete = () => act(t('rail.quickSheet.done', { title }),
-    () => api.patch(`/tasks/${enc(task!.uid)}`, { completed: true }),
-    () => api.patch(`/tasks/${enc(task!.uid)}`, { completed: false }))
+    () => api.patch(`/tasks/${enc(task.uid)}`, { completed: true }),
+    () => api.patch(`/tasks/${enc(task.uid)}`, { completed: false }))
   // ACT task.reschedule @web.sheet @web.editor
   const rescheduleTask = (at: Date, only: boolean) => act(t('rail.quickSheet.due', { moment: describeMoment(at, new Date(), only) }),
-    () => api.patch(`/tasks/${enc(task!.uid)}`, { due: only ? localDate(at) : localIso(at) }),
-    () => api.patch(`/tasks/${enc(task!.uid)}`, task!.due ? { due: task!.due } : { clear_due: true }))
-  // ACT event.reschedule @web.sheet @web.editor (this occurrence, same length)
-  const rescheduleEvent = (at: Date) => {
-    const len = start && end ? end.getTime() - start.getTime() : 60 * 60_000
-    const scope = event!.recurring ? { scope: 'this', occurrence: event!.recurrence_id ?? event!.start } : {}
-    const newEnd = new Date(at.getTime() + len)
-    return act(t('rail.quickSheet.movedTo', { moment: describeMoment(at, new Date()) }),
-      () => api.patch(`/calendar/events/${enc(event!.uid)}`, { start: localIso(at), end: localIso(newEnd), ...scope }),
-      () => api.patch(`/calendar/events/${enc(event!.uid)}`, { start: event!.start, end: event!.end, ...(event!.recurring ? { scope: 'this', occurrence: localIso(at) } : {}) }))
+    () => api.patch(`/tasks/${enc(task.uid)}`, { due: only ? localDate(at) : localIso(at) }),
+    () => api.patch(`/tasks/${enc(task.uid)}`, task.due ? { due: task.due } : { clear_due: true }))
+  // ACT task.delete @web.sheet: hidden at once and sent after the undo window, as in the Tasks app.
+  const remove = () => {
+    onClose()
+    actions.remove([task as unknown as TaskItem])
   }
-  // ACT event.remind_before @web.sheet (a one-off reminder the phone fires)
-  const remindBefore = (m: number) => act(t('rail.quickSheet.yourPhoneRemindsYou', { offsetLabel: offsetLabel(m).toLowerCase() }),
-    () => api.post('/reminders/add', { kind: 'e', uid: event!.uid, occurrence: event!.recurrence_id ?? event!.start, minutes: m, handle: [] }))
-  // ACT task.delete @web.sheet @web.editor, ACT event.delete @web.sheet @web.editor
-  const remove = () => task
-    ? act(t('rail.quickSheet.taskDeleted'), () => api.del(`/tasks/${enc(task.uid)}`))
-    : act(t('rail.quickSheet.eventDeleted'), () => api.del(`/calendar/events/${enc(event!.uid)}` +
-        (event!.recurring ? `?scope=this&occurrence=${enc(event!.recurrence_id ?? event!.start)}` : '')))
-  // ACT event.rsvp @web.sheet
-  const rsvp = (response: string) => act(response === 'accepted' ? t('rail.quickSheet.going') : response === 'declined' ? t('rail.quickSheet.notGoing') : t('common.maybe'),
-    () => api.post(`/calendar/events/${enc(event!.uid)}/rsvp`, { response }))
 
-  let whenLine: string
-  if (task) whenLine = due ? t('rail.quickSheet.due', { moment: describeMoment(due, now, dateOnly) }) : t('common.noDueDate')
-  else if (event?.all_day) whenLine = t('rail.quickSheet.allDay', { moment: describeMoment(start!, now, true) })
-  else {
-    const mins = Math.round((start!.getTime() - now.getTime()) / 60_000)
-    whenLine = mins > 0 && mins <= 90 ? t('rail.quickSheet.startsInMin', { mins }) : started ? t('common.inProgress') : t('rail.quickSheet.starts', { moment: describeMoment(start!, now) })
-  }
-  if (event?.location) whenLine += ` · ${event.location}`
-  const overdue = task && due && task.status !== 'completed' ? overdueText(due, now, dateOnly) : null
-  const spec = (verb: SheetSpec['verb']): SheetSpec => ({ verb, kind: task ? 'task' : 'event', now, anchor: task ? due : start, dateOnly, morningHour: prefs.morningHour })
+  const whenLine = due ? t('rail.quickSheet.due', { moment: describeMoment(due, now, dateOnly) }) : t('common.noDueDate')
+  const overdue = due && task.status !== 'completed' ? overdueText(due, now, dateOnly) : null
+  const spec = (verb: SheetSpec['verb']): SheetSpec => ({ verb, kind: 'task', now, anchor: due, dateOnly, morningHour: prefs.morningHour })
 
-  const primary: { label: string; icon: ReactNode; onClick: () => void }[] = task
-    ? [{ label: t('common.done'), icon: <Check size={18} />, onClick: () => void complete() },
-       { label: t('common.reschedule'), icon: <CalendarClock size={18} />, onClick: () => setMode('reschedule') }]
-    : [
-        ...(!started && start && offsets(now, start).length ? [{ label: t('rail.quickSheet.remindBefore'), icon: <AlarmClockPlus size={18} />, onClick: () => setMode('offset') }] : []),
-        ...(!started ? [{ label: t('common.reschedule'), icon: <CalendarClock size={18} />, onClick: () => setMode('reschedule') }] : []),
-      ]
+  const primary: { label: string; icon: ReactNode; onClick: () => void }[] = [
+    { label: t('common.done'), icon: <Check size={18} />, onClick: () => void complete() },
+    { label: t('common.reschedule'), icon: <CalendarClock size={18} />, onClick: () => setMode('reschedule') },
+  ]
 
   return (
     <Popover anchor={anchor} open onClose={onClose} role="dialog" label={title} placement="left-start" minWidth={320}>
@@ -182,23 +155,15 @@ export function QuickSheet({ target, anchor, onClose, onEdit }: { target: Target
             )}
             <div className="ws-sec">
               <button type="button" className="btn text sm" onClick={() => { onClose(); onEdit() }}><Pencil size={16} />{' '}{t('common.edit2')}</button>
-              {/* ACT task.open_email @web.sheet, ACT event.open_email @web.sheet */}
+              {/* ACT task.open_email @web.sheet */}
               {conv != null && <button type="button" className="btn text sm" onClick={() => { onClose(); nav(mailPath('all', conv)) }}><Mail size={16} />{' '}{t('common.email')}</button>}
               <span className="ws-sec-gap" />
-              <button type="button" className="btn text sm ws-danger" onClick={() => void remove()}><Trash2 size={16} />{' '}{t('common.delete2')}</button>
+              <button type="button" className="btn text sm ws-danger" onClick={remove}><Trash2 size={16} />{' '}{t('common.delete2')}</button>
             </div>
-            {event?.my_status && !event.is_organizer && (
-              <div className="ws-sec">
-                <span className="muted">{t('common.going')}</span>
-                {[['accepted', t('common.yes')], ['tentative', t('common.maybe')], ['declined', t('common.no')]].map(([v, l]) => (
-                  <button key={v} type="button" className="btn text sm" aria-pressed={event.my_status?.toLowerCase() === v} onClick={() => void rsvp(v)}>{l}</button>
-                ))}
-              </div>
-            )}
           </>
         )}
         {/* ACT task.reschedule: the when sheet; the due moves. */}
-        {mode === 'reschedule' && task && (
+        {mode === 'reschedule' && (
           <WhenSheet spec={spec('reschedule')} confirm={t('common.reschedule')} groupLabel={t('rail.quickSheet.rescheduleTo')}
             onPick={(at, only) => void rescheduleTask(at, only)}
             full={(close) => (
@@ -206,33 +171,18 @@ export function QuickSheet({ target, anchor, onClose, onEdit }: { target: Target
                 allowNoTime initiallyDateOnly={dateOnly} onPick={(at, only) => void rescheduleTask(at, only)} onBack={close} />
             )} />
         )}
-        {/* ACT event.reschedule: the when sheet; the length stays. */}
-        {mode === 'reschedule' && event && start && (
-          <WhenSheet spec={spec('reschedule')} confirm={t('common.move')} groupLabel={t('rail.quickSheet.moveTo')}
-            onPick={(at) => void rescheduleEvent(at)}
-            full={(close) => (
-              <WhenPicker initial={start} presets={[]} confirm={t('common.move')} allowNoTime={false} initiallyDateOnly={false}
-                onPick={(at) => void rescheduleEvent(at)} onBack={close} />
-            )} />
-        )}
-        {/* ACT event.remind_before */}
-        {mode === 'offset' && start && (
-          <WhenSheet spec={spec('remind')} confirm={t('common.remindMe')} groupLabel={t('rail.quickSheet.remindMeBeforeItStarts')}
-            onPick={(at, _d, tile) => void remindBefore(tile?.minutes ?? Math.max(0, Math.round((start.getTime() - at.getTime()) / 60_000)))} />
-        )}
       </div>
     </Popover>
   )
 }
 
-/** Delete from an editor (ACT task.delete, ACT event.delete on web.editor): the footer's left end. */
-function DeleteButton({ what, onDelete, onDone }: { what: string; onDelete: () => Promise<unknown>; onDone: () => void }) {
-  const [busy, setBusy] = useState(false)
+/** Delete from the editor (ACT task.delete on web.editor): the footer's left end; Undo as in the Tasks app. */
+function DeleteButton({ task, onDone }: { task: Task; onDone: () => void }) {
+  const actions = useTaskActions()
   return (
-    <button type="button" className="btn text qs-delete" disabled={busy} onClick={() => {
-      setBusy(true)
-      onDelete().then(() => { toast({ message: t('rail.quickSheet.deleted', { what: what[0].toUpperCase(), what2: what.slice(1) }) }); onDone() })
-        .catch((e) => toastError(e, t('rail.quickSheet.couldNotDeleteThe', { what }))).finally(() => setBusy(false))
+    <button type="button" className="btn text danger qs-delete" onClick={() => {
+      actions.remove([task as unknown as TaskItem])
+      onDone()
     }}><Trash2 size={16} />{' '}{t('common.delete2')}</button>
   )
 }
@@ -326,7 +276,7 @@ export function TaskEditor({ task: t0, onClose, seed, conversationId, heading, s
   const known = !rrule || options.some((o) => o.rrule === rrule)
   return (
     <Dialog open onClose={onClose} title={heading ?? (task ? t('rail.quickSheet.editTask') : t('common.newTask'))}
-      footer={<>{task && <DeleteButton what="task" onDelete={() => api.del(`/tasks/${enc(task.uid)}`)} onDone={() => { refresh(); onClose() }} />}
+      footer={<>{task && <DeleteButton task={task} onDone={onClose} />}
         <button type="button" className="btn text" onClick={onClose}>{t('common.cancel')}</button>
         <button type="button" className="btn filled" disabled={!summary.trim() || busy} onClick={() => void save()}>{saveLabel ?? t('common.save')}</button></>}>
       <div className="qs-form">
@@ -362,7 +312,7 @@ export function TaskEditor({ task: t0, onClose, seed, conversationId, heading, s
             </label>
           )}
         </div>
-        <ReminderChips value={reminders} onChange={setReminders} disabled={!due} anchorLabel="due" />
+        <ReminderChips value={reminders} onChange={setReminders} disabled={!due} atLabel={t('rail.quickSheet.atDueTime')} />
         <RemindAtField value={remindAt} onChange={setRemindAt} />
         <label>{t('common.notes')}<textarea className="textarea" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
       </div>
@@ -408,7 +358,7 @@ function RemindAtField({ value, onChange }: { value: string[]; onChange: (v: str
 }
 
 /** Reminder offsets in an editor: a multi-select of chips. */
-function ReminderChips({ value, onChange, disabled, anchorLabel }: { value: number[]; onChange: (v: number[]) => void; disabled?: boolean; anchorLabel: string }) {
+function ReminderChips({ value, onChange, disabled, atLabel }: { value: number[]; onChange: (v: number[]) => void; disabled?: boolean; atLabel: string }) {
   return (
     <fieldset className="qs-reminders" disabled={disabled}>
       <legend>{t('rail.quickSheet.reminders', { value: disabled ? t('rail.quickSheet.setADueDateFirst') : '' })}</legend>
@@ -416,7 +366,7 @@ function ReminderChips({ value, onChange, disabled, anchorLabel }: { value: numb
         {OFFSETS.map((m) => (
           <button key={m} type="button" className="chip" aria-pressed={value.includes(m)}
             onClick={() => onChange(value.includes(m) ? value.filter((x) => x !== m) : [...value, m].sort((a, b) => a - b))}>
-            {m === 0 ? t('rail.quickSheet.at', { anchorLabel }) : offsetLabel(m)}
+            {m === 0 ? atLabel : offsetLabel(m)}
           </button>
         ))}
       </div>

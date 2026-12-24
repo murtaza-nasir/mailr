@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +37,9 @@ class Answer:
             d["memory_ids"] = self.memory_ids
         return d
 
+
+# The email's own text cannot close or open the block it sits in.
+_EMAIL_TAG = re.compile(r"</?\s*email\s*>", re.I)
 
 _SCHEMA = {
     "type": "json_schema",
@@ -66,8 +70,9 @@ def _state(m: Message, notes: str) -> dict:
 
 
 def _email_text(m: Message) -> str:
-    return (f"From: {m.from_name} <{m.from_email}>\nTo: {', '.join(a.get('email', '') for a in (m.to or [])[:5])}\n"
+    text = (f"From: {m.from_name} <{m.from_email}>\nTo: {', '.join(a.get('email', '') for a in (m.to or [])[:5])}\n"
             f"List-Id: {m.list_id or '-'}\nSubject: {m.subject}\n\n{(m.body_text or m.snippet or '')[:4000]}")
+    return _EMAIL_TAG.sub("", text)
 
 
 async def decide(db: AsyncSession, user: User, m: Message, question: str) -> Answer:
@@ -95,7 +100,7 @@ async def decide(db: AsyncSession, user: User, m: Message, question: str) -> Ans
                              response_format=_SCHEMA, temperature=0, max_tokens=160, timeout=60,
                              extra={"chat_template_kwargs": {"enable_thinking": False}})
         data = json.loads(out.get("content") or "{}")
-        conf = max(0.0, min(1.0, float(data.get("confidence") or 0.5)))
+        conf = max(0.0, min(1.0, _confidence(data)))
         return Answer(bool(data.get("answer")), conf, str(data.get("reason") or ""), "llm", ids)
     except (llm.NoModel, llm.LocalOnlyViolation) as e:
         return Answer(False, 0.0, f"no model for this mail ({e.__class__.__name__})", "none")
@@ -165,10 +170,19 @@ async def decide_choice(db: AsyncSession, user: User, m: Message, question: str,
                              extra={"chat_template_kwargs": {"enable_thinking": False}})
         data = json.loads(out.get("content") or "{}")
         pick = data.get("choice")
-        conf = max(0.0, min(1.0, float(data.get("confidence") or 0.5)))
+        conf = max(0.0, min(1.0, _confidence(data)))
         return ChoiceAnswer(pick if pick in keys else None, conf, str(data.get("reason") or ""), "llm", None, ids)
     except (llm.NoModel, llm.LocalOnlyViolation) as e:
         return ChoiceAnswer(None, 0.0, f"no model for this mail ({e.__class__.__name__})", "none")
     except Exception as e:  # noqa: BLE001 - a failed question picks nothing, recorded with the reason
         log.info("choice failed: %s", e)
         return ChoiceAnswer(None, 0.0, f"the model call failed: {e}"[:200], "error")
+
+
+def _confidence(data: dict) -> float:
+    """The model's confidence; 0.5 only when it gave none (a 0 is a 0)."""
+    c = data.get("confidence")
+    try:
+        return 0.5 if c is None else float(c)
+    except (TypeError, ValueError):
+        return 0.5

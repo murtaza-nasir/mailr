@@ -1,5 +1,6 @@
 package io.github.murtazanasir.mailr.ui.conversation
 
+import kotlin.math.roundToInt
 import io.github.murtazanasir.mailr.util.catching
 
 import android.annotation.SuppressLint
@@ -62,11 +63,17 @@ fun MessageWebView(
     // never asks again. With JavaScript off, read contentHeight (CSS px, which equal dp at
     // scale 1) after each load and after images arrive, and size the view from that.
     var heightDp by remember { mutableIntStateOf(0) }
+    // The body follows Android's font size like the rest of the app (the fit-to-width zoom applies on top).
+    val textZoom = bodyTextZoom(androidx.compose.ui.platform.LocalDensity.current.fontScale)
     AndroidView(
         modifier = modifier.fillMaxWidth().then(if (heightDp > 0) Modifier.height(heightDp.dp) else Modifier.height(1.dp)),
         factory = { ctx -> build(ctx, onMailto, onHeight = { h -> heightDp = h }, onFit = { z -> zoom = z }) },
         update = { wv ->
             wv.settings.blockNetworkImage = !allowImages
+            if (wv.settings.textZoom != textZoom) {
+                wv.settings.textZoom = textZoom
+                wv.tag = null   // loads again below, so the height is measured at the new size
+            }
             (wv.webViewClient as? SizingClient)?.let { c ->
                 c.loadImage = if (allowImages) loadImage else null
                 c.zoom = zoom
@@ -84,6 +91,9 @@ fun MessageWebView(
         onRelease = { it.destroy() },
     )
 }
+
+/** The body's text zoom (percent) for Android's font scale: 100 at the default size. */
+internal fun bodyTextZoom(fontScale: Float): Int = (fontScale * 100).roundToInt().coerceIn(50, 300)
 
 /** A WebView that tells how wide its content is (in view pixels at the current page scale). */
 internal class FitWebView(ctx: Context) : WebView(ctx) {

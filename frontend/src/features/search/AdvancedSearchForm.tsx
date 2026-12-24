@@ -50,8 +50,8 @@ export function AdvancedSearchForm({ initialQuery, onSearch, onCreateFilter, fil
         </select>
         <input id="as-size" className="input underline" inputMode="numeric" style={{ width: 90 }} value={f.size} onChange={(e) => set('size', e.target.value.replace(/[^\d]/g, ''))} />
         <select className="select" style={{ width: 90 }} value={f.sizeUnit} onChange={(e) => set('sizeUnit', e.target.value as AdvancedSearch['sizeUnit'])} aria-label={t('search.advancedSearchForm.sizeUnit')}>
-          <option>{t('search.advancedSearchForm.mb')}</option>
-          <option>{t('search.advancedSearchForm.kb')}</option>
+          <option value="MB">{t('search.advancedSearchForm.mb')}</option>
+          <option value="KB">{t('search.advancedSearchForm.kb')}</option>
           <option value="bytes">{t('search.advancedSearchForm.bytes')}</option>
         </select>
       </div>

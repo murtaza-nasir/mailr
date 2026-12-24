@@ -7,7 +7,6 @@ import { Skeleton } from '../../components/bits'
 import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { formatFullDate } from '../../lib/format'
 import { toast, toastError } from '../../stores/ui'
-import { Section } from './common'
 import { t, tx } from '../../i18n'
 
 /** GET /me/dav (calendar/phones.py, api/phone_routes.py). */
@@ -60,10 +59,11 @@ function Field({ label, value, testid }: { label: string; value: string; testid?
   )
 }
 
-/** Settings → Calendar & tasks → "Phones and other apps": DAV-only app passwords for the built-in
- *  calendars and contacts (one per device, shown once, with an iPhone and Mac profile).
+/** Settings → You → Devices & apps → App passwords, the part for calendar and contact apps: DAV-only
+ *  app passwords for the built-in calendars and contacts (one per device, shown once, with an iPhone
+ *  and Mac profile). It sits under the IMAP password (AccountsTab.tsx AppPasswordsSection).
  *  ACT settings.phone_passwords @web.settings */
-export function PhoneAppsSection() {
+export function PhoneAppsPart() {
   const qc = useQueryClient()
   const q = useApi<DavInfo>(['me', 'dav'], '/me/dav')
   const [naming, setNaming] = useState(false)
@@ -81,17 +81,16 @@ export function PhoneAppsSection() {
   // Nothing to say to someone whose server does not offer it and who has no passwords left.
   if (q.isSuccess && d && !d.instance && d.passwords.length === 0) return null
   return (
-    <Section
-      title={t('settings.phoneApps.phonesAndOtherApps')}
-      desc={t('settings.phoneApps.useYourMailrCalendarsTask')}
-      actions={
-        d?.available ? (
+    <div data-testid="phone-apps-part" id="phone-apps">
+      <div className="row" style={{ alignItems: 'flex-end', marginTop: 20 }}>
+        <h3 className="sub-h" style={{ flex: 1, margin: 0 }}>{t('settings.phoneApps.phonesAndOtherApps')}</h3>
+        {d?.available && (
           <button type="button" className="btn filled" onClick={() => setNaming(true)} data-testid="phone-new">
             <KeyRound />{' '}{t('settings.phoneApps.newAppPassword')}
           </button>
-        ) : undefined
-      }
-    >
+        )}
+      </div>
+      <p className="muted">{t('settings.phoneApps.useYourMailrCalendarsTask')}</p>
       {q.isLoading ? (
         <Skeleton height={80} />
       ) : q.isError || !d ? (
@@ -171,7 +170,7 @@ export function PhoneAppsSection() {
           del.mutate(p.id)
         }}
       />
-    </Section>
+    </div>
   )
 }
 

@@ -570,20 +570,44 @@ async def test_relative_date_filter_stays_relative(client):
     assert data["count"] == 1
 
 
-async def test_stats_footers_by_type(client):
+async def test_a_huge_or_odd_day_count_is_refused_not_a_500(client):
+    import json
+
+    t = await workout(client)
+    d = col(t, "Date")
+    for bad in ("1e9", 100000000000, -3, 2.5, "NaN"):
+        r = await client.get(f"{API}/tables/{t['id']}/rows",
+                             params={"spec": json.dumps({"filters": [{"col": d, "op": "last_days", "value": bad}]})})
+        assert r.status_code in (400, 422), (bad, r.status_code, r.text)
+    data = await rows(client, t["id"], spec=json.dumps({"filters": [{"col": d, "op": "next_days", "value": 3650}]}))
+    assert data["count"] >= 0
+
+
+async def _stats(user, table_id: str, columns, group_by=None, spec=None) -> dict:
+    """table.stats as the assistant's table_stats and the grid footers read it (tables/query.py)."""
+    from mailr.db import sessionmaker
+    from mailr.models import User
+    from mailr.tables import access, query
+
+    async with sessionmaker()() as db:
+        u = await db.get(User, user.id)
+        t = await access.get(db, u, table_id)
+        res = await query.run(db, u, t, spec=spec)
+        return query.stats(res, columns, None, {"col": group_by} if group_by else None)
+
+
+async def test_stats_footers_by_type(client, user):
     """table.stats: aggregates for a filter and a grouping."""
     t = await workout(client)
     ex, date, w, done, s, b = await _seed(client, t)
-    r = await client.post(f"{API}/tables/{t['id']}/stats", json={"columns": [w, date, done, ex]})
-    st = r.json()["columns"]
+    st = (await _stats(user, t["id"], [w, date, done, ex]))["columns"]
     assert st[w]["sum"] == "315" and st[w]["avg"] == "78.75" and st[w]["median"] == "82.5"
     assert st[w]["min"] == "60" and st[w]["max"] == "90" and st[w]["count"] == 4 and st[w]["empty"] == 1
     assert st[date]["earliest"] == "2026-10-01" and st[date]["latest"] == "2026-10-04" and st[date]["range"] == 3
     assert st[done]["checked"] == 2 and st[done]["percent_checked"] == 40.0
     assert st[ex]["per_option"]["top"][0] == {"option": s, "name": "Squat", "count": 3}
-    r = await client.post(f"{API}/tables/{t['id']}/stats", json={"columns": [w], "group_by": ex,
-                                                               "spec": {"filters": [{"col": done, "op": "not_checked"}]}})
-    g = {x["label"]: x["columns"][w]["sum"] for x in r.json()["groups"]}
+    got = await _stats(user, t["id"], [w], group_by=ex, spec={"filters": [{"col": done, "op": "not_checked"}]})
+    g = {x["label"]: x["columns"][w]["sum"] for x in got["groups"]}
     assert g == {"Squat": "90", "Bench": "60"}
 
 
@@ -826,3 +850,36 @@ async def test_table_links_to_conversation(client):
     assert [x["id"] for x in r2.json()["tables"]] == [t["id"]]
     await do_undo(client, r.json()["undo"])
     assert (await get_table(client, t["id"]))["links"] == []
+
+
+@pytest.mark.parametrize("text,tz,want", [
+    ("2026-10-05T14:30+05:00", "America/Chicago", "2026-10-05T04:30"),
+    ("2026-10-05 14:30-0400", "Europe/Berlin", "2026-10-05T20:30"),
+    # Across the autumn change in Berlin (25 Oct 2026, 03:00 CEST → 02:00 CET).
+    ("2026-10-25T01:30Z", "Europe/Berlin", "2026-10-25T02:30"),
+    ("2026-10-25T02:30+00:00", "Europe/Berlin", "2026-10-25T03:30"),
+    ("2026-03-08T07:30+00:00", "America/New_York", "2026-03-08T03:30"),
+])
+def test_a_typed_offset_keeps_its_instant(text, tz, want):
+    from mailr.tables import types as tt
+
+    got = tt.parse_datetime(text, tt.Ctx(tz=tz))
+    if text.endswith("Z"):
+        assert got == {"at": "2026-10-25T01:30", "tz": "UTC"}
+    else:
+        assert got == {"at": want, "tz": tz}
+
+
+def test_parse_number_refuses_versions_and_lists():
+    """Version strings and comma lists are text, not numbers; thousands groups still read."""
+    from decimal import Decimal
+
+    from mailr.tables.types import parse_number
+
+    for text in ("1.2.3", "1,2,3", "10.0.0.1", "1,234,56"):
+        assert parse_number(text) == (None, None), text
+    assert parse_number("1,234")[0] == Decimal("1234")
+    assert parse_number("1.234.567")[0] == Decimal("1234567")
+    assert parse_number("1.234,56")[0] == Decimal("1234.56")
+    assert parse_number("12,34,567")[0] == Decimal("1234567")
+    assert parse_number("82,5")[0] == Decimal("82.5")

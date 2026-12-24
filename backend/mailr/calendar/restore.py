@@ -18,6 +18,8 @@ Restore, per snapshot (a user's, or the group calendars'):
   conflict, reported and left as it is (the store wins), unless `overwrite` asks for the export's
   version (after a restore of the store's volume the export is the newer copy). A new one is PUT with
   `If-None-Match: *`, so a second run creates nothing twice.
+- Calendar links (subscriptions) the user no longer has are subscribed again; their events are
+  fetched from the link.
 - Afterwards every affected connector gets a forced full resync (force_resync).
 
 A dry run reads the store (listings only) and changes nothing.
@@ -241,6 +243,7 @@ class Counts:
     replaced: int = 0  # conflicts replaced with the export's version (--overwrite)
     failed: int = 0
     not_restored: int = 0  # collections of external accounts
+    subscriptions: int = 0  # calendar links subscribed again
 
     def add(self, o: Counts) -> None:
         for k in self.__dataclass_fields__:
@@ -251,7 +254,8 @@ class Counts:
                 f"{self.created} items created, {self.skipped} already there, {self.conflicts} conflicts, "
                 f"{self.replaced} replaced, "
                 f"{self.failed} failed" + (f"; {self.not_restored} external collections not restored"
-                                           if self.not_restored else ""))
+                                           if self.not_restored else "")
+                + (f"; {self.subscriptions} calendar links subscribed again" if self.subscriptions else ""))
 
 
 @dataclass
@@ -423,7 +427,36 @@ async def _collection(client: dav.DavClient, home: str, slug: str, entry: dict[s
 
 
 def _read(snapshot: Path, rel: str) -> str:
-    return (snapshot / rel).read_text(encoding="utf-8")
+    return backup.read_text(snapshot, rel)  # plain (older snapshots) or gzipped
+
+
+async def _restore_subscriptions(manifest: dict[str, Any], user: User, dry: bool, report: Report,
+                                 counts: Counts) -> None:
+    """Subscribe again to the calendar links of the export the user does not have."""
+    from mailr.calendar import webcal
+
+    async with session_scope() as db:
+        have = {webcal.normalize((c.config or {}).get("url") or "") for c in (await db.execute(select(Connector).where(
+            Connector.user_id == user.id, Connector.kind == webcal.KIND))).scalars()}
+    for sub in manifest.get("subscriptions") or []:
+        url = sub.get("url") or ""
+        if not url or not sub.get("enabled", True) or webcal.normalize(url) in have:
+            continue
+        if dry:
+            counts.subscriptions += 1
+            continue
+        try:
+            async with session_scope() as db:
+                me = await db.get(User, user.id)
+                if me is None:
+                    break
+                await webcal.subscribe(db, me, url, sub.get("name") or "", sub.get("color"),
+                                       sub.get("refresh_hours"))
+                await db.commit()
+            counts.subscriptions += 1
+            have.add(webcal.normalize(url))
+        except ValueError as e:
+            report.errors.append(f"user {user.id}: calendar link {url}: {e}"[:300])
 
 
 async def _restore_user(snapshot: Path, manifest: dict[str, Any], user: User, dry: bool, report: Report,
@@ -433,6 +466,7 @@ async def _restore_user(snapshot: Path, manifest: dict[str, Any], user: User, dr
     from mailr.contacts import carddav
 
     counts = Counts()
+    await _restore_subscriptions(manifest, user, dry, report, counts)
     async with session_scope() as db:
         conn = await builtin.find(db, user.id)
     wanted = [e for e in manifest.get("collections") or [] if e.get("kind") == "builtin"]
@@ -567,13 +601,19 @@ async def _restore_groups(snapshot: Path, manifest: dict[str, Any], dry: bool, r
 
 
 async def _user_for(manifest: dict[str, Any]) -> User | None:
+    """The user an export belongs to: by its email address. The numeric id is used only when the
+    manifest names no address: ids of another server can belong to someone else."""
     owner = manifest.get("owner") or {}
     async with session_scope() as db:
         if owner.get("email"):
-            u = (await db.execute(select(User).where(func.lower(User.email) == owner["email"].lower()))).scalar_one_or_none()
-            if u is not None:
-                return u
+            return (await db.execute(select(User).where(func.lower(User.email) == owner["email"].lower()))
+                    ).scalar_one_or_none()
         return await db.get(User, int(owner["user_id"])) if owner.get("user_id") else None
+
+
+def _names(owner: dict[str, Any], only: str) -> bool:
+    """Does `--user` name the export's owner (as the manifest records them)?"""
+    return only.lower() == str(owner.get("email") or "").lower() or only == str(owner.get("user_id") or "")
 
 
 def _matches(manifest: dict[str, Any], user: User | None, only: str | None) -> bool:
@@ -610,10 +650,12 @@ async def restore(src: Path | str, *, user: str | None = None, groups_only: bool
             if groups_only:
                 continue
             u = await _user_for(manifest)
-            if not _matches(manifest, u, user):
-                continue
             if u is None:
-                report.errors.append(f"{snap}: the user {owner.get('user_id')} is not on this server")
+                if user is None or _names(owner, user):
+                    who = owner.get("email") or f"id {owner.get('user_id')}"
+                    report.errors.append(f"{snap}: the user {who} is not on this server")
+                continue
+            if not _matches(manifest, u, user):
                 continue
             counts = await _restore_user(snap, manifest, u, dry_run, report, overwrite)
             report.owners.append({"owner": f"user {u.id} ({u.email})", "snapshot": snap.name, "counts": counts})

@@ -173,5 +173,5 @@
         <item quantity="other">%d Aufgaben</item>
     </plurals>
     <string name="rem_agenda_title">Heute: %s</string>
-    <string name="rem_remind_line">Erinnert dich %1$s · %2$s</string>
+    <string name="rem_remind_line">Erinnerung %1$s · %2$s</string>
 </resources>

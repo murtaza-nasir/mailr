@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import binascii
 import json
 from datetime import datetime
 
@@ -75,16 +76,26 @@ async def new_token(body: TokenIn, p: Principal = Depends(current), db: AsyncSes
     return {"token": raw, "api_token": token_out(t), "item": token_out(t)}
 
 
+class TokenPatch(BaseModel):
+    """The fields PATCH /tokens/{id} changes; the ones left out stay."""
+    name: str | None = Field(None, max_length=200)
+    scopes: list[str] | None = None
+    send_policy: SendPolicy | None = None
+    local_only: bool | None = None
+
+
 @router.patch("/tokens/{tid}")
-async def update_token(tid: int, body: dict, p: Principal = Depends(current), db: AsyncSession = Depends(get_db)):
+async def update_token(tid: int, patch: TokenPatch, p: Principal = Depends(current),
+                       db: AsyncSession = Depends(get_db)):
     _session_only(p)
     t = await db.get(ApiToken, tid)
     if not t or t.user_id != p.user_id:
         raise ApiError(404, "tokens.token_not_found")
-    if "send_policy" in body:
-        t.send_policy = SendPolicy(**body["send_policy"]).model_dump()
+    body = {k: v for k, v in patch.model_dump(exclude_unset=True).items() if v is not None}
+    if "send_policy" in body and patch.send_policy is not None:
+        t.send_policy = patch.send_policy.model_dump()
     if "name" in body:
-        t.name = str(body["name"])[:200]
+        t.name = body["name"][:200]
     if "scopes" in body:
         bad = set(body["scopes"]) - set(ALL_SCOPES)
         if bad or ({"admin", "tls"} & set(body["scopes"]) and p.user.role != "admin"):
@@ -120,7 +131,11 @@ async def audit_log(token_id: int | None = None, cursor: str | None = None,
     if token_id:
         stmt = stmt.where(AuditLog.token_id == token_id)
     if cursor:
-        stmt = stmt.where(AuditLog.id < json.loads(base64.urlsafe_b64decode(cursor))[0])
+        try:
+            before = int(json.loads(base64.urlsafe_b64decode(cursor))[0])
+        except (ValueError, TypeError, IndexError, KeyError, binascii.Error):
+            raise ApiError(400, "common.invalid_cursor") from None
+        stmt = stmt.where(AuditLog.id < before)
     rows = (await db.execute(stmt.order_by(AuditLog.id.desc()).limit(limit + 1))).scalars().all()
     more = len(rows) > limit
     rows = rows[:limit]

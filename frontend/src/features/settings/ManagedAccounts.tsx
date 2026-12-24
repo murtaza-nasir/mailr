@@ -14,7 +14,7 @@ import { formatRelative } from '../../lib/format'
 import { toast, toastError } from '../../stores/ui'
 import { useMe } from '../../api/hooks'
 import { accountDraft } from './accountDraft'
-import { Check, Radio } from './common'
+import { Check, Radio, Section } from './common'
 import { savedToast } from './save'
 import { storeModeUnavailable } from './storeMode'
 import { modeLine, modeName } from './syncModes'
@@ -52,7 +52,17 @@ export function useManagedSetting() {
 }
 
 /** The instance switch, at the top of Admin → Users. ACT admin.managed_accounts_setting @web.settings */
-export function ManagedSwitch() {
+/** Admin → Access policies → Administrators may connect mail accounts (setting accounts.admin_connect):
+ *  a policy for the whole server, so it sits beside the group policies. */
+export function AdminConnectSection() {
+  return (
+    <Section title={t('settings.groups.adminConnect')} desc={t('settings.managedAccounts.forAnOrganisationThatHands')}>
+      <ManagedSwitch />
+    </Section>
+  )
+}
+
+function ManagedSwitch() {
   const qc = useQueryClient()
   const q = useManagedSetting()
   const on = !!q.data?.enabled
@@ -67,15 +77,10 @@ export function ManagedSwitch() {
       })
       .catch((e) => toastError(e))
   return (
-    <div className="row managed-switch" style={{ gap: 12, alignItems: 'flex-start', margin: '4px 0 12px' }} data-testid="managed-switch">
+    <label className="row managed-switch" style={{ gap: 12, alignItems: 'center', cursor: 'pointer' }} data-testid="managed-switch">
       <Switch checked={on} disabled={!q.data} onChange={(v) => void put(v, true)} label={t('settings.managedAccounts.administratorsMayConnectMailAccounts2')} />
-      <div>
-        <b>{t('settings.managedAccounts.administratorsMayConnectMailAccounts2')}</b>
-        <div className="muted" style={{ fontSize: 13 }}>
-          {t('settings.managedAccounts.forAnOrganisationThatHands')}
-        </div>
-      </div>
-    </div>
+      <span>{t('settings.managedAccounts.administratorsMayConnectMailAccounts2')}</span>
+    </label>
   )
 }
 

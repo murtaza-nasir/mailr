@@ -19,15 +19,16 @@ import '../tasks/tasks.css'
 import { LastTime } from '../speakr/LastTime'
 import { openAsk, reminderAbout, useAskTarget } from '../ask/askStore'
 import '../ask/ask.css'
-import type { ReminderActions } from './api'
+import { useMorningHour, type ReminderActions } from './api'
 import { anchorOf, GENERIC_TITLE, recordPath, started, whenLine, type ReminderItem } from './logic'
 import { t } from '../../i18n'
 
 type Mode = 'actions' | 'snooze' | 'offset' | 'reschedule'
 
 export function useReminderPrefs() {
-  const s = useSettings() as unknown as { timezone?: string; week_start?: number | string; time_format?: string; morning_hour?: number }
-  return useMemo(() => ({ ...resolveDatePrefs(s), morningHour: s.morning_hour ?? 9 }), [s])
+  const s = useSettings() as unknown as { timezone?: string; week_start?: number | string; time_format?: string }
+  const morningHour = useMorningHour()
+  return useMemo(() => ({ ...resolveDatePrefs(s), morningHour }), [s, morningHour])
 }
 
 export function ReminderSheet({ item, actions, onDone, onOpen, counter, nav: navSlot, initialMode }: {

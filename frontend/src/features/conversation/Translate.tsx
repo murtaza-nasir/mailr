@@ -8,7 +8,7 @@ import { Languages } from 'lucide-react'
 import { api } from '../../api/client'
 import { Spinner } from '../../components/bits'
 import { Markdown } from '../rail/assistant/LazyMarkdown'
-import { t as tr } from '../../i18n'
+import { t as tr, appLocale, language } from '../../i18n'
 
 export interface TranslationResult {
   status: 'ready' | 'unavailable' | 'empty'
@@ -19,10 +19,24 @@ export interface TranslationResult {
   truncated?: boolean
 }
 
+/** The language a translation goes to: the app's own. `to` names it in English for the model;
+ *  `name` names it in the app language for the buttons. */
+export function translationTarget(code = language(), locale = appLocale()): { to: string; name: string } {
+  const base = code.split('-')[0] === 'qps' || code.startsWith('en-X') ? 'en' : code
+  const say = (loc: string) => {
+    try {
+      return new Intl.DisplayNames([loc], { type: 'language' }).of(base) ?? base
+    } catch {
+      return base
+    }
+  }
+  return { to: say('en'), name: say(locale) }
+}
+
 export function useTranslate(messageId: number) {
   return useMutation({
     mutationKey: ['translate', messageId],
-    mutationFn: () => api.post<TranslationResult>(`/messages/${messageId}/translate`, { to: 'English' }),
+    mutationFn: () => api.post<TranslationResult>(`/messages/${messageId}/translate`, { to: translationTarget().to }),
   })
 }
 
@@ -55,8 +69,8 @@ export function TranslateBar({ t, showing, offer, onShow }: {
   return (
     <div className="translate-bar">
       <Languages size={16} />
-      <span>{tr('conversation.translate.thisMessageMayNotBe')}</span>
-      <button type="button" className="btn text sm" onClick={() => { onShow(true); t.mutate() }}>{tr('conversation.translate.translateToEnglish')}</button>
+      <span>{tr('conversation.translate.anotherLanguage')}</span>
+      <button type="button" className="btn text sm" onClick={() => { onShow(true); t.mutate() }}>{tr('conversation.translate.translateTo', { language: translationTarget().name })}</button>
     </div>
   )
 }

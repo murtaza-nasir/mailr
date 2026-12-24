@@ -4,7 +4,7 @@
     <string name="sharing_getting_ready">正在准备…</string>
     <string name="sharing_send_to_yourself">发送给自己</string>
     <string name="sharing_sent_to_yourself">已发送给自己</string>
-    <string name="sharing_will_send_online">已排队，待您重新上线后发送</string>
+    <string name="sharing_will_send_online">已排队，联网后发送</string>
     <string name="sharing_not_sent">未发送</string>
     <string name="sharing_couldnt_send">无法发送给自己</string>
     <string name="sharing_sign_in_first">请先登录 Mailr</string>
@@ -53,7 +53,7 @@
     <string name="sharing_undoing">正在撤消…</string>
     <string name="sharing_too_late_undo">太晚了，无法撤消</string>
     <string name="sharing_sign_in_to_send">登录 Mailr 以发送此内容。</string>
-    <string name="sharing_your_share">您的分享</string>
+    <string name="sharing_your_share">分享的项目</string>
     <string name="sharing_no_space">可用空间不足。</string>
     <string name="sharing_cant_read_file">无法读取 %1$s</string>
     <plurals name="sharing_images_n">

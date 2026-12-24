@@ -32,7 +32,7 @@ import { PhoneChrome } from '../pwa/PhoneChrome'
 import { Quiet } from '../pwa/Quiet'
 import { AppSkeleton } from '../pwa/AppSkeleton'
 import { usePwaSync, useResumePlace } from '../pwa/usePwaSync'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 import { useLanguageSync } from '../settings/language'
 
 export function AppShell() {
@@ -202,7 +202,7 @@ function AwayBanner() {
     <div className="banner no-print" style={{ margin: 12, borderRadius: 12 }}>
       <Plane />
       <span style={{ flex: 1 }}>
-        <b>{t('layout.appShell.yourAwayMessageIsOn')}</b>{v.end ? t('layout.appShell.until', { localeDateString: new Date(`${v.end}T12:00:00`).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }) }) : ''}.
+        <b>{t('layout.appShell.yourAwayMessageIsOn')}</b>{v.end ? t('layout.appShell.until', { localeDateString: new Date(`${v.end}T12:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' }) }) : ''}.
       </span>
       <Link className="btn text sm" to="/settings/mail/writing#away">{t('common.settings')}</Link>
       <button type="button" className="btn tonal sm" onClick={() => update.mutate({ vacation: { ...v, enabled: false } })}>

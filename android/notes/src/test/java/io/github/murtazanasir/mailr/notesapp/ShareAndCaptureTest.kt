@@ -110,6 +110,35 @@ class ShareAndCaptureTest {
         assertTrue(added.all { it.sectionId == sid })
     }
 
+    /** Shared text with a hashtag goes to the chosen list as it is: the hashtag names no list. */
+    @Test fun aSharedHashtagStaysInTheItem() {
+        val shop = fake.note("checklist", "Shopping", listOf("milk"))
+        fake.note("checklist", "Recipe ideas")
+        runBlocking { g.notes.repo.pull() }
+        g.prefs.opened("note", shop.id)
+        compose.setContent { NotesTheme(light) { ShareSheet(g.notes.repo, g.prefs, "Try this #recipe", null) { done = it } } }
+        waitTag("share-LIST")
+        compose.onNodeWithTag("share-LIST").performClick()
+        compose.eventually("the summary") { compose.onAllNodes(hasText("Add Try this #recipe to Shopping")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("share-save").performClick()
+        compose.eventually("added") { done != null }
+        runBlocking { g.notes.repo.drain() }
+        assertEquals(setOf("milk", "Try this #recipe"), fake.items[shop.id]!!.map { it.text }.toSet())
+    }
+
+    /** A shared line already on the list in another unit changes nothing, and the toast says so. */
+    @Test fun aSharedLineAlreadyOnTheListIsNotCounted() {
+        val shop = fake.note("checklist", "Shopping")
+        runBlocking { g.notes.repo.pull(); g.notes.repo.addItems(shop.id, "2 kg flour"); g.notes.repo.drain() }
+        g.prefs.opened("note", shop.id)
+        compose.setContent { NotesTheme(light) { ShareSheet(g.notes.repo, g.prefs, "flour", null) { done = it } } }
+        waitTag("share-LIST")
+        compose.onNodeWithTag("share-LIST").performClick()
+        compose.onNodeWithTag("share-save").performClick()
+        compose.eventually("added") { done != null }
+        assertEquals("Already on Shopping", done)
+    }
+
     @Test fun sharedTabbedTextBecomesRows() {
         val t = fake.table("Expenses", listOf("Item" to "text", "Amount" to "number"))
         runBlocking { g.notes.repo.pull() }

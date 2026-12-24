@@ -568,7 +568,7 @@ function DeleteSectionDialog({ section, count, onClose, onDelete }: { section: S
     <Dialog open onClose={onClose} title={tr('notes.checklist.deleteTheSection', { sectionName: section.name })} footer={
       <>
         <button type="button" className="btn text" onClick={onClose}>{tr('common.cancel')}</button>
-        <button type="button" className="btn filled danger" onClick={() => onDelete(mode)}>{tr('notes.checklist.deleteSection')}</button>
+        <button type="button" className="btn danger" onClick={() => onDelete(mode)}>{tr('notes.checklist.deleteSection')}</button>
       </>
     }>
       {count > 0 ? (

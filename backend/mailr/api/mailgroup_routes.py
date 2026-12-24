@@ -311,7 +311,7 @@ class RuleFromGroup(BaseModel):
 # ACT cleanup.rule @api
 @router.post("/cleanup/rule")
 async def cleanup_rule(body: RuleFromGroup, p: Principal = Depends(scope("rules")), db: AsyncSession = Depends(get_db)):
-    """A filter for the group's future mail (Settings → Mail → Filters & blocking lists it)."""
+    """A filter for the group's future mail (Settings → Mail → Filters lists it)."""
     from mailr.api.org_routes import apply_rule_op
 
     _session_only(p)

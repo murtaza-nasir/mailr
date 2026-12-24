@@ -64,13 +64,18 @@ async def _calendar_policy_changed(db: AsyncSession) -> None:
         await enqueue(db, "calendar.builtin_backfill", {}, dedupe_key="calendar.builtin_backfill")
 
 
-async def _members(db: AsyncSession) -> dict[str, int]:
-    """Users per group name (the effective groups: the provider's, else the assigned ones). Under
-    EVERYONE: the users who are not admins and are in no group with a policy of its own."""
+async def _members(db: AsyncSession, shown: dict[str, str] | None = None) -> dict[str, int]:
+    """Users per group name in lower case (the effective groups: the provider's, else the
+    assigned ones; names match whatever their case, as in access.for_user). Under EVERYONE: the
+    users who are not admins and are in no group with a policy of its own. `shown` gets each
+    lower-case name's spelling as first met."""
     counts: dict[str, int] = {}
-    with_policy = set((await db.execute(select(AccessPolicy.group_name))).scalars())
+    with_policy = {g.lower() for g in (await db.execute(select(AccessPolicy.group_name))).scalars()}
     for u in (await db.execute(select(User).where(User.disabled.is_(False)))).scalars():
-        gs = access.effective_groups(u)
+        gs = [g.lower() for g in access.effective_groups(u)]
+        if shown is not None:
+            for g in access.effective_groups(u):
+                shown.setdefault(g.lower(), g)
         for g in gs:
             counts[g] = counts.get(g, 0) + 1
         if not access.is_admin(u) and not with_policy.intersection(gs):
@@ -82,19 +87,20 @@ async def _members(db: AsyncSession) -> dict[str, int]:
 async def access_overview(p: Principal = Depends(admin), db: AsyncSession = Depends(get_db)):
     """Policies, the identity-provider groups seen at sign-ins, and what can go into a policy."""
     eps = await _eps(db)
-    members = await _members(db)
+    shown: dict[str, str] = {}
+    members = await _members(db, shown)
     name = await profile.name_of(db, p.user_id)  # the admin's own name for the assistant
     pols = list((await db.execute(select(AccessPolicy).order_by(AccessPolicy.group_name))).scalars())
     seen = list((await db.execute(select(IdpGroupSeen).order_by(IdpGroupSeen.name))).scalars())
-    names = {pol.group_name for pol in pols}
+    names = {pol.group_name.lower() for pol in pols}
     groups = [{"name": g.name, "source": g.source, "first_seen_at": g.first_seen_at.isoformat(),
-               "last_seen_at": g.last_seen_at.isoformat(), "users": members.get(g.name, 0),
-               "has_policy": g.name in names} for g in seen]
-    assigned_only = sorted(set(members) - {g.name for g in seen})
-    groups += [{"name": n, "source": "assigned", "first_seen_at": None, "last_seen_at": None,
+               "last_seen_at": g.last_seen_at.isoformat(), "users": members.get(g.name.lower(), 0),
+               "has_policy": g.name.lower() in names} for g in seen]
+    assigned_only = sorted(set(members) - {g.name.lower() for g in seen})
+    groups += [{"name": shown.get(n, n), "source": "assigned", "first_seen_at": None, "last_seen_at": None,
                 "users": members[n], "has_policy": n in names} for n in assigned_only]
     return {
-        "policies": [policy_out(pol, eps, members.get(pol.group_name, 0)) for pol in pols],
+        "policies": [policy_out(pol, eps, members.get(pol.group_name.lower(), 0)) for pol in pols],
         "groups_seen": groups,
         "features": [{"key": k, **v} for k, v in access.features_named(name).items()],
         "tasks": [{"task": t, **llm.TASKS[t], "label": llm.task_words(t, name=name)["label"],
@@ -209,7 +215,7 @@ async def update_policy(pid: int, body: PolicyIn, p: Principal = Depends(admin),
         await _calendar_policy_changed(db)
     await db.commit()
     await db.refresh(pol)
-    return policy_out(pol, eps, (await _members(db)).get(pol.group_name, 0))
+    return policy_out(pol, eps, (await _members(db)).get(pol.group_name.lower(), 0))
 
 
 @router.delete("/access/policies/{pid}")

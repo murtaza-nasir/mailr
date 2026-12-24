@@ -11,7 +11,7 @@
     <string name="agenda_nothing_today">Rien d\'autre aujourd\'hui</string>
     <string name="agenda_empty">Rien de prévu prochainement</string>
     <string name="agenda_no_tasks">Aucune tâche à échéance</string>
-    <string name="agenda_sign_in">Connectez-vous pour voir votre agenda</string>
+    <string name="agenda_sign_in">Connectez-vous pour afficher l’agenda</string>
     <string name="agenda_talk_cd">Parler à %1$s. %2$s %3$s %4$s</string>
     <string name="agenda_weather_cd">%1$s, max %2$s, min %3$s. Ouvre l\'application météo</string>
     <string name="agenda_day_cd">%s. Ouvre ce jour dans l\'agenda</string>
@@ -65,9 +65,9 @@
     <string name="agenda_settings_app_any">Toutes les applis</string>
     <string name="agenda_settings_app_weather">Applications météo</string>
     <string name="agenda_settings_app_all">Toutes les applis</string>
-    <string name="agenda_settings_privacy">Les prévisions sont demandées à Open-Meteo par ce téléphone, sans compte. Seule la localisation arrondie ou la ville est envoyée. Les données météo ne transitent jamais par votre serveur ni par un modèle de langage.</string>
+    <string name="agenda_settings_privacy">Les prévisions sont demandées à Open-Meteo par ce téléphone, sans compte, avec uniquement la localisation arrondie ou la ville. Les données météo ne transitent jamais par le serveur Mailr ni par un modèle de langage.</string>
     <string name="agenda_settings_done">Terminé</string>
-    <string name="agenda_settings_search_failed">La recherche de ville nécessite une connexion. Réessayez lorsque vous serez de nouveau en ligne.</string>
+    <string name="agenda_settings_search_failed">Pas de connexion pour la recherche de ville. Réessayez une fois en ligne.</string>
     <string name="agenda_weather_word">météo</string>
     <string name="agenda_no_weather_app">Aucune application météo trouvée</string>
 </resources>

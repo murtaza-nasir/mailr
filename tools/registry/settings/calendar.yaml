@@ -11,7 +11,7 @@ calendar_dim_past: Dim events that have ended.
 calendar_week_numbers: Show week numbers.
 calendar_conflicts: "Show an 'Overlaps' line for events that clash."
 calendar_video_template: "The video call link added to events ({id} becomes a room name)."
-morning_hour: "The hour of 'morning' reminders and date-only reminders."
+morning_hour: "The old flat morning hour, still accepted from older clients; the reminder settings' own hour (reminders.morning_hour, Calendar & tasks → Preferences) wins."
 calendar_purged_rev: {internal: internal bookkeeping of the calendar mirror}
 calendar_kinds: {internal: cache of which collections take events or tasks}
 calendar_defaults: {internal: "stored by the default calendar / task list choice (actions calendar.set_default, list.set_default)"}

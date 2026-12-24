@@ -1,11 +1,11 @@
 // Settings → Look: the style (the five layouts), light or dark, text and spacing, what only the
-// current layout offers, and keyboard shortcuts. The names follow the setup guide's Look step:
+// current style offers ("Options for Cards"), and keyboard shortcuts. The names follow the setup guide's Look step:
 // "Style" for the layout, "Light or dark" for the colour mode.
 
 import { ColoursPicker } from './ColoursPicker'
 import { ThemePicker } from '../../themes/ThemePicker'
 import { useThemeDef } from '../../themes/useUITheme'
-import { Radio, Section, SetRow } from './common'
+import { Check, Radio, Section, SetRow } from './common'
 import { useInstantSettings } from './save'
 import { t } from '../../i18n'
 
@@ -88,8 +88,7 @@ export function KeyboardSection() {
   const { s, set } = useInstantSettings()
   return (
     <Section title={t('common.keyboardShortcuts')} desc={t('settings.lookSections.pressAnywhereToSeeThem')}>
-      <Radio name="kb" value="on" current={s.keyboard_shortcuts ? 'on' : 'off'} onChange={() => set('keyboard_shortcuts', true)} label={t('settings.lookSections.keyboardShortcutsOn')} />
-      <Radio name="kb" value="off" current={s.keyboard_shortcuts ? 'on' : 'off'} onChange={() => set('keyboard_shortcuts', false)} label={t('settings.lookSections.keyboardShortcutsOff')} />
+      <Check checked={!!s.keyboard_shortcuts} onChange={(x) => set('keyboard_shortcuts', x)} label={t('common.keyboardShortcuts')} />
     </Section>
   )
 }

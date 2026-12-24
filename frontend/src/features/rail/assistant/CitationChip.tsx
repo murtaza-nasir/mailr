@@ -292,7 +292,7 @@ function NoteChip({ c }: { c: Citation }) {
           {c.snippet && <span className="cite-quote">{c.item_id ? (c.checked ? '☑ ' : '☐ ') : ''}<bdi>{c.snippet}</bdi></span>}
           <span className="cite-status ok">
             <StickyNote size={13} />
-            {c.item_id ? t('rail.assistant.citationChip.opensTheListAtThis') : t('rail.assistant.citationChip.opensThe', { what: what.toLowerCase() })}
+            {c.item_id ? t('rail.assistant.citationChip.opensTheListAtThis') : (c.note_kind === 'checklist' ? t('rail.assistant.citationChip.opensTheList') : t('rail.assistant.citationChip.opensTheNote'))}
           </span>
         </CiteCard>
       )}

@@ -28,7 +28,6 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-FRESHNESS = ("day", "week", "month", "year")
 _DAYS = {"day": 1, "week": 7, "month": 31, "year": 366}
 
 

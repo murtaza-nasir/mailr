@@ -60,13 +60,16 @@ for (const theme of THEMES) {
       await expect(rows(page).filter({ hasText: 'E2E Star me' }).first()).toBeVisible()
 
       await context.setOffline(true)
-      await expect(banner(page, 'offline')).toContainText("You're offline. Showing what's cached")
+      await expect(banner(page, 'offline')).toContainText('Offline. Showing saved mail.')
       // Never opened: the list row's subject stands in, with the offline note.
       await rows(page).filter({ hasText: 'E2E Star me' }).first().click()
       const reader = page.locator('.conv-offline')
-      await expect(reader).toContainText("You're offline. Showing what's cached")
+      // One offline notice: the page's banner. The reader keeps only its Retry.
       await expect(reader.getByRole('article', { name: 'Cached conversation' })).toContainText('E2E Star me')
-      await expect(page.getByText('The conversation may have been deleted')).toHaveCount(0)
+      await expect(reader).not.toContainText('Offline')
+      await expect(reader.getByRole('button', { name: 'Retry' })).toBeVisible()
+      await expect(page.getByText('Offline. Showing saved mail.')).toHaveCount(1)
+      await expect(page.getByText('It may have been deleted or moved.')).toHaveCount(0)
       await expect(page.getByText("Couldn't load this conversation")).toHaveCount(0)
       // Opened before: still readable.
       await page.goBack()
@@ -81,6 +84,21 @@ for (const theme of THEMES) {
       await expect(page.locator('.conv-view').getByText('E2E Star me').first()).toBeVisible()
     })
 
+    test('a change queued offline: its toast and Undo go once the change is sent', async ({ page, context }) => {
+      await page.goto('/mail/inbox')
+      await openConversation(page, 'E2E Read me')
+      await context.setOffline(true)
+      await page.keyboard.press('e')
+      const queued = page.locator('.toast').filter({ hasText: 'Queued until online.' })
+      await expect(queued).toBeVisible()
+      // The pointer on the toast holds its timer: only the sent change takes it away.
+      await queued.hover()
+      await context.setOffline(false)
+      await page.evaluate(() => window.dispatchEvent(new Event('online')))
+      await expect(page.locator('.toast').filter({ hasText: /offline change.*sent/i })).toBeVisible({ timeout: 20_000 })
+      await expect(queued).toHaveCount(0)
+    })
+
     test('a real 404 still says the conversation may have been deleted', async ({ page }) => {
       await page.goto('/mail/inbox')
       await page.route('**/api/v1/conversations/*', (r) =>
@@ -89,7 +107,7 @@ for (const theme of THEMES) {
           : r.continue())
       await rows(page).filter({ hasText: 'E2E Star me' }).first().click()
       await expect(page.getByText("Couldn't find this conversation")).toBeVisible()
-      await expect(page.getByText('The conversation may have been deleted')).toBeVisible()
+      await expect(page.getByText('It may have been deleted or moved.')).toBeVisible()
     })
 
     test('offline while composing: the text is kept on this device, closing warns, and a reload restores it', async ({ page, context }) => {

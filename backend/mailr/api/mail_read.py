@@ -18,7 +18,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import (
     BigInteger,
     DateTime,
+    String,
     and_,
+    cast,
     false,
     func,
     literal,
@@ -261,6 +263,13 @@ async def conversation_conditions(db: AsyncSession, p: Principal, view: str = "i
         conds.append(Conversation.important.is_(True))
     elif v == "drafts":
         conds.append(Conversation.draft_count > 0)
+        # A draft that is being sent, scheduled or waiting for approval is listed in the Outbox or
+        # Scheduled, not here: a conversation counts while it has another draft.
+        from mailr.core.sendgate import pending_send_drafts
+
+        conds.append(Conversation.id.in_(select(Message.conversation_id).where(
+            Message.user_id == uid, Message.draft.is_(True), Message.deleted.is_(False),
+            cast(Message.id, String).not_in(pending_send_drafts(uid)))))
     elif v == "scheduled":
         conds.append(
             Conversation.id.in_(
@@ -589,6 +598,7 @@ async def conversation_page(db: AsyncSession, p: Principal, lq: ListQuery) -> di
                   for c in rows],
         "next_cursor": _encode_cursor(rows[-1], total, capped, seen) if more and rows else None,
         **({"total": total, "total_capped": capped} if total is not None else {}),
+        **({"not_understood": bad} if q.strip() and (bad := searchmod.not_understood(q)) else {}),
     }
 
 
@@ -963,52 +973,6 @@ def _effective_type(ctype: str, fname: str, data: bytes) -> str:
     return ctype
 
 
-# Parsed inline images per message, for a few seconds: a message with 20 cid: images asks
-# 20 times in a row, and each ask used to fetch and parse the whole MIME tree again.
-_INLINE: OrderedDict[tuple[int, int], tuple[float, dict]] = OrderedDict()
-_INLINE_TTL = 30.0
-_INLINE_MAX = 16
-
-
-def _inline_cached(user_id: int, mid: int) -> dict | None:
-    hit = _INLINE.get((user_id, mid))
-    if hit is None or time.monotonic() - hit[0] > _INLINE_TTL:
-        return None
-    return hit[1]
-
-
-def _inline_cache_put(user_id: int, mid: int, imgs: dict) -> None:
-    _INLINE[(user_id, mid)] = (time.monotonic(), imgs)
-    _INLINE.move_to_end((user_id, mid))
-    while len(_INLINE) > _INLINE_MAX:
-        _INLINE.popitem(last=False)
-
-
-@router.get("/messages/{mid}/cid/{cid}")
-async def get_inline_image(mid: int, cid: str, p: Principal = Depends(scope("read")),
-                           db: AsyncSession = Depends(get_db)):
-    from mailr.core.mime import inline_images
-    from mailr.core.store import user_store
-
-    m = await load_message(db, p, mid)
-    imgs = _inline_cached(p.user_id, mid)
-    if imgs is None:
-        store = await user_store(db, p.user)
-        imgs = await asyncio.to_thread(inline_images, await store.get_raw(m))
-        _inline_cache_put(p.user_id, mid, imgs)
-    if cid not in imgs:
-        raise ApiError(404, "mail.no_such_image")
-    data, ctype = imgs[cid]
-    # Only raster images are served inline; SVG (which can carry script) and anything else
-    # downloads, and every response is sandboxed.
-    headers = {"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff",
-               "Content-Security-Policy": "sandbox; default-src 'none'; img-src data:"}
-    if ctype not in SAFE_IMAGE_TYPES:
-        headers["Content-Disposition"] = "attachment"
-        ctype = "application/octet-stream"
-    return Response(data, media_type=ctype, headers=headers)
-
-
 # Bytes each message has pulled through the image proxy in the serving route (prefetch has its
 # own limit in imageproxy.fetch_all). Bounded LRU: an old message that drops out may fetch again.
 _IMAGE_BUDGET: OrderedDict[tuple[int, int], int] = OrderedDict()
@@ -1110,8 +1074,14 @@ async def _visible_calendar_changes(db: AsyncSession, p: Principal, rows: list) 
 
 
 @router.get("/changes", response_model=C.mail.Changes, **C.TYPED)
-async def changes(since: int = Query(0, ge=0), limit: int = Query(500, ge=1, le=2000), p: Principal = Depends(scope("read")),
-                  db: AsyncSession = Depends(get_db)):
+async def changes(since: int = Query(0, ge=0), limit: int = Query(500, ge=1, le=2000),
+                  head: bool = Query(False, description="Only the newest change id as the cursor, no rows: "
+                                                        "where a new client starts."),
+                  p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
+    if head:
+        cur = (await db.execute(text("SELECT coalesce(max(id),0) FROM change_log WHERE user_id=:u"),
+                                {"u": p.user_id})).scalar_one()
+        return {"cursor": cur, "more": False, "changes": [], "server_time": datetime.now(UTC).isoformat()}
     rows = (
         await db.execute(
             text(

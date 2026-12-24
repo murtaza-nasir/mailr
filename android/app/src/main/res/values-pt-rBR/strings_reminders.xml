@@ -48,7 +48,7 @@
         <item quantity="one">Em %d hora</item>
         <item quantity="other">Em %d horas</item>
     </plurals>
-    <string name="rem_group_before">Antes de começar</string>
+    <string name="rem_group_before">Antes do início</string>
     <string name="rem_group_later">Mais tarde</string>
     <string name="rem_group_same_time">Mesmo horário</string>
     <string name="rem_group_next">Próximo</string>
@@ -173,5 +173,5 @@
         <item quantity="other">%d tarefas</item>
     </plurals>
     <string name="rem_agenda_title">Hoje: %s</string>
-    <string name="rem_remind_line">Lembra você %1$s · %2$s</string>
+    <string name="rem_remind_line">Lembrete %1$s · %2$s</string>
 </resources>

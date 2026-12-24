@@ -224,19 +224,6 @@ async def _audit_cli(action: str, target: str, result: dict) -> None:
                             result=result, ok=True))
 
 
-async def _rethread(email: str) -> None:
-    from sqlalchemy import func, select
-
-    from mailr.core import threading
-    from mailr.db import session_scope
-    from mailr.models import User
-
-    async with session_scope() as db:
-        u = (await db.execute(select(User).where(func.lower(User.email) == email.lower()))).scalar_one()
-        n = await threading.rethread_all(db, u.id)
-    print(f"rethreaded {n} messages")
-
-
 async def _rethread_split(who: str, dry_run: bool, sample: int) -> None:
     from sqlalchemy import func, select
 
@@ -378,7 +365,7 @@ async def _share_origin_backfill(who: str | None, since: str | None, batch: int,
 
 
 async def _calendar_fix_zones(who: str | None, dry_run: bool) -> None:
-    """`mailr calendar-fix-zones`: counts only, per user (calendar/fix_zones.py)."""
+    """`mailr maintenance calendar-fix-zones`: counts only, per user (calendar/fix_zones.py)."""
     from mailr.calendar import fix_zones
     from mailr.db import sessionmaker
 
@@ -395,7 +382,7 @@ async def _calendar_fix_zones(who: str | None, dry_run: bool) -> None:
 
 
 async def _address_clean_backfill(who: str | None, batch: int, dry_run: bool) -> None:
-    """`mailr address-clean-backfill`: counts only, per user (core/address_backfill.py)."""
+    """`mailr maintenance address-clean-backfill`: counts only, per user (core/address_backfill.py)."""
     from mailr.core import address_backfill
     from mailr.db import sessionmaker
 
@@ -615,6 +602,11 @@ async def _export(a: argparse.Namespace) -> int:
             r = await cal_backup.export_user(uid)
             print(f"{email}: calendars " + (f"snapshot {r['snapshot']}" if r.get("snapshot") else "no change")
                   + (f", copied {r['copied']}" if r.get("copied") else ""), flush=True)
+    if "notes" in kinds and not a.user:
+        for g in [o for o in await notes_backup.owners_with_data() if isinstance(o, str)]:
+            r = await notes_backup.export_user(g)
+            print(f"group {g}: notes and tables " + (f"snapshot {r['snapshot']}" if r.get("snapshot") else "no change")
+                  + (f", copied {r['copied']}" if r.get("copied") else ""), flush=True)
     if "calendars" in kinds and not a.user:
         r = await cal_backup.export_groups()
         print("group calendars: " + (f"snapshot {r['snapshot']}" if r.get("snapshot") else "no change")
@@ -735,7 +727,7 @@ async def _tally_rebuild(who: str | None) -> int:
 
 
 async def _reattribute_orders(who: str | None, dry_run: bool, batch: int) -> int:
-    """`mailr decisions reattribute-orders`: record the label, importance and category decisions
+    """`mailr maintenance reattribute-orders`: record the label, importance and category decisions
     that standing orders made before 0.40.37, stored as the user's own, as the orders' decisions
     (assistant/reattribute.py), and queue a retrain of each model whose examples changed."""
     from mailr.assistant import reattribute
@@ -968,7 +960,7 @@ async def _db_restore(a: argparse.Namespace) -> int:
             if not a.file or not a.into:
                 print("db-restore: give the dump file and --into <new database>, or --check", file=sys.stderr)
                 return 2
-            out = await dbdump.restore(Path(a.file), a.into)
+            out = await dbdump.restore(Path(a.file), a.into, keep_failed=a.keep)
     except dbdump.DumpError as e:
         print(f"db-restore: {e}", file=sys.stderr)
         return 1
@@ -1064,6 +1056,8 @@ def main() -> None:
     e2e.add_argument("--model-url", default="", help="with --onboarding: the scripted chat model the spec serves")
     e2e.add_argument("--serve", action="store_true",
                      help="instead: answer seed requests on stdin, one JSON line each (a browser test worker's seeder)")
+    e2e.add_argument("--ingest", metavar="EMAIL",
+                     help="instead: take one message from stdin into this user's inbox")
     try:
         from mailr.dev.demo import add_arguments as demo_arguments
     except ImportError:  # the demo tooling is development-only and may not be installed
@@ -1071,24 +1065,25 @@ def main() -> None:
     if demo_arguments is not None:
         demo_arguments(sub.add_parser("demo-seed", help="development only: reset and seed the fictional demo "
                                                          "instance"))
-    rt = sub.add_parser("rethread", help="rebuild conversations for a user")
-    rt.add_argument("email")
     ra = sub.add_parser("rethread-split",
                         help="split conversations whose messages are not linked by reply headers")
     ra.add_argument("user", help="email or user id")
     ra.add_argument("--dry-run", action="store_true", help="only count and list them")
     ra.add_argument("--sample", type=int, default=10, help="how many to list")
-    rs = sub.add_parser("resnippet", help="recompute the list previews of recent mail (after a preview-rule change)")
+    mt = sub.add_parser("maintenance", help="repairs and one-off backfills of stored mail (the backfills of a new "
+                                             "release run once on their own after the upgrade)")
+    mt_sub = mt.add_subparsers(dest="task", required=True)
+    rs = mt_sub.add_parser("resnippet", help="recompute the list previews of recent mail (after a preview-rule change)")
     rs.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
     rs.add_argument("--days", type=int, default=30, help="mail from the last N days (default 30)")
     rs.add_argument("--batch", type=int, default=200, help="messages per transaction (default 200)")
     rs.add_argument("--dry-run", action="store_true", help="only count and show examples")
-    lb = sub.add_parser("langid-backfill", help="detect the language of recent mail stored before language identification")
+    lb = mt_sub.add_parser("langid-backfill", help="detect the language of recent mail stored before language identification")
     lb.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
     lb.add_argument("--days", type=int, default=90, help="mail from the last N days (default 90)")
     lb.add_argument("--batch", type=int, default=200, help="messages per transaction (default 200)")
     lb.add_argument("--redo", action="store_true", help="check messages that already have a language too")
-    so = sub.add_parser("share-origin-backfill",
+    so = mt_sub.add_parser("share-origin-backfill",
                         help="repair phone shares (\"Send to self\") stored by older versions: origin, "
                              "sent_by_me and filters")
     so.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
@@ -1096,38 +1091,38 @@ def main() -> None:
                                     "when older versions began storing them)")
     so.add_argument("--batch", type=int, default=200, help="messages per transaction (default 200)")
     so.add_argument("--dry-run", action="store_true", help="only count and list them")
-    fz = sub.add_parser("calendar-fix-zones",
+    fz = mt_sub.add_parser("calendar-fix-zones",
                         help="rewrite calendar items stored with a Windows zone name (\"Central Standard Time\", "
                              "from Outlook) on the calendar server with the IANA name; counts only")
     fz.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
     fz.add_argument("--dry-run", action="store_true", help="only count them")
-    acb = sub.add_parser("address-clean-backfill",
+    acb = mt_sub.add_parser("address-clean-backfill",
                          help="remove bidi, invisible and control characters from addresses and names stored "
                               "before the October 2026 fix (mail, conversations, the calendar mirror); counts only")
     acb.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
     acb.add_argument("--batch", type=int, default=500, help="rows per transaction (default 500)")
     acb.add_argument("--dry-run", action="store_true", help="only count them")
-    ab = sub.add_parser("auth-results-backfill",
+    ab = mt_sub.add_parser("auth-results-backfill",
                         help="re-read stored mail's Authentication-Results with the RFC 8601 parser; forged "
                              "\"From: me\" mail stops counting as sent by you")
     ab.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
     ab.add_argument("--days", type=int, default=365, help="mail from the last N days (default 365)")
     ab.add_argument("--batch", type=int, default=200, help="messages per transaction (default 200)")
     ab.add_argument("--dry-run", action="store_true", help="only count and list them")
-    uib = sub.add_parser("unplaced-images-backfill",
+    uib = mt_sub.add_parser("unplaced-images-backfill",
                          help="list as attachments the inline images that stored mail's HTML never shows; counts only")
     uib.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
     uib.add_argument("--days", type=int, default=365, help="mail from the last N days (default 365)")
     uib.add_argument("--batch", type=int, default=200, help="messages per transaction (default 200)")
     uib.add_argument("--dry-run", action="store_true", help="only count them")
-    dtb = sub.add_parser("delivered-to-backfill",
+    dtb = mt_sub.add_parser("delivered-to-backfill",
                          help="re-read stored mail's receiving addresses (Delivered-To, X-Original-To, Envelope-To, "
                               "the Received for clause) for the message details; counts only")
     dtb.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
     dtb.add_argument("--days", type=int, default=365, help="mail from the last N days (default 365)")
     dtb.add_argument("--batch", type=int, default=200, help="messages per transaction (default 200)")
     dtb.add_argument("--dry-run", action="store_true", help="only count them")
-    rae = sub.add_parser("reparse-attached-emails",
+    rae = mt_sub.add_parser("reparse-attached-emails",
                          help="parse again the mail whose attached emails (message/rfc822) leaked into its body; "
                               "--dry-run only counts, per user and account")
     rae.add_argument("user", nargs="?", help="email or user id (default: every enabled user)")
@@ -1141,7 +1136,7 @@ def main() -> None:
     rp.add_argument("url", help="the page (https:// only)")
     rp.add_argument("--reader", help="only this reader (its name in Admin → Web search, or Built-in); default: "
                                      "the whole chain")
-    em = sub.add_parser("embed-model-backfill",
+    em = mt_sub.add_parser("embed-model-backfill",
                         help="record the current embedding model on message vectors stored before mailr recorded it "
                              "(they are assumed to be the current model's)")
     em.add_argument("user", nargs="?", help="email or user id (default: every user)")
@@ -1213,9 +1208,7 @@ def main() -> None:
                                                  "bring back mail a restore of the mail store lost; messages "
                                                  "already in Mailr are skipped")
     si.add_argument("--user", help="only this user (email or id; default: every enabled user)")
-    dc = sub.add_parser("decisions", help="the label, importance and category decisions the models learn from")
-    dc_sub = dc.add_subparsers(dest="action", required=True)
-    dro = dc_sub.add_parser("reattribute-orders", help="record the decisions standing orders made before 0.40.37, "
+    dro = mt_sub.add_parser("reattribute-orders", help="record the decisions standing orders made before 0.40.37, "
                                                        "stored as the user's own, as the orders' decisions, and "
                                                        "retrain the models they changed")
     dro.add_argument("--user", help="only this user (email or id; default: every enabled user)")
@@ -1245,11 +1238,14 @@ def main() -> None:
     dr.add_argument("file", nargs="?", help="the .dump file (with --check: default the newest)")
     dr.add_argument("--into", help="the new database's name (it must not exist; never the live database)")
     dr.add_argument("--check", action="store_true", help="restore into a scratch database, compare, drop it again")
-    dr.add_argument("--keep", action="store_true", help="with --check: keep the scratch database")
+    dr.add_argument("--keep", action="store_true", help="with --check: keep the scratch database; with --into: "
+                                                        "keep the new database when the restore fails")
     sub.add_parser("worker-alive", help="exit 0 when this container's worker ticked in the last 3 minutes and the "
                                         "mail store answers (the worker's Docker healthcheck)")
     optional = _optional_commands(sub)
     a = ap.parse_args()
+    if a.cmd == "maintenance":
+        a.cmd = a.task  # `mailr maintenance <task>` runs as the task's own command
 
     # Every command: files it writes (state files, calendar exports and their copies on the backup
     # share) are not readable by other accounts on the host, as serve and worker.
@@ -1312,8 +1308,6 @@ def main() -> None:
         _run(_web_search_key(a.name, a.kind, a.base_url, a.network, a.priority, a.per_day, key, a.reader))
     elif a.cmd == "app-publish":
         _app_publish(a.app, a.rollback, a.allow_older)
-    elif a.cmd == "rethread":
-        _run(_rethread(a.email))
     elif a.cmd == "rethread-split":
         _run(_rethread_split(a.user, a.dry_run, a.sample))
     elif a.cmd == "reembed":
@@ -1350,7 +1344,7 @@ def main() -> None:
         sys.exit(_run(_store_resync(a.user, a.accounts)))
     elif a.cmd == "store" and a.action == "import-export":
         sys.exit(_run(_store_import_export(a.user)))
-    elif a.cmd == "decisions" and a.action == "reattribute-orders":
+    elif a.cmd == "reattribute-orders":
         sys.exit(_run(_reattribute_orders(a.user, a.dry_run, max(1, a.batch))))
     elif a.cmd == "tally" and a.action == "rebuild":
         sys.exit(_run(_tally_rebuild(a.user)))

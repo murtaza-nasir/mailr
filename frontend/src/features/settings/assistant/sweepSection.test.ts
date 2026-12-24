@@ -1,5 +1,5 @@
 // ACT-SURFACES: web.settings
-// Settings → Ambrose → Sweep: the rules save through PATCH /me/settings (settings.sweep_rules), and the
+// Settings → Ambrose → Routines → Sweep rules: the rules save through PATCH /me/settings (settings.sweep_rules), and the
 // remembered choices are listed, removed one by one (agent.review_choice_remove) or all at once
 // (agent.review_choice_clear).
 import { QueryClient } from '@tanstack/react-query'

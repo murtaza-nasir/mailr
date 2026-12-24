@@ -1,7 +1,7 @@
 // web.settings: simple and advanced Settings, and the access policy's switches.
 import { describe, expect, it } from 'vitest'
 import type { AccessInfo } from '../../api/types'
-import { noAssistantMessage, filtersTitle, localOnlyChoice, pageVisible, reachable, settingsVisibility } from './visibility'
+import { noAssistantMessage, localOnlyChoice, pageVisible, reachable, settingsVisibility } from './visibility'
 
 const access = (features: Partial<AccessInfo['features']>, message: string | null = null): AccessInfo => ({
   unrestricted: false, groups: ['family'], source: 'idp', policies: ['family'],
@@ -27,11 +27,12 @@ describe('settingsVisibility (web.settings)', () => {
     expect(pageVisible(v, 'agents', 'agents')).toBe(false)
     expect(pageVisible(v, 'you', 'activity')).toBe(true)
     expect(v.filters).toBe(false)
+    expect(pageVisible(v, 'mail', 'filters')).toBe(false) // blocked addresses are under Junk & Screener
+    expect(pageVisible(v, 'mail', 'spam')).toBe(true)
     expect(v.learningDetail).toBe(false)
     expect(v.parts.lab).toBe(false)
-    expect(v.parts.orders).toBe(true)
-    expect(v.tabs.mail).toBe(true) // blocked addresses stay
-    expect(filtersTitle(v)).toBe('Blocked addresses')
+    expect(v.parts.routines).toBe(true)
+    expect(v.tabs.mail).toBe(true)
     expect(v.tabs.admin).toBe(false)
   })
 
@@ -39,7 +40,7 @@ describe('settingsVisibility (web.settings)', () => {
     const s = { advanced_settings: true }
     const all = settingsVisibility({ user, settings: s, access: access({ assistant: true, lab: true, api_tokens: true }) })
     expect(all.tabs.agents && all.agentTools && all.filters && all.learningDetail && all.parts.lab).toBe(true)
-    expect(filtersTitle(all)).toBe('Filters & blocking')
+    expect(pageVisible(all, 'mail', 'filters')).toBe(true)
     const none = settingsVisibility({ user, settings: s, access: access({ assistant: true }) })
     expect(pageVisible(none, 'agents', 'agents')).toBe(false)
     expect(none.agentTools).toBe(false)
@@ -51,9 +52,12 @@ describe('settingsVisibility (web.settings)', () => {
     const v = settingsVisibility({ user, settings: { advanced_settings: true }, access: access({}, 'Ask your admin.') })
     expect(v.assistant).toBe(false)
     expect(v.message).toBe('Ask your admin.')
-    for (const p of ['about', 'orders', 'skills', 'memory', 'people'] as const) expect(v.parts[p]).toBe(false)
+    // the routines (skills and sweep rules too) and the mail help need the assistant.
+    for (const p of ['about', 'memory', 'routines', 'mail-help'] as const) expect(v.parts[p]).toBe(false)
     expect(v.parts.models).toBe(true)
-    expect(v.parts.importance).toBe(true)
+    expect(pageVisible(v, 'ambrose', 'routines')).toBe(false)
+    expect(pageVisible(v, 'ambrose', 'mail-help')).toBe(false)
+    expect(pageVisible(v, 'mail', 'importance')).toBe(true) // Review importance trains the inbox
     expect(settingsVisibility({ user, access: access({}) }).message).toBe(noAssistantMessage())
   })
 
@@ -74,8 +78,8 @@ describe('settingsVisibility (web.settings)', () => {
     const v = settingsVisibility({ user, settings: {}, access: access({}) })
     expect(pageVisible(v, 'ambrose', 'about')).toBe(false)
     expect(pageVisible(v, 'ambrose', 'models')).toBe(true)
-    expect(pageVisible(v, 'ambrose', 'briefs')).toBe(true)
-    expect(pageVisible(v, 'mail', 'filters')).toBe(true)
+    expect(pageVisible(v, 'ambrose', 'mail-help')).toBe(false)
+    expect(pageVisible(v, 'mail', 'filters')).toBe(false)
   })
 })
 

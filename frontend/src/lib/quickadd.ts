@@ -1045,8 +1045,8 @@ export function parse(text: string, opts: QuickOptions): QuickResult {
   }
 
   // 14. Positional words, right to left until nothing changes: a bare weekday or 12/10, and the bare
-  // repeat words, only at the end or before other tokens (a weekday also before "at"); bare "video"
-  // only after a token and at the end.
+  // repeat words, only at the end or before other tokens (a weekday also before "at", and next to a
+  // time anywhere); bare "video" only after a token and at the end.
   const tailOk = (j: number, isDate: boolean): boolean => {
     for (let k = j; k < n; k++) {
       if (words[k].used) continue
@@ -1059,6 +1059,9 @@ export function parse(text: string, opts: QuickOptions): QuickResult {
     }
     return true
   }
+  // A bare weekday right before or after a time ("fri 3pm 1400") is a date wherever the pair sits.
+  const nextToTime = (i: number, k: number): boolean =>
+    tokens.some((t) => t.kind === 'time' && ((i + k < n && t.start === words[i + k].start) || (i > 0 && t.end === words[i - 1].end)))
   for (let changed = true; changed;) {
     changed = false
     for (let i = n - 1; i >= 0; i--) {
@@ -1071,7 +1074,7 @@ export function parse(text: string, opts: QuickOptions): QuickResult {
       }
       if (!date && !span) {
         const d = dateAt(i)
-        if (d && d.positional && tailOk(i + d.n, true) && take(i, d.n, 'date')) {
+        if (d && d.positional && (tailOk(i + d.n, true) || (d.weekday != null && nextToTime(i, d.n))) && take(i, d.n, 'date')) {
           date = d
           changed = true
           continue

@@ -4,7 +4,6 @@
     <string name="push_live_title">Conexión en directo</string>
     <string name="push_live_text">El correo nuevo llega al instante. Desactívalo en Ajustes → Notificaciones.</string>
     <string name="push_checking_mail">Comprobando si hay correo nuevo</string>
-    <string name="push_approval_waiting">Una solicitud de un agente espera tu aprobación</string>
     <string name="push_send_failed_to">Para %1$s: %2$s</string>
     <string name="push_send_failed_generic">No se ha enviado un mensaje. Abre Programados para reintentar.</string>
     <string name="push_send_failed_title">Mensaje no enviado</string>
@@ -12,13 +11,13 @@
     <string name="push_register_message">Mailr: correo nuevo y aprobaciones</string>
     <string name="push_err_network">Sin conexión con el servidor de push</string>
     <string name="push_err_action_required">Abre %1$s para finalizar la configuración</string>
-    <string name="push_err_action_required_default">Abre la aplicación de push para finalizar la configuración</string>
-    <string name="push_err_vapid_required">%1$s requiere una clave de servidor que no está configurada en este servidor</string>
-    <string name="push_err_vapid_required_default">La aplicación de notificaciones requiere una clave de servidor que no está configurada en este servidor</string>
+    <string name="push_err_action_required_default">Abre la aplicación de notificaciones para finalizar la configuración</string>
+    <string name="push_err_vapid_required">%1$s necesita una clave de servidor que no está configurada en este servidor</string>
+    <string name="push_err_vapid_required_default">La aplicación de notificaciones necesita una clave de servidor que no está configurada en este servidor</string>
     <string name="push_err_internal">No se pudo registrar Mailr con %1$s</string>
-    <string name="push_err_internal_default">No se pudo registrar Mailr con la aplicación de notificaciones</string>
+    <string name="push_err_internal_default">No se pudo registrar Mailr en la aplicación de notificaciones</string>
     <string name="push_err_unavailable">No se pudo contactar al servidor de %1$s</string>
-    <string name="push_err_unavailable_default">No se pudo contactar al servidor de la aplicación de notificaciones</string>
+    <string name="push_err_unavailable_default">No se pudo conectar con el servidor de la aplicación de notificaciones</string>
     <string name="push_test_not_registered">Aún no registrado para push</string>
     <string name="push_test_offline">Sin conexión, o no se puede acceder al servidor</string>
 </resources>

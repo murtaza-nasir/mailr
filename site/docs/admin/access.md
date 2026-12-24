@@ -1,32 +1,32 @@
 # Access policies
 
-An access policy sets which models a user may use and which assistant features are available to
-them. One policy is written for each group at the identity provider. Mailr has no group memberships of its
-own: who is in which group comes from the identity provider and is read at every sign-in.
+With an access policy, an administrator sets which models a user may use and which assistant
+features are available to them. One policy is written for each group at the identity provider. Mailr has no group memberships of its
+own: group membership is taken from the identity provider and is read at every sign-in.
 
-Policies do not apply to admins. Mail is outside every policy: reading, writing, search,
+Policies do not apply to administrators. Mail is outside every policy: reading, writing, search,
 filters, labels, the spam filter and the learned label models are available to every user.
 
 ## Group membership from the identity provider
 
 With single sign-on (OIDC), the `groups` claim of the ID token is read at every sign-in, on
 the web and in the Android app. Add `groups` to the scopes (`MAILR_OIDC_SCOPES=openid email profile
-groups`) and make sure your provider puts the groups in the ID token. Pocket ID, Authentik,
-Keycloak and most other providers can do so.
+groups`) and make sure that the groups are included in the ID token at your provider. Groups in the ID
+token are available in Pocket ID, Authentik, Keycloak and most other providers.
 
 - The claim is read as a set of group names. A single name counts as one group.
 - When someone joins or leaves a group at the provider, the change is picked up at their next sign-in.
-- When the ID token has no `groups` claim at all, the stored groups stay as they are.
+- When the ID token has no `groups` claim at all, the stored groups are kept as they are.
 - Every group name seen so far is listed under **Settings → Admin → Access policies → Groups seen**, with the
   number of users in it and whether it has a policy.
 
 The groups are stored with the account (when, and from which source). Other sources could be added to
 the same record later: a SAML attribute or a SCIM group push would then be the source in place of
-the OIDC claim, and policies would not change.
+the OIDC claim, and policies would not be changed.
 
 ### Accounts without single sign-on
 
-For an account with password sign-in only, an admin assigns its groups
+For an account with password sign-in only, an administrator assigns its groups
 under **Settings → Admin → Users**: choose **access** in the user's row, type the groups (separated by commas) under
 **Assigned groups**, then choose **Save groups**. Assigned groups count only while
 no groups have ever been received from the provider for the account. For an account with sign-in through the
@@ -40,23 +40,23 @@ Open **Settings → Admin → Access policies** and add a policy for a group nam
 
 | Part | Description |
 |---|---|
-| **Allowed models** | Per task, the endpoints and models members may use, or **Any endpoint**. "Ambrose and writing" (with the assistant's name) covers chat, summaries, briefs, translation, drafting help and recording follow-ups. "Sorting and decisions" covers importance, categories, triage signals, the questions of standing orders and the decisions lab. |
+| **Allowed models** | Per task, the endpoints and models members may use, or **Any endpoint**. "Ambrose and writing" (with the assistant's name) includes chat, summaries, briefs, translation, drafting help and recording follow-ups. "Sorting and decisions" includes importance, categories, triage signals, the questions of routines and the decisions lab. |
 | **Default** | Per task, the model used for members who have not chosen one. It must be one of the allowed models. |
-| **Ambrose** (the assistant's name) | Chat with Ambrose, standing orders, routines and errands. |
+| **Ambrose** (the assistant's name) | Chat with Ambrose, routines and errands. |
 | **Choose models** | Members pick among the allowed models in Settings → Ambrose → Models. Off: members see the model read-only on the page, with "Set by your administrator". |
 | **Decisions lab** | Members can try their own instructions and labels on the allowed sorting models. Other endpoints are never offered to them in the lab. |
-| **Agents & API tokens** | Members can create and use API tokens, for the REST API, MCP and agents. Off: their existing tokens stop working too. |
-| **Mark agents as local-only** | Members may state that an agent runs on their own computers, so its token can read their local-only accounts. See [Local-only agents](#local-only-agents). |
-| **Hosted models** | Allows endpoints marked **Hosted** in the list. Off: only local endpoints in the list count. |
+| **Agents & API tokens** | Members can create and use API tokens, for the REST API, MCP and agents. Off: their existing tokens can no longer be used either. |
+| **Mark agents as local-only** | Members may state that an agent runs on their own computers, so their local-only accounts can be read with its token. See [Local-only agents](#local-only-agents). |
+| **Hosted models** | Endpoints marked **Hosted** in the list are allowed. Off: only local endpoints in the list count. |
 | **Web search** | Ambrose may search the web and read pages from the results, through the providers in [Web search](web-search.md). Off by default. |
-| **Members get a Mailr calendar** | Members get a calendar and a task list on this server. It counts only when [Built-in calendars](calendars.md) are on for **Members of chosen groups**. A member who leaves keeps the calendar on the server, hidden until they are back. |
+| **Members get a Mailr calendar** | Members are given a calendar and a task list on this server. The switch counts only when [Built-in calendars](calendars.md) are on for **Members of chosen groups**. A member who leaves keeps the calendar on the server, hidden until they are back. |
 
 The search index (embeddings) is not part of a policy. It has one model for the whole server, and
-only an admin can rebuild it.
+only an administrator can rebuild it.
 
 ## Local-only agents
 
-Each user marks their own mail accounts local-only, under **Settings → Mail → Mail accounts**. Mail from those
+Each user marks their own mail accounts local-only, under **Settings → Mail → Accounts**. Mail from those
 accounts is never sent to a hosted model. It is visible to an agent token only when the token is marked
 **This agent uses local models only**.
 
@@ -67,20 +67,20 @@ local-only**:
 - Off (the default): members cannot mark a token local-only. In the Create token dialog they see a short
   note in place of the box, and the API request is refused with 403.
 - On: members see the box in the Create token dialog, if they have a local-only account.
-- When you turn the switch off later, tokens already marked keep working as ordinary tokens. They can no
-  longer read local-only accounts. They are not revoked, and when you turn the switch on again, they are
+- When you turn the switch off later, tokens already marked can still be used as ordinary tokens. Local-only
+  accounts can no longer be read with them. They are not revoked, and when you turn the switch on again, they are
   restored.
 
-An admin cannot see or choose a user's accounts or categories. Local-only remains each user's own
-setting on their own accounts. **Settings → Admin → Users** lists each user's local-only tokens: the name,
+An administrator cannot see or choose a user's accounts or categories. Local-only remains each user's own
+setting on their own accounts. Each user's local-only tokens are listed under **Settings → Admin → Users**: the name,
 when each was created and last used, and "(off)" when it is no longer allowed under the policy. No
 mail is shown there. Every read through a token is in that user's audit log.
 
 ## Users in several groups
 
-A user in several groups with policies is allowed everything that any of them allows: all their models, and
+A user in several groups with policies is allowed everything that is allowed in any of those policies: all their models, and
 each switch turned on in any of them. The hosted-models switch applies inside each policy first, so
-one group's hosted models never end up in another group's list. The default is taken from the first
+one group's hosted models are never added to another group's list. The default is taken from the first
 group, in alphabetical order, with a default the user may use.
 
 ## Users in no group: the Everyone policy
@@ -88,14 +88,14 @@ group, in alphabetical order, with a default the user may use.
 A user whose groups have no policy is under the built-in **Everyone** policy. It is at the top of
 **Settings → Admin → Access policies**, marked **Built in**. On a new server, it has:
 
-- Ambrose, the built-in assistant, which acts with that person's own permissions and no more;
+- Ambrose, the built-in assistant, which is limited to that person's own permissions;
 - any local endpoint that has a server default, for writing and for sorting;
 - no hosted models, no model choice, no decisions lab, no API tokens and no web search.
 
 Members therefore have Ambrose from the first day, without groups or policies. To allow more, for
 example hosted models, choose **edit**. To allow less, turn its switches off and allow no
 models: the assistant is then off with the message "Your administrator hasn't given you access to
-Ambrose yet", and mail works as usual. The Everyone policy cannot be deleted or renamed.
+Ambrose yet", and mail can be used as usual. The Everyone policy cannot be deleted or renamed.
 
 A user in a group with a policy of its own is under that group's policy only, not the Everyone policy.
 
@@ -103,9 +103,9 @@ A user in a group with a policy of its own is under that group's policy only, no
 
 The policy is checked on the server, on every path with a model call:
 
-- Ambrose, standing orders, routines and errands;
+- Ambrose, routines and errands;
 - summaries, briefs, translation, reply suggestions, drafting help and recording follow-ups;
-- triage, categories, importance and the questions of standing orders;
+- triage, categories, importance and the questions of routines;
 - the decisions lab;
 - the agent tools over REST and MCP.
 
@@ -133,7 +133,7 @@ added under **Settings → Admin → Access policies**.
 
 ## Per user
 
-**Settings → Admin → Users** lists each user's groups and their source. Open a user to see
+Each user's groups and their source are listed under **Settings → Admin → Users**. Open a user to see
 their effective access: the policies that apply, the switches, and the models they may use.
 
 ## API
@@ -149,4 +149,4 @@ Admins only, from a signed-in session:
 | `GET /api/v1/admin/users/{uid}/access` | A user's groups and effective access. |
 | `PUT /api/v1/admin/users/{uid}/groups` | Assign groups to an account without single sign-on. |
 
-Every user sees their own effective access in `GET /api/v1/me` (`access`).
+Every user can see their own effective access in `GET /api/v1/me` (`access`).

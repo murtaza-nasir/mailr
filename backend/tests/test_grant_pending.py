@@ -235,7 +235,7 @@ async def test_assistant_explains_what_each_choice_covers(client, user):
     async with sessionmaker()() as db:
         p = SimpleNamespace(is_token=False, user_id=user.id, user=await db.get(User, user.id))
         text = "\n".join(await approval_lines(db, p, await _internal(user, a1)))
-    assert "Allow once: this request only." in text
+    assert "Approve: this request only." in text
     assert "this agent may create or change labels for 12 hours, with any input" in text
     assert "It would also approve 1 other waiting request of this kind now." in text
     assert "Always allow: a standing rule" in text

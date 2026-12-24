@@ -92,7 +92,7 @@ export function CalendarStep() {
           <SubscribeButton />
         </div>
       )}
-      {/* No calendar yet and built-in calendars off: an admin can turn them on (Settings → Admin → Calendars). */}
+      {/* No calendar yet and built-in calendars off: an admin can turn them on (Settings → Admin → Calendars & sharing). */}
       {cals.length === 0 && <BuiltinCalendarHint members={false} />}
       {open && (
         <CaldavDialog

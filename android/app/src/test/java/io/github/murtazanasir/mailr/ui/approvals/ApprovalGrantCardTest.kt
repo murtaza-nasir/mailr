@@ -72,11 +72,11 @@ class ApprovalGrantCardTest {
         val decided = mutableListOf<String>()
         compose.setContent { MaterialTheme { ApprovalCard(held) { _, ok, scope -> decided += "$ok/$scope" } } }
         compose.waitForIdle()
-        assertTrue(shows("Allow once"))
+        assertTrue(shows("Approve"))
         assertTrue(shows("Deny"))
         assertTrue(compose.onAllNodesWithTag("approval-grants").fetchSemanticsNodes().isEmpty())
         assertTrue(!shows("Allow for this chat") && !shows("Always allow"))
-        compose.onNodeWithText("Allow once").performClick()
+        compose.onNodeWithText("Approve").performClick()
         assertEquals(listOf("true/once"), decided)
     }
 

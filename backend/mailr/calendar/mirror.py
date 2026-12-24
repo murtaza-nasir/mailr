@@ -46,6 +46,13 @@ def read_refresh_seconds() -> float:
     return 0.0 if get_settings().dev else 20.0
 
 
+def miss_refresh_seconds() -> float:
+    """How old a connector's last check may be before a lookup miss (an unknown or deleted uid)
+    syncs it again: a client polling a deleted item, or a token sending made-up uids, would
+    otherwise send a listing to every calendar server on each request. 0 in dev and tests."""
+    return 0.0 if get_settings().dev else 5.0
+
+
 def _restricted(p: Any) -> bool:
     return p is not None and getattr(p, "token", None) is not None
 
@@ -546,6 +553,12 @@ def event_out(obj: CalObject, coll: CalCollection | None, user_tz: tzinfo, *, lo
     }
 
 
+def own_series(obj: CalObject) -> bool:
+    """A series the user organises (or one without an organiser). Its cancelled occurrences are
+    left out of the agenda and the delta; guests' copies drop them anyway."""
+    return bool(obj.recurring) and (bool(obj.is_organizer) or not obj.organizer)
+
+
 def override_fields(obj: CalObject, user_tz: tzinfo, cache: dict[int, Any]) -> dict[str, dict[str, Any]]:
     """{canonical recurrence id: component fields} of the object's overrides (parsed once)."""
     if obj.id in cache:
@@ -731,15 +744,25 @@ async def agenda(db: AsyncSession, user_id: int, start: datetime, end: datetime,
         .params(a=start, b=end))).all()
     out: list[dict[str, Any]] = []
     cache: dict[int, Any] = {}
+
+    def counted(e: dict[str, Any], obj: CalObject) -> dict[str, Any]:
+        if own_series(obj) and obj.has_overrides:
+            e["cancelled_count"] = sum(1 for f in override_fields(obj, user_tz, cache).values()
+                                       if (f.get("status") or "").upper() == "CANCELLED")
+        return e
+
     for occ, obj in rows:
         if obj.id in skip:
             continue
         if not (start <= occ.start_at < end if occ.start_at == occ.end_at else occ.start_at < end and occ.end_at > start):
             continue
+        if occ.is_override and occ.cancelled and own_series(obj):
+            continue  # a cancelled occurrence of the user's own series is left out
         ov = override_fields(obj, user_tz, cache).get(occ.occurrence) if occ.is_override else None
-        out.append(instance_out(obj, by_id.get(obj.collection_id), user_tz, occurrence=occ.occurrence,
-                                start_at=occ.start_at, end_at=occ.end_at, all_day=occ.all_day,
-                                is_override=occ.is_override, ov=ov, local_only=obj.connector_id in local))
+        out.append(counted(instance_out(obj, by_id.get(obj.collection_id), user_tz, occurrence=occ.occurrence,
+                                        start_at=occ.start_at, end_at=occ.end_at, all_day=occ.all_day,
+                                        is_override=occ.is_override, ov=ov, local_only=obj.connector_id in local),
+                           obj))
     # Parsing and expanding run off the event loop, all objects in one hop.
     expanded = await asyncio.to_thread(expand.parse_and_expand_many, [o.ics for o in uncovered], start, end,
                                        user_tz) if uncovered else []
@@ -747,10 +770,13 @@ async def agenda(db: AsyncSession, user_id: int, start: datetime, end: datetime,
         if cal is None:
             continue
         for i in insts:
+            if i.is_override and i.cancelled and own_series(obj):
+                continue
             ov = ical.component_fields(i.comp, cal, user_tz) if i.is_override else None
-            out.append(instance_out(obj, by_id.get(obj.collection_id), user_tz, occurrence=i.occurrence,
-                                    start_at=i.start_at, end_at=i.end_at, all_day=i.all_day,
-                                    is_override=i.is_override, ov=ov, local_only=obj.connector_id in local))
+            out.append(counted(instance_out(obj, by_id.get(obj.collection_id), user_tz, occurrence=i.occurrence,
+                                            start_at=i.start_at, end_at=i.end_at, all_day=i.all_day,
+                                            is_override=i.is_override, ov=ov, local_only=obj.connector_id in local),
+                               obj))
     out.sort(key=lambda e: (e["start"] or "", e["summary"]))
     return out
 
@@ -810,7 +836,7 @@ async def ensure_synced(db: AsyncSession, user_id: int, p: Any = None, *, refres
                         force: bool = False, wait: bool = True) -> None:
     """Make the mirror fit to read: a first sync inline for connectors that never finished one,
     and an incremental sync inline when the last check is older than read_refresh_seconds()
-    (`force` always syncs). A sync that runs past its budget goes on in the background.
+    (`force`, after a lookup miss: when it is older than miss_refresh_seconds()). A sync that runs past its budget goes on in the background.
 
     `wait=False` (GET /today, which reads several parts and must answer at once): the incremental
     syncs start in the background and the read uses the mirror as it is. Only a first sync is
@@ -845,6 +871,8 @@ async def ensure_synced(db: AsyncSession, user_id: int, p: Any = None, *, refres
             age = (now - datetime.fromisoformat(checked)).total_seconds() if checked else 1e9
         except ValueError:
             age = 1e9
+        if force and age < min(miss_refresh_seconds(), max_age):
+            continue  # checked a moment ago: a miss now is a real miss
         if force or age >= max_age:
             if not wait and not force:
                 sync.refresh_in_background(c.id)
@@ -891,8 +919,12 @@ async def delta(db: AsyncSession, user_id: int, p: Any, cursor: int, limit: int,
                            "deleted_collections": [], "objects": [], "deleted": [], "instances": {},
                            "window": {"from": window_from.date().isoformat(), "to": window_to.date().isoformat()},
                            "server_time": datetime.now(UTC).isoformat()}
-    live_objs = [x[2] for x in page if x[1] == "o" and x[2].deleted_at is None]
+    live_objs: list[CalObject] = [x[2] for x in page if x[1] == "o" and isinstance(x[2], CalObject)
+                                  and x[2].deleted_at is None]
     counts = await subtask_counts(db, user_id, [o.uid for o in live_objs if o.kind == "task"])
+    live_events = [o for o in live_objs if o.kind == "event" and not (
+        all_cols.get(o.collection_id) and all_cols[o.collection_id].deleted_at)]
+    insts_of = await _instances_many(db, live_events, window_from, window_to, user_tz)
     for _, t, row in page:
         if t == "c":
             if row.deleted_at is not None:
@@ -914,41 +946,52 @@ async def delta(db: AsyncSession, user_id: int, p: Any, cursor: int, limit: int,
             out["objects"].append({"kind": "task", **t})
             continue
         out["objects"].append({"kind": "event", **event_out(row, coll, user_tz, local_only=lo)})
-        insts = await _instances_in(db, row, window_from, window_to, user_tz)
-        out["instances"].setdefault(row.uid, []).extend(insts)
+        out["instances"].setdefault(row.uid, []).extend(insts_of.get(row.id, []))
     return out
 
 
-async def _instances_in(db: AsyncSession, obj: CalObject, start: datetime, end: datetime, user_tz: tzinfo
-                        ) -> list[dict[str, Any]]:
-    covered = not obj.recurring or (obj.expanded_from and obj.expanded_until
-                                    and obj.expanded_from <= start and obj.expanded_until >= end)
-    out = []
+async def _instances_many(db: AsyncSession, objs: list[CalObject], start: datetime, end: datetime,
+                          user_tz: tzinfo) -> dict[int, list[dict[str, Any]]]:
+    """The instances of each event in [start, end): from the materialised window in one query,
+    and the rest expanded in one call off the event loop."""
+    out: dict[int, list[dict[str, Any]]] = {o.id: [] for o in objs}
+    covered = [o for o in objs if not o.recurring or (o.expanded_from and o.expanded_until
+                                                       and o.expanded_from <= start and o.expanded_until >= end)]
     if covered:
         rows = (await db.execute(select(CalOccurrence).where(
-            CalOccurrence.object_id == obj.id,
+            CalOccurrence.object_id.in_([o.id for o in covered]),
             text("tstzrange(start_at, end_at, '[]') && tstzrange(:a, :b, '[)')")).params(a=start, b=end)
-            .order_by(CalOccurrence.start_at))).scalars().all()
+            .order_by(CalOccurrence.object_id, CalOccurrence.start_at))).scalars().all()
+        own = {o.id for o in covered if own_series(o)}
         for r in rows:
-            out.append({"occurrence": r.occurrence, "start": _inst_when(r.start_at, r.occurrence, r.all_day, user_tz),
-                        "end": _inst_when(r.end_at, None, r.all_day, user_tz), "all_day": r.all_day,
-                        "is_override": r.is_override, "cancelled": r.cancelled, "summary": r.summary,
-                        "location": r.location, "status": r.status})
+            if r.is_override and r.cancelled and r.object_id in own:
+                continue
+            out[r.object_id].append({
+                "occurrence": r.occurrence, "start": _inst_when(r.start_at, r.occurrence, r.all_day, user_tz),
+                "end": _inst_when(r.end_at, None, r.all_day, user_tz), "all_day": r.all_day,
+                "is_override": r.is_override, "cancelled": r.cancelled, "summary": r.summary,
+                "location": r.location, "status": r.status})
+    seen = {o.id for o in covered}
+    rest = [o for o in objs if o.id not in seen]
+    if not rest:
         return out
-    # Off the event loop.
-    [(cal, insts)] = await asyncio.to_thread(expand.parse_and_expand_many, [obj.ics], start, end, user_tz)
-    if cal is None:
-        return out
-    for i in insts:
-        summary = location = status = None
-        if i.is_override:
-            s, loc, st = ical.text_of(i.comp, "summary"), ical.text_of(i.comp, "location"), ical.text_of(i.comp, "status").upper()
-            summary = s if s != obj.summary else None
-            location = loc if loc != obj.location else None
-            status = st if st != obj.status else None
-        out.append({"occurrence": i.occurrence, "start": ical.out_when(i.start), "end": ical.out_when(i.end),
-                    "all_day": i.all_day, "is_override": i.is_override, "cancelled": i.cancelled,
-                    "summary": summary, "location": location, "status": status})
+    expanded = await asyncio.to_thread(expand.parse_and_expand_many, [o.ics for o in rest], start, end, user_tz)
+    for obj, (cal, insts) in zip(rest, expanded, strict=True):
+        if cal is None:
+            continue
+        for i in insts:
+            if i.is_override and i.cancelled and own_series(obj):
+                continue
+            summary = location = status = None
+            if i.is_override:
+                s, loc, st = (ical.text_of(i.comp, "summary"), ical.text_of(i.comp, "location"),
+                              ical.text_of(i.comp, "status").upper())
+                summary = s if s != obj.summary else None
+                location = loc if loc != obj.location else None
+                status = st if st != obj.status else None
+            out[obj.id].append({"occurrence": i.occurrence, "start": ical.out_when(i.start), "end": ical.out_when(i.end),
+                                "all_day": i.all_day, "is_override": i.is_override, "cancelled": i.cancelled,
+                                "summary": summary, "location": location, "status": status})
     return out
 
 

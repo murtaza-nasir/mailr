@@ -47,7 +47,9 @@ invisible to its members until then (Stalwart refreshes only the group's own tok
 1.0.1 shows it at once; the call stays while 0.16 is supported.
 
 Membership is reconciled (`reconcile()`): each user's `memberGroupIds` holds exactly the managed
-groups the user is in. Only managed groups are touched. It runs as the job
+groups the user is in. Only managed groups are touched. An editor of a "Can view" or "Free/busy
+only" calendar who is no longer a member (or whose account is turned off) stops being its editor,
+and the ACL is written again without their own ACE (`_prune_editors`). It runs as the job
 `calendar.groups_reconcile`, queued at every start, when a sign-in reports other groups, when an
 admin assigns groups or disables a user, and after an admin changes a group calendar.
 
@@ -326,7 +328,7 @@ async def reconcile() -> dict[str, int]:
     """Make each user's memberGroupIds hold exactly the managed groups the user is in, remove the
     store accounts of groups with no calendar left, and queue a sync of everyone whose membership
     changed. Idempotent; touches only managed groups."""
-    out = {"added": 0, "removed": 0, "groups_removed": 0, "failed": 0}
+    out = {"added": 0, "removed": 0, "groups_removed": 0, "editors_removed": 0, "failed": 0}
     async with session_scope() as db:
         if not await builtin.instance_enabled(db):
             return out
@@ -381,6 +383,9 @@ async def reconcile() -> dict[str, int]:
                     log.warning("could not change the groups of store account %s: %s", aid,
                                 (r.get("notUpdated") or {}).get(aid))
     async with session_scope() as db:
+        changed_users |= await _prune_editors(db, out)
+        await db.commit()
+    async with session_scope() as db:
         for name, cg in rows.items():
             if name in with_cals:
                 continue
@@ -395,9 +400,51 @@ async def reconcile() -> dict[str, int]:
                 log.warning("could not remove the store accounts of group %r: %s", name, e)
         await queue_syncs(db, changed_users)
         await db.commit()
-    if out["added"] or out["removed"] or out["groups_removed"]:
+    if out["added"] or out["removed"] or out["groups_removed"] or out["editors_removed"]:
         log.info("group calendars reconciled: %s", out)
     return out
+
+
+async def _prune_editors(db: AsyncSession, out: dict[str, int]) -> set[int]:
+    """Editors of a "Can view" or "Free/busy only" calendar who left its group, or whose account
+    is turned off, stop being editors: their own read + write ACE goes from the calendar's ACL.
+    Their group membership alone never covered it, so leaving the group used to leave them that
+    access. Returns the users whose access changed (to sync)."""
+    from mailr.models import AuditLog
+
+    gcs = (await db.execute(select(GroupCalendar).where(GroupCalendar.access != "write",
+                                                        GroupCalendar.href.is_not(None)))).scalars().all()
+    changed: set[int] = set()
+    by_group: dict[str, set[int]] = {}
+    for gc in gcs:
+        if not gc.editors:
+            continue
+        if gc.group_name not in by_group:
+            by_group[gc.group_name] = {u.id for u in await members(db, gc.group_name)}
+        keep = [i for i in gc.editors if i in by_group[gc.group_name]]
+        gone = [i for i in gc.editors if i not in by_group[gc.group_name]]
+        if not gone:
+            continue
+        cg = await db.get(CalendarGroup, gc.group_name)
+        if cg is None:
+            continue
+        before = list(gc.editors)
+        gc.editors = keep
+        try:
+            await _write_acl(db, cg, gc)
+        except Exception as e:  # noqa: BLE001  the next reconcile tries again
+            gc.editors = before
+            out["failed"] += 1
+            log.warning("could not remove the editors who left group %r from calendar %s: %s",
+                        gc.group_name, gc.id, e)
+            continue
+        out["editors_removed"] += len(gone)
+        changed |= set(gone)
+        for uid in gone:
+            db.add(AuditLog(user_id=uid, actor="system", action="calendar.group_editor_removed",
+                            target=str(gc.id), inputs={"group": gc.group_name, "calendar": gc.name}, result={}, ok=True))
+        log.info("group calendar %s: editors %s removed (no longer in group %r)", gc.id, gone, gc.group_name)
+    return changed
 
 
 async def queue_syncs(db: AsyncSession, user_ids: set[int] | list[int]) -> None:

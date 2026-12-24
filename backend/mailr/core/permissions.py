@@ -134,7 +134,6 @@ def default_effect(action: str, actor_kind: str) -> str:
     if actor_kind == "assistant" and action in ASSISTANT_DEFAULTS:
         return ASSISTANT_DEFAULTS[action]
     return CLASSES[action][0]
-EFFECTS = ("allow", "ask", "deny")
 SESSION_GRANT_HOURS = 12
 CONSTRAINT_KEYS = {"replies_only", "known_only", "domains", "recipients", "identities", "max_per_hour",
                    "max_per_day", "connectors", "labels", "calendars", "lists", "tags", "notes"}
@@ -998,6 +997,8 @@ async def effective(db: AsyncSession, user: User, subject: str) -> list[dict[str
     else:
         actor = Actor.assistant(user, None)
     out = []
+    # Read once for every class: the rules do not depend on the action.
+    rules = await _rules(db, user.id, [s for lvl in actor.subjects() for s in lvl])
     for action, (_default, scope) in CLASSES.items():
         if action in ORDER_CLASSES:
             continue
@@ -1007,7 +1008,6 @@ async def effective(db: AsyncSession, user: User, subject: str) -> list[dict[str
                         "default": default})
             continue
         # Unconstrained rules only: constrained rules apply per request.
-        rules = await _rules(db, user.id, [s for lvl in actor.subjects() for s in lvl])
         eff, src = default, "default"
         denies = [r for r in rules if _action_matches(r.action, action, r.effect) and r.effect == "deny"
                   and not r.constraints]

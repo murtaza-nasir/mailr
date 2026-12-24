@@ -14,6 +14,38 @@
     <string name="cal_op_move_task">Aufgabe %s verschieben</string>
     <string name="cal_op_skip">%s überspringen</string>
     <string name="cal_op_change_calendar">%s ändern</string>
+    <plurals name="cal_op_bulk_complete">
+        <item quantity="one">%d Aufgabe erledigen</item>
+        <item quantity="other">%d Aufgaben erledigen</item>
+    </plurals>
+    <plurals name="cal_op_bulk_reopen">
+        <item quantity="one">%d Aufgabe wieder öffnen</item>
+        <item quantity="other">%d Aufgaben wieder öffnen</item>
+    </plurals>
+    <plurals name="cal_op_bulk_reschedule">
+        <item quantity="one">Fälligkeitsdatum von %d Aufgabe ändern</item>
+        <item quantity="other">Fälligkeitsdatum von %d Aufgaben ändern</item>
+    </plurals>
+    <plurals name="cal_op_bulk_move">
+        <item quantity="one">%d Aufgabe verschieben</item>
+        <item quantity="other">%d Aufgaben verschieben</item>
+    </plurals>
+    <plurals name="cal_op_bulk_tag">
+        <item quantity="one">%d Aufgabe taggen</item>
+        <item quantity="other">%d Aufgaben taggen</item>
+    </plurals>
+    <plurals name="cal_op_bulk_untag">
+        <item quantity="one">Tag von %d Aufgabe entfernen</item>
+        <item quantity="other">Tag von %d Aufgaben entfernen</item>
+    </plurals>
+    <plurals name="cal_op_bulk_priority">
+        <item quantity="one">Priorität von %d Aufgabe ändern</item>
+        <item quantity="other">Priorität von %d Aufgaben ändern</item>
+    </plurals>
+    <plurals name="cal_op_bulk_delete">
+        <item quantity="one">%d Aufgabe löschen</item>
+        <item quantity="other">%d Aufgaben löschen</item>
+    </plurals>
     <string name="cal_op_keep_my_change">Meine Änderung beibehalten</string>
     <string name="cal_op_snooze_reminder">Erinnerung zurückstellen</string>
     <string name="cal_op_restore_reminder">Erinnerung wiederherstellen</string>
@@ -51,7 +83,7 @@
     <string name="today_date_summary">%1$s · %2$s</string>
     <string name="today_undo">Rückgängig</string>
     <string name="today_undo_cd">Rückgängig: %s ist wieder geöffnet</string>
-    <string name="today_sign_in">Melde dich an, um deinen Tag zu sehen</string>
+    <string name="today_sign_in">Anmelden, um heute anzuzeigen</string>
     <string name="today_now">Jetzt</string>
     <string name="today_next_line">%1$s · %2$s</string>
     <string name="today_next_overdue">Überfällig · %s</string>
@@ -84,11 +116,14 @@
     <string name="cal_banner_reminders_off">Erinnerungen sind deaktiviert</string>
     <string name="cal_banner_reminders_off_body">Benachrichtigungen zulassen, um Erinnerungen an Termine und Aufgaben zu erhalten.</string>
     <string name="cal_banner_turn_on">Aktivieren</string>
+    <string name="cal_banner_event_reminders_off">Terminerinnerungen sind aus</string>
+    <string name="cal_banner_task_reminders_off">Aufgabenerinnerungen sind aus</string>
+    <string name="cal_banner_channel_off_body">Diese Art von Benachrichtigung ist in den Android-Einstellungen ausgeschaltet, daher erscheinen diese Erinnerungen nicht.</string>
     <string name="cal_banner_late">Erinnerungen können verspätet eintreffen</string>
     <string name="cal_banner_late_body">Alarme und Erinnerungen zulassen, damit sie pünktlich eintreffen.</string>
     <string name="cal_banner_allow">Zulassen</string>
     <string name="cal_banner_offline">Offline</string>
-    <string name="cal_banner_offline_body">Es wird angezeigt, was auf diesem Telefon gespeichert ist. Änderungen werden gesendet, wenn du wieder online bist.</string>
+    <string name="cal_banner_offline_body">Es wird angezeigt, was auf diesem Telefon gespeichert ist. Änderungen werden gesendet, sobald du online bist.</string>
     <string name="cal_could_not_do">Das konnte nicht ausgeführt werden: %s</string>
     <string name="cal_error_fallback">Fehler</string>
     <string name="cal_undo">Rückgängig</string>
@@ -135,7 +170,7 @@
     <string name="cal_quick_keep_as_text">Als Text beibehalten</string>
     <string name="cal_alert_close_cd">Schließen; die Erinnerung bleibt</string>
     <string name="cal_alert_unlock">Entsperren</string>
-    <string name="cal_alert_unlock_to_see">Entsperre dein Telefon, um diese Erinnerung anzuzeigen</string>
+    <string name="cal_alert_unlock_to_see">Entsperren, um diese Erinnerung anzuzeigen</string>
     <string name="cal_alert_snooze_10_min">10 Min. zurückstellen</string>
     <string name="cal_alert_more_choices">Weitere Optionen</string>
     <plurals name="cal_alert_starts_in">
@@ -212,7 +247,7 @@
     <string name="cal_cancel">Abbrechen</string>
     <string name="cal_custom_more">Benutzerdefiniert…</string>
     <string name="cal_moment_relative">%1$s (%2$s)</string>
-    <string name="cal_moment_remind">Erinnert dich %s</string>
+    <string name="cal_moment_remind">Erinnerung %s</string>
     <string name="cal_moment_arrow">→ %s</string>
     <string name="cal_wheel_day">Tag</string>
     <string name="cal_wheel_hour">Stunde</string>
@@ -264,8 +299,8 @@
     <string name="cal_prep_counts"> · %s</string>
     <string name="cal_prep_nothing_yet">Noch nichts</string>
     <string name="cal_prep_gathering">Sammle Informationen…</string>
-    <string name="cal_prep_empty">Nichts vorzubereiten: keine früheren Aufnahmen, Unterhaltungen, Aufgaben oder Notizen mit diesen Teilnehmern.</string>
-    <string name="cal_prep_empty_hidden">Nichts vorzubereiten: keine früheren Aufnahmen, Unterhaltungen, Aufgaben oder Notizen mit diesen Teilnehmern. Einige lokale Elemente sind ausgeblendet.</string>
+    <string name="cal_prep_empty">Nichts vorzubereiten: keine früheren Aufnahmen, Unterhaltungen, Aufgaben oder Notizen mit diesen Gästen.</string>
+    <string name="cal_prep_empty_hidden">Nichts vorzubereiten: keine früheren Aufnahmen, Unterhaltungen, Aufgaben oder Notizen mit diesen Gästen. Einige nur lokale Elemente sind ausgeblendet.</string>
     <string name="cal_prep_summary_failed">Zusammenfassung konnte nicht erstellt werden.</string>
     <string name="cal_prep_summarising">Erstelle Zusammenfassung…</string>
     <string name="cal_prep_summarise">Zusammenfassen</string>
@@ -355,7 +390,7 @@
     <string name="cal_scope_this_event">Diesen Termin</string>
     <string name="cal_scope_following">Diesen und folgende Termine</string>
     <string name="cal_scope_all_events">Alle Termine</string>
-    <string name="cal_scope_all_task_hint">Spätere werden ebenfalls auf den neuen Tag verschoben.</string>
+    <string name="cal_scope_all_task_hint">Spätere Vorkommen werden ebenfalls auf den neuen Tag verschoben.</string>
     <string name="cal_scope_all_event_hint">Geänderte Termine behalten ihre eigene Zeit.</string>
     <plurals name="cal_send_cancellation">
         <item quantity="one">Absage an %d Gast senden?</item>
@@ -370,41 +405,48 @@
         <item quantity="other">Aktualisierung an %d Gäste senden?</item>
     </plurals>
     <string name="cal_send_cancellation_body">Gäste erhalten eine Absage per E-Mail.</string>
-    <string name="cal_send_invitation_body">Gäste erhalten eine Einladung per E-Mail. Deine Freigaberegeln für den Postausgang gelten.</string>
+    <string name="cal_send_invitation_body">Gäste erhalten eine Einladung per E-Mail. Die Freigaberegeln für den Postausgang gelten.</string>
     <string name="cal_send_update_body">Gäste erhalten die neuen Details per E-Mail.</string>
     <string name="cal_dont_send">Nicht senden</string>
     <string name="cal_conflict_title">An anderer Stelle geändert</string>
-    <string name="cal_conflict_body_task">Diese Aufgabe wurde auf einem anderen Gerät geändert, während deine Änderung ausstand.</string>
-    <string name="cal_conflict_body_event">Dieser Termin wurde auf einem anderen Gerät geändert, während deine Änderung ausstand.</string>
+    <string name="cal_conflict_body_task">Diese Aufgabe wurde auf einem anderen Gerät geändert, bevor diese Änderung gesendet wurde.</string>
+    <string name="cal_conflict_body_event">Dieser Termin wurde auf einem anderen Gerät geändert, bevor diese Änderung gesendet wurde.</string>
     <string name="cal_conflict_theirs">Derene Version</string>
-    <string name="cal_conflict_yours">Deine Version</string>
+    <string name="cal_conflict_yours">Version dieses Telefons</string>
     <string name="cal_conflict_keep_theirs">Derene behalten</string>
     <string name="cal_conflict_use_mine">Meine verwenden</string>
     <string name="cal_conflict_keep_both">Beide behalten</string>
+    <string name="cal_conflict_delete_anyway">Trotzdem löschen</string>
+    <string name="cal_conflict_deleted_here">Auf diesem Telefon gelöscht</string>
+    <string name="cal_conflict_answered_here">Auf diesem Telefon beantwortet: %s</string>
+    <string name="cal_conflict_moved_here">Auf diesem Telefon verschoben</string>
+    <string name="cal_conflict_skipped_here">Auf diesem Telefon übersprungen</string>
+    <string name="cal_conflict_completed_here">Auf diesem Telefon erledigt</string>
+    <string name="cal_conflict_reopened_here">Auf diesem Telefon wieder geöffnet</string>
     <string name="cal_calendar_colour">Kalenderfarbe</string>
     <string name="cal_previous_year">Vorheriges Jahr</string>
     <string name="cal_next_year">Nächstes Jahr</string>
     <string name="cal_go_to_month">Zu %1$s %2$d wechseln</string>
     <string name="cal_pick_a_day">Tag auswählen…</string>
-    <string name="cal_travel_banner">Dein Telefon ist in %s. Zeiten anzeigen in:</string>
+    <string name="cal_travel_banner">Dieses Telefon ist in %s. Zeiten anzeigen in:</string>
     <string name="cal_travel_home">Zuhause (%s)</string>
     <plurals name="cal_offline_waiting">
         <item quantity="one">Offline · %d Änderung ausstehend</item>
         <item quantity="other">Offline · %d Änderungen ausstehend</item>
     </plurals>
     <string name="cal_offline_showing">Offline · Zeige, was auf diesem Telefon ist</string>
-    <string name="cal_sync_problem_auth">Der Kalender-Server unter %1$s hat den Benutzernamen oder das Passwort abgelehnt. Wenn das Passwort geändert wurde, trenne die Verbindung zu diesem Konto im Web und verbinde es erneut mit dem neuen Passwort.</string>
-    <string name="cal_sync_problem_not_found">Der Kalender-Server unter %1$s hat an dieser Adresse keine Kalender mehr. Er ist möglicherweise umgezogen oder abgeschaltet. Überprüfe die Adresse oder trenne die Verbindung zu diesem Konto, wenn du es nicht mehr nutzt.</string>
+    <string name="cal_sync_problem_auth">Der Benutzername oder das Passwort wurde vom Kalender-Server unter %1$s abgelehnt. Wenn das Passwort geändert wurde, trenne die Verbindung zu diesem Konto im Web und verbinde es erneut mit dem neuen Passwort.</string>
+    <string name="cal_sync_problem_not_found">Unter dieser Adresse auf %1$s gibt es keine Kalender mehr. Der Kalender-Server ist möglicherweise umgezogen oder abgeschaltet. Überprüfe die Adresse oder trenne die Verbindung zu diesem Konto, wenn es nicht mehr genutzt wird.</string>
     <string name="cal_sync_problem_tls">Das Sicherheitszertifikat von %1$s konnte nicht überprüft werden, daher wurde keine Verbindung hergestellt. Das Zertifikat ist möglicherweise abgelaufen, oder die Adresse führt jetzt zu einem anderen Server. Überprüfe die Adresse oder bitte den Administrator des Servers, das Zertifikat zu erneuern.</string>
     <string name="cal_sync_problem_unreachable">Der Kalender-Server unter %1$s konnte nicht erreicht werden. Er ist möglicherweise offline, oder die Adresse ist falsch. Die Synchronisierung wird fortgesetzt, wenn der Server wieder erreichbar ist.</string>
-    <string name="cal_sync_problem_server">Der Kalender-Server unter %1$s hat einen Fehler gemeldet. Dies ist in der Regel vorübergehend. Die Synchronisierung wird fortgesetzt, wenn der Server wieder funktioniert.</string>
-    <string name="cal_sync_problem_blocked">Dieser Mailr-Server stellt keine Verbindung zu %1$s her, da die Adresse privat oder lokal ist oder https nicht verwendet. Verwende die öffentliche https-Adresse des Kalender-Servers oder frage deinen Administrator.</string>
+    <string name="cal_sync_problem_server">Der Kalender-Server unter %1$s hat einen Fehler zurückgegeben, in der Regel einen vorübergehenden. Die Synchronisierung wird fortgesetzt, sobald der Server wieder funktioniert.</string>
+    <string name="cal_sync_problem_blocked">Es wird keine Verbindung zu %1$s hergestellt: Die Adresse ist privat oder lokal oder verwendet kein https. Verwende die öffentliche https-Adresse des Kalender-Servers oder frage einen Administrator.</string>
     <string name="cal_sync_problem_partial">Der Kalender-Server unter %1$s hat nur einen Teil eines Kalenders aufgelistet. Es wurde nichts entfernt, und der Kalender wird bei der nächsten Synchronisierung erneut gelesen.</string>
     <string name="cal_sync_problem_unknown">Die Synchronisierung mit %1$s ist fehlgeschlagen. Die technische Meldung findest du unter Details.</string>
     <string name="cal_sync_problem_somewhere">die Adresse des Kontos</string>
     <string name="cal_group_mailr">Mailr-Kalender</string>
-    <string name="cal_group_shared">Mit dir geteilt</string>
-    <string name="cal_group_phone">Kalender von deinem Telefon</string>
+    <string name="cal_group_shared">Geteilt</string>
+    <string name="cal_group_phone">Telefonkalender</string>
     <string name="cal_group_links">Kalender-Links</string>
     <string name="cal_remove_from_my_calendar">Aus meinem Kalender entfernen</string>
     <string name="cal_open_on_web">Im Web öffnen</string>
@@ -445,7 +487,7 @@
     <string name="cal_find_needs_connection">„Zeit finden“ erfordert eine Verbindung.</string>
     <string name="cal_find_failed">Freie Zeiten konnten nicht gefunden werden.</string>
     <string name="cal_find_title">Zeit finden</string>
-    <string name="cal_find_subtitle">Frei in deinen Kalendern, innerhalb der Arbeitszeiten.</string>
+    <string name="cal_find_subtitle">Freie Zeiten innerhalb der Arbeitszeit</string>
     <string name="cal_find_no_buffer">Kein Puffer</string>
     <plurals name="cal_find_buffer">
         <item quantity="one">%d Min. Puffer</item>
@@ -473,7 +515,7 @@
     <string name="cal_fab_event">Termin</string>
     <string name="cal_fab_task">Aufgabe</string>
     <string name="cal_not_set_up">Kalender noch nicht eingerichtet</string>
-    <string name="cal_not_set_up_body">Schließe die Einrichtung im Web ab (Einstellungen → Kalender &amp; Aufgaben).</string>
+    <string name="cal_not_set_up_body">Schließe die Einrichtung im Web ab (Einstellungen → Kalender &amp; Aufgaben → Konten).</string>
     <string name="cal_check_again">Erneut prüfen</string>
     <string name="cal_scope_change_task">Wiederkehrende Aufgabe ändern</string>
     <string name="cal_move_to">Verschieben nach</string>
@@ -482,7 +524,7 @@
     <string name="cal_scope_change_event">Wiederkehrenden Termin ändern</string>
     <string name="cal_no_guests_to_email">Keine Gäste zum E-Mailen</string>
     <string name="cal_discard_title">Änderungen verwerfen?</string>
-    <string name="cal_discard_body">Deine Änderungen gehen verloren.</string>
+    <string name="cal_discard_body">Die Änderungen werden nicht gespeichert.</string>
     <string name="cal_discard">Verwerfen</string>
     <string name="cal_keep_editing">Weiter bearbeiten</string>
     <string name="cal_view_schedule">Zeitplan</string>
@@ -495,25 +537,25 @@
     <string name="cal_calendars">Kalender</string>
     <string name="cal_offline_showing_full">Offline. Zeigt, was auf diesem Telefon ist.</string>
     <string name="cal_overlaps">Überschneidet %1$s %2$s–%3$s</string>
-    <string name="cal_saved_offline_invites">Auf diesem Telefon gespeichert. Einladungen werden in die Warteschlange gestellt, bis du wieder online bist.</string>
-    <string name="cal_saved_offline">Auf diesem Telefon gespeichert. Wird in die Warteschlange gestellt, bis du wieder online bist.</string>
+    <string name="cal_saved_offline_invites">Auf diesem Telefon gespeichert. Einladungen warten in der Warteschlange, bis du online bist.</string>
+    <string name="cal_saved_offline">Auf diesem Telefon gespeichert. Wartet in der Warteschlange, bis du online bist.</string>
     <string name="cal_event_added_invites">Termin hinzugefügt · Einladungen gesendet</string>
     <string name="cal_event_added">Termin hinzugefügt</string>
     <string name="cal_event_updated">Termin aktualisiert</string>
     <string name="cal_event_deleted">Termin gelöscht</string>
     <string name="cal_deleted">Gelöscht</string>
-    <string name="cal_rsvp_queued">%s · Organisator wird informiert, wenn du wieder online bist</string>
+    <string name="cal_rsvp_queued">%s · Organisator wird informiert, sobald du online bist</string>
     <string name="cal_rsvp_sent">%s · Organisator wird informiert</string>
     <string name="cal_moved_to">Verschoben nach %s</string>
-    <string name="cal_moved_to_queued">Verschoben nach %s · wird in die Warteschlange gestellt, bis du wieder online bist</string>
+    <string name="cal_moved_to_queued">Verschoben nach %s · wartet, bis du online bist</string>
     <string name="cal_deleted_elsewhere">Termin anderswo gelöscht</string>
     <string name="cal_restored_as_new">Als neuer Termin wiederhergestellt</string>
     <string name="cal_ends_at">Endet %s</string>
     <string name="cal_all_day_on">Ganztägig %s</string>
     <string name="cal_rescheduled_to">Neu geplant für %s</string>
-    <string name="cal_rescheduled_to_queued">Neu geplant für %s · wird in die Warteschlange gestellt, bis du wieder online bist</string>
+    <string name="cal_rescheduled_to_queued">Neu geplant für %s · wartet, bis du online bist</string>
     <string name="cal_event_deleted_cancellation">Termin gelöscht · Absage gesendet</string>
-    <string name="cal_syncs_when_online">wird in die Warteschlange gestellt, bis du wieder online bist</string>
+    <string name="cal_syncs_when_online">wartet, bis du online bist</string>
     <string name="cal_duplicated">Dupliziert</string>
     <string name="cal_colour_named">Farbe: %s</string>
     <string name="cal_completed_task">„%s“ abgeschlossen</string>
@@ -525,7 +567,7 @@
     <string name="cal_renamed_to">Umbenannt in %s</string>
     <string name="cal_colour_from_server">Farbe vom Server</string>
     <string name="cal_new_events_go_to">Neue Termine werden in %s erstellt</string>
-    <string name="cal_offline_try_again">Offline. Versuche es erneut, wenn du wieder online bist.</string>
+    <string name="cal_offline_try_again">Offline. Versuche es erneut, sobald du online bist.</string>
     <string name="cal_default_reminders_saved">Standard-Erinnerungen gespeichert</string>
     <string name="cal_cannot_delete_read_only">Dieser Kalender ist schreibgeschützt.</string>
     <string name="cal_cannot_delete_default">Der Standardkalender kann nicht gelöscht werden. Wähle zuerst einen anderen Standardkalender aus.</string>
@@ -533,7 +575,7 @@
     <string name="cal_deleted_named">„%s“ gelöscht</string>
     <string name="cal_offline_delete_calendar">Offline. Das Löschen eines Kalenders erfordert eine Verbindung.</string>
     <string name="cal_could_not_delete_calendar">Kalender konnte nicht gelöscht werden</string>
-    <string name="cal_change_saved">Deine Änderung wurde gespeichert</string>
+    <string name="cal_change_saved">Änderung gespeichert</string>
     <string name="cal_kept_both">Beide behalten</string>
     <string name="cal_previous_month">Vorheriger Monat</string>
     <string name="cal_next_month">Nächster Monat</string>
@@ -579,8 +621,8 @@
     <string name="cal_delete_counting">Termine werden gezählt…</string>
     <string name="cal_delete_no_events">Keine Termine auf diesem Telefon.</string>
     <plurals name="cal_delete_events">
-        <item quantity="one">Sein %d Termin wird auch vom Server gelöscht.</item>
-        <item quantity="other">Seine %d Termine werden auch vom Server gelöscht.</item>
+        <item quantity="one">Der %d Termin des Kalenders wird auch vom Server gelöscht.</item>
+        <item quantity="other">Die %d Termine des Kalenders werden auch vom Server gelöscht.</item>
     </plurals>
     <string name="cal_delete_type_name">Name zur Bestätigung eingeben</string>
     <string name="cal_shared_by">Geteilt von %s</string>
@@ -684,7 +726,7 @@
     <string name="cal_qa_dismissed">Verworfen</string>
     <string name="cal_qa_no_reminder">Keine Erinnerung</string>
     <string name="cal_qa_too_soon">Der Termin beginnt zu früh</string>
-    <string name="cal_qa_reminds_at">Erinnert um %s</string>
+    <string name="cal_qa_reminds_at">Erinnerung um %s</string>
     <string name="cal_qa_event_not_found">Termin nicht gefunden</string>
     <string name="cal_qa_task_deleted">Aufgabe gelöscht</string>
     <string name="cal_qa_snooze">Zurückstellen</string>
@@ -767,7 +809,7 @@
     <string name="cal_task_created">Erstellt am %s</string>
     <string name="cal_task_changed">geändert am %s</string>
     <string name="cal_task_remind_me_at">Erinnern am</string>
-    <string name="cal_tasks_create_list_failed">Liste %1$s konnte nicht erstellt werden: %2$s</string>
+    <string name="cal_tasks_create_list_failed">Aufgabenliste %1$s konnte nicht erstellt werden: %2$s</string>
     <string name="cal_tasks_fail_duplicate">Duplizieren fehlgeschlagen</string>
     <string name="cal_tasks_duplicated">„%s“ dupliziert</string>
     <string name="cal_tasks_fail_complete">Abschließen fehlgeschlagen</string>
@@ -830,17 +872,17 @@
         <item quantity="one">%d erledigte Aufgabe gelöscht</item>
         <item quantity="other">%d erledigte Aufgaben gelöscht</item>
     </plurals>
-    <string name="cal_tasks_fail_create_list">Liste konnte nicht erstellt werden</string>
-    <string name="cal_tasks_list_created">Liste „%s“ erstellt</string>
-    <string name="cal_tasks_fail_change_list">Liste konnte nicht geändert werden</string>
-    <string name="cal_tasks_list_updated">Liste aktualisiert</string>
-    <string name="cal_tasks_fail_default_list">Standardliste konnte nicht geändert werden</string>
+    <string name="cal_tasks_fail_create_list">Aufgabenliste konnte nicht erstellt werden</string>
+    <string name="cal_tasks_list_created">Aufgabenliste „%s“ erstellt</string>
+    <string name="cal_tasks_fail_change_list">Aufgabenliste konnte nicht geändert werden</string>
+    <string name="cal_tasks_list_updated">Aufgabenliste aktualisiert</string>
+    <string name="cal_tasks_fail_default_list">Standard-Aufgabenliste konnte nicht geändert werden</string>
     <string name="cal_tasks_new_go_to">Neue Aufgaben werden zu %s hinzugefügt</string>
     <string name="cal_tasks_fail_colour">Farbe konnte nicht geändert werden</string>
     <string name="cal_tasks_colour_removed">Farbe von @%s entfernt</string>
     <string name="cal_tasks_fail_reorder">Sortieren fehlgeschlagen</string>
-    <string name="cal_tasks_lists_reordered">Listen neu sortiert</string>
-    <string name="cal_tasks_list_deleted">Liste „%s“ gelöscht</string>
+    <string name="cal_tasks_lists_reordered">Aufgabenlisten neu sortiert</string>
+    <string name="cal_tasks_list_deleted">Aufgabenliste „%s“ gelöscht</string>
     <string name="cal_tasks_fail_rename_tag">Tag konnte nicht umbenannt werden</string>
     <string name="cal_tasks_tag_renamed">Umbenannt in @%s</string>
     <string name="cal_tasks_fail_delete_tag">Tag konnte nicht gelöscht werden</string>
@@ -856,7 +898,7 @@
     <string name="cal_tasks_follow_up_title">Nachverfolgung: %s</string>
     <string name="cal_tasks_task_added">Aufgabe hinzugefügt</string>
     <string name="cal_tasks_fail_resolve">Konnte nicht abgeschlossen werden</string>
-    <string name="cal_tasks_change_kept">Änderung wurde beibehalten</string>
+    <string name="cal_tasks_change_kept">Änderung beibehalten</string>
     <string name="cal_tasks_copy_title">%s (Kopie)</string>
     <string name="cal_tasks_gone">Aufgabe nicht gefunden. Sie wurde gelöscht oder dein Konto hat keinen Zugriff darauf.</string>
     <string name="cal_tasks_clear_selection">Auswahl aufheben</string>
@@ -880,7 +922,7 @@
     <string name="cal_tasks_hide_deferred">Zurückgestellte ausblenden</string>
     <string name="cal_tasks_show_deferred">Zurückgestellte anzeigen</string>
     <string name="cal_tasks_delete_completed">Erledigte löschen</string>
-    <string name="cal_tasks_edit_lists">Listen bearbeiten</string>
+    <string name="cal_tasks_edit_lists">Aufgabenlisten bearbeiten</string>
     <string name="cal_tasks_swipe_actions">Wischaktionen</string>
     <string name="cal_tasks_list_read_only">Diese Liste ist schreibgeschützt.</string>
     <string name="cal_tasks_none_selected">Keine Aufgabe ausgewählt</string>
@@ -893,7 +935,7 @@
         <item quantity="other">%d Aufgaben wurden anderswo geändert</item>
     </plurals>
     <string name="cal_tasks_not_set_up">Aufgabenlisten noch nicht eingerichtet</string>
-    <string name="cal_tasks_not_set_up_body">Schließe die Einrichtung im Web ab (Einstellungen → Kalender &amp; Aufgaben).</string>
+    <string name="cal_tasks_not_set_up_body">Schließe die Einrichtung im Web ab (Einstellungen → Kalender &amp; Aufgaben → Konten).</string>
     <string name="cal_tasks_nobody_to_wait">Niemand, auf den gewartet wird</string>
     <string name="cal_tasks_nobody_to_wait_body">E-Mails, für die du eine Erinnerung angefordert hast, werden hier bis zu ihrem Datum aufgelistet.</string>
     <string name="cal_tasks_no_match">Keine Aufgaben gefunden</string>
@@ -918,7 +960,6 @@
         <item quantity="one">%d Aufgabe löschen?</item>
         <item quantity="other">%d Aufgaben löschen?</item>
     </plurals>
-    <string name="cal_tasks_undo_seconds">Du kannst dies für einige Sekunden rückgängig machen.</string>
     <plurals name="cal_tasks_complete_subtasks">
         <item quantity="one">%d Unteraufgabe auch erledigen?</item>
         <item quantity="other">%d Unteraufgaben auch erledigen?</item>
@@ -934,5 +975,5 @@
     <string name="cal_tasks_nothing_to_delete">Nichts zu löschen.</string>
     <string name="cal_tasks_deleted_on_server">Vom Server gelöscht. Dies kann nicht rückgängig gemacht werden.</string>
     <string name="cal_tasks_not_found">Aufgabe nicht gefunden</string>
-    <string name="cal_tasks_not_found_body">Sie wurde möglicherweise anderswo abgeschlossen oder gelöscht.</string>
+    <string name="cal_tasks_not_found_body">Die Aufgabe wurde möglicherweise anderswo abgeschlossen oder gelöscht.</string>
 </resources>

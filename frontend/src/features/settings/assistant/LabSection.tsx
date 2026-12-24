@@ -1,4 +1,4 @@
-// Settings → Ambrose → Decisions lab: run every triage decision on some emails with the rules
+// Settings → Ambrose → Lab: run every triage decision on some emails with the rules
 // and each sorting model (the decision models…) side by side; nothing is saved (backend intel/lab.py).
 // "Re-run on the inbox" saves: category and signals decided again, the model allowed.
 

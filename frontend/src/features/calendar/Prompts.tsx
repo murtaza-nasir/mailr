@@ -205,12 +205,12 @@ function CancelPrompt({ p, onDone }: { p: Extract<Prompt, { kind: 'cancel' }>; o
       footer={
         <>
           <button type="button" className="btn text" onClick={() => onDone(null)}>{t('common.back')}</button>
-          <button type="button" className="btn filled danger" data-testid="cancel-event-ok" onClick={() => onDone({ message: message.trim() })}>{t('common.cancelEvent')}</button>
+          <button type="button" className="btn danger" data-testid="cancel-event-ok" onClick={() => onDone({ message: message.trim() })}>{t('common.cancelEvent')}</button>
         </>
       }
     >
       <p className="cal-note">
-        {t('calendar.prompts.aCancellationByEmailThrough', { value: t('calendar.prompts.yourGuestsGet', { count: p.count }) })}
+        {t('calendar.prompts.guestsGetACancellation', { count: p.count })}
       </p>
       <textarea className="input cal-textarea" rows={3} placeholder={t('calendar.prompts.addAMessageOptional')} aria-label={t('calendar.prompts.messageToGuests')} value={message} onChange={(e) => setMessage(e.target.value)} autoFocus />
       <IcsButton ics={p.ics} />

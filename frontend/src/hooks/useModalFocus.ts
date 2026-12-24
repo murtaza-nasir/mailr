@@ -47,6 +47,27 @@ export function mayRestoreFocus(active: Element | null, el: Element | null): boo
   return !active || active.tagName === 'BODY' || !!el?.contains(active)
 }
 
+/** The last few elements that had the focus, newest last. A field inside a dialog with autoFocus
+ *  takes the focus while React commits, before the dialog's effect runs; the opener is then the
+ *  newest element here outside the dialog. */
+const history: HTMLElement[] = []
+if (typeof document !== 'undefined')
+  document.addEventListener('focusin', (e) => {
+    if (!(e.target instanceof HTMLElement)) return
+    history.push(e.target)
+    if (history.length > 8) history.shift()
+  }, true)
+
+/** Where the focus goes back to when `el` closes: what had it before it moved into `el`. */
+export function openerOf(el: HTMLElement | null, active: Element | null): HTMLElement | null {
+  if (!el || !active || !el.contains(active)) return active as HTMLElement | null
+  for (let i = history.length - 1; i >= 0; i--) {
+    const h = history[i]
+    if (h.isConnected && !el.contains(h) && h !== document.body) return h
+  }
+  return null
+}
+
 export function useModalFocus(
   ref: RefObject<HTMLElement | null>,
   open: boolean,
@@ -58,8 +79,8 @@ export function useModalFocus(
   const { initialFocus, escape = true, inert = false, focusSelf = false } = opts
   useEffect(() => {
     if (!open) return
-    const prev = document.activeElement as HTMLElement | null
     const el = ref.current
+    const prev = openerOf(el, document.activeElement)
     const self = () => {
       if (!el) return
       if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1')

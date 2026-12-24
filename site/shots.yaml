@@ -1910,7 +1910,7 @@ shots:
   theme: classic
   scheme: light
   viewport: desktop
-  route: /tables/t/<Workouts>
+  route: /notes/tables/<Workouts>
   state: seeded demo plus tables made through the API (recipe seedTables) - "Workouts" (Session, Exercise select, Date, Weight, Reps, Done, Notes; ten rows, one weight kept as text "about 105"; footers max, sum and percent checked) and "Filament stock"
   steps:
   - open the Workouts table
@@ -1922,7 +1922,7 @@ shots:
   theme: office
   scheme: light
   viewport: desktop
-  route: /tables/t/<Workouts>/r/<seventh row>
+  route: /notes/tables/<Workouts>/r/<seventh row>
   state: as tables-grid
   steps:
   - open the seventh row's form (the Workspace theme opens it in the reading pane)
@@ -1933,7 +1933,7 @@ shots:
   theme: classic
   scheme: light
   viewport: desktop
-  route: /tables/t/<Workouts>
+  route: /notes/tables/<Workouts>
   state: as tables-grid; a later edit of the fifth row's weight (82.5 → 85)
   steps:
   - ⋮ → History
@@ -1958,7 +1958,7 @@ shots:
   theme: cards
   scheme: light
   viewport: phone
-  route: /tables/t/<Workouts>
+  route: /notes/tables/<Workouts>
   state: as tables-grid; the phone columns are Exercise and Weight
   steps:
   - open the Workouts table on a phone
@@ -3627,7 +3627,7 @@ shots:
   theme: focus
   scheme: light
   viewport: phone
-  route: /tables/t/<Workouts>/add
+  route: /notes/tables/<Workouts>/add
   state: as tables-grid
   steps:
   - open the Add-a-row link of Workouts

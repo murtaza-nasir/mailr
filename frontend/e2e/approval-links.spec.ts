@@ -38,7 +38,7 @@ test('a decided approval shows its outcome', async ({ page, seeded }) => {
   await expect(item.locator('.approvals-meta')).toContainText('Denied')
   await expect(item.getByRole('group', { name: /E2E Deny me/ })).toHaveAttribute('data-status', 'denied')
   // A decided card has no decision buttons.
-  await expect(item.getByRole('button', { name: 'Allow once' })).toHaveCount(0)
+  await expect(item.getByRole('button', { name: 'Approve' })).toHaveCount(0)
 })
 
 test('an unknown approval says so', async ({ page }) => {
@@ -76,7 +76,7 @@ test('an approval link on a phone-sized window, where the badge is hidden', asyn
   await page.goto(`/approvals/${id}`)
   const item = page.getByRole('region', { name: 'Approvals' }).locator(`[data-item-id="${id}"]`)
   await expect(item).toHaveClass(/focused/)
-  await expect(item.getByRole('button', { name: 'Allow once' })).toBeInViewport()
+  await expect(item.getByRole('button', { name: 'Approve' })).toBeInViewport()
 })
 
 test('the link as handed out names a public id, never the sequential one', async ({ page, seeded }) => {

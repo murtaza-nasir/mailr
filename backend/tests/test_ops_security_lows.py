@@ -82,6 +82,20 @@ async def test_an_old_changes_cursor_is_told_to_resync(client, user):
     assert "reset" not in (await client.get("/api/v1/changes", params={"since": cur})).json()
 
 
+async def test_the_changes_head_is_the_newest_change(client, user):
+    """A new tab asks for the head of the log (head=1): the newest id, with no rows, so its first
+    catch-up starts at the present and not at the oldest change still kept."""
+    async with session_scope() as db:
+        for i in range(5):
+            await db.execute(text("INSERT INTO change_log (user_id, entity, entity_id, op) "
+                                  "VALUES (:u, 'conversation', :i, 'upsert')"), {"u": user.id, "i": i + 1})
+        newest = (await db.execute(text("SELECT max(id) FROM change_log WHERE user_id=:u"), {"u": user.id})).scalar_one()
+    got = (await client.get("/api/v1/changes", params={"head": 1})).json()
+    assert got["cursor"] == newest
+    assert got["changes"] == [] and got["more"] is False
+    assert (await client.get("/api/v1/changes", params={"since": got["cursor"]})).json()["changes"] == []
+
+
 async def test_a_token_never_sets_the_device_zone(client, user):
     tok = (await client.post("/api/v1/tokens", json={"name": "zone", "scopes": ["read"]})).json()["token"]
     async with _token_client(client, tok) as t:

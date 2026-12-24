@@ -102,6 +102,8 @@ def clean_spec(spec: dict[str, Any] | None, cols: dict[str, Col], primary: str |
         if op not in ("empty", "not_empty", "checked", "not_checked"):
             if "value" not in f or f["value"] in (None, ""):
                 raise ViewError(f"the filter on {c.name!r} needs a value")
+            if op in ("last_days", "next_days"):
+                _check_days(f["value"])
             out["value"] = f["value"]
         filters.append(out)
     s["filters"] = filters
@@ -128,6 +130,67 @@ def clean_spec(spec: dict[str, Any] | None, cols: dict[str, Col], primary: str |
     s["footers"] = foot
     s["phone_columns"] = [p for p in dict.fromkeys(spec.get("phone_columns") or []) if p in cols and p != primary][:2]
     return s
+
+
+MAX_DAYS = 3650  # "last N days" / "next N days": ten years
+
+
+def _check_days(v: Any) -> None:
+    n = _num(v)
+    if not n.is_finite() or n != int(n) or not 0 <= n <= MAX_DAYS:
+        raise ViewError(f"the number of days must be a whole number from 0 to {MAX_DAYS}")
+
+
+def _check_value(col: Col, f: dict[str, Any]) -> None:
+    """A filter's value can be compared with the column's cells (ViewError if not)."""
+    op, want = f["op"], f.get("value")
+    if op in ("empty", "not_empty", "checked", "not_checked"):
+        return
+    vals = (want if isinstance(want, list) else [want, want])[:2] if op == "between" else [want]
+    if op in ("last_days", "next_days"):
+        _check_days(want)
+    elif col.type in ("number", "currency"):
+        for x in vals:
+            _num(x)
+    elif col.type in ("date", "datetime"):
+        for x in vals:
+            _date_value(x, Ctx())
+
+
+def fit_spec(spec: dict[str, Any] | None, cols: dict[str, Col], primary: str | None) -> tuple[dict[str, Any], list[str]]:
+    """A saved view spec made to fit the columns as they are now: a sort, filter, group or
+    footer on a column that is gone or whose type no longer allows it is left out, never an error.
+    Returns the clean spec and a short reason for each part left out."""
+    spec = dict(spec or {})
+    dropped: list[str] = []
+    fitted: dict[str, Any] = {k: v for k, v in spec.items() if k not in ("sort", "filters", "group_by", "footers")}
+
+    def ok(part: dict[str, Any]) -> bool:
+        try:
+            clean_spec(part, cols, primary)
+            return True
+        except ViewError as e:
+            dropped.append(str(e))
+            return False
+
+    fitted["sort"] = [k for k in (spec.get("sort") or []) if ok({"sort": [k]})]
+    filters = []
+    for f in spec.get("filters") or []:
+        if not ok({"filters": [f]}):
+            continue
+        c = clean_spec({"filters": [f]}, cols, primary)["filters"][0]
+        try:
+            _check_value(cols[c["col"]], c)
+        except ViewError as e:
+            dropped.append(str(e))
+            continue
+        filters.append(f)
+    fitted["filters"] = filters
+    g = spec.get("group_by")
+    fitted["group_by"] = g if g and ok({"group_by": g}) else None
+    fitted["footers"] = {k: a for k, a in (spec.get("footers") or {}).items()
+                         if ok({"footers": {k: a}})}
+    return clean_spec(fitted, cols, primary), dropped
 
 
 # ---------------------------------------------------------------- values for comparing
@@ -286,7 +349,8 @@ def match(col: Col, f: dict[str, Any], v: Any, ctx: Ctx) -> bool:
     if t in ("date", "datetime"):
         d = day_of(col, v, ctx.tz)
         if op in ("last_days", "next_days"):
-            n = int(_num(want))
+            w = _num(want)
+            n = min(max(int(w), 0), MAX_DAYS) if w.is_finite() else 0  # a view saved before the check
             return ctx.today - timedelta(days=n) <= d <= ctx.today if op == "last_days" \
                 else ctx.today <= d <= ctx.today + timedelta(days=n)
         if op == "between":

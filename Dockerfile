@@ -25,6 +25,9 @@ ADD --checksum=sha256:581ed7d74bd9048d0e3a91363927d72ef22942d7722546b27f7cc29e35
 COPY site/ ./
 RUN python build_help.py --mermaid /vendor/mermaid.min.js --out /help
 
+# uv installs the dependencies; it is mounted for those steps only and is not in the image.
+FROM ghcr.io/astral-sh/uv:0.8.24@sha256:1d31be550ff927957472b2a491dc3de1ea9b5c2d319a9cea5b6a48021e2990a6 AS uv
+
 FROM python:3.13.15-slim@sha256:7c61056e61ac89e852de05f3dc6fa51a6dd2181797bceed46aa725dd7cb2cd3b AS app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy \
     MAILR_DATA_DIR=/data XDG_CACHE_HOME=/data/.cache HOME=/data/home
@@ -33,15 +36,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 UV_COMPILE_BYTECODE=1 UV_LINK_M
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl tini postgresql-client-17 \
     && rm -rf /var/lib/apt/lists/* \
     && useradd --system --uid 1000 --home /app mailr
-COPY --from=ghcr.io/astral-sh/uv:0.8.24@sha256:1d31be550ff927957472b2a491dc3de1ea9b5c2d319a9cea5b6a48021e2990a6 /uv /usr/local/bin/uv
 WORKDIR /app
 COPY backend/pyproject.toml backend/uv.lock ./
 # --no-cache: uv's download cache stays out of the image. With XDG_CACHE_HOME it went to
 # /data/.cache/uv (about 450 MB in the dependency layer) and `chown -R mailr /data` below copied it
 # into a second layer (429 MB); the image was 2.25 GB.
-RUN uv sync --frozen --no-dev --no-install-project --no-cache
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv uv sync --frozen --no-dev --no-install-project --no-cache
 COPY backend/ ./
-RUN uv sync --frozen --no-dev --no-cache
+RUN --mount=from=uv,source=/uv,target=/usr/local/bin/uv uv sync --frozen --no-dev --no-cache
 # fastText language identification (core/langid.py): lid.176.ftz, CC BY-SA 3.0 (Facebook AI
 # Research; site/docs/license.md). Pinned by checksum; the build fails if the file changes.
 # The directory exists first, so --chmod sets only the file's mode.

@@ -55,6 +55,7 @@ SAMPLES = {
     "density": "compact",
     "handled_elsewhere": ["desk@elsewhere.example"],
     "images": "ask",
+    "images_from": ["news@example.org"],
     "importance_markers": False,
     "inbox_count": "all",
     "inbox_type": "unread_first",
@@ -112,10 +113,17 @@ async def test_every_client_setting_round_trips(client, user):
     for key, value in SAMPLES.items():
         r = await client.patch("/api/v1/me/settings", json={key: value})
         assert r.status_code == 200, (key, r.text)
-        assert r.json()[key] == value, (key, r.json()[key])
+        assert _client_part(key, r.json()[key]) == value, (key, r.json()[key])
     me = (await client.get("/api/v1/me")).json()["settings"]
     for key, value in SAMPLES.items():
-        assert me[key] == value, key
+        assert _client_part(key, me[key]) == value, key
+
+
+def _client_part(key, value):
+    # The server adds when the away message was turned on (core/vacation.clean).
+    if key == "vacation":
+        return {k: v for k, v in value.items() if k != "enabled_at"}
+    return value
 
 
 async def test_server_owned_and_unknown_keys_are_refused(client, user):

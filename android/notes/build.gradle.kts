@@ -33,7 +33,7 @@ val appLinksManifest = tasks.register<AppLinksManifest>("generateNotesAppLinksMa
     hosts.set(appLinkHosts)
     activity.set(".MainActivity")
     filters.set(listOf(
-        "Note and table links: https://<server>/notes/n/<id> and /tables/t/<id>[/r/<row>] (the app checks the host against the signed-in account)\t/notes/n/,/tables/t/",
+        "Note and table links: https://<server>/notes/n/<id> and /notes/tables/<id>[/r/<row>] (also the older /tables/t/<id>; the app checks the host against the signed-in account)\t/notes/n/,/notes/tables/,/tables/t/",
     ))
 }
 
@@ -46,8 +46,8 @@ android {
         applicationId = MailrIds.NOTES
         minSdk = 29
         targetSdk = 36
-        versionCode = 34
-        versionName = "2.1.7"
+        versionCode = 35
+        versionName = "2.1.8"
         // AppAuth receives the OIDC redirect on this scheme (io.github.murtazanasir.mailr.notes:/oauth2redirect),
         // never the mailr app's, so the two apps never answer each other's sign-in.
         manifestPlaceholders["appAuthRedirectScheme"] = MailrIds.NOTES

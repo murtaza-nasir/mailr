@@ -63,9 +63,16 @@ export function setOpener(fn: Opener) {
   opener = fn
 }
 
+/** The account's reminder sound (Settings → Notifications → Reminders → Sound), set by ReminderHost
+ *  from GET /reminders/settings: one setting for every browser and the phone. */
+let soundOn = false
+export function setReminderSound(on: boolean) {
+  soundOn = on
+}
+
 function chime() {
   try {
-    if (localStorage.getItem('mailr.reminders.sound') !== '1') return
+    if (!soundOn) return
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
     if (!Ctx) return
     const ctx = new Ctx()
@@ -76,6 +83,8 @@ function chime() {
     g.gain.exponentialRampToValueAtTime(0.15, ctx.currentTime + 0.02)
     g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.6)
     o.connect(g).connect(ctx.destination)
+    // Closed when the tone ends: browsers refuse new contexts after a few dozen open ones.
+    o.onended = () => void ctx.close().catch(() => {})
     o.start()
     o.stop(ctx.currentTime + 0.65)
   } catch {

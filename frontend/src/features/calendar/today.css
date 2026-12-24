@@ -231,8 +231,8 @@
   border-color: var(--primary);
 }
 .today-tick:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .today-task.done .today-tick {
   border-color: var(--primary);
@@ -258,8 +258,8 @@
   cursor: pointer;
 }
 .today-item-main:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
   border-radius: var(--radius-xs);
 }
 .today-item-title {

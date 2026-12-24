@@ -1,4 +1,4 @@
-"""Repair stored calendar objects whose TZIDs are not IANA keys (`mailr calendar-fix-zones`).
+"""Repair stored calendar objects whose TZIDs are not IANA keys (`mailr maintenance calendar-fix-zones`).
 
 An event added from an Outlook invite before 9 Oct 2026 kept Outlook's Windows zone name
 ("Central Standard Time") on the CalDAV server and in the mirror. The migration e6b8d4f2a9c1

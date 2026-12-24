@@ -26,7 +26,7 @@
     <string name="rec_hide_details">Ocultar detalles</string>
     <string name="rec_show_details">Mostrar detalles</string>
     <string name="rec_title_label">Título</string>
-    <string name="rec_title_sub">Déjalo vacío para nombrarlo según el resumen</string>
+    <string name="rec_title_sub">Déjalo vacío para usar un título a partir del resumen</string>
     <string name="rec_participants">Participantes</string>
     <string name="rec_meeting_date">Fecha de la reunión</string>
     <string name="rec_change_date">Cambiar fecha de la reunión</string>
@@ -112,7 +112,7 @@
     <string name="rec_events_then">Eventos en ese momento</string>
     <string name="rec_link">Vincular</string>
     <string name="rec_followup_reply">Seguimiento redactado como respuesta.</string>
-    <string name="rec_followup_drafted">Seguimiento redactado. No se enviará nada hasta que tú lo envíes.</string>
+    <string name="rec_followup_drafted">Seguimiento redactado. Aún no se ha enviado.</string>
     <string name="rec_followup_failed">No se pudo redactar un seguimiento: %1$s</string>
     <plurals name="rec_tasks_added">
         <item quantity="one">%d tarea añadida.</item>

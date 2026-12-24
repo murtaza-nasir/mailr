@@ -55,6 +55,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
@@ -498,5 +499,39 @@ async def delete_phone_calendar(key: str = Key, p: Principal = Depends(scope("ca
         from mailr.core.audit import audit
 
         await audit(db, p, ACTION, key, {"op": "delete"}, {"removed": removed})
+    await db.commit()
+    return {"ok": True, "removed": removed}
+
+
+class RemoveIn(BaseModel):
+    """The keys of the phone calendars one phone sent (the phone keeps the list)."""
+
+    model_config = ConfigDict(extra="forbid")
+    keys: list[str] = Field(max_length=MAX_PER_USER)
+
+    @field_validator("keys")
+    @classmethod
+    def _keys(cls, v: list[str]) -> list[str]:
+        bad = [k for k in v if not re.fullmatch(KEY_PATTERN, k)]
+        if bad:
+            raise ValueError("each key is 32 lowercase hex characters")
+        return list(dict.fromkeys(v))
+
+
+# ACT calendar.phone_remove_sent @api
+@router.post("/calendar/phone-calendars/remove")
+async def remove_phone_calendars(body: RemoveIn, p: Principal = Depends(scope("calendar")),
+                                 db: AsyncSession = Depends(get_db)):
+    """At sign-out on a phone: every calendar that phone sent, and all their busy times, in one request.
+    Keys that are not there are skipped. Answers `{ok, removed}` (the number removed)."""
+    for key in body.keys:
+        await _gate(db, p, key, {"op": "delete"})
+    removed = 0
+    for key in body.keys:
+        removed += 1 if await remove(db, p.user_id, key) else 0
+    if p.is_token:
+        from mailr.core.audit import audit
+
+        await audit(db, p, ACTION, ",".join(body.keys), {"op": "delete", "keys": len(body.keys)}, {"removed": removed})
     await db.commit()
     return {"ok": True, "removed": removed}

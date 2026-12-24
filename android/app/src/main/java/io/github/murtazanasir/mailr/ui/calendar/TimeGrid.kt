@@ -141,6 +141,21 @@ class GridActions(
 /** A timed event is drawn in the grid; all-day events and anything 24 hours or longer go to the strip. */
 val DayEvent.inStrip: Boolean get() = e.allDay || Duration.between(start, end).toMinutes() >= 24 * 60
 
+/**
+ * The hour column's width: 48 dp, or the widest hour label and its 6 dp margin when a large font
+ * size or the language's labels ("22 Uhr") need more. The day headers and the all-day strip start there too.
+ */
+@Composable
+private fun hourGutter(): Dp {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = MaterialTheme.typography.labelSmall
+    val density = LocalDensity.current
+    return remember(style, density, java.util.Locale.getDefault()) {
+        val widest = (1 until 24).maxOf { h -> measurer.measure(QuickDates.hourLabel(h), style, softWrap = false, maxLines = 1).size.width }
+        maxOf(48.dp, with(density) { widest.toDp() } + 8.dp)
+    }
+}
+
 private fun snap(m: Float): Int = ((m / SNAP_MINUTES).roundToInt() * SNAP_MINUTES).coerceIn(0, 1440)
 
 /** The state of a lifted event (long-press): where it would go now. */
@@ -186,6 +201,7 @@ fun TimeGrid(
     val nowT = LocalDateTime.ofInstant(Instant.ofEpochMilli(now), zone)
     val scroll = rememberScrollState()
     val density = LocalDensity.current
+    val gutter = hourGutter()
     val haptic = LocalHapticFeedback.current
     // Pointer positions are measured from the left; the day columns start on the right in a
     // right-to-left layout.
@@ -258,7 +274,7 @@ fun TimeGrid(
     }
 
     Column(modifier.fillMaxSize().then(pinch)) {
-        if (days.size > 1) Row(Modifier.fillMaxWidth().padding(start = 48.dp)) {
+        if (days.size > 1) Row(Modifier.fillMaxWidth().padding(start = gutter)) {
             days.forEach { d ->
                 Column(Modifier.weight(1f).clip(MaterialTheme.shapes.small).clickable(enabled = onPickDay != null,
                     onClickLabel = stringResource(R.string.cal_open_day)) { onPickDay?.invoke(d) }.padding(vertical = 4.dp),
@@ -317,10 +333,10 @@ fun TimeGrid(
             var pointerViewportY by remember { mutableFloatStateOf(-1f) }
             var pointerX by remember { mutableFloatStateOf(0f) }
             Row(Modifier.fillMaxSize().verticalScroll(scroll, enabled = lift == null)) {
-                Column(Modifier.width(48.dp)) {
+                Column(Modifier.width(gutter)) {
                     (0 until 24).forEach { h ->
                         Box(Modifier.height(hh).fillMaxWidth()) {
-                            if (h > 0) Text(QuickDates.hourLabel(h), style = MaterialTheme.typography.labelSmall,
+                            if (h > 0) Text(QuickDates.hourLabel(h), style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.align(Alignment.TopEnd).offset(y = (-7).dp).padding(end = 6.dp))
                         }
@@ -877,7 +893,7 @@ private fun AllDayStrip(days: List<LocalDate>, strip: List<DayEvent>, tasks: Lis
     val perDay = days.map { d -> strip.filter { it.covers(d) } to tasks.filter { it.at.toLocalDate() == d } }
     if (perDay.all { it.first.isEmpty() && it.second.isEmpty() } && highlight == null) return
     val max = if (open) Int.MAX_VALUE else 3
-    Row(Modifier.fillMaxWidth().padding(start = 48.dp, top = 2.dp, bottom = 4.dp)
+    Row(Modifier.fillMaxWidth().padding(start = hourGutter(), top = 2.dp, bottom = 4.dp)
         .onGloballyPositioned { onPlaced(it.positionInWindow(), it.size.width.toFloat()) }) {
         perDay.forEachIndexed { dayIdx, (evs, ts) ->
             Column(Modifier.weight(1f).padding(horizontal = 1.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {

@@ -36,8 +36,8 @@ class ChatTimelineTest {
     private val interleaved = arrayOf(
         AgentEvent.Token("First I look for receipts.", 0),
         AgentEvent.Segment(0, "First I look for receipts.", emptyList()),
-        AgentEvent.StepStarted("a", "search_conversations", "Searching your mail", "search", 0),
-        AgentEvent.StepDone("a", "search_conversations", "Searching your mail", true, "12 conversations", 12, 40, "search", 0),
+        AgentEvent.StepStarted("a", "search_conversations", "Searching mail", "search", 0),
+        AgentEvent.StepDone("a", "search_conversations", "Searching mail", true, "12 conversations", 12, 40, "search", 0),
         AgentEvent.Token("Found them. Filing now.", 1),
         AgentEvent.Segment(1, "Found them. Filing now.", emptyList()),
         AgentEvent.StepStarted("b", "manage_filter", "Creating a filter", "label", 1),
@@ -91,12 +91,12 @@ class ChatTimelineTest {
     /** One search asked for 16 times used to show 16 lines. Now one line, ×16. */
     @Test fun repeatedCallsFoldIntoOneLine() {
         val evs = mutableListOf<AgentEvent>(
-            AgentEvent.StepStarted("a", "search_tasks", "Searching your tasks", "task", 0),
-            AgentEvent.StepDone("a", "search_tasks", "Searching your tasks", true, "0 tasks", 0, 30, "task", 0),
+            AgentEvent.StepStarted("a", "search_tasks", "Searching tasks", "task", 0),
+            AgentEvent.StepDone("a", "search_tasks", "Searching tasks", true, "0 tasks", 0, 30, "task", 0),
         )
         for (i in 1..15) {
-            evs += AgentEvent.StepStarted("r$i", "search_tasks", "Searching your tasks", "task", i)
-            evs += AgentEvent.StepDone("r$i", "search_tasks", "Searching your tasks", true, "same result as before", null, 0,
+            evs += AgentEvent.StepStarted("r$i", "search_tasks", "Searching tasks", "task", i)
+            evs += AgentEvent.StepDone("r$i", "search_tasks", "Searching tasks", true, "same result as before", null, 0,
                 "task", i, repeatOf = "a")
         }
         val items = fold(*evs.toTypedArray()) + TurnItem.Text(16, "Nothing is due.", "Nothing is due.")
@@ -113,7 +113,7 @@ class ChatTimelineTest {
                 ChatTurn("assistant", items = items))), noop) }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("Searching your tasks ×16 · 0 tasks").assertExists()
+        compose.onNodeWithText("Searching tasks ×16 · 0 tasks").assertExists()
     }
 
     private val noop = AssistantCallbacks({}, {}, {}, {}, {}, { _, _ -> }, { _, _, _ -> }, {})
@@ -132,7 +132,7 @@ class ChatTimelineTest {
             }
         }
         compose.onNodeWithText("Approved · created the filter").assertExists()
-        compose.onNodeWithText("After your approval").assertExists()
+        compose.onNodeWithText("After approval").assertExists()
         compose.onNodeWithText("Done: the filter is live.", substring = true).assertExists()
     }
 

@@ -14,7 +14,7 @@
     <string name="chats_delete_failed">Löschen fehlgeschlagen. Verbindung prüfen.</string>
     <string name="chats_open_failed">Chat konnte nicht geöffnet werden. Verbindung prüfen.</string>
     <string name="chats_empty_title">Noch keine Chats</string>
-    <string name="chats_empty_hint">Deine Chats mit %1$s werden hier angezeigt.</string>
+    <string name="chats_empty_hint">Chats mit %1$s werden hier aufgeführt.</string>
     <string name="chats_load_failed">Chats konnten nicht geladen werden.</string>
     <string name="chats_offline_title">Du bist offline</string>
     <string name="chats_offline_hint">Chats werden angezeigt, wenn du verbunden bist.</string>

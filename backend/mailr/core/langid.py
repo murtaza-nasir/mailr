@@ -13,7 +13,7 @@ none is set).
 
 The model ships in the image (the Dockerfile downloads it with a pinned SHA-256). A development
 checkout fetches it with `mailr langid-model`; without it, detection is off and nothing is
-stored (`mailr langid-backfill` fills the gap later).
+stored (`mailr maintenance langid-backfill` fills the gap later).
 """
 
 from __future__ import annotations

@@ -181,3 +181,20 @@ test('mail.insert_image: the Insert image button, make it an attachment, and a d
   await loaded(uploaded(again).first())
   await expect(again.locator('.compose-att')).toHaveCount(1)
 })
+
+test('mail.insert_image: a Replace whose upload fails keeps the image that was there', async ({ page }) => {
+  const win = await compose(page)
+  await win.locator('.ProseMirror').click()
+  const b64 = await png(page, 400, 300, '#d93025')
+  await win.locator('input[aria-label="Image to insert"]').setInputFiles({ name: 'red.png', mimeType: 'image/png', buffer: Buffer.from(b64, 'base64') })
+  await expect(uploaded(win)).toHaveCount(1)
+  const before = await uploaded(win).first().getAttribute('src')
+  // The next upload fails.
+  await page.route('**/api/v1/uploads', (route) => route.request().method() === 'POST' ? route.fulfill({ status: 500, json: { detail: 'Disk full.' } }) : route.fallback())
+  await uploaded(win).first().click()
+  await page.getByRole('toolbar', { name: 'Image options' }).getByRole('button', { name: 'Replace image' }).click()
+  await win.locator('input[aria-label="Replacement image"]').setInputFiles({ name: 'blue.png', mimeType: 'image/png', buffer: Buffer.from(await png(page, 120, 90, '#1a73e8'), 'base64') })
+  await expect(page.locator('.toast').filter({ hasText: 'blue.png' })).toBeVisible()
+  await expect(uploaded(win)).toHaveCount(1)
+  await expect(uploaded(win).first()).toHaveAttribute('src', before!)
+})

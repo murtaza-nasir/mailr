@@ -441,8 +441,11 @@ export function whoWhen(who: string, at: string, now = new Date()): string {
   return `${who} · ${day} ${hm}`
 }
 
-export function plural(n: number, word: string): string {
-  return tr('tables.model.s', { count: n, word })
+/** "3 rows", "1 cell", "2 values": a whole translated phrase per noun. */
+export function countText(n: number, noun: 'row' | 'cell' | 'value'): string {
+  if (noun === 'row') return tr('tables.model.rows', { count: n })
+  if (noun === 'cell') return tr('tables.model.cells', { count: n })
+  return tr('tables.model.values', { count: n })
 }
 
 /** A CSV export's file name. */

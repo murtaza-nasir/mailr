@@ -169,7 +169,7 @@ async def test_reconcile_adds_removes_and_is_idempotent(store, app):
     assert store.accounts[cg.store_group_id]["roles"] == {"@type": "Custom", "roleIds": {}}
     assert res["added"] == 2 and _groups_of(store, a) == {cg.store_group_id} == _groups_of(store, b)
     assert _groups_of(store, c) == {"foreign"}
-    assert await groups.reconcile() == {"added": 0, "removed": 0, "groups_removed": 0, "failed": 0}
+    assert await groups.reconcile() == {"added": 0, "removed": 0, "groups_removed": 0, "editors_removed": 0, "failed": 0}
     assert g in store.sealed  # every reconcile keeps the group home tidy (seal_home)
 
     async with sessionmaker()() as db:
@@ -193,7 +193,7 @@ async def test_reconcile_does_nothing_while_the_instance_is_off(store, app):
     g = f"Fam {uuid.uuid4().hex[:6]}"
     a = await _person(store, [g])
     await _calendar(g)
-    assert await groups.reconcile() == {"added": 0, "removed": 0, "groups_removed": 0, "failed": 0}
+    assert await groups.reconcile() == {"added": 0, "removed": 0, "groups_removed": 0, "editors_removed": 0, "failed": 0}
     assert _groups_of(store, a) == set()
 
 
@@ -392,9 +392,9 @@ async def test_admin_routes_checks(store, app, client, user):
 
 async def test_read_only_message_names_the_calendar():
     coll = CalCollection(displayname="School", read_only=True)
-    with pytest.raises(ValueError, match="“School” is read-only for you"):
+    with pytest.raises(ValueError, match="“School” is read-only. Choose another calendar."):
         await writer.create(None, 0, coll, None, "uid")  # type: ignore[arg-type]
-    with pytest.raises(ValueError, match="read-only for you"):
+    with pytest.raises(ValueError, match="is read-only"):
         writer._refused(dav.DavError("PUT x: forbidden", 403), coll)
     writer._refused(dav.DavError("PUT x: HTTP 500", 500), coll)  # anything else is not about rights
 

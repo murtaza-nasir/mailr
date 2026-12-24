@@ -62,7 +62,7 @@ test('note.import_keep, import.undo: Keep notes preview, import, and come back o
   ])
   const pv = page.getByTestId('import-preview')
   await expect(pv).toContainText('1 note')
-  await expect(pv).toContainText('1 checklist')
+  await expect(pv).toContainText('1 list')
   await expect(pv).toContainText("1 note from Keep's trash")
   await page.getByTestId('import-run').click()
   await expect(page.getByText('Imported 2 notes from Google Keep')).toBeVisible()

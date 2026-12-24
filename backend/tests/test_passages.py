@@ -172,7 +172,7 @@ async def test_chat_sessions_sticky_sensitivity_and_citations(client, user, raw,
         evs2 = _events(r2.text)
         assert evs2[-1]["type"] == "done" and evs2[-1]["sensitive"] is True
         sent = fake_llm.requests[-1]["body"]["messages"]
-        assert any(m["role"] == "tool" for m in sent) and sent[-1]["content"] == "Anything else?"
+        assert any(m["role"] == "tool" for m in sent) and sent[-1]["content"].endswith("Anything else?")  # after the clock line
         # The session replays for the UI with citations.
         s = (await client.get(f"/api/v1/agent/sessions/{sid}")).json()
         assert [t["role"] for t in s["turns"]] == ["user", "assistant", "user", "assistant"]

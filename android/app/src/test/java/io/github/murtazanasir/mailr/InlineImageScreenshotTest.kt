@@ -14,6 +14,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import io.github.murtazanasir.mailr.testing.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onRoot
 import io.github.murtazanasir.mailr.data.api.Address
 import io.github.murtazanasir.mailr.data.api.Identity
@@ -75,6 +76,10 @@ class InlineImageScreenshotTest(private val dark: Boolean) {
                     ComposeScreen(s, SnackbarHostState(), noop)
                 }
             }
+        }
+        // The preview is decoded off the main thread, which waitForIdle does not wait for.
+        if (s.previews.isNotEmpty()) compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("inline-image-shown", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
         }
         compose.onRoot().captureRoboImage("screenshots/compose-$mode-$name.png")
     }

@@ -185,7 +185,7 @@ fun NotesRoute(vm: NotesViewModel, host: NotesHostCallbacks = NotesHostCallbacks
         vm.messages.collect { m ->
             scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
-                val r = snackbar.showSnackbar(m.text, if (m.undo != null) AppText.get(R.string.notes_op_undo) else null,
+                val r = snackbar.showSnackbar(m.text, if (m.undo != null) m.action ?: AppText.get(R.string.notes_op_undo) else null,
                     withDismissAction = m.undo == null, duration = if (m.undo != null) SnackbarDuration.Long else SnackbarDuration.Short)
                 if (r == SnackbarResult.ActionPerformed) m.undo?.let { u -> vm.run { u() } }
             }
@@ -641,10 +641,11 @@ private fun CardFooter(card: Card) {
 
 @Composable
 private fun NewTableDialog(onDismiss: () -> Unit, onCreate: (String, String?) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    var template by remember { mutableStateOf<String?>(null) }
+    var name by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var template by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.notes_new_table)) },
-        confirmButton = { TextButton(onClick = { onCreate(name.trim(), template) }) { Text(stringResource(R.string.notes_create)) } },
+        // A table needs a name: the grid shows none for a blank one.
+        confirmButton = { TextButton(onClick = { onCreate(name.trim(), template) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.notes_create)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_cancel)) } },
         text = {
             Column {

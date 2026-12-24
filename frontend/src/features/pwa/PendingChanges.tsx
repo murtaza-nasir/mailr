@@ -11,14 +11,15 @@ import { useOnline } from '../../hooks/useOnline'
 import { readLocalDrafts } from '../../lib/draftStore'
 import { discard, retry, usePending } from '../../lib/offlineQueue'
 import { useSyncNow } from './usePwaSync'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
+import { PHONE_QUERY } from '../../lib/breakpoints'
 
 function ago(at: number): string {
   const m = Math.round((Date.now() - at) / 60_000)
   if (m < 1) return t('pwa.pendingChanges.justNow')
   if (m < 60) return t('pwa.pendingChanges.minAgo', { m })
   const h = Math.round(m / 60)
-  return h < 24 ? t('pwa.pendingChanges.hAgo', { h }) : new Date(at).toLocaleDateString(appLocale())
+  return h < 24 ? t('pwa.pendingChanges.hAgo', { h }) : new Date(at).toLocaleDateString(dateLocale())
 }
 
 /** The chip: how many changes wait, and whether any failed. */
@@ -98,7 +99,7 @@ function PendingList() {
 export function PendingSheet() {
   const open = usePending((s) => s.open)
   const setOpen = usePending((s) => s.setOpen)
-  const phone = useMediaQuery('(max-width: 900px)')
+  const phone = useMediaQuery(PHONE_QUERY)
   if (phone) {
     return (
       <BottomSheet open={open} onClose={() => setOpen(false)} title={t('pwa.pendingChanges.pendingChanges2')} testId="pending-sheet">

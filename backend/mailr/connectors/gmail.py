@@ -249,8 +249,9 @@ class GmailConnector(ImapConnector):
                                                     "mapped": mapped}}
         if updates:
             await ctx.apply_remote(folder, uv, updates, since=pulled_since(fs))
-        known = await ctx.known_upstream(folder, uv)
-        gone = await self._guarded_gone(ctx, s, folder, uv, fs, known, present, exists, listed, last_uid)
+        # The same sweep as a plain folder: an All Mail listing identical to the last clean pass
+        # skips the lookup of every stored UID.
+        gone = await self._sweep_gone(ctx, s, folder, uv, fs, present, exists, listed, last_uid)  # pyright: ignore[reportAttributeAccessIssue]  # register() types the class as MailConnector
         if gone:
             # Gone from All Mail = deleted forever or moved to Spam/Trash upstream. All Mail has no
             # label of its own to take away; a message no account holds any more is trashed by

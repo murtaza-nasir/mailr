@@ -29,9 +29,9 @@ test('brief.read and brief.dock in the reader', async ({ page }) => {
 
 test('approval.approve and approval.deny from the approvals drawer while reading', async ({ page, seeded }) => {
   await open(page, 'E2E Reply to me')
-  await page.getByRole('button', { name: /Waiting for you: \d+ approvals?/ }).click()
+  await page.getByRole('button', { name: /Waiting: \d+ approvals?/ }).click()
   const drawer = page.getByRole('region', { name: 'Approvals' })
-  await drawer.getByRole('group', { name: /E2E Approve me/ }).getByRole('button', { name: 'Allow once' }).click()
+  await drawer.getByRole('group', { name: /E2E Approve me/ }).getByRole('button', { name: 'Approve' }).click()
   await expect.poll(() => approval(page.request, seeded.approvals['E2E Approve me'])).toMatch(/^(approved|executing|executed)$/)
   await drawer.getByRole('group', { name: /E2E Deny me/ }).getByRole('button', { name: 'Deny', exact: true }).click()
   await expect.poll(() => approval(page.request, seeded.approvals['E2E Deny me'])).toBe('denied')
@@ -47,17 +47,17 @@ test('brief.dock in Settings → Ambrose → Briefs & replies', async ({ page })
 
 test('order.create, order.edit, order.pause and order.delete in Settings', async ({ page }) => {
   await page.goto('/settings/assistant?section=orders')
-  await page.getByRole('button', { name: 'New order' }).click()
-  let editor = page.getByRole('dialog', { name: 'New standing order' })
+  await page.getByRole('button', { name: 'New routine' }).click()
+  let editor = page.getByRole('dialog', { name: 'New routine' })
   await editor.getByLabel('Name').fill('E2E Created')
-  await editor.getByLabel('Mail it applies to (search)').fill('from:created@example.org')
+  await editor.getByLabel('Mail to act on (search)').fill('from:created@example.org')
   await editor.getByLabel('Star').check()
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect.poll(async () => (await orders(page.request)).find((o) => o.name === 'E2E Created')?.query).toBe('from:created@example.org')
 
   const row = (name: string) => page.locator('li.as-order').filter({ hasText: name })
   await row('E2E Order').getByRole('button', { name: 'Edit' }).click()
-  editor = page.getByRole('dialog', { name: 'Edit standing order' })
+  editor = page.getByRole('dialog', { name: 'Edit routine' })
   await editor.getByLabel('Name').fill('E2E Order renamed')
   await editor.getByRole('button', { name: 'Save' }).click()
   await expect.poll(async () => (await orders(page.request)).some((o) => o.name === 'E2E Order renamed')).toBe(true)
@@ -66,7 +66,7 @@ test('order.create, order.edit, order.pause and order.delete in Settings', async
   await expect.poll(async () => (await orders(page.request)).find((o) => o.name === 'E2E Order renamed')?.enabled).toBe(false)
 
   await row('E2E Created').getByRole('button', { name: 'Delete' }).click()
-  await page.getByRole('dialog', { name: 'Delete this standing order?' }).getByRole('button', { name: 'Delete' }).click()
+  await page.getByRole('dialog', { name: 'Delete this routine?' }).getByRole('button', { name: 'Delete' }).click()
   await expect.poll(async () => (await orders(page.request)).some((o) => o.name === 'E2E Created')).toBe(false)
 })
 

@@ -129,7 +129,7 @@ async function openConversation(page: Page, theme: Theme, subject: string, dark 
 const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
 
 const capture = (page: Page) => page.getByTestId('ask-capture')
-const field = (page: Page) => capture(page).getByRole('textbox', { name: 'Your words for Ambrose' })
+const field = (page: Page) => capture(page).getByRole('textbox', { name: 'Message for Ambrose' })
 
 for (const theme of THEMES) {
   test(`agent.ask_about in ${theme}: reader toolbar, Shift+A, palette, tray row and sheet header`, async ({ page }) => {
@@ -169,7 +169,7 @@ for (const theme of THEMES) {
     // The bell tray's row: Ask about a task reminder; the reminder is not handled.
     await page.getByRole('button', { name: 'Close panel' }).click()
     await page.getByTestId('waiting-bell').first().click()
-    const tray = page.getByRole('dialog', { name: 'Waiting for you' })
+    const tray = page.getByRole('dialog', { name: 'Waiting' })
     await tray.getByTestId('reminder-row-ask').first().focus()
     await tray.getByRole('button', { name: 'Ask Ambrose about Pay the rent' }).click()
     await expect(tray).toHaveCount(0)
@@ -184,7 +184,7 @@ for (const theme of THEMES) {
     // The sheet's header: Ask about an event; Open chat puts the words in the message box unsent.
     await page.getByRole('button', { name: 'Close panel' }).click()
     await page.getByTestId('waiting-bell').first().click()
-    await page.getByRole('dialog', { name: 'Waiting for you' }).getByTestId('reminder-row').filter({ hasText: 'Budget review' }).click()
+    await page.getByRole('dialog', { name: 'Waiting' }).getByTestId('reminder-row').filter({ hasText: 'Budget review' }).click()
     await page.getByTestId('reminder-ask').click()
     await expect(capture(page).getByTestId('ask-chip')).toContainText('Budget review')
     await field(page).fill('Prepare an agenda')
@@ -431,7 +431,7 @@ test('web.ask screenshots: the capture in light and dark in Classic, Office, Des
   for (const [theme, dark] of [['classic', false], ['desk', true]] as const) {
     await openConversation(page, theme, 'E2E Unread me', dark)
     await page.getByTestId('waiting-bell').first().click()
-    const tray = page.getByRole('dialog', { name: 'Waiting for you' })
+    const tray = page.getByRole('dialog', { name: 'Waiting' })
     await tray.getByTestId('reminder-row').first().hover()
     await page.waitForTimeout(300)
     await page.screenshot({ path: `${SHOTS}/ask-tray-${theme}-${dark ? 'dark' : 'light'}.png` })

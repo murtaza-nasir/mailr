@@ -64,7 +64,7 @@
   --surface-high: color-mix(in oklab, var(--c-accent-d) 13%, #26262b);
   --text: #e6e1e6;
   --text-2: #cbc5d0;
-  --text-3: #aea8b5;
+  --text-3: #bcb6c3; /* 4.5:1 also on a focused card (--c-secondary) */
   --border: color-mix(in oklab, var(--c-accent-d) 18%, #49454f);
   --divider: color-mix(in oklab, var(--c-accent-d) 8%, #2c2a31);
   --primary: var(--c-accent-d);
@@ -978,7 +978,8 @@
   width: 22px;
   height: 22px;
 }
-.cards-app .c-drawer .nav-item .caret {
+.cards-app .c-drawer .nav-item .caret,
+.cards-app .c-drawer .nav-row > .caret {
   inset-inline-start: calc(var(--depth, 0) * 16px);
 }
 .cards-app .c-drawer-sec {
@@ -994,7 +995,7 @@
 
 /* ---------- phones: extended FAB, sheets (the shared phone bar is the navigation) ---------- */
 
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   [data-ui-theme='cards'] {
     --topbar-h: 68px;
   }
@@ -1150,7 +1151,7 @@
 .cards-app .toast {
   border-radius: var(--radius-md);
 }
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   /* above the bottom bar */
   .cards-app .toasts {
     bottom: 100px;

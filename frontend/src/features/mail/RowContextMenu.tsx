@@ -78,7 +78,7 @@ export function RowContextMenu({ target, view, q, onClose }: { target: RowMenuTa
   }
   const importantItem = (
     <MenuItem icon={<OctagonAlert />} onSelect={() => act(allImportant ? 'not_important' : 'important')}>
-      {allImportant ? tr('mail.rowContextMenu.markNotImportant') : tr('common.markImportant')}
+      {allImportant ? tr('mail.rowContextMenu.markNotImportant') : tr('common.markAsImportant')}
     </MenuItem>
   )
   const later = (p: Pending) => {

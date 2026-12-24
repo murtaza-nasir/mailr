@@ -294,6 +294,28 @@ async def test_reminder_tray_lists_fired_until_handled(client, user, captured):
     assert (await client.get("/api/v1/reminders/active")).json()["items"] == []
 
 
+def _task_ics(uid: str, due: datetime, status: str = "NEEDS-ACTION") -> str:
+    return _cal(f"BEGIN:VTODO\r\nUID:{uid}\r\nDTSTAMP:20260901T000000Z\r\nDUE:{_z(due)}\r\nSUMMARY:Task {uid}\r\n"
+                f"STATUS:{status}\r\n{_alarms([10])}END:VTODO\r\n")
+
+
+async def test_the_tray_drops_a_task_completed_or_deleted_elsewhere(client, user, captured):
+    _, coll = await _setup(user)
+    due = datetime.now(UTC).replace(microsecond=0) + timedelta(minutes=10)
+    for uid in ("tray-t1", "tray-t2"):
+        await _put(user, coll, _task_ics(uid, due), uid)
+    for row in (await _rows(user)).values():
+        await _fire(row)
+    assert len((await client.get("/api/v1/reminders/active")).json()["items"]) == 2
+    # One is ticked off on the phone, the other deleted there (both read back by a sync).
+    await _put(user, coll, _task_ics("tray-t1", due, "COMPLETED"), "tray-t1")
+    async with sessionmaker()() as db:
+        obj = (await db.execute(select(CalObject).where(CalObject.uid == "tray-t2"))).scalar_one()
+        await mirror.soft_delete(db, obj)
+        await db.commit()
+    assert (await client.get("/api/v1/reminders/active")).json()["items"] == []
+
+
 async def test_reminder_tray_judges_by_the_pages_clock(client, user, captured):
     """GET /reminders/active?now=: the page's clock decides which snoozes have come due (the docs
     shots pin the page's clock to the demo's day, not the server's)."""
@@ -640,3 +662,25 @@ async def test_reminder_repeat_setting_get_put_and_validation(client, user):
     assert (await client.put("/api/v1/reminders/settings", json={"repeat": {"max": 4}})).status_code == 422
     # A stored value out of range reads back as the default.
     assert planner.repeat_of({"enabled": True, "every_min": 3, "max": 9}) == {"enabled": True, "every_min": 10, "max": 3}
+
+
+async def test_the_hourly_replan_skips_silent_calendars_and_reads_rows_in_batches(user):
+    from tests.scale_fixture import counting
+
+    _, loud = await _setup(user)
+    _, quiet = await _setup(user, notify=False)
+    start = datetime.now(UTC).replace(microsecond=0) + timedelta(days=2)
+    for i in range(20):
+        await _put(user, loud, _event(f"rp-{i}", start + timedelta(hours=i), alarms=[10]), f"rp-{i}")
+        await _put(user, quiet, _event(f"rq-{i}", start + timedelta(hours=i), alarms=[10]), f"rq-{i}")
+    async with sessionmaker()() as db:
+        with counting() as c:
+            n = await planner.replan_user(db, user.id)
+        await db.commit()
+    assert n == 20
+    # No per-row object, calendar or account reads (one query each per batch).
+    singles = [q for q in c.statements if q.lstrip().startswith("SELECT") and
+               any(f"FROM {t} \nWHERE {t}.id = " in q or f"FROM {t}\nWHERE {t}.id = " in q
+                   for t in ("cal_objects", "cal_collections", "connectors"))]
+    assert singles == [], singles[:3]
+    assert {k.split("|")[1][:3] for k in await _rows(user)} == {"rp-"}

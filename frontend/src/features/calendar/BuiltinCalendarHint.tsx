@@ -1,5 +1,5 @@
 // The empty Calendar and Tasks apps, and the setup guide's calendar step, with no calendar account:
-// built-in calendars (Settings → Admin → Calendars, calendar/builtin.py) are off by default. An admin
+// built-in calendars (Settings → Admin → Calendars & sharing, calendar/builtin.py) are off by default. An admin
 // is offered the switch while they are off; a member is told to ask for them. A member who has none
 // yet is in that state only while they are off: with them on, each user has one.
 

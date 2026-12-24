@@ -37,9 +37,10 @@ def zone(name: str | None) -> ZoneInfo | None:
             return ZoneInfo(olson)
     except (ImportError, ZoneInfoNotFoundError, ValueError):
         pass
-    # "/mozilla.org/20050126_1/Europe/London" and similar prefixed ids.
+    # "/mozilla.org/20050126_1/Europe/London" and similar prefixed ids; the last part alone is
+    # tried too, for one-word zones such as "/mozilla.org/20070129_1/Japan".
     parts = name.split("/")
-    for i in range(1, len(parts) - 1):
+    for i in range(1, len(parts)):
         try:
             return ZoneInfo("/".join(parts[i:]))
         except (ZoneInfoNotFoundError, ValueError):

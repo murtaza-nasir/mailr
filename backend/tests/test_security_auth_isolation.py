@@ -6,14 +6,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from conftest import mail_date
 from helpers.agent import _ingest, _token_client
 from helpers.security_authz import _conn
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
 
 from mailr.db import sessionmaker
-from mailr.models import ApiToken, AssistantRun, LabelDecision, User
+from mailr.models import ApiToken, AssistantRun, User
 
 
 async def _tok(client, scopes, **kw):
@@ -69,46 +68,6 @@ async def test_run_outputs_and_briefs_hidden_from_restricted_tokens(client, user
     assert "pwned" not in outs
 
 
-# ---------------------------------------------------------------- Smart reasons
-
-
-async def test_smart_reason_never_from_a_hidden_message(client, user, raw):
-    uni = await _conn(user.id, "local_only")
-    normal = await _conn(user.id)
-    a_id, conv = await _ingest(user.id, raw("Appeal", frm="Dean <dean@uni.example>", msgid="<hid-a@uni.example>",
-                                            body="secret", date=mail_date()), uni)
-    b_id, conv_b = await _ingest(user.id, raw("Re: Appeal", frm="Dean <dean@uni.example>", irt="<hid-a@uni.example>",
-                                              body="visible", date=mail_date(1)), normal)
-    assert conv == conv_b
-    async with sessionmaker()() as db:
-        db.add(LabelDecision(user_id=user.id, message_id=b_id, kind="smart", target="needs_reply", value=True,
-                             source="llm", reason="VISIBLE-REASON", status="applied"))
-        await db.flush()
-        db.add(LabelDecision(user_id=user.id, message_id=a_id, kind="smart", target="needs_reply", value=True,
-                             source="llm", reason="HIDDEN-MARK approve the appeal", status="applied"))
-        await db.commit()
-    async with _token_client(client, await _tok(client, ["read"])) as a:
-        r = await a.get("/api/v1/smart/needs_reply")
-        assert r.status_code == 200 and "HIDDEN-MARK" not in r.text
-        assert "VISIBLE-REASON" in r.text
-    r = await client.get("/api/v1/smart/needs_reply")
-    assert "HIDDEN-MARK" in r.text
-
-
-async def test_smart_counts_recomputed_for_tokens(client, user, raw):
-    uni = await _conn(user.id, "local_only")
-    mid, _ = await _ingest(user.id, raw("Hidden", frm="Dean <dean@uni.example>", body="x"), uni)
-    async with sessionmaker()() as db:
-        db.add(LabelDecision(user_id=user.id, message_id=mid, kind="smart", target="needs_reply", value=True,
-                             source="llm", reason="r", status="applied"))
-        await db.commit()
-    session = {x["id"]: x["total"] for x in (await client.get("/api/v1/smart")).json()}
-    assert session["needs_reply"] >= 1
-    async with _token_client(client, await _tok(client, ["read"])) as a:
-        tok = {x["id"]: x["total"] for x in (await a.get("/api/v1/smart")).json()}
-    assert tok["needs_reply"] == session["needs_reply"] - 1
-
-
 # ---------------------------------------------------------------- Login timing
 
 
@@ -134,7 +93,7 @@ async def test_unknown_email_costs_one_argon2_verify(app, user, monkeypatch):
         for email in (f"nobody-{uuid.uuid4().hex[:6]}@example.com", user.email):
             calls.clear()
             r = await c.post("/api/v1/auth/login", json={"email": email, "password": "wrong-password"})
-            assert r.status_code == 401 and r.json()["detail"] == "wrong email or password"
+            assert r.status_code == 401 and r.json()["detail"] == "Wrong email or password"
             assert len(calls) == 1, email
     await _clear_rate_events()
 
@@ -212,14 +171,13 @@ async def test_one_address_is_throttled_and_old_rows_are_pruned(app, user):
         await _clear_rate_events()
 
 
-async def test_signup_and_native_sign_in_are_throttled(app, monkeypatch):
+async def test_native_sign_in_is_throttled(app, monkeypatch):
     from mailr.api import native_auth
     from mailr.config import get_settings
     from mailr.core import throttle
 
     await _clear_rate_events()
     s = get_settings()
-    monkeypatch.setattr(s, "allow_signup", True)
     monkeypatch.setattr(s, "oidc_issuer", "https://idp.example")
     monkeypatch.setattr(s, "oidc_native_client_id", "app")
 
@@ -231,13 +189,9 @@ async def test_signup_and_native_sign_in_are_throttled(app, monkeypatch):
 
     monkeypatch.setattr(native_auth, "_discovery", discovery)
     monkeypatch.setattr(native_auth, "_jwks", jwks)
-    monkeypatch.setattr(throttle, "SIGNUP_PER_IP", throttle.Limit("signup-ip", 2, timedelta(hours=1)))
     monkeypatch.setattr(throttle, "NATIVE_PER_IP", throttle.Limit("native-ip", 3, timedelta(minutes=15)))
     try:
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-            codes = [(await c.post("/api/v1/auth/signup", json={"email": f"s{i}-{uuid.uuid4().hex[:4]}@example.com",
-                                                                "password": "short"})).status_code for i in range(3)]
-            assert codes == [400, 400, 429]
             codes = [(await c.post("/api/v1/auth/oidc/native", json={"id_token": "x" * 40})).status_code
                      for _ in range(4)]
             assert codes == [401, 401, 401, 429]
@@ -352,21 +306,19 @@ async def test_rows_expire_after_a_day(client, user):
     assert n == 0
 
 
-# ---------------------------------------------------------------- Sign-up and OIDC linking
+# ---------------------------------------------------------------- Unverified accounts and OIDC linking
 
 
-async def test_signup_account_is_never_linked_by_email(app, monkeypatch):
+async def test_unverified_account_is_never_linked_by_email(app, monkeypatch):
     from fastapi import HTTPException
 
-    from mailr.config import get_settings
-    from mailr.core.users import user_for_oidc_claims
+    from mailr.core.users import create_user, user_for_oidc_claims
 
     await _clear_rate_events()
-    monkeypatch.setattr(get_settings(), "allow_signup", True)
     victim = f"victim-{uuid.uuid4().hex[:6]}@org.example"
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
-        r = await c.post("/api/v1/auth/signup", json={"email": victim, "password": "attacker-pass-1"})
-        assert r.status_code == 200 and r.json()["user"]["email_verified"] is False
+    async with sessionmaker()() as db:
+        await create_user(db, victim, "", password="attacker-pass-1", email_verified=False)
+        await db.commit()
     async with sessionmaker()() as db:
         with pytest.raises(HTTPException) as e:
             await user_for_oidc_claims(db, {"sub": "victim-sub", "email": victim, "email_verified": True})

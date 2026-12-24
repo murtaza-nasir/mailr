@@ -23,6 +23,7 @@ import { CommandPalette } from '../shared/PaletteHost'
 import type { ShellProps } from '../types'
 import type { MailAccount } from '../../api/types'
 import { t as tr } from '../../i18n'
+import { PHONE_QUERY } from '../../lib/breakpoints'
 
 // The rail's app switcher: Mail, Calendar, Tasks and Notes, as in every theme. Mail opens the
 // Inbox and carries its unread count; Ambrose is the top bar's button (AmbroseButton).
@@ -91,7 +92,7 @@ function MoreDest({ onOpen }: { onOpen: () => void }) {
 export function CardsShell({ children }: ShellProps) {
   const route = useMailRoute()
   const { primary } = useMailboxes()
-  const mobile = useMediaQuery('(max-width: 900px)')
+  const mobile = useMediaQuery(PHONE_QUERY)
   const panel = useUI((s) => s.panel)
   const setPanel = useUI((s) => s.setPanel)
   const windows = useCompose((s) => s.windows)

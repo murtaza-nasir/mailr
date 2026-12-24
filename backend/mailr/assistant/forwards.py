@@ -33,8 +33,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core import permissions, trusted
-from mailr.core.jobs import enqueue, handler
-from mailr.db import session_scope
+from mailr.core.jobs import enqueue
 from mailr.models import AssistantOrder, AssistantRun, Message, PendingAction, User
 
 log = logging.getLogger("mailr.assistant.forwards")
@@ -171,21 +170,6 @@ async def builtin_for(db: AsyncSession, user: User) -> AssistantOrder:
     from mailr.assistant.orders import ensure_builtin
 
     return await ensure_builtin(db, user)
-
-
-@handler("assistant.forward")
-async def forward_job(payload: dict[str, Any], ctx) -> None:
-    """Jobs queued before the built-in order existed (0.31): the orders pass handles the message."""
-    from mailr.assistant.orders import run_orders
-
-    async with session_scope() as db:
-        m = await db.get(Message, int(payload["message_id"]))
-        user = await db.get(User, m.user_id) if m is not None else None
-        if m is None or user is None or user.disabled or m.deleted or m.draft:
-            return
-        await builtin_for(db, user)
-        await run_orders(db, user, m)
-        await db.commit()
 
 
 @permissions.executor(trusted.ACTION)

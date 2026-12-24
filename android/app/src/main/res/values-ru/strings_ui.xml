@@ -86,7 +86,7 @@
     <string name="ui_live_gone">Этот %1$s был удалён в другом месте.</string>
     <string name="ui_live_yours">Ваши</string>
     <string name="ui_live_empty">(пусто)</string>
-    <string name="ui_setup_link_signed_in">Вы уже вошли в систему, поэтому ссылка для настройки не использована. Чтобы использовать другой сервер, сначала выйдите из системы.</string>
+    <string name="ui_setup_link_signed_in">Вход уже выполнен. Чтобы использовать ссылку настройки, сначала выйдите.</string>
     <string name="ui_menu_organize">Организовать</string>
     <string name="ui_menu_more">Ещё</string>
 </resources>

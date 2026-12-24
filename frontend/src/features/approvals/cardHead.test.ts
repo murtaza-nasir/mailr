@@ -15,7 +15,7 @@ const TAINTED = 'An agent wrote this text after reading email (or through an API
 
 const head = (over: Partial<CardHead> = {}): CardHead => ({
   kind: 'task_new', kind_label: 'New task', kind_label_msg: { key: 'approvals.kind.task_new' }, name: LONG,
-  reason_short: 'Asks first: written through an API token', reason_short_msg: { key: 'approvals.reason_short.token_text' }, ...over,
+  reason_short: 'Held for approval: written through an API token', reason_short_msg: { key: 'approvals.reason_short.token_text' }, ...over,
 })
 
 const taskDisplay = (title = `Add task “${LONG.slice(0, 80)}”`): Display => ({
@@ -67,15 +67,15 @@ describe('card head', () => {
 
   it('gives the short reason, and the whole one for ⓘ', () => {
     const r = reasonOf({ action: 'tasks.create', display: taskDisplay(), head: head() })
-    expect(r).toEqual({ short: 'Asks first: written through an API token', full: TAINTED })
-    // An older server: no short line, so "Asks first" with the whole reason behind it.
-    expect(reasonOf({ action: 'tasks.create', display: taskDisplay(), head: null })).toEqual({ short: 'Asks first', full: TAINTED })
+    expect(r).toEqual({ short: 'Held for approval: written through an API token', full: TAINTED })
+    // An older server: no short line, so "Held for approval" with the whole reason behind it.
+    expect(reasonOf({ action: 'tasks.create', display: taskDisplay(), head: null })).toEqual({ short: 'Held for approval', full: TAINTED })
     expect(reasonOf({ action: 'tasks.create', display: { ...taskDisplay(), reason: null }, head: head({ reason_short: null }) })).toBeNull()
   })
 
   it('says what a group asks for, in the plural the count needs', () => {
-    expect(groupPhrase('task_new', 'claude-code', 2)).toBe('claude-code wants to add 2 tasks')
-    expect(groupPhrase('send', 'Ambrose', 3)).toBe('Ambrose wants to send 3 emails')
+    expect(groupPhrase('task_new', 'claude-code', 2)).toBe('claude-code asks to add 2 tasks')
+    expect(groupPhrase('send', 'Ambrose', 3)).toBe('Ambrose asks to send 3 emails')
     expect(groupPhrase('no-such-kind', 'claude-code', 2)).toBe('claude-code has 2 requests')
   })
 })
@@ -92,15 +92,15 @@ describe('the card', () => {
     expect(html).toContain('claude-code')
     expect(html).toMatch(/class="ap-heading clamp"[^>]*>Research workshop: dry run/)
     expect(html).toContain('Mon 30 Nov, 09:00')
-    expect(html).toContain('Asks first: written through an API token')
+    expect(html).toContain('Held for approval: written through an API token')
     // The whole reason waits behind ⓘ; it is not on the card until asked for.
     expect(html).not.toContain(TAINTED)
-    expect(html).toContain('aria-label="Why it asks"')
+    expect(html).toContain('aria-label="Reason for approval"')
   })
 
-  it('has one row of actions: Allow once, Deny, the grants menu with its count, and ⋮', () => {
+  it('has one row of actions: Approve, Deny, the grants menu with its count, and ⋮', () => {
     const row = html.slice(html.indexOf('class="ap-buttons"'))
-    const order = ['Allow once', 'Deny', '+1', 'More choices'].map((s) => row.indexOf(s))
+    const order = ['Approve', 'Deny', '+1', 'More choices'].map((s) => row.indexOf(s))
     expect(order.every((i) => i >= 0)).toBe(true)
     expect([...order].sort((a, b) => a - b)).toEqual(order)
     expect(row).toContain('aria-label="More ways to allow (also approves 1 other waiting)"')

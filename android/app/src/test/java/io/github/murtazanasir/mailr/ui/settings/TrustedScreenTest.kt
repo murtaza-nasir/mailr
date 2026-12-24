@@ -76,7 +76,7 @@ class TrustedScreenTest {
         show()
         compose.onAllNodesWithTag("trusted-address").assertCountEquals(2)
         compose.onNodeWithText("alex@work.example").assertExists()
-        compose.onNodeWithText("Confirmed\nIts last mail was verified by its domain.").assertExists()
+        compose.onNodeWithText("Confirmed\nThe last mail from this address was verified by its domain.").assertExists()
         compose.onNodeWithText("Code sent").assertExists()
         // Only the address that waits has a code field.
         compose.onAllNodesWithTag("trusted-code").assertCountEquals(1)
@@ -96,7 +96,7 @@ class TrustedScreenTest {
         compose.until("\"add:alex@other.example\" in store.calls") { "add:alex@other.example" in store.calls }
         scrollTo("trusted-suggestion")
         compose.onNodeWithText("alex.rivera@lab.example").assertExists()
-        compose.onNodeWithText("4 emails from it").assertExists()
+        compose.onNodeWithText("4 emails from this address").assertExists()
         compose.onAllNodesWithTag("trusted-remove")[0].performClick()
         compose.onNodeWithTag("trusted-remove-confirm").performClick()
         compose.until("\"remove:1\" in store.calls") { "remove:1" in store.calls }
@@ -106,7 +106,7 @@ class TrustedScreenTest {
         val store = show()
         compose.onAllNodesWithTag("trusted-mode-ask").assertCountEquals(0)
         scrollTo("elsewhere-email")
-        compose.onNodeWithText("None. Standing orders run on mail to all your addresses.").assertExists()
+        compose.onNodeWithText("None. Routines run on mail to all your addresses.").assertExists()
         compose.onNodeWithTag("elsewhere-email").performTextInput("Memory@Example.com")
         compose.onNodeWithTag("elsewhere-add").performClick()
         compose.until("\"elsewhere:memory@example.com\" in store.calls") { "elsewhere:memory@example.com" in store.calls }

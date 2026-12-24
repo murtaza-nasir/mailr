@@ -116,7 +116,7 @@ class TabTapAfterMenuTest {
                 Column {
                     Box {
                         IconButton(onClick = { menu = true }) { Text("More") }
-                        DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text("Mark read") }, { menu = false }) }
+                        DropdownMenu(menu, { menu = false }) { DropdownMenuItem({ Text("Mark as read") }, { menu = false }) }
                     }
                     InboxTabs(layout, view, emptyMap()) { view = it }
                 }
@@ -125,7 +125,7 @@ class TabTapAfterMenuTest {
         compose.onNodeWithText("More").performClick()
         compose.waitForIdle()
         compose.mainClock.autoAdvance = false
-        compose.onNodeWithText("Mark read").performClick()
+        compose.onNodeWithText("Mark as read").performClick()
         compose.mainClock.advanceTimeBy(16)
         tapPromotions()
         settle()

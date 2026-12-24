@@ -37,7 +37,7 @@ async def test_archive_during_model_calls_is_kept(user, raw, monkeypatch):
         async def predict(db, u, m, s, *, allow_auto):
             return [{"label_id": receipts, "auto": True, "prob": 0.95}]
 
-        async def extract(db, u, m, raw_, *, sensitive, allow_model):
+        async def extract(db, u, m, raw_, *, sensitive, allow_model, **_kw):
             # The user archives the message while the model runs: in its own session, it must
             # not wait for the job's transaction.
             async def archive_it():

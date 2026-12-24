@@ -2,9 +2,10 @@
 """Phone calendars (calendar/phonecal.py; docs/design/device-calendars.md): busy times that the
 Android app sends from calendars on the phone.
 
-Covers (api): ACT calendar.phone_sync, ACT calendar.phone_list, ACT calendar.phone_remove: the strict
+Covers (api): ACT calendar.phone_sync, ACT calendar.phone_list, ACT calendar.phone_remove,
+ACT calendar.phone_remove_sent: the strict
 schema (title and place only with details; guests, description and unknown fields 422), the limits,
-replace-in-window, idempotency, owner only, DELETE; the blocks in the agenda, free/busy and
+replace-in-window, idempotency, owner only, DELETE, the removal at sign-out; the blocks in the agenda, free/busy and
 find-a-time as "Busy", or with details as their title and place; switching back to busy times
 leaves no title or place stored; edit, delete, cancel, move and RSVP refused; not in household
 free/busy, not shareable, never written to the calendar server.
@@ -246,6 +247,21 @@ async def test_delete_removes_everything(client):
     await _put(client, key, _body([_block(9, _day(2, 9))]))
     [cal] = (await client.get(API)).json()
     assert cal["count"] == 1
+
+
+async def test_remove_takes_every_calendar_a_phone_sent(client):
+    """ACT calendar.phone_remove_sent: at sign-out the phone removes all its calendars in one request;
+    unknown keys are skipped, other calendars stay, and a bad key is refused."""
+    a, b, other = _key(), _key(), _key()
+    for k in (a, b, other):
+        await _put(client, k, _body([_block(1, _day(2, 9))], name=k))
+    r = await client.post(f"{API}/remove", json={"keys": [a, b, _key()]})
+    assert r.status_code == 200 and r.json() == {"ok": True, "removed": 2}, r.text
+    assert [c["key"] for c in (await client.get(API)).json()] == [other]
+    assert await _objects(a) == [] and await _objects(b) == []
+    assert (await client.post(f"{API}/remove", json={"keys": [a]})).json()["removed"] == 0
+    assert (await client.post(f"{API}/remove", json={"keys": ["not-a-key"]})).status_code == 422
+    assert (await client.post(f"{API}/remove", json={"keys": [a], "device": "x"})).status_code == 422
 
 
 async def test_other_users_cannot_read_or_write(app, client, user):

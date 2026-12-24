@@ -1,15 +1,15 @@
 # Mail on the phone
 
-The Android app shows the same inbox, tabs, labels and conversations as the web app.
+The Android app has the same inbox, tabs, labels and conversations as the web app.
 
 ## The list
 
 The inbox is shown in the active layout, including custom inbox sections. Pull down to refresh. Tap a conversation to open it.
 
-- **Sections.** A section with no conversations is left out. Under a section with more conversations than it shows, **Show N more** adds rows in place, **Show fewer** goes back to the top rows, and **Show all N** shows the section alone. The expand button at the end of a section's heading also shows it alone. To see all the sections again, tap the arrow and the name on its heading (**Back to all sections**), press Back, tap the tab again, or choose **Inbox** in the drawer. See [Tabs and layouts](../user-guide/tabs-and-layouts.md).
+- **Sections.** A section with no conversations is left out. Under a section with more conversations than are shown, tap **Show N more** to add rows in place, **Show fewer** to go back to the top rows, or **Show all N** to show the section alone. A section is also shown alone when you tap the expand button at the end of its heading. To see all the sections again, tap the arrow and the name on its heading (**Back to all sections**), press Back, tap the tab again, or choose **Inbox** in the drawer. See [Tabs and layouts](../user-guide/tabs-and-layouts.md).
 
-- **Swipe** a row to act on it. The actions are set under **Swipe right** and **Swipe left** in [App settings](settings.md): Archive, Delete, Mark read/unread, Snooze, Star or None.
-- **Long-press** a row to select it, then tap more rows. The selection bar is shown in place of the search bar, at the same height, so the tabs and the list stay where they are. Tap the back arrow to clear the selection.
+- **Swipe** a row to act on it. The actions are set under **Swipe right** and **Swipe left** in [App settings](settings.md): Archive, Delete, Mark as read/unread, Snooze, Star or None.
+- **Long-press** a row to select it, then tap more rows. The selection bar is shown in place of the search bar, at the same height, so the tabs and the list are not moved. Tap the back arrow to clear the selection.
 - The one-tap action of a message (pay a bill, track a package, copy a sign-in code) is shown on the row.
 - In **Spam**, tap **Not spam** to move a conversation back to the Inbox. In **Trash**, tap **Restore**, or **Delete forever** (you are asked first). The same actions are on the selection bar and in the reader.
 
@@ -18,11 +18,11 @@ The inbox is shown in the active layout, including custom inbox sections. Pull d
 ### Search
 
 Tap the search bar to search all mail. Type words, or use operators such as `from:alice`,
-`has:attachment` or `is:unread`; the chips under the search box add the common ones. Without a
-network, the search looks through the mail already on the phone (every folder and search opened
-before) and the list is headed **Offline results: mail on this phone only**. Offline, the words,
+`has:attachment` or `is:unread`; the common ones can be added with the chips under the search box. Without a
+network, only the mail already on the phone is searched (every folder and search opened
+before), and the list is headed **Offline results: mail on this phone only**. Offline, the words,
 `from:`, `to:`, `is:unread`, `is:read`, `is:starred` and `has:attachment` are used; other operators are
-left out. The full search runs again when the phone is back online.
+left out. The full search is run again when the phone is back online.
 
 ![The Android inbox with custom inbox sections](../assets/shots/android-priority-inbox.png)
 
@@ -61,15 +61,15 @@ with **Block**, it is moved to Spam. Labels, Block and delete, and the Screener 
 
 ## Reading
 
-The reader shows the whole conversation. From its toolbar and menu you can:
+The whole conversation is shown in the reader. From the reader's toolbar and menu you can:
 
 - archive, delete, report spam, snooze, or label the conversation;
 - ask to be reminded when nobody replies;
 - reply, reply all or forward;
-- move it with **Move to…**: to Archive, Spam, Trash or a label, with a search box for labels;
-- make something from it with **Create from email** in the ⋮ menu: a **Task**, an **Event**, a
-  **Meeting with these people** (the event editor with everyone in the thread as guests, linked to
-  the conversation), a **Note** or a **Checklist** (linked to the conversation; **Open** shows it in
+- move the conversation with **Move to…**: to Archive, Spam, Trash or a label, with a search box for labels;
+- make something from the conversation with **Create from email** in the ⋮ menu: a **Task**, an **Event**, a
+  **Meeting with these people** (the event editor with everyone in the conversation as guests, linked to
+  the conversation), a **Note** or a **List** (linked to the conversation; tap **Open** to see the note or list in
   Notes), or **Link to a note…** for an existing note;
 - tap a suggested reply under the newest message: the reply is opened with that text, ready to edit;
 - show remote images (they are loaded through Mailr, so senders cannot tell when you open the email);
@@ -81,7 +81,7 @@ The reader shows the whole conversation. From its toolbar and menu you can:
 <!-- covers: mail.attachment_share mail.attachment_save -->
 
 The ⋮ menu is shown as a sheet from the bottom of the screen. The common actions come first (Summarise,
-Ask Ambrose, Snooze, Mark important), then three groups: **Create from email**, **Organise** (Move
+Ask Ambrose, Snooze, Mark as important), then three groups: **Create from email**, **Organise** (Move
 to, Label as, Show in tab, Category) and **More** (Mute, Report spam). Scroll the sheet to reach the
 last rows on a small screen. The ⋮ menu of a selection in the list is a sheet of the same kind.
 
@@ -93,10 +93,10 @@ last rows on a small screen. The ⋮ menu of a selection in the list is a sheet 
 
 For an invitation, a card is shown above the message, as on the web: the title, when and where, the
 organiser and the number of guests. Tap **Yes**, **Maybe** or **No** to answer the organiser; the chosen
-answer stays marked. With **Add to calendar**, the event is put in the calendar as Maybe, and the
-organiser is not told. The card also shows when the time clashes with something in the calendar ("You have
-Team sync at that time"), what an update changed ("Time changed: was Tue 6 Oct, 3:00 PM"), what a
-guest answered, and when the organiser cancelled (**Remove from calendar**). A guest's proposed new
+answer is kept marked. With **Add to calendar**, the event is put in the calendar as Maybe, and the
+organiser is not told. The card also has a line for a clash with something in the calendar ("You have
+Team sync at that time"), for the changes in an update ("Time changed: was Tue 6 Oct, 3:00 PM"), for a
+guest's answer, and for a cancellation by the organiser (**Remove from calendar**). A guest's proposed new
 time has **Accept** and **Decline**. A change kept back because its sender could not be verified
 has **Apply anyway**. The organiser's address is shown beside their name.
 
@@ -112,9 +112,9 @@ the invitation's identity, as on the web (see
 
 An email attached to a message, such as a **Forward as attachment** from another mail app, is shown as a
 card under the message, as on the web (see [Attached emails](../user-guide/reading.md#attached-emails)).
-The card shows **Attached email:**, the subject, the sender, the date and the first words. Tap it to
-open the attached email's sender, recipients, body and files; tap it again to close it. Its images
-are blocked like any other message's until you show them. For a message with no text of its own,
+The card has **Attached email:**, the subject, the sender, the date and the first words. Tap it to
+open the attached email's sender, recipients, body and files; tap it again to close it. The images of an attached email
+are blocked like those of any other message until you show them. For a message with no text of its own,
 the first card is opened. When the search words are found only inside an attached email, the row in the list
 is marked **In an attached email**.
 
@@ -142,8 +142,8 @@ for the web.
 
 ### Not sent
 
-A draft that could not be sent is marked **Not sent** in the thread, with the reason in plain words and
-**Retry**. A message whose connection dropped after it was handed to the mail server is marked
+A draft that could not be sent is marked **Not sent** in the conversation, with the reason in plain words and
+**Retry**. When the connection was lost after a message was handed to the mail server, the message is marked
 **May have been sent** instead: check the Sent folder at your provider before you choose **Retry**.
 
 ### Before setup
@@ -156,42 +156,46 @@ in the calendar and the task lists when those are not set up.
 
 The composer has To, Cc and Bcc with address suggestions, send-as identities and signatures, attachments and inline images. Templates are listed under **Insert template…** in its ⋮ menu (they are made on the web, under **Settings → Mail → Writing**); tap one to insert its text where the cursor is, with the recipient's name filled in.
 
+<!-- covers: draft.help_write event.insert_times --> To ask Ambrose for the text, choose **Help me write…** in the same menu, type what the message should say and
+tap **Write**. With text already in the body, that text is edited instead. Tap **Undo** to put back the
+earlier text. With **Insert free times…**, free times from the calendar are listed; tap one to add it as a line.
+
 <!-- covers: template.insert --> Drafts are saved as you type and are shown on the web too. After you send, **Undo** is offered for a few seconds.
 
-An email link opens the composer with its recipients, Cc, Bcc, subject and text filled in: a link in a message, and links from other apps once Mailr is the default email app. To make it the default, open the phone's **Settings → Apps → Default apps** and choose Mailr for email, or tap an email link and choose **Mailr** with **Always**. Nothing is sent until you tap Send.
+An email link is opened in the composer, with the link's recipients, Cc, Bcc, subject and text filled in: a link in a message, and links from other apps once Mailr is the default email app. To make Mailr the default, open the phone's **Settings → Apps → Default apps** and choose Mailr for email, or tap an email link and choose **Mailr** with **Always**. Nothing is sent until you tap Send.
 <!-- covers: compose.deeplink -->
 
-Without a connection, typed text is kept on the phone and synced when the phone is back online; until then, **Saved on this phone. Waiting to sync.** is shown in the composer. Offline changes (archive, read, labels) are held in **Pending changes**, opened from the offline banner, with **Retry** and **Discard** for any that fail. When the list cannot be refreshed, the mail already on the phone stays in view under **Can't reach the server · showing the mail on this phone**; tap the banner to try again.
+Without a connection, typed text is kept on the phone and synced when the phone is back online; until then, **Saved on this phone. Waiting to sync.** is shown in the composer. Offline changes (archive, read, labels) are held in **Pending changes**, opened from the offline banner, with **Retry** and **Discard** for any that fail. When the list cannot be refreshed, the mail already on the phone is kept in view under **Can't reach the server · showing the mail on this phone**; tap the banner to try again.
 
 ![The Android composer](../assets/shots/android-compose.png)
 
 ## New mail notifications
 
-Choose which new mail triggers a notification under **Notifications → New mail**: **Important mail**, **VIP senders only**, **Important and Primary**, **All new mail** or **Off**. With a push app on the phone (see below), new mail, approvals and failed sends arrive within seconds. Without one, new mail is checked for in the background about every 15 minutes, and at once while the app is open. The text of an email is never shown in a notification, and for mail from a local-only account only "New message" is shown.
+Under **Notifications → New mail**, choose the mail that is announced with a notification: **Important mail**, **VIP senders only**, **Important and Primary**, **All new mail** or **Off**. With a push app on the phone (see below), notifications of new mail, approvals and failed sends are shown within seconds. Without one, new mail is checked for in the background about every 15 minutes, and at once while the app is open. The text of an email is never shown in a notification, and for mail from a local-only account only "New message" is shown.
 
-New-mail notifications have **Archive**, **Mark read** and **Reply** buttons. A notification is removed once the conversation is read or archived, on this phone or anywhere else. With two or more, they are grouped under one summary, "3 new conversations", with a line for each.
+New-mail notifications have **Archive**, **Mark as read** and **Reply** buttons. A notification is removed once the conversation is read or archived, on this phone or anywhere else. With two or more, they are grouped under one summary, "3 new conversations", with a line for each.
 
 ### Instant notifications (push)
 
 Mailr is built on [UnifiedPush](https://unifiedpush.org/), so no Google service is involved. A free notification app is required; [ntfy](https://ntfy.sh/) is the usual one.
 
-1. Install ntfy (F-Droid or Google Play). By default ntfy's own server, ntfy.sh, is used, and the messages are encrypted for this phone. When the Mailr server has its own ntfy, it is listed under **Settings → Notifications → Your server's ntfy** (and in the first setup). The card there lists three steps: tap **Copy and open ntfy** (the address is copied and ntfy opens), open **Settings → Default server** in ntfy, and paste the address. ntfy's server cannot be set from a link, so this paste is the one manual step. When you come back, the card is gone and the status says **Instant mail is working**.
+1. Install ntfy (F-Droid or Google Play). By default ntfy's own server, ntfy.sh, is used, and the messages are encrypted for this phone. When the Mailr server has its own ntfy, it is listed under **Settings → Notifications → This server's ntfy** (and in the first setup). The card there lists three steps: tap **Copy and open ntfy** (the address is copied and ntfy is opened), open **Settings → Default server** in ntfy, and paste the address. ntfy's server cannot be set from a link, so this paste is the one manual step. When you come back, the card is no longer shown and the status reads **Instant mail is working**.
 2. In ntfy, allow notifications and turn off battery optimisation for it when you are asked.
 3. Open Mailr. ntfy is found and set up automatically; **Instant mail is working, through ntfy** is then shown under **Settings → Notifications → Push**. With several push apps installed, tap **Choose** and pick one.
-4. Tap **Send test**. A "Test notification · push works" notification arrives within seconds.
+4. Tap **Send test**. A "Test notification · push works" notification is shown within seconds.
 
-A quiet notification from ntfy is shown while its connection is kept open; that channel can be hidden in ntfy's notification settings. Mailr's own notifications have the same buttons as before: **Allow once** and **Deny** on approvals, and the conversation is opened with a tap.
+A quiet notification from ntfy is shown while its connection is kept open; that channel can be hidden in ntfy's notification settings. Mailr's own notifications have the same buttons as before: **Approve** and **Deny** on approvals, and the conversation is opened with a tap.
 
 #### Without ntfy: the live connection
 
 <!-- covers: notification.live_connection -->
 
-Without a notification app, mail is checked every 15 minutes. For mail at once without another app, turn on **Settings → Notifications → Live connection** (the first setup offers it too). A connection to the server is then kept open. The costs are:
+Without a notification app, mail is checked every 15 minutes. For mail at once without another app, turn on **Settings → Notifications → Live connection** (also offered in the first setup). A connection to the server is then kept open. The costs are:
 
 - A permanent notification, "Live connection", is shown while the setting is on. That channel can be hidden in Android's notification settings for Mailr.
 - More battery is used than with ntfy, where one connection is shared among all apps. The amount depends on the phone and the network.
 
-While push through a notification app works, the live connection is on standby and is used only if push stops working. Turn it off at any time with the same switch.
+While push through a notification app works, the live connection is on standby and is used only while push is not working. Turn it off at any time with the same switch.
 
-A push message holds the sender's name (or only "Mailr" for a local-only account), the conversation's id and the kind of event. The rest is then read from the server. Messages are encrypted for this phone, so they cannot be read on the push server. While push works, mail is still checked once an hour in case a message was lost; when push stops working, the 15-minute check is turned back on automatically.
+A push message has the sender's name (or only "Mailr" for a local-only account), the conversation's id and the kind of event. The rest is then read from the server. Messages are encrypted for this phone, so they cannot be read on the push server. While push works, mail is still checked once an hour in case a message was lost; when push is not working, the 15-minute check is turned back on automatically.
 

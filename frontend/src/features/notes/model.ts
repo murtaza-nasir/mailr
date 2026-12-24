@@ -268,3 +268,12 @@ export function authorLine(item: Pick<Item, 'added_by' | 'checked' | 'checked_by
   if (item.added_by?.id != null && item.added_by.id !== me && item.added_by.name) return tr('notes.model.addedBy', { addedByName: item.added_by.name })
   return ''
 }
+
+
+/** The server's limit on a note's text (backend notes/core.py LIMITS["body"]). */
+export const NOTE_BODY_MAX = 20_000
+
+/** Text kept within NOTE_BODY_MAX; `cut` when the end of a paste or typing was left out. */
+export function withinBody(v: string): { text: string; cut: boolean } {
+  return v.length > NOTE_BODY_MAX ? { text: v.slice(0, NOTE_BODY_MAX), cut: true } : { text: v, cut: false }
+}

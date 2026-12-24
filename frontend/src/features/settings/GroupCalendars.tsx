@@ -13,7 +13,7 @@ import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { SWATCHES } from '../calendar/colour'
 import { downloadIcs } from '../calendar/ics'
 import { toast, toastError } from '../../stores/ui'
-import { Check, Radio } from './common'
+import { Check, Radio, Section } from './common'
 import { t } from '../../i18n'
 
 export interface GroupPerson {
@@ -62,11 +62,8 @@ export function GroupCalendarsPanel({ enabled }: { enabled: boolean }) {
   const [pick, setPick] = useState('')
   const pickGroup = groups.find((g) => g.name === pick)
   return (
+    <Section title={t('settings.groupCalendars.groupCalendars')} desc={t('settings.groupCalendars.aGroupCalendarBelongsTo')}>
     <div className="gcal" data-testid="group-calendars">
-      <h3 className="gcal-head">{t('settings.groupCalendars.groupCalendars')}</h3>
-      <p className="muted gcal-desc">
-        {t('settings.groupCalendars.aGroupCalendarBelongsTo')}
-      </p>
       {!enabled ? (
         <p className="muted" data-testid="group-calendars-off">{t('settings.groupCalendars.turnOnBuiltInCalendars')}</p>
       ) : q.isLoading ? (
@@ -94,8 +91,8 @@ export function GroupCalendarsPanel({ enabled }: { enabled: boolean }) {
                   <span className="pill">{c.access !== 'write' && <Lock size={11} aria-hidden />} {accessLabel(c)}</span>
                   {c.editors.length > 0 && <span className="muted gcal-editors">{t('settings.groupCalendars.editors', { map: c.editors.map((e) => e.name).join(', ') })}</span>}
                   <span className="muted gcal-count">{c.items == null ? '' : t('settings.groupCalendars.items', { count: c.items })}</span>
-                  <button type="button" className="btn text sm" onClick={() => setEditing({ group: g, cal: c })}>{t('common.edit')}</button>
-                  <button type="button" className="btn text sm" onClick={() => setDeleting(c)}>{t('common.delete')}</button>
+                  <button type="button" className="btn text sm" onClick={() => setEditing({ group: g, cal: c })}>{t('common.edit2')}</button>
+                  <button type="button" className="btn text sm" onClick={() => setDeleting(c)}>{t('common.delete2')}</button>
                 </div>
               ))}
             </div>
@@ -116,6 +113,7 @@ export function GroupCalendarsPanel({ enabled }: { enabled: boolean }) {
       {editing && <GroupCalendarDialog group={editing.group} cal={editing.cal} offered={offered} onClose={() => setEditing(null)} />}
       {deleting && <DeleteGroupCalendar cal={deleting} onClose={() => setDeleting(null)} />}
     </div>
+    </Section>
   )
 }
 

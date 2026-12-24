@@ -79,7 +79,7 @@ export function ConversationLinks({ cid, inline }: { cid: number; inline?: boole
   const Tag = inline ? 'span' : 'div'
 
   return (
-    <Tag className="cl no-print" role="list" aria-label={tr('conversation.conversationLinks.linkedEventsAndTasks')}>
+    <Tag className="cl no-print" role="group" aria-label={tr('conversation.conversationLinks.linkedEventsAndTasks')}>
       {rows.map((r) => {
         if (r.kind === 'event') {
           const ev = events[eventRows.indexOf(r)]?.data
@@ -98,9 +98,9 @@ export function ConversationLinks({ cid, inline }: { cid: number; inline?: boole
           // data-chip-fold: on a narrow subject line the status gives way, never the title (hooks/useChipFit).
           const tip = status ? `${title} · ${status}` : title
           return gone ? (
-            <span key={r.id} role="listitem" className="cl-chip gone" title={tip} data-chip-fold>{body}</span>
+            <span key={r.id} className="cl-chip gone" title={tip} data-chip-fold>{body}</span>
           ) : (
-            <Link key={r.id} role="listitem" className={`cl-chip${cancelled || past ? ' past' : ''}`} title={tip} data-chip-fold to={eventPath(r.uid, ev?.occurrence ?? ev?.start ?? '')}>{body}</Link>
+            <Link key={r.id} className={`cl-chip${cancelled || past ? ' past' : ''}`} title={tip} data-chip-fold to={eventPath(r.uid, ev?.occurrence ?? ev?.start ?? '')}>{body}</Link>
           )
         }
         const t = tasks.get(r.uid)
@@ -108,7 +108,7 @@ export function ConversationLinks({ cid, inline }: { cid: number; inline?: boole
         const title = t?.summary || r.summary
         const status = done ? 'Done ✓' : t?.due ? tr('conversation.conversationLinks.due', { relWhen: relWhen(t.due, prefs) }) : t ? tr('common.open') : ''
         return (
-          <Link key={r.id} role="listitem" className={`cl-chip${done ? ' done' : ''}`} title={status ? `${title} · ${status}` : title} data-chip-fold to={taskPath(r.uid)}>
+          <Link key={r.id} className={`cl-chip${done ? ' done' : ''}`} title={status ? `${title} · ${status}` : title} data-chip-fold to={taskPath(r.uid)}>
             {done ? <CheckCircle2 size={15} aria-hidden /> : <Circle size={15} aria-hidden />}
             <span className="cl-title" data-chip-main>{title}</span>
             <span className="cl-status" data-chip-extra>{status}</span>

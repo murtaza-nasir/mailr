@@ -6,7 +6,7 @@
 import type { Recording, RecordingLink } from '../speakr/api'
 import { personName } from '../../lib/format'
 import type { RecordingFilter } from '../../lib/routes'
-import { t as tr, appLocale } from '../../i18n'
+import { t as tr, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 
 /** A row of the list: the mirror's recording with the app's annotations (GET /speakr/recordings?annotate=true). */
@@ -188,8 +188,8 @@ export function dayTitle(day: Date, now: Date): string {
   if (diff === 0) return tr('common.today')
   if (diff === 1) return tr('common.yesterday')
   if (diff === -1) return tr('common.tomorrow')
-  if (diff > 1 && diff < 7) return day.toLocaleDateString(appLocale(), { weekday: 'long' })
-  return day.toLocaleDateString(appLocale(), {
+  if (diff > 1 && diff < 7) return day.toLocaleDateString(dateLocale(), { weekday: 'long' })
+  return day.toLocaleDateString(dateLocale(), {
     weekday: 'short', month: 'short', day: 'numeric', ...(day.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
   })
 }
@@ -256,5 +256,5 @@ export function filterTitle(f: RecordingFilter): string {
 /** "10:30", the meeting's start in the list. */
 export function timeOf(r: RecItem): string {
   const w = whenOf(r)
-  return w ? w.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() }) : ''
+  return w ? w.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() }) : ''
 }

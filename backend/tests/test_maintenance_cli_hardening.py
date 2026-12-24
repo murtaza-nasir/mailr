@@ -84,8 +84,8 @@ def test_fix_zones_report_line_is_counts_only():
     assert line == "a@example.org: 5 with a TZID, 2 with a non-IANA zone, 1 fixed, 1 read-only (left), 0 failed"
 
 
-@pytest.mark.parametrize("argv", [["mailr", "calendar-fix-zones", "--dry-run"],
-                                  ["mailr", "reparse-attached-emails", "--dry-run"],
+@pytest.mark.parametrize("argv", [["mailr", "maintenance", "calendar-fix-zones", "--dry-run"],
+                                  ["mailr", "maintenance", "reparse-attached-emails", "--dry-run"],
                                   ["mailr", "calendars", "export"]])
 def test_commands_that_write_files_run_with_the_restrictive_umask(monkeypatch, argv):
     import os

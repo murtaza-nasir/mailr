@@ -4,5 +4,5 @@
     <string name="auth_handover_not_notes">Seule l\'application Notes peut utiliser cette connexion.</string>
     <string name="auth_handover_invalid">Demande de connexion non valide.</string>
     <string name="auth_handover_signed_out">L\'application Mailr n\'est pas connectée.</string>
-    <string name="auth_handover_unreachable">Impossible de joindre votre serveur. %1$s</string>
+    <string name="auth_handover_unreachable">Impossible de joindre le serveur. %1$s</string>
 </resources>

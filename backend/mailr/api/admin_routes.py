@@ -7,7 +7,7 @@ import logging
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -143,23 +143,7 @@ async def patch_user(uid: int, body: UserPatch, p: Principal = Depends(admin), d
             await db.execute(text("UPDATE api_tokens SET revoked=true WHERE user_id=:u"), {"u": uid})
             await drop_push_targets(db, uid)
     if body.password:
-        if p.is_token:
-            raise ApiError(403, "admin.password_not_by_token")
-        if len(body.password) < 10:
-            raise ApiError(400, "auth.password_too_short", min=10)
-        u.password_hash = await run_hashing(hash_password, body.password)
-        revoke_signin_cookies(u)
-        ended = (await db.execute(text("DELETE FROM sessions WHERE user_id=:u RETURNING created_at"),
-                                  {"u": uid})).scalars().all()
-        await revoke_tokens(db, uid)
-        await drop_push_targets(db, uid)
-        # A reset is account recovery, as POST /users/{uid}/password: the IMAP password and the DAV
-        # app passwords stop working too, and the channels set up meanwhile are reset.
-        from mailr.core import recovery
-        from mailr.core.users import sign_out_mail_apps
-
-        await sign_out_mail_apps(u)
-        await recovery.reset_channels(db, u, recovery.window_start(list(ended)))
+        await _reset_password(db, p, u, body.password)
     if body.email_verified is not None:
         u.email_verified = body.email_verified
     toggled = body.disabled is not None and body.disabled != was_disabled
@@ -172,8 +156,6 @@ async def patch_user(uid: int, body: UserPatch, p: Principal = Depends(admin), d
     if toggled:
         await notice(db, p, uid, "disabled", i18n.msg("activity.admin.disabled") if u.disabled
                      else i18n.msg("activity.admin.enabled"), {"disabled": bool(u.disabled)})
-    if body.password:
-        await notice(db, p, uid, "password", i18n.msg("activity.admin.password_set"))
     if body.email_verified is not None and body.email_verified != before_verified:
         await notice(db, p, uid, "email_verified", i18n.msg("activity.admin.email_verified")
                      if body.email_verified else i18n.msg("activity.admin.email_unverified"))
@@ -206,14 +188,23 @@ class PasswordIn(BaseModel):
 @router.post("/users/{uid}/password")
 async def set_user_password(uid: int, body: PasswordIn, p: Principal = Depends(admin),
                             db: AsyncSession = Depends(get_db)):
-    if p.is_token:
-        raise ApiError(403, "admin.password_not_by_token")
     u = await db.get(User, uid)
     if not u:
         raise ApiError(404, "admin.user_not_found")
-    if len(body.password) < 10:
+    out = await _reset_password(db, p, u, body.password)
+    await db.commit()
+    return {"ok": True, **out}
+
+
+async def _reset_password(db: AsyncSession, p: Principal, u: User, password: str) -> dict:
+    """An administrator sets a user's password (POST /users/{uid}/password, or PATCH with a
+    password). The caller commits."""
+    if p.is_token:
+        raise ApiError(403, "admin.password_not_by_token")
+    if len(password) < 10:
         raise ApiError(400, "auth.password_too_short", min=10)
-    u.password_hash = await run_hashing(hash_password, body.password)
+    uid = u.id
+    u.password_hash = await run_hashing(hash_password, password)
     revoke_signin_cookies(u)  # the known-client cookies stop counting
     ended = (await db.execute(text("DELETE FROM sessions WHERE user_id=:u RETURNING created_at"),
                               {"u": uid})).scalars().all()
@@ -229,8 +220,7 @@ async def set_user_password(uid: int, body: PasswordIn, p: Principal = Depends(a
     review = await recovery.reset_channels(db, u, recovery.window_start(list(ended)))
     await notice(db, p, uid, "password", i18n.msg("activity.admin.password_reset_tokens", count=revoked) if revoked
                  else i18n.msg("activity.admin.password_reset"))
-    await db.commit()
-    return {"ok": True, "revoked_tokens": revoked, **apps, "reset_channels": bool(review)}
+    return {"revoked_tokens": revoked, **apps, "reset_channels": bool(review)}
 
 
 @router.delete("/users/{uid}")
@@ -280,15 +270,41 @@ async def remove_user(uid: int, confirm: str = "", p: Principal = Depends(admin)
 
 
 class EndpointIn(BaseModel):
-    name: str
-    base_url: str
+    name: str = Field(min_length=1, max_length=100)
+    base_url: str = Field(max_length=500)
     api_key: str | None = None
     locality: str = Field("local", pattern="^(local|hosted)$")
     adapter: str = Field("openai", pattern="^(openai|jev)$")
-    models: list[str] = []
+    models: list[Annotated[str, Field(max_length=200)]] = Field(default_factory=list, max_length=200)
     # Omitted: keep. Task defaults are normally set with PUT /admin/models/defaults/{task}.
     defaults: dict[str, str] | None = None
     enabled: bool = True
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("the name is empty")
+        return v
+
+
+async def _name_free(db: AsyncSession, name: str, eid: int | None = None) -> None:
+    taken = (await db.execute(select(ModelEndpoint.id).where(ModelEndpoint.name == name,
+                                                             ModelEndpoint.id != (eid or 0)))).first()
+    if taken:
+        raise ApiError(409, "admin.endpoint_name_taken", name=name)
+
+
+async def _rename_choices(db: AsyncSession, old: str, new: str) -> None:
+    """Users' own model choices name the endpoint (settings.models[task].endpoint): a rename
+    follows there, so nobody falls back to the default without a word."""
+    users = (await db.execute(select(User).where(User.settings["models"].isnot(None)))).scalars()
+    for u in users:
+        models = dict((u.settings or {}).get("models") or {})
+        hit = {t: {**c, "endpoint": new} for t, c in models.items() if isinstance(c, dict) and c.get("endpoint") == old}
+        if hit:
+            u.settings = {**u.settings, "models": {**models, **hit}}
 
 
 def ep_out(e: ModelEndpoint) -> dict[str, Any]:
@@ -361,6 +377,7 @@ async def _check_local(base: str, locality: str) -> None:
 @router.post("/models")
 async def add_endpoint(body: EndpointIn, p: Principal = Depends(admin), db: AsyncSession = Depends(get_db)):
     await _check_local(await _safe_base(body.base_url), body.locality)
+    await _name_free(db, body.name)
     e = ModelEndpoint(name=body.name, base_url=body.base_url.rstrip("/"),
                       locality=body.locality, adapter=body.adapter, models=body.models,
                       defaults=body.defaults or {}, enabled=body.enabled)
@@ -389,6 +406,9 @@ async def patch_endpoint(eid: int, body: EndpointIn, p: Principal = Depends(admi
     if not e.from_env:
         await _check_local(new_base, body.locality)
     before = {"base_url": e.base_url, "locality": e.locality}
+    if body.name != e.name:
+        await _name_free(db, body.name, e.id)
+        await _rename_choices(db, e.name, body.name)
     # Another server, other models or another key: what the models can do is asked again.
     redetect = (new_base != e.base_url.rstrip("/") or list(body.models) != list(e.models or [])
                 or body.api_key is not None or body.adapter != e.adapter)
@@ -623,6 +643,8 @@ async def delete_endpoint(eid: int, p: Principal = Depends(admin), db: AsyncSess
         raise ApiError(404, "admin.endpoint_not_found")
     if e.from_env:
         raise ApiError(400, "dictation.env_endpoint")  # it comes back from MAILR_ASR_URL; turn it off instead
+    await audit(db, p, "admin.model_endpoint.delete", str(e.id), {"name": e.name, "base_url": e.base_url},
+                always=True)
     await db.delete(e)
     await _forget_embed_checks(db, eid)
     await db.commit()
@@ -912,9 +934,16 @@ async def _image_policy(db: AsyncSession) -> dict:
             "egress_check": egress_mod.admin_view(await egress_mod.state(), bool(egress))}
 
 
+async def _forwarding_policy(db: AsyncSession) -> dict:
+    from mailr.core import forwarding
+
+    return {"forwarding_verification": await forwarding.verification_required(db)}
+
+
 @router.get("/policies")
 async def policies(p: Principal = Depends(admin), db: AsyncSession = Depends(get_db)):
-    return {"local_only_domains": await instance_local_only_domains(db), **await _image_policy(db)}
+    return {"local_only_domains": await instance_local_only_domains(db), **await _image_policy(db),
+            **await _forwarding_policy(db)}
 
 
 class PolicyIn(BaseModel):
@@ -922,6 +951,8 @@ class PolicyIn(BaseModel):
     # The image proxy (core/imageproxy.py) and the HTTP proxy its fetches go through ("" = direct).
     image_proxy: bool | None = None
     image_proxy_egress: str | None = None
+    # Filters forward only to verified forwarding addresses (core/forwarding.py); False: to any address.
+    forwarding_verification: bool | None = None
 
 
 @router.put("/policies")
@@ -946,9 +977,15 @@ async def set_policies(body: PolicyIn, p: Principal = Depends(admin), db: AsyncS
     if body.image_proxy is not None or body.image_proxy_egress is not None:
         await audit(db, p, "admin.image_proxy", "", {"image_proxy": body.image_proxy,
                                                        "egress_set": bool(body.image_proxy_egress)})
+    if body.forwarding_verification is not None:
+        from mailr.core import forwarding
+
+        await forwarding.set_verification_required(db, body.forwarding_verification)
+        await audit(db, p, "admin.forwarding_verification", "", {"on": body.forwarding_verification}, always=True)
     if body.local_only_domains is None:
         await db.commit()
-        return {"local_only_domains": await instance_local_only_domains(db), **await _image_policy(db)}
+        return {"local_only_domains": await instance_local_only_domains(db), **await _image_policy(db),
+                **await _forwarding_policy(db)}
     doms = sorted({d.strip().lower().lstrip("@") for d in body.local_only_domains if d.strip()})
     row = await db.get(InstanceSetting, "local_only_domains")
     if row is None:
@@ -963,7 +1000,7 @@ async def set_policies(body: PolicyIn, p: Principal = Depends(admin), db: AsyncS
                              i18n.msg("activity.admin.account_local_only", name=c.name), {"connector_id": c.id})
             await set_connector_data_class(db, c, "local_only")
     await db.commit()
-    return {"local_only_domains": doms, **await _image_policy(db)}
+    return {"local_only_domains": doms, **await _image_policy(db), **await _forwarding_policy(db)}
 
 
 # ---------------- built-in calendars ----------------

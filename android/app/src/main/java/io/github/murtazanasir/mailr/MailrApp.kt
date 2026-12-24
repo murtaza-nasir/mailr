@@ -30,6 +30,7 @@ import io.github.murtazanasir.mailr.data.share.SelfSendWork
 import io.github.murtazanasir.mailr.data.share.SelfShareShortcut
 import io.github.murtazanasir.mailr.data.sync.Channels
 import io.github.murtazanasir.mailr.data.sync.LiveEvents
+import io.github.murtazanasir.mailr.data.sync.Notifier
 import io.github.murtazanasir.mailr.data.sync.Work
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -260,6 +263,8 @@ class AppGraph(
             catching { java.io.File(context.filesDir, "recordings").deleteRecursively() }
             catching { settings.forgetContent() }
             catching { io.github.murtazanasir.mailr.i18n.AssistantName.forget() }
+            // Phone calendars stop sending, and the next account does not inherit them.
+            catching { phoneCalendars.forgetAccount() }
         }
         catching { androidx.core.app.NotificationManagerCompat.from(context).cancelAll() }
         pendingAsk.value = null
@@ -311,11 +316,23 @@ class AppGraph(
      * The server said the session is gone (401): back to sign-in, the cache wiped, and the queued
      * changes and local drafts kept for the same account's next sign-in on the same server.
      */
-    fun sessionExpired() {
+    /** Collects the API client's 401s for the life of the process (MailrApp.onCreate). */
+    fun watchSignedOut() {
+        scope.launch(Dispatchers.IO) {
+            client.signedOut.collect {
+                val background = !foreground.value
+                val wipe = sessionExpired()
+                // After the wipe, which removes every notification of the app, this one included.
+                if (background) { wipe.join(); Notifier.signedOut(context) }
+            }
+        }
+    }
+
+    fun sessionExpired(): kotlinx.coroutines.Job {
         val who = sessions.session.value?.email
         if (who != null) queuePrefs.edit().putString(OWNER, accountKey(sessions.server, who)).apply()
         sessions.clear()
-        scope.launch { wipeLocal(signOut = false) }
+        return scope.launch { wipeLocal(signOut = false) }
     }
 
     /**
@@ -325,6 +342,8 @@ class AppGraph(
     suspend fun adoptKeptQueue(email: String) = kotlinx.coroutines.withContext(Dispatchers.IO) {
         val owner = queuePrefs.getString(OWNER, null)
         if (owner != null && owner != accountKey(sessions.server, email)) {
+            // Phone calendars kept from the expired session are that account's: this one starts with none.
+            catching { phoneCalendars.forgetAccount() }
             catching { db.openHelper.writableDatabase.execSQL("DELETE FROM pending_ops") }
             catching { db.openHelper.writableDatabase.execSQL("DELETE FROM notes_ops") }
             catching { drafts.clear() }
@@ -339,8 +358,13 @@ class AppGraph(
 
     /** Reschedules the calendar sync and the watchdog when push started or stopped working. */
     fun followBackgroundCadence() {
-        if (sessions.session.value != null) CalendarWork.follow(context, calendarMinutes())
+        if (sessions.session.value == null) return
+        CalendarWork.follow(context, calendarMinutes())
+        // Push that went quiet (or came back) without a status change: the mail poll follows too.
+        val poll = push.pollMinutes()
+        if (poll != pollApplied) { pollApplied = poll; Work.schedulePeriodicSync(context, poll.toLong()) }
     }
+    @Volatile private var pollApplied = -1
 
     /**
      * The background pull of notes and tables: the Notes app's when it is installed (its own periodic
@@ -422,9 +446,17 @@ class MailrApp : Application(), Configuration.Provider, io.github.murtazanasir.m
             // A recording the app was killed in the middle of: stop it where its file ends and upload it.
             g.recorder.recover()
         }
-        g.scope.launch { g.calendar.loadCached() }
+        // The session ended on the server (401), seen by a screen, a worker, a widget or the event
+        // stream: sign in again, with the cached mail gone. Queued changes and local drafts wait for
+        // the next sign-in. In the background a notification says so.
+        g.watchSignedOut()
         // Note reminders: plan again when a note's reminders or title change (the Notes module's copy).
+        // Only once the app is open and only when this app plans note reminders: a background wake
+        // (a push message, an alarm, a widget) does not keep every note decoded. The reminder
+        // watchdog plans again in the background.
         g.scope.launch {
+            g.foreground.first { it }
+            if (!g.notesRemindHere()) return@launch
             var last: List<String>? = null
             g.notes.repo.notes.collect { list ->
                 val sig = list.filter { it.deletedAt == null && it.reminders.isNotEmpty() }.map { n -> n.id + n.title + n.reminders.map { it.key } }
@@ -464,9 +496,13 @@ class MailrApp : Application(), Configuration.Provider, io.github.murtazanasir.m
 
         // The live connection (data/push/LiveConnection.kt): on while the person wants it, is
         // signed in, and push through a push app does not work.
+        // The push state is read only while the live connection is turned on.
         g.scope.launch {
-            kotlinx.coroutines.flow.combine(g.settings.prefs, g.sessions.session, g.push.info) { p, s, info ->
-                io.github.murtazanasir.mailr.data.push.LiveConnection.wanted(p.liveConnection, s != null, info)
+            g.settings.prefs.map { it.liveConnection }.distinctUntilChanged().flatMapLatest { on ->
+                if (!on) kotlinx.coroutines.flow.flowOf(false)
+                else kotlinx.coroutines.flow.combine(g.sessions.session, g.push.info) { s, info ->
+                    io.github.murtazanasir.mailr.data.push.LiveConnection.wanted(true, s != null, info)
+                }
             }.distinctUntilChanged().collect { run -> io.github.murtazanasir.mailr.data.push.LiveConnection.apply(this@MailrApp, run) }
         }
 
@@ -565,8 +601,11 @@ class MailrApp : Application(), Configuration.Provider, io.github.murtazanasir.m
         }
 
         override fun calendar(c: CalendarRepository) {
+            // The stored calendars load when the calendar is first used, not at every process start.
+            graph.scope.launch { c.loadCached() }
             c.onChanged = {
-                graph.reminders.resync()
+                // Off the main thread: a write from a screen calls this from its view model.
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { graph.reminders.resync() }
                 // The Today and Agenda widgets show the same copy (notes #15 and #16).
                 io.github.murtazanasir.mailr.ui.today.TodayWidgets.refresh(this@MailrApp)
                 io.github.murtazanasir.mailr.ui.agenda.AgendaWidgets.refresh(this@MailrApp)

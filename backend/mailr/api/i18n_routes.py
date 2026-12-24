@@ -3,7 +3,6 @@
 - GET /i18n/messages?lang=de → {"lang", "version", "messages"}: the `errors` section of the server
   catalogue (mailr/i18n/<lang>.json), keyed by the `code` API errors carry, English filling the gaps.
   No sign-in: the sign-in screens show errors too. An unknown language answers English.
-- GET /i18n/languages → {"languages": [...], "default": "en"}: the languages the server has text for.
 """
 
 from __future__ import annotations
@@ -26,8 +25,3 @@ async def messages(request: Request, response: Response, lang: str | None = None
     response.headers["Cache-Control"] = "public, max-age=3600"
     response.headers["ETag"] = f'"{code}-{version}"'
     return {"lang": code, "version": version, "messages": table}
-
-
-@router.get("/i18n/languages")
-async def languages():
-    return {"languages": i18n.available(), "default": i18n.DEFAULT}

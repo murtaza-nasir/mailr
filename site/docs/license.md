@@ -14,7 +14,7 @@ In short:
 
 - Mailr may be used for any purpose, at home or at work.
 - The source may be studied and changed.
-- A changed version that is shared, or offered to people over a network, must come with an offer of
+- A changed version that is shared, or offered to people over a network, must be accompanied by an offer of
   its source code under the same licence.
 
 ## Commercial licence
@@ -24,7 +24,7 @@ separate commercial licence is available. Please contact the
 **Mailr maintainers** for details on obtaining a commercial licence.
 
 You must choose one of these licences to use, modify or distribute Mailr. If you use or distribute
-it without a commercial licence agreement, the terms of the AGPLv3 apply.
+Mailr without a commercial licence agreement, the terms of the AGPLv3 apply.
 
 ## Third-party data
 
@@ -43,11 +43,11 @@ The help pages in the image (this guide, at `/help/` on the server) are built wi
 [Mermaid](https://mermaid.js.org) (MIT) for diagrams.
 
 The interactive API reference (`/api/v1/docs`) is drawn with
-[Swagger UI](https://github.com/swagger-api/swagger-ui) (Apache-2.0), whose two files are
-downloaded unchanged when the image is built and served from the server itself.
+[Swagger UI](https://github.com/swagger-api/swagger-ui) (Apache-2.0). The two Swagger UI
+files are downloaded unchanged when the image is built and are served from the server itself.
 
 ## Contributing
 
 Contributions are welcome. **By submitting a pull request, you agree to the Contributor License
 Agreement in `CLA.md`.** No separate signature is needed. Contributors keep the copyright of their work; under the
-agreement, Mailr can offer each contribution under both licences.
+agreement, each contribution can be offered under both licences.

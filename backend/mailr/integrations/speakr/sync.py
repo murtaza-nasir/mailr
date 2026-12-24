@@ -47,7 +47,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from mailr.core.jobs import Retry, enqueue, handler
 from mailr.db import session_scope
@@ -317,7 +317,22 @@ async def index_summaries(cl: sc.SpeakrClient, conn: Connector, rows: list[Speak
 # ACT speakr.sync @api
 @handler("speakr.sync")
 async def sync_job(payload: dict[str, Any], ctx) -> None:
-    await sync_connector(int(payload["connector_id"]))
+    for _ in range(AGAIN_MAX + 1):
+        await sync_connector(int(payload["connector_id"]))
+        if ctx is None or not await _asked_again(ctx.job_id):
+            return
+
+
+AGAIN_MAX = 3  # passes a stream of webhooks can add to one job
+
+
+async def _asked_again(job_id: int) -> bool:
+    """A webhook arrived while this pass ran (queue_sync): clears the mark, True when it was set."""
+    async with session_scope() as db:
+        got = (await db.execute(text(
+            "UPDATE jobs SET payload = payload - 'again' WHERE id = :i AND payload ? 'again' RETURNING id"),
+            {"i": job_id})).first()
+    return got is not None
 
 
 async def queue_sync(db, conn: Connector, *, reset: bool = False) -> None:
@@ -327,8 +342,12 @@ async def queue_sync(db, conn: Connector, *, reset: bool = False) -> None:
         for k in ("fails", "breaker_until", "auth_failed"):
             st.pop(k, None)
         conn.state = st
-    await enqueue(db, "speakr.sync", {"connector_id": conn.id}, user_id=conn.user_id,
-                  dedupe_key=f"speakr.sync:{conn.id}")
+    key = f"speakr.sync:{conn.id}"
+    # A pass already running may have read the changes before this news: it is told to run once
+    # more when it ends (Speakr sends its webhooks seconds apart), instead of a second pass beside it.
+    await db.execute(text("UPDATE jobs SET payload = payload || '{\"again\": true}'::jsonb "
+                          "WHERE dedupe_key = :k AND status = 'running'"), {"k": key})
+    await enqueue(db, "speakr.sync", {"connector_id": conn.id}, user_id=conn.user_id, dedupe_key=key)
 
 
 async def due_syncs(now: datetime | None = None) -> list[int]:

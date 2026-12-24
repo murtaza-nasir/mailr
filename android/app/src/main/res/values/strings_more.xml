@@ -2,7 +2,6 @@
 <resources>
     <string name="more_approval_needed_desc">Approval needed: %1$s</string>
     <string name="more_approval_outcome_desc">%1$s: %2$s</string>
-    <string name="more_an_agent">An agent</string>
     <string name="more_ask_about_approval">Ask %1$s about this approval</string>
     <string name="more_ask_ambrose">Ask %1$s</string>
     <string name="more_hide_details">Hide details</string>
@@ -12,12 +11,12 @@
     <string name="more_deny">Deny</string>
     <string name="more_allow_menu">More ways to allow</string>
     <string name="more_always_allow">Always allow</string>
-    <string name="more_allow_once">Allow once</string>
+    <string name="more_allow_once">Approve</string>
     <plurals name="more_allow_menu_also">
         <item quantity="one">More ways to allow, also approving %d other waiting request</item>
         <item quantity="other">More ways to allow, also approving %d other waiting requests</item>
     </plurals>
     <string name="more_card_menu">More actions</string>
-    <string name="more_why_asks">Why it asks</string>
-    <string name="more_why_hide">Hide why it asks</string>
+    <string name="more_why_asks">Reason for approval</string>
+    <string name="more_why_hide">Hide reason</string>
 </resources>

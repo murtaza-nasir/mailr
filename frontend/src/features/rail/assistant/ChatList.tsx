@@ -14,15 +14,16 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { ArrowLeft, CloudOff, MoreHorizontal, Pencil, Search, Trash2, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { api } from '../../../api/client'
+import { chatDeleteQueue, deleteWithUndo } from './chatDelete'
 import { EmptyState, Skeleton } from '../../../components/bits'
 import { MenuItem, Popover, useAnchor } from '../../../components/Popover'
 import { useOnline } from '../../../hooks/useOnline'
 import { formatListDate } from '../../../lib/format'
-import { toast, useUI } from '../../../stores/ui'
+import { toast, toastError, useUI } from '../../../stores/ui'
 import { t as tr } from '../../../i18n'
 import { assistantNameNow } from './useAssistantName'
 import {
-  CHATS_KEY, TITLE_MAX, chatsProblem, createDeleteQueue, isFindKey, moveIndex, searchTerm, visibleChats,
+  CHATS_KEY, TITLE_MAX, chatsProblem, isFindKey, moveIndex, searchTerm, visibleChats,
   type ChatSummary, type TextPart,
 } from './chatList'
 import { useRenameChat } from './useRenameChat'
@@ -83,6 +84,9 @@ interface Props {
   initialQuery?: string
 }
 
+/** Chats per page of the list. */
+const PAGE = 50
+
 export function ChatList({ current, onOpen, onClose, onDeleted, onRenamed, initialQuery = '' }: Props) {
   const qc = useQueryClient()
   const online = useOnline()
@@ -92,7 +96,7 @@ export function ChatList({ current, onOpen, onClose, onDeleted, onRenamed, initi
   // ACT agent.chat_search @web.panel: the same list, searched on the server; the rows shown stay until the results come.
   const q = useQuery({
     queryKey: term ? [...CHATS_KEY, 'search', term] : CHATS_KEY,
-    queryFn: ({ signal }) => api.get<ChatSummary[]>('/agent/sessions', term ? { limit: 50, q: term } : { limit: 50 }, signal),
+    queryFn: ({ signal }) => api.get<ChatSummary[]>('/agent/sessions', term ? { limit: PAGE, q: term } : { limit: PAGE }, signal),
     staleTime: 0,
     refetchOnMount: 'always',
     placeholderData: keepPreviousData,
@@ -111,21 +115,13 @@ export function ChatList({ current, onOpen, onClose, onDeleted, onRenamed, initi
   // ACT agent.chat_delete @web.panel: the row hides now; the DELETE goes when the toast closes or the list does.
   const queue = useMemo(
     () =>
-      createDeleteQueue({
-        remove: (id) => api.del(`/agent/sessions/${encodeURIComponent(id)}`),
-        setHidden: (id, on) =>
-          setHidden((s) => {
-            const n = new Set(s)
-            if (on) n.add(id)
-            else n.delete(id)
-            return n
-          }),
-        deleted: (id) => {
-          qc.setQueriesData<ChatSummary[]>({ queryKey: CHATS_KEY }, (list) => list?.filter((c) => c.id !== id))
-          onDeletedRef.current(id)
-        },
-        failed: () => toast({ message: tr('rail.assistant.chatList.deleteFailed'), error: true }),
-      }),
+      chatDeleteQueue(qc, (id, on) =>
+        setHidden((s) => {
+          const n = new Set(s)
+          if (on) n.add(id)
+          else n.delete(id)
+          return n
+        }), (id) => onDeletedRef.current(id)),
     [qc],
   )
   // The list goes (Back, a chat opened, the panel closed): the waiting delete is sent, and its Undo goes too.
@@ -139,13 +135,7 @@ export function ChatList({ current, onOpen, onClose, onDeleted, onRenamed, initi
 
   const remove = useCallback(
     (c: ChatSummary) => {
-      void queue.hide(c.id)
-      toastRef.current = toast({
-        message: tr('rail.assistant.chatList.deleted'),
-        actionLabel: tr('common.undo'),
-        onAction: () => queue.undo(c.id),
-        onGone: () => void queue.commit(c.id),
-      })
+      toastRef.current = deleteWithUndo(queue, c.id)
     },
     [queue],
   )
@@ -166,7 +156,36 @@ export function ChatList({ current, onOpen, onClose, onDeleted, onRenamed, initi
     [current, onClose, onOpen, opening],
   )
 
-  const chats = visibleChats(q.data, hidden)
+  // "Show older": the pages after the first 50, newest first (GET /agent/sessions?before=…).
+  const [older, setOlder] = useState<ChatSummary[]>([])
+  const [olderDone, setOlderDone] = useState(false)
+  const [olderBusy, setOlderBusy] = useState(false)
+  useEffect(() => {
+    setOlder([])
+    setOlderDone(false)
+  }, [term])
+  const firstPage = q.data
+  const all = useMemo(() => {
+    if (!firstPage || searching) return firstPage
+    const ids = new Set(firstPage.map((c) => c.id))
+    return [...firstPage, ...older.filter((c) => !ids.has(c.id))]
+  }, [firstPage, older, searching])
+  const chats = visibleChats(all, hidden)
+  const canShowOlder = !searching && !olderDone && (firstPage?.length ?? 0) >= PAGE
+  const showOlder = async () => {
+    const last = all?.[all.length - 1]
+    if (!last || olderBusy) return
+    setOlderBusy(true)
+    try {
+      const more = await api.get<ChatSummary[]>('/agent/sessions', { limit: PAGE, before: last.updated_at, before_id: last.id })
+      setOlder((list) => [...list, ...more])
+      if (more.length < PAGE) setOlderDone(true)
+    } catch (e) {
+      toastError(e, tr('rail.assistant.chatList.loadFailed'))
+    } finally {
+      setOlderBusy(false)
+    }
+  }
   const listRef = useRef<HTMLUListElement>(null)
   const rows = () => Array.from(listRef.current?.querySelectorAll<HTMLButtonElement>('[data-chat-row]') ?? [])
 
@@ -348,6 +367,13 @@ export function ChatList({ current, onOpen, onClose, onDeleted, onRenamed, initi
                 <ChatRow key={c.id} chat={c} current={c.id === current} busy={opening === c.id} searching={searching}
                   onOpen={() => void open(c)} onRename={() => setEditing(c.id)} onDelete={() => remove(c)} />
               ),
+            )}
+            {canShowOlder && (
+              <li className="chats-older">
+                <button type="button" className="btn text sm" disabled={olderBusy} onClick={() => void showOlder()} data-testid="chats-older">
+                  {tr('rail.assistant.chatList.showOlder')}
+                </button>
+              </li>
             )}
           </ul>
         )}

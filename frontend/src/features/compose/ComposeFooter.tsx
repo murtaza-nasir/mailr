@@ -10,9 +10,14 @@ import { InsertTimesButton } from '../conversation/InsertTimes'
 import { InsertRecordingButton } from '../speakr/InsertRecording'
 import { INLINE_ACCEPT } from './inlineImages'
 import { t as tr } from '../../i18n'
+import { formatSize } from '../../lib/format'
 
 /** A send the form held back to ask first (no subject or text, or "attached" with nothing attached). */
 export type HeldSend = { at?: Date } | null
+/** A send held back because files failed to upload: their names. */
+export type HeldFailed = { at?: Date; files: string[] } | null
+/** A send held back because the attachments add up to more than the limit (bytes). */
+export type HeldLarge = { at?: Date; total: number; limit: number } | null
 
 interface Props {
   editor: TiptapEditor | null
@@ -23,6 +28,10 @@ interface Props {
   setConfirmEmpty: (v: HeldSend) => void
   confirmAttach: HeldSend
   setConfirmAttach: (v: HeldSend) => void
+  confirmFailed: HeldFailed
+  setConfirmFailed: (v: HeldFailed) => void
+  confirmLarge: HeldLarge
+  setConfirmLarge: (v: HeldLarge) => void
   showFormat: boolean
   onToggleFormat: () => void
   onAddFiles: (files: File[]) => void
@@ -48,7 +57,7 @@ interface Props {
 /** The compose form's send bar: Send and schedule, the tools (format, attach, image, templates,
  *  times, recordings, signature, Help me write, pop out), the save state and Discard. */
 export function ComposeFooter(props: Props) {
-  const { editor, sending, onSend, confirmEmpty, setConfirmEmpty, confirmAttach, setConfirmAttach, showFormat, onToggleFormat, onAddFiles, onInsertImages, replaceRef, onReplaceFile, templates, onInsertTemplate, onManageTemplates, hasSignature, includeSig, onToggleSig, aiOpen, onToggleAi, onPopOut, saveState, saveError, onDiscard } = props
+  const { editor, sending, onSend, confirmEmpty, setConfirmEmpty, confirmAttach, setConfirmAttach, confirmFailed, setConfirmFailed, confirmLarge, setConfirmLarge, showFormat, onToggleFormat, onAddFiles, onInsertImages, replaceRef, onReplaceFile, templates, onInsertTemplate, onManageTemplates, hasSignature, includeSig, onToggleSig, aiOpen, onToggleAi, onPopOut, saveState, saveError, onDiscard } = props
   const [pickTime, setPickTime] = useState(false)
   const scheduleMenu = useAnchor()
   const templateMenu = useAnchor()
@@ -100,6 +109,30 @@ export function ComposeFooter(props: Props) {
         onConfirm={() => {
           const at = confirmAttach?.at
           setConfirmAttach(null)
+          onSend(at, true)
+        }}
+      />
+      <ConfirmDialog
+        open={!!confirmFailed}
+        title={tr('compose.composeFooter.sendWithoutFailedFiles', { count: confirmFailed?.files.length ?? 1 })}
+        body={tr('compose.composeFooter.filesFailedToUpload', { count: confirmFailed?.files.length ?? 1, files: (confirmFailed?.files ?? []).join(', ') })}
+        confirmLabel={tr('compose.composeFooter.sendAnyway')}
+        onClose={() => setConfirmFailed(null)}
+        onConfirm={() => {
+          const at = confirmFailed?.at
+          setConfirmFailed(null)
+          onSend(at, true)
+        }}
+      />
+      <ConfirmDialog
+        open={!!confirmLarge}
+        title={tr('compose.composeFooter.attachmentsTooLarge')}
+        body={tr('compose.composeFooter.attachmentsAddUpTo', { total: formatSize(confirmLarge?.total ?? 0), limit: formatSize(confirmLarge?.limit ?? 0) })}
+        confirmLabel={tr('compose.composeFooter.sendAnyway')}
+        onClose={() => setConfirmLarge(null)}
+        onConfirm={() => {
+          const at = confirmLarge?.at
+          setConfirmLarge(null)
           onSend(at, true)
         }}
       />
@@ -180,7 +213,7 @@ export function ComposeFooter(props: Props) {
         {saveState === 'saving' ? tr('common.saving') : saveState === 'saved' ? tr('compose.composeFooter.draftSaved') : saveState === 'error' ? <span title={saveError}>{tr('compose.composeFooter.draftNotSaved', { value: saveError ? ` — ${saveError}` : '' })}</span> : ''}
       </span>
       <span className="spacer" />
-      <button type="button" className="icon-btn" aria-label={tr('compose.composeFooter.discardDraft')} data-tip={tr('compose.composeFooter.discardDraft')} onClick={onDiscard}>
+      <button type="button" className="icon-btn compose-discard" aria-label={tr('compose.composeFooter.discardDraft')} data-tip={tr('compose.composeFooter.discardDraft')} onClick={onDiscard}>
         <Trash2 />
       </button>
     </div>

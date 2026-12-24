@@ -138,7 +138,7 @@ async def manage_lists(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 # ACT calendar.create @assistant, ACT calendar.rename @assistant, ACT calendar.color @assistant, ACT calendar.delete @assistant
 @tool("manage_calendars",
-      "Create, rename, recolour or delete a calendar (on the calendar server). Needs the user's approval.",
+      "Create, rename, recolour or delete a calendar (on the calendar server). Usually waits for the user's approval.",
       _obj({"action": {"type": "string", "enum": ["create", "rename", "color", "delete"]},
             "calendar": {"type": "string", "description": "the calendar: URL, id or name (not for create)"},
             "name": {"type": "string"}, "color": {"type": "string"},

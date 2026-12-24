@@ -93,17 +93,25 @@ class CardDavClient(dav.DavClient):
 
     async def addressbook_home(self) -> str | None:
         """The address-book home set: from the principal of the base URL, else through
-        /.well-known/carddav. None when the server serves no address books."""
+        /.well-known/carddav. None when the server answered and serves no address books. When
+        the server did not answer (an outage, a 5xx), that error is raised: "no address books"
+        would delete the mirrored cards and groups."""
+        down: dav.ServerError | None = None
         for start in (self.base, urljoin(self.base, "/.well-known/carddav")):
             try:
                 principal = await self._href(start, D, "current-user-principal") or start
                 home = await self._href(principal, CARD, "addressbook-home-set")
             except dav.Unauthorized:
                 raise
+            except dav.ServerError as e:
+                down = down or e
+                continue
             except dav.DavError:
                 continue
             if home:
                 return home
+        if down is not None:
+            raise down
         return None
 
     async def books(self, home: str) -> list[dav.CollectionInfo]:

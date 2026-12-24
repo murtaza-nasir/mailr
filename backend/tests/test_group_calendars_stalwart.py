@@ -192,7 +192,7 @@ async def test_group_calendars_end_to_end(family):
     assert sch_b["read_only"] is True and sch_b["shared"]["access"] == "read"
     ev = {"summary": "Parents' evening", "start": "2026-11-24T23:00:00Z", "end": "2026-11-25T00:00:00Z"}
     r = await clients["bob"].post(f"{API}/calendar/events", json={**ev, "calendar": sch_b["url"]})
-    assert r.status_code == 400 and "read-only for you" in r.json()["detail"], r.text
+    assert r.status_code == 400 and "is read-only" in r.json()["detail"], r.text
     r = await clients["alice"].post(f"{API}/calendar/events", json={**ev, "calendar": sch_a["url"]})
     assert r.status_code == 200, r.text
 
@@ -284,6 +284,38 @@ async def test_owner_acl_puts_editors_before_the_group(family):
     assert r.status_code == 200 and r.json()["editors"] == []
     sch = _named(await _sync(users["bob"]), "Rota")
     assert sch and sch["read_only"] is True
+
+
+async def test_an_editor_who_leaves_the_group_loses_the_calendar(family):
+    """An editor's own read + write ACE on a "Can view" calendar goes when they leave the group:
+    the calendar is no longer theirs to list or change, and the admin page no longer names them."""
+    group, users, clients = family
+    r = await clients["admin"].post(f"{API}/admin/calendars/groups", json={
+        "group": group, "name": "School dates", "access": "read", "editors": [users["bob"].id]})
+    assert r.status_code == 200, r.text
+    gc_id = r.json()["id"]
+    assert _named(await _sync(users["bob"]), "School dates")["read_only"] is False
+
+    r = await clients["admin"].put(f"{API}/admin/users/{users['bob'].id}/groups", json={"groups": []})
+    assert r.status_code == 200, r.text
+    await groups.reconcile()
+
+    from mailr.db import sessionmaker
+    from mailr.models import CalendarGroup, GroupCalendar, User
+
+    async with sessionmaker()() as db:
+        gc = await db.get(GroupCalendar, gc_id)
+        cg = await db.get(CalendarGroup, group)
+        bob = await db.get(User, users["bob"].id)
+        bob_principal = groups.principal_of(await groups.user_login(db, bob))
+        async with groups.owner_client(cg.owner_login) as c:
+            ms = await c._multistatus("PROPFIND", groups._url(gc.href), dav._propfind_body(["d:acl"]), "0")
+    assert gc.editors == []
+    hrefs = [dav._text(x) for x in ms.iter("{DAV:}href") if "/dav/pal/" in dav._text(x)]
+    assert bob_principal not in hrefs, hrefs
+    assert _named(await _sync(users["bob"]), "School dates") is None
+    r = await clients["admin"].get(f"{API}/admin/calendars/groups")
+    assert all(users["bob"].id not in (c.get("editors") or []) for x in r.json()["groups"] for c in x["calendars"]), r.text
 
 
 async def _acl_as_owner(cg, gc, aces: list[str]) -> None:

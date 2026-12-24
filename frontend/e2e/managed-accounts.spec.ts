@@ -32,11 +32,12 @@ test('an admin connects a mail account for a member, who sees it and disconnects
     await route.fulfill({ json: GUESS })
   })
   let passed = false
-  await page.goto('/settings/admin/users')
+  await page.goto('/settings/admin/access#admin-connect')
   const sw = page.getByRole('switch', { name: 'Administrators may connect mail accounts for members' })
   await expect(sw).toBeEnabled()
   if ((await sw.getAttribute('aria-checked')) !== 'true') await sw.click()
   await expect(sw).toHaveAttribute('aria-checked', 'true')
+  await page.goto('/settings/admin/users')
   try {
     await page.getByLabel('Search users').fill(access.family.email)
     const row = page.getByRole('row').filter({ hasText: access.family.email })
@@ -63,7 +64,7 @@ test('an admin connects a mail account for a member, who sees it and disconnects
     await page.goto('/settings/mail/accounts')
     await card.getByRole('button', { name: 'Remove account' }).click()
     const confirm = page.getByRole('dialog', { name: /Disconnect desk@northwind.example/ })
-    await expect(confirm).toContainText('Your administrator is notified')
+    await expect(confirm).toContainText('The administrator is notified')
     await confirm.getByRole('button', { name: 'Disconnect' }).click()
     await expect(card).toHaveCount(0)
 

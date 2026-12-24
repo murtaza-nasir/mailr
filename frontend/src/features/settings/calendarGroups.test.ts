@@ -1,5 +1,5 @@
 // ACT-SURFACES: web.settings
-// Settings → Calendar & tasks → Calendars and task lists: each calendar under the account or source
+// Settings → Calendar & tasks → Accounts: each calendar under the account or source
 // it comes from (calendarGroups.ts), and a sync failure in plain words with the technical text
 // under Details (calendar/syncProblem.tsx).
 import { createElement } from 'react'
@@ -30,7 +30,7 @@ describe('groupCollections', () => {
       ['account', 'Studio', 'cal.example.org', ['Default Calendar', 'family']],
       ['account', 'Office', 'dav.example.net', ['Calendar']],
       ['shared', 'Shared with you', null, ['Family']],
-      ['phone', 'Calendars from your phone', 'Pixel 9', ['Work phone']],
+      ['phone', 'Phone calendars', 'Pixel 9', ['Work phone']],
       ['link', 'Calendar links', null, ['Holidays']],
     ])
   })
@@ -56,8 +56,7 @@ describe('groupCollections', () => {
 describe('syncProblemText', () => {
   it('explains the address that no longer has calendars, with what to do', () => {
     expect(syncProblemText('not_found', 'cal.example.org')).toBe(
-      'The calendar server at cal.example.org no longer has calendars at this address. It may have moved or been switched off. '
-      + 'Check the address, or disconnect this account if you no longer use it.')
+      'No calendars at this address on cal.example.org any more. Check the address, or disconnect this account if it is no longer used.')
   })
 
   it('has a text naming the host for every kind, and never shows the technical text', () => {
@@ -79,6 +78,6 @@ describe('syncProblemText', () => {
     const html = renderToStaticMarkup(createElement(SyncProblem, { kind: 'not_found', host: 'cal.example.org', detail: 'PROPFIND https://cal.example.org/dav/: not found' }))
     expect(html).toMatch(/data-kind="not_found"/)
     expect(html).toMatch(/<details[^>]*><summary[^>]*>Details<\/summary><code[^>]*>PROPFIND https:\/\/cal.example.org\/dav\/: not found<\/code><\/details>/)
-    expect(html.indexOf('no longer has calendars')).toBeLessThan(html.indexOf('PROPFIND'))
+    expect(html.indexOf('No calendars at this address')).toBeLessThan(html.indexOf('PROPFIND'))
   })
 })

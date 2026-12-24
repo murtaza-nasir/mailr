@@ -1,6 +1,8 @@
 // ACT-SURFACES: android.notesapp
 package io.github.murtazanasir.mailr.notesapp
 
+import kotlinx.serialization.json.jsonObject
+import androidx.compose.ui.test.printToString
 import android.app.Application
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,7 +28,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import io.github.murtazanasir.mailr.notes.FakeNotesServer
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -188,6 +190,93 @@ class AppNotesScreensTest {
         serverSees("checkitem.move") { fake.log.any { it.path == "notes/${shop.id}/items/${eggs.id}/move" } }
     }
 
+    /**
+     * The first reminder asks for notifications. Without them the sheet stays open and says that
+     * reminders cannot show, with Turn on; the reminder is set all the same.
+     */
+    @Test fun theFirstReminderAsksForNotifications() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        val n = fake.note("text", "Plan")
+        runBlocking { g.notes.repo.pull() }
+        show()
+        open(NotesPage.OpenNote(n.id))
+        waitDesc("Remind me")
+        compose.onNodeWithContentDescription("Remind me").performClick()
+        waitTag("remind-sheet")
+        compose.onNodeWithText("Notifications are off for this app, so reminders will not show.").assertExists()
+        compose.onNodeWithText("Tomorrow").performClick()
+        serverSees("note.remind") { fake.notes[n.id]!!.reminders.size == 1 }
+        assertTrue("Android's question was shown", ctx.getSharedPreferences("notes_ui", android.content.Context.MODE_PRIVATE)
+            .getBoolean("asked_notifications", false))
+        // The sheet waits for the answer, so a No leaves the line and Turn on in view.
+        compose.onNodeWithTag("remind-sheet").assertExists()
+        compose.onNodeWithText("Turn on").assertExists()
+        compose.onNodeWithText("Close").performClick()
+        // The next reminder does not ask again: the sheet closes at once.
+        compose.onNodeWithContentDescription("Remind me").performClick()
+        waitTag("remind-sheet")
+        compose.onNodeWithText("Next week").performClick()
+        compose.eventually("the sheet closes") { compose.onAllNodes(hasTestTag("remind-sheet")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** "Pick a date and time" is offered under the presets; the picked day and time mean that moment on this phone. */
+    @Test fun aReminderAtAChosenDayAndTime() {
+        val n = fake.note("text", "Plan")
+        runBlocking { g.notes.repo.pull() }
+        show()
+        open(NotesPage.OpenNote(n.id))
+        waitDesc("Remind me")
+        compose.onNodeWithContentDescription("Remind me").performClick()
+        waitTag("remind-sheet")
+        compose.onNodeWithText("Pick a date and time").assertExists()
+        // Friday 4 December 2026 at 3 pm in Chicago (the date picker gives the day as UTC midnight).
+        val day = java.time.LocalDate.of(2026, 12, 4).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertEquals(java.time.Instant.parse("2026-12-04T21:00:00Z"),
+            io.github.murtazanasir.mailr.notes.ui.pickedReminder(day, 15, 0, java.time.ZoneId.of("America/Chicago")))
+    }
+
+    /** note.link, Add link: one search over mail, events and tasks; a tap links the note to that event. */
+    @Test fun addLinkSearchesAndLinks() {
+        val n = fake.note("text", "Plan")
+        runBlocking { g.notes.repo.pull() }
+        val found = runBlocking { g.notes.repo.api.linkTargets("q4") }
+        assertEquals(listOf("conversation" to "Re: Q4 plan", "event" to "Q4 review"), found.map { it.kind to it.title })
+        show()
+        open(NotesPage.OpenNote(n.id))
+        waitTag("add-link")
+        compose.onNodeWithTag("add-link").performClick()
+        waitTag("link-search")
+        compose.onNodeWithTag("link-search").performTextInput("q4")
+        // The search waits for a pause in typing (a delay on the main looper's clock).
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(400, java.util.concurrent.TimeUnit.MILLISECONDS)
+        compose.eventually("the results") { compose.onAllNodes(hasText("Q4 review")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Re: Q4 plan").assertExists()
+        compose.onNodeWithText("Q4 review").performClick()
+        compose.eventually("the server's link") { fake.linked.isNotEmpty() }
+        val body = fake.linked.single()
+        assertEquals("event", body["target_kind"]!!.jsonPrimitive.content)
+        assertEquals("ev-1", body["target_ref"]!!.jsonObject["uid"]!!.jsonPrimitive.content)
+        compose.eventually("the chip") { compose.onAllNodes(hasText("Re: Q4 plan", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** With notifications on, nothing is asked and the sheet shows no warning. */
+    @Test fun withNotificationsOnTheReminderSheetClosesAtOnce() {
+        val ctx = ApplicationProvider.getApplicationContext<Application>()
+        org.robolectric.Shadows.shadowOf(ctx).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val n = fake.note("text", "Plan")
+        runBlocking { g.notes.repo.pull() }
+        show()
+        open(NotesPage.OpenNote(n.id))
+        waitDesc("Remind me")
+        compose.onNodeWithContentDescription("Remind me").performClick()
+        waitTag("remind-sheet")
+        assertTrue(compose.onAllNodes(hasTestTag("remind-notifications-off")).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText("Tomorrow").performClick()
+        compose.eventually("the sheet closes") { compose.onAllNodes(hasTestTag("remind-sheet")).fetchSemanticsNodes().isEmpty() }
+        serverSees("note.remind") { fake.notes[n.id]!!.reminders.size == 1 }
+        assertFalse(ctx.getSharedPreferences("notes_ui", android.content.Context.MODE_PRIVATE).getBoolean("asked_notifications", false))
+    }
+
     @Test fun aTextNoteAutosavesAndBecomesAList() {
         val n = fake.note("text", "Plan")
         runBlocking { g.notes.repo.pull() }
@@ -200,7 +289,7 @@ class AppNotesScreensTest {
         serverSees("note.edit") { fake.notes[n.id]!!.body == "buy paint\nfix shelf" }
         // note.to_checklist from ⋮.
         compose.onNodeWithContentDescription("More options").performClick()
-        compose.onNodeWithText("Make it a list").performClick()
+        compose.onNodeWithText("Make into a list").performClick()
         waitText("fix shelf")
         serverSees("note.to_checklist") { fake.notes[n.id]!!.kind == "checklist" }
     }

@@ -2,16 +2,16 @@
 // "Mondays and Fridays at 16:00", "On the 1st of each month at 9:00". A schedule these words cannot
 // say reads "Custom schedule", with the cron line kept for the tooltip.
 
-import { appLocale, t } from '../../../i18n'
+import { appLocale, t, dateLocale } from '../../../i18n'
 import { clockOpts } from '../../../lib/dates'
 
 function timeOf(h: number, m: number): string {
-  return new Date(2026, 0, 5, h, m).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })
+  return new Date(2026, 0, 5, h, m).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })
 }
 
 function dayName(d: number): string {
   // 2026-01-04 is a Sunday: cron day 0.
-  return new Date(2026, 0, 4 + (d % 7)).toLocaleDateString(appLocale(), { weekday: 'long' })
+  return new Date(2026, 0, 4 + (d % 7)).toLocaleDateString(dateLocale(), { weekday: 'long' })
 }
 
 function days(field: string): number[] | null {

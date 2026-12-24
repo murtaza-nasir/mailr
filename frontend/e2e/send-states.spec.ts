@@ -35,13 +35,38 @@ test('draft.resume: Reply opens the draft the thread already has; Start a new re
   await open(page)
   await page.locator('article.msg').first().getByRole('button', { name: 'Reply', exact: true }).click()
   await expect(box(page)).toContainText('E2E first answer')
-  const t = page.locator('.toast').filter({ hasText: 'Opened your existing draft.' })
+  const t = page.locator('.toast').filter({ hasText: 'Opened the saved draft.' })
   await expect(t).toBeVisible()
   expect((await drafts(page)).length).toBe(1)
 
   // The toast's second choice: a new, empty reply.
-  await t.getByRole('button', { name: 'Start a new reply' }).click()
+  await t.getByRole('button', { name: 'New reply' }).click()
   await expect(box(page)).not.toContainText('E2E first answer')
+})
+
+test("draft.resume: Start a new reply after opening another conversation opens a compose window", async ({ page }) => {
+  // With the reading pane the reader stays on screen while another conversation opens in it.
+  expect((await page.request.patch('/api/v1/me/settings', { data: { reading_pane: 'right', reading_pane_by_theme: {} } })).ok()).toBeTruthy()
+  await open(page)
+  await replyBtn(page).click()
+  await box(page).locator('[contenteditable="true"]').first().click()
+  await page.keyboard.type('E2E kept answer')
+  await expect(box(page).getByText('Draft saved')).toBeVisible()
+  await page.goto('/mail/inbox')
+  await open(page)
+  await page.locator('article.msg').first().getByRole('button', { name: 'Reply', exact: true }).click()
+  const t = page.locator('.toast').filter({ hasText: 'Opened the saved draft.' })
+  await expect(t).toBeVisible()
+  await expect(page.locator('.reader-pane')).toBeVisible()
+  // Another conversation opens while the toast is up; its button still does what it says.
+  const heading = page.getByRole('heading', { name: new RegExp(SUBJECT) })
+  await page.locator('[data-mail-list] [role="row"]').filter({ hasNotText: SUBJECT }).first().click()
+  await expect(heading).toHaveCount(0)
+  await t.getByRole('button', { name: 'New reply' }).click()
+  const win = page.locator('.compose-win')
+  await expect(win).toBeVisible()
+  await expect(win.getByLabel('Subject')).toHaveValue(/E2E Reply to me/)
+  await expect(win).not.toContainText('E2E kept answer')
 })
 
 test('draft.outbox: Sending… until it leaves, the thread says Sending, and the Outbox appears only meanwhile', async ({ page }) => {
@@ -123,10 +148,24 @@ test('approval.approve: a draft that waits for approval says so in the thread, w
   })
   await page.goto('/mail/inbox')
   await open(page)
-  const line = page.getByTestId('send-status').filter({ hasText: 'Waiting for your approval to send to marco@example.org' })
+  const line = page.getByTestId('send-status').filter({ hasText: 'Waiting for approval to send to marco@example.org' })
   await expect(line).toBeVisible()
   await expect(line.getByRole('button', { name: 'Edit' })).toBeVisible()
   await line.getByRole('button', { name: 'Approve' }).click()
   await expect.poll(() => approved).toBe(1)
   await expect(page.locator('.toast').filter({ hasText: 'Approved. Sending to marco@example.org' })).toBeVisible()
+})
+
+test('draft.outbox: a send whose attempt failed says Retrying at … with the reason, not Sending…', async ({ page }) => {
+  const at = new Date(Date.now() + 60_000).toISOString()
+  const row = {
+    id: 999003, status: 'queued', send_at: at, recipients: ['marco@example.org'], subject: 'E2E retrying send',
+    identity_id: 1, token_name: null, approval_reason: '', error: 'SendTemporaryError: could not reach 127.0.0.1: Connection refused',
+    conversation_id: null, created_at: new Date().toISOString(), sent_at: null, draft_id: null, sent_message_id: null, payload: {}, attempts: 2,
+  }
+  await page.route('**/api/v1/outbox?active=true', (r) => r.fulfill({ json: [row] }))
+  await page.goto('/mail/outbox')
+  const line = page.getByTestId('outbox-row').filter({ hasText: 'E2E retrying send' })
+  await expect(line).toContainText(/Retrying at .* · Couldn't reach the mail server\./)
+  await expect(line).not.toContainText('Sending…')
 })

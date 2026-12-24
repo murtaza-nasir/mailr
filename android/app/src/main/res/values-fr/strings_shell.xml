@@ -24,7 +24,6 @@
     <string name="ui_shell_picture_unreadable">impossible de lire la photo</string>
     <string name="ui_shell_no_camera">Aucune application d\'appareil photo trouvée.</string>
     <string name="ui_shell_task_swipes">Droite : %1$s · Gauche : %2$s</string>
-    <string name="ui_shell_remind_again_failed">Impossible d\'enregistrer. Vérifiez la connexion.</string>
     <string name="ui_shell_push_test_sent">Envoyé. La notification de test devrait apparaître dans quelques secondes.</string>
     <string name="ui_shell_push_test_failed">Non envoyé : %1$s</string>
     <string name="ui_shell_unknown_error">erreur inconnue</string>

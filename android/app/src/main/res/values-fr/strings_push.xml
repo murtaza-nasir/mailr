@@ -4,7 +4,6 @@
     <string name="push_live_title">Connexion en direct</string>
     <string name="push_live_text">Les nouveaux e-mails arrivent instantanément. Désactivez cette option dans Paramètres → Notifications.</string>
     <string name="push_checking_mail">Vérification des nouveaux e-mails</string>
-    <string name="push_approval_waiting">Une demande d\'agent est en attente de votre approbation</string>
     <string name="push_send_failed_to">À %1$s : %2$s</string>
     <string name="push_send_failed_generic">Un message n\'a pas été envoyé. Ouvrez Programmés pour réessayer.</string>
     <string name="push_send_failed_title">Message non envoyé</string>
@@ -12,9 +11,9 @@
     <string name="push_register_message">Mailr : nouveaux e-mails et approbations</string>
     <string name="push_err_network">Aucune connexion au serveur de notifications push</string>
     <string name="push_err_action_required">Ouvrez %1$s pour terminer la configuration</string>
-    <string name="push_err_action_required_default">Ouvrez l\'application de notifications push pour terminer la configuration</string>
-    <string name="push_err_vapid_required">%1$s nécessite une clé de serveur qui n\'est pas définie sur ce serveur</string>
-    <string name="push_err_vapid_required_default">L\'application de notification nécessite une clé de serveur qui n\'est pas définie sur ce serveur</string>
+    <string name="push_err_action_required_default">Ouvrez l\'application de notification pour terminer la configuration</string>
+    <string name="push_err_vapid_required">Une clé de serveur est requise pour %1$s et n\'est pas définie sur ce serveur</string>
+    <string name="push_err_vapid_required_default">Une clé de serveur est requise pour l\'application de notification et n\'est pas définie sur ce serveur</string>
     <string name="push_err_internal">Impossible d\'enregistrer Mailr auprès de %1$s</string>
     <string name="push_err_internal_default">Impossible d\'enregistrer Mailr auprès de l\'application de notification</string>
     <string name="push_err_unavailable">Impossible de joindre le serveur de %1$s</string>

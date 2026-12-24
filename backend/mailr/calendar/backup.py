@@ -15,7 +15,9 @@ contact_cards.vcard), never from the store:
   in a member's mirror, else read from the store.
 - a manifest.json per snapshot: each collection's name, colour, components, kind (builtin,
   external, group), access, group, owner, its path on the server and the resource name of each
-  UID, so `mailr calendars restore` (calendar/restore.py) can make the collections again.
+  UID, so `mailr calendars restore` (calendar/restore.py) can make the collections again; the
+  user's calendar links (subscriptions: link, name, colour, refresh interval; their events are
+  fetched again); and a hash of each file.
 
 local_only accounts are exported like the others, as the mail export does: the export stays on
 the server and on the admin's backup target and never reaches a model. The manifest records each
@@ -25,20 +27,24 @@ snapshots, its own access rules).
 Layout (`<data_dir>/exports/calendars/`, and `<MAILR_BACKUP_TARGET>/calendars/` when set):
 
     user-<id>/<snapshot>/manifest.json
-    user-<id>/<snapshot>/calendars/<nn>-<name>.ics
-    user-<id>/<snapshot>/contacts/<nn>-<name>.vcf
+    user-<id>/<snapshot>/calendars/<nn>-<name>.ics.gz
+    user-<id>/<snapshot>/contacts/<nn>-<name>.vcf.gz
     user-<id>/LATEST       the newest snapshot's name
     user-<id>/.last_run    when a run last completed (the readiness check reads it)
     groups/...             the same for the group calendars
 
 A snapshot (`2026-10-07T031500Z`) is written into a temporary folder, fsynced and renamed, so it is
-complete or absent. A run whose content equals the newest snapshot writes no new one and only
-records the run. Retention: the newest snapshot always stays; within CALENDAR_EXPORT_KEEP_DAYS the
+complete or absent. Files are gzipped (`.ics.gz`, `.vcf.gz`; restore reads plain files of older
+snapshots too); a file equal to the previous snapshot's is a hard link to it, here and on the
+target, so unchanged calendars take no new space. A run whose content equals the newest snapshot
+writes no new one and only records the run; when nothing the export is made from moved
+(source_state), nothing is parsed either. Retention: the newest snapshot always stays; within CALENDAR_EXPORT_KEEP_DAYS the
 newest snapshot of each day stays; older ones go. The same rule applies on the target.
 """
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import logging
@@ -83,6 +89,8 @@ MANIFEST = "manifest.json"
 LATEST = "LATEST"
 GROUPS = "groups"
 SNAPSHOT_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{6}Z$")
+GZ = ".gz"
+PLAIN = (".xlsx",)  # compressed already: stored as they are
 
 
 # ---------------- where ----------------
@@ -227,7 +235,7 @@ def _connector_meta(c: Connector) -> dict[str, Any]:
 
 async def _objects(db, coll_id: int) -> list[tuple[str, str, str, str]]:
     return list((await db.execute(select(CalObject.href, CalObject.uid, CalObject.kind, CalObject.ics).where(
-        CalObject.collection_id == coll_id, CalObject.deleted_at.is_(None)).order_by(CalObject.id))).all())
+        CalObject.collection_id == coll_id, CalObject.deleted_at.is_(None)).order_by(CalObject.href, CalObject.id))).all())
 
 
 def _calendar_entry(files: dict[str, str], n: int, name: str, objs: list[tuple[str, str, str, str]]) -> dict[str, Any]:
@@ -285,7 +293,7 @@ async def collect_user(user_id: int) -> tuple[dict[str, Any], dict[str, str]] | 
                     skipped += 1
                     continue
                 cards = (await db.execute(select(ContactCard.href, ContactCard.uid, ContactCard.vcard, ContactCard.data)
-                                          .where(ContactCard.book_id == b.id).order_by(ContactCard.id))).all()
+                                          .where(ContactCard.book_id == b.id).order_by(ContactCard.href, ContactCard.id))).all()
                 synthesized = 0
                 parts = []
                 for _h, _u, raw, data in cards:
@@ -299,10 +307,18 @@ async def collect_user(user_id: int) -> tuple[dict[str, Any], dict[str, str]] | 
                               "connector": _connector_meta(c), "href": b.href, "path": path, "slug": _slug(b.href),
                               "name": name, "cards": len(cards), "synthesized": synthesized,
                               "resources": [{"uid": u, "name": _resource_name(h)} for h, u, _r, _d in cards]})
+        # Calendar links (calendar/webcal.py): their events can be fetched again, the links cannot.
+        subs = (await db.execute(select(Connector, CalCollection.color).outerjoin(
+            CalCollection, (CalCollection.connector_id == Connector.id) & CalCollection.deleted_at.is_(None))
+            .where(Connector.user_id == user_id, Connector.kind == "webcal").order_by(Connector.id))).all()
+        subscriptions = [{"url": (c.config or {}).get("url") or "", "name": c.name, "color": color,
+                          "refresh_hours": (c.config or {}).get("refresh_hours"), "enabled": bool(c.enabled)}
+                         for c, color in subs]
         manifest = {"format": FORMAT,
                     "owner": {"type": "user", "user_id": user.id, "email": user.email, "name": user.name or "",
                               "account": account},
-                    "collections": collections, "address_books": books, "skipped_not_owned": skipped,
+                    "collections": collections, "address_books": books, "subscriptions": subscriptions,
+                    "skipped_not_owned": skipped,
                     "counts": {"calendars": len(collections), "objects": sum(x["objects"] for x in collections),
                                "address_books": len(books), "cards": sum(x["cards"] for x in books)}}
     return manifest, files
@@ -377,9 +393,13 @@ async def collect_groups() -> tuple[dict[str, Any], dict[str, str]]:
 # ---------------- snapshots on disk ----------------
 
 
+# Manifest keys that are not content: two exports with the same content get the same digest.
+NOT_CONTENT = ("exported_at", "digest", "snapshot", "hashes", "compression", "source")
+
+
 def digest(manifest: dict[str, Any], files: dict[str, str]) -> str:
     h = hashlib.sha256()
-    meta = {k: v for k, v in manifest.items() if k not in ("exported_at", "digest", "snapshot")}
+    meta = {k: v for k, v in manifest.items() if k not in NOT_CONTENT}
     h.update(json.dumps(meta, sort_keys=True, default=str).encode())
     for name in sorted(files):
         h.update(b"\0" + name.encode() + b"\0" + files[name].encode("utf-8", "replace"))
@@ -413,17 +433,77 @@ def read_manifest(snapshot: Path) -> dict[str, Any] | None:
         return None
 
 
-def _write_tree(dest: Path, manifest: dict[str, Any], files: dict[str, str]) -> None:
-    """Write a snapshot into a temporary folder beside `dest`, fsync it and rename it into place."""
+def stored_name(rel: str) -> str:
+    """The name a snapshot file has on disk: gzipped (`.gz`), except files that are compressed
+    already (the tables workbook)."""
+    return rel if rel.endswith(PLAIN) else rel + GZ
+
+
+def _bytes(v: str | bytes) -> bytes:
+    return v if isinstance(v, bytes) else v.encode("utf-8", "replace")
+
+
+def file_hash(v: str | bytes) -> str:
+    return hashlib.sha256(_bytes(v)).hexdigest()
+
+
+def read_file(snapshot: Path, rel: str) -> bytes:
+    """A snapshot file by its name in the manifest, plain (older snapshots) or gzipped."""
+    p = snapshot / rel
+    if p.is_file():
+        return p.read_bytes()
+    return gzip.decompress((snapshot / (rel + GZ)).read_bytes())
+
+
+def read_text(snapshot: Path, rel: str) -> str:
+    return read_file(snapshot, rel).decode("utf-8")
+
+
+def _link_or_copy(src: Path, dest: Path) -> None:
+    """A hard link to an unchanged file of the previous snapshot; a copy across file systems."""
+    try:
+        os.link(src, dest)
+    except OSError:
+        shutil.copy2(src, dest)
+        _fsync_file(dest)
+
+
+def _same_files(manifest: dict[str, Any], prev: Path | None) -> dict[str, Path]:
+    """The files of `manifest` whose content the snapshot `prev` holds already: {stored name: path
+    in prev}."""
+    if prev is None:
+        return {}
+    pm = read_manifest(prev) or {}
+    old = pm.get("hashes") or {}
+    out = {}
+    for rel, h in (manifest.get("hashes") or {}).items():
+        src = prev / stored_name(rel)
+        if old.get(rel) == h and src.is_file():
+            out[stored_name(rel)] = src
+    return out
+
+
+def _write_tree(dest: Path, manifest: dict[str, Any], files: dict[str, str] | dict[str, str | bytes],
+                prev: Path | None = None) -> None:
+    """Write a snapshot into a temporary folder beside `dest`, fsync it and rename it into place.
+    Files are gzipped; a file equal to the one in the previous snapshot `prev` is a hard link to it,
+    so unchanged calendars and notes take no new space."""
     tmp = dest.parent / f".tmp-{dest.name}-{secrets.token_hex(4)}"
+    manifest = {**manifest, "compression": "gzip", "hashes": {rel: file_hash(v) for rel, v in files.items()}}
+    same = _same_files(manifest, prev)
     try:
         private.mkdirs(tmp)
         dirs = {tmp}
-        for rel, text in files.items():
-            p = tmp / rel
+        for rel, v in files.items():
+            name = stored_name(rel)
+            p = tmp / name
             private.mkdirs(p.parent)
             dirs.add(p.parent)
-            private.write_text(p, text, encoding="utf-8", newline="")
+            if name in same:
+                _link_or_copy(same[name], p)
+                continue
+            data = _bytes(v)
+            private.write_bytes(p, data if name == rel else gzip.compress(data, mtime=0))
             _fsync_file(p)
         private.write_text(tmp / MANIFEST, json.dumps(manifest, indent=1, ensure_ascii=False, default=str))
         _fsync_file(tmp / MANIFEST)
@@ -436,14 +516,24 @@ def _write_tree(dest: Path, manifest: dict[str, Any], files: dict[str, str]) -> 
         raise
 
 
-def _copy_tree(src: Path, dest: Path) -> None:
+def _copy_tree(src: Path, dest: Path, prev: Path | None = None) -> None:
+    """Copy a snapshot; files the target's previous snapshot `prev` holds unchanged are hard links."""
     tmp = dest.parent / f".tmp-{dest.name}-{secrets.token_hex(4)}"
+    same = _same_files(read_manifest(src) or {}, prev)
     try:
-        shutil.copytree(src, tmp)
-        for dirpath, _dirs, names in os.walk(tmp):
+        private.mkdirs(tmp)
+        for dirpath, _dirs, names in os.walk(src):
+            rel_dir = Path(dirpath).relative_to(src)
+            out_dir = tmp / rel_dir
+            private.mkdirs(out_dir)
             for n in names:
-                _fsync_file(Path(dirpath) / n)
-            _fsync_dir(Path(dirpath))
+                rel = (rel_dir / n).as_posix()
+                if rel in same:
+                    _link_or_copy(same[rel], out_dir / n)
+                else:
+                    shutil.copy2(Path(dirpath) / n, out_dir / n)
+                    _fsync_file(out_dir / n)
+            _fsync_dir(out_dir)
         os.rename(tmp, dest)
         _fsync_dir(dest.parent)
     except BaseException:
@@ -491,7 +581,8 @@ def store_snapshot(base: Path, manifest: dict[str, Any], files: dict[str, str]) 
     while (base / name).exists() or name <= newest:  # names sort in time order, also within one second
         now += timedelta(seconds=1)
         name = now.strftime("%Y-%m-%dT%H%M%SZ")
-    _write_tree(base / name, {**manifest, "snapshot": name, "exported_at": now.isoformat(), "digest": d}, files)
+    _write_tree(base / name, {**manifest, "snapshot": name, "exported_at": now.isoformat(), "digest": d}, files,
+                prev=base / cur if cur is not None else None)
     _write_atomic(base / LATEST, name)
     prune(base)
     return name
@@ -505,7 +596,8 @@ def copy_to_target(base: Path, tgt: Path) -> str | None:
         return None
     copied = None
     if not (tgt / name / MANIFEST).is_file():
-        _copy_tree(base / name, tgt / name)
+        prev = latest(tgt)
+        _copy_tree(base / name, tgt / name, prev=tgt / prev if prev is not None else None)
         copied = name
     _write_atomic(tgt / LATEST, name)
     prune(tgt)
@@ -527,7 +619,7 @@ def _finish(user_id: int | None, manifest: dict[str, Any] | None, files: dict[st
     # Nothing to keep and no earlier snapshot: no folder. With earlier snapshots an empty one is
     # written, so LATEST never shows calendars that are gone.
     has_data = manifest is not None and (manifest["collections"] or manifest["address_books"]
-                                         or latest(base) is not None)
+                                         or manifest.get("subscriptions") or latest(base) is not None)
     if has_data:
         out["snapshot"] = store_snapshot(base, manifest, files)
         out["counts"] = manifest["counts"]
@@ -542,15 +634,59 @@ def _finish(user_id: int | None, manifest: dict[str, Any] | None, files: dict[st
     return out
 
 
+async def source_state(user_id: int) -> str:
+    """A fingerprint of what one user's export is made from, read without parsing anything: the
+    accounts, the collections and address books with their settings, and per collection or book
+    the number of items and their newest change. Equal to the newest snapshot's: nothing to build."""
+    from sqlalchemy import text
+
+    async with session_scope() as db:
+        row = (await db.execute(text(
+            "SELECT u.email, u.name, (SELECT json_agg(json_build_array(k.id, k.name, k.builtin, k.config->>'account', "
+            "k.config->>'url', k.data_class, k.enabled, "
+            "(SELECT json_agg(json_build_array(c.id, c.href, c.displayname, c.description, c.color, c.components, "
+            "c.read_only, c.calendar_tz, c.hidden, (SELECT json_build_array(count(*) FILTER (WHERE o.deleted_at IS NULL), "
+            "max(o.rev)) FROM cal_objects o WHERE o.collection_id = c.id)) ORDER BY c.id) FROM cal_collections c "
+            "WHERE c.connector_id = k.id AND c.deleted_at IS NULL), "
+            "(SELECT json_agg(json_build_array(b.id, b.href, b.displayname, (SELECT json_build_array(count(*), "
+            "md5(string_agg(d.href || ' ' || coalesce(d.etag, '') || ' ' || (d.vcard IS NULL)::text, ',' "
+            "ORDER BY d.href))) FROM contact_cards d WHERE d.book_id = b.id)) ORDER BY b.id) FROM address_books b "
+            "WHERE b.connector_id = k.id)) ORDER BY k.id) FROM connectors k WHERE k.user_id = u.id AND k.kind = 'caldav'), "
+            "(SELECT json_agg(json_build_array(k.id, k.name, k.config, k.enabled, (SELECT c.color FROM cal_collections c "
+            "WHERE c.connector_id = k.id AND c.deleted_at IS NULL LIMIT 1)) ORDER BY k.id) FROM connectors k "
+            "WHERE k.user_id = u.id AND k.kind = 'webcal') "
+            "FROM users u WHERE u.id = :u"), {"u": user_id})).one_or_none()
+    return hashlib.sha256(json.dumps([FORMAT, *(row or [])], default=str).encode()).hexdigest()
+
+
+def _note_source(base: Path, source: str) -> None:
+    """Record the fingerprint in the newest snapshot when its content was the same."""
+    cur = latest(base)
+    m = read_manifest(base / cur) if cur is not None else None
+    if cur is not None and m is not None and m.get("source") != source:
+        _write_atomic(base / cur / MANIFEST, json.dumps({**m, "source": source}, indent=1, ensure_ascii=False,
+                                                         default=str))
+
+
 async def export_user(user_id: int) -> dict[str, Any]:
-    """One user's calendar and address-book export. Returns what was written."""
+    """One user's calendar and address-book export. Returns what was written. When nothing it is
+    made from changed since the newest snapshot (source_state), nothing is read or written but the
+    run marker and the copy on the target."""
     import asyncio
 
+    source = await source_state(user_id)
+    cur = latest(export_dir(user_id))
+    if cur is not None and (read_manifest(export_dir(user_id) / cur) or {}).get("source") == source:
+        return await asyncio.to_thread(_finish, user_id, None, {})
     got = await collect_user(user_id)
     if got is None:
         return {"owner": owner_name(user_id), "snapshot": None}
     manifest, files = got
-    return await asyncio.to_thread(_finish, user_id, manifest, files)
+    manifest["source"] = source
+    out = await asyncio.to_thread(_finish, user_id, manifest, files)
+    if out.get("snapshot") is None:
+        await asyncio.to_thread(_note_source, export_dir(user_id), source)
+    return out
 
 
 async def export_groups() -> dict[str, Any]:

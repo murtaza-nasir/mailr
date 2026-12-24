@@ -672,7 +672,8 @@ async def set_level(db: AsyncSession, actor: User, coll: CalCollection, user_id:
     try:
         await write_acl(t.owner_login, t.path, new, who)
     except dav.DavError as e:
-        raise SharingError(f"The calendar server did not accept the change: {e}"[:300], 502) from None
+        log.warning("calendar share of %s: %s", t.path, e)
+        raise SharingError(f"The calendar server did not accept the change ({dav.public_reason(e)}).", 502) from None
     owner_conn = await builtin.find(db, t.owner.id)
     if owner_conn is not None:
         await _remember(db, owner_conn, t.path, new, who)

@@ -6,28 +6,26 @@
 // ACT event.find_time_household @web.settings
 
 import { useApiList, useSettings } from '../../api/hooks'
-import type { Connector, Settings } from '../../api/types'
-import { Check, Section, SetRow } from './common'
+import type { Connector } from '../../api/types'
+import { Check, Section } from './common'
 import { useSaveSettings } from './save'
 import { t } from '../../i18n'
 
 export function FreeBusySection() {
-  const s = useSettings() as unknown as Settings & { calendar_share_free_busy?: boolean }
+  const s = useSettings()
   const save = useSaveSettings()
   const conns = useApiList<Connector>(['connectors'], '/connectors')
-  if (!(conns.data ?? []).some((c) => c.kind === 'caldav' && (c as Connector & { builtin?: boolean }).builtin)) return null
+  if (!(conns.data ?? []).some((c) => c.kind === 'caldav' && c.builtin)) return null
   return (
     <Section title={t('settings.freeBusySection.findATimeWithYour')}>
-      <SetRow k="Free/busy:">
         <Check
           checked={s.calendar_share_free_busy === true}
-          onChange={(v) => void save({ calendar_share_free_busy: v } as Partial<Settings>, {
+          onChange={(v) => void save({ calendar_share_free_busy: v }, {
             message: v ? t('settings.freeBusySection.yourGroupsSeeWhenYou') : t('settings.freeBusySection.yourFreeBusyIsNo'),
           })}
           label={t('settings.freeBusySection.shareMyFreeBusyWith')}
           desc={t('settings.freeBusySection.peopleInYourGroupsSee')}
         />
-      </SetRow>
     </Section>
   )
 }

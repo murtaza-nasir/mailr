@@ -258,7 +258,7 @@ class TasksFollowUpTest {
             MaterialTheme {
                 SettingsScreen(Prefs(), "Me", "me@example.com", "https://mail.example.com", emptyList(),
                     SettingsCallbacks(back = {}, update = {}, revoke = {}, signOut = {}, openWeb = {},
-                        taskSwipes = { opened = true }, taskSwipeSummary = "Right: Complete · Left: Reschedule"))
+                        taskSwipes = { opened = true }, taskSwipeSummary = "Right: Complete · Left: Reschedule"), group = io.github.murtazanasir.mailr.ui.settings.SettingsGroup.CALENDAR)
             }
         }
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Task swipe actions"))

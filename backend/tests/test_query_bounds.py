@@ -10,7 +10,6 @@ BAD = [
     "/api/v1/changes?since=-5",
     "/api/v1/people?limit=-1",
     "/api/v1/people?offset=-1",
-    "/api/v1/smart/needs_reply?limit=-1",
     "/api/v1/suggestions?limit=-1",
     "/api/v1/search/semantic?q=x&limit=-1",
     "/api/v1/groups?limit=-1",

@@ -2,7 +2,7 @@
 
 Mailr can be connected to [Speakr](https://github.com/murtaza-nasir/speakr), a self-hosted app for
 recording, transcribing and summarising meetings. With a Speakr account connected, meeting
-recordings are shown next to the events they belong to, the people who spoke, and the mail about
+recordings are shown next to their events, the people who spoke, and the mail about
 them. A follow-up email or tasks from the action items are created in one click.
 
 Recording features are shown only when a Speakr account is connected. Recordings remain in
@@ -15,14 +15,14 @@ Speakr: they are read by Mailr and changed only when allowed.
 You need a running Speakr server and an API token from it.
 
 1. In Speakr, create an API token in your account settings.
-2. In Mailr, open **Settings → Mail → Mail accounts** and find **Recordings (Speakr)**. With
+2. In Mailr, open **Settings → Mail → Accounts** and find **Recordings (Speakr)**. With
    simple settings, the section is shown only once a Speakr server is connected; open it with
    **Connect Speakr** in the Recordings app, or turn on **Advanced settings**.
 3. Click **Connect Speakr**.
 4. Enter the **Speakr address**, for example `https://speakr.example.org`, and paste the
    **API token**.
 5. The address and the token are tested, and then the account is connected. The recordings
-   appear after the first sync.
+   are shown after the first sync.
 
 <!-- covers: speakr.connect -->
 
@@ -30,9 +30,9 @@ The token is stored encrypted and never shown again. Use **Paste a new token…*
 
 ### Connect with single sign-on
 
-When you sign in to Mailr with single sign-on, and Speakr uses the same sign-on, the token can be
-created in Speakr for you instead of copied by hand. A Speakr version with token exchange is
-required, and a Speakr administrator turns it on.
+When you sign in to Mailr with single sign-on, and the same sign-on is set up for Speakr, the token
+can be created in Speakr automatically instead of copied by hand. A Speakr version with token
+exchange is required, and the exchange must be turned on by a Speakr administrator.
 
 1. Sign in to Speakr with single sign-on at least once.
 2. In Mailr, click **Connect Speakr**, enter the **Speakr address** and click **Connect with**
@@ -40,43 +40,43 @@ required, and a Speakr administrator turns it on.
 3. Sign in again if you are asked. You then return to Mailr, and the account is connected.
 
 In Speakr's list of API tokens, the new token is named after your Mailr server. It is given only
-the access that Mailr uses (read, write, upload, share and webhooks, within what the Speakr server
-allows). Your sign-on token is used for this one request and is not stored. To renew the token
+the access used by Mailr (read, write, upload, share and webhooks, within the limits of the Speakr
+server). Your sign-on token is used for this one request and is not stored. To renew the token
 later, open **Paste a new token…** and click the same button: the old token is revoked in Speakr
-when your Speakr version permits it; otherwise you are told where to revoke it yourself.
+when this is possible in your Speakr version; otherwise you are told where to revoke it yourself.
 
-When the connection fails, the reason is shown, for example that single sign-on tokens are off
+When the connection cannot be made, the reason is shown, for example that single sign-on tokens are off
 on that Speakr server, that you have not signed in to Speakr with single sign-on yet, that a
 Speakr account with your email exists and must be linked first (sign in to Speakr once), or that
-your Speakr account has reached its limit of API tokens. Pasting a token still works in every
+your Speakr account has reached its limit of API tokens. A pasted token can still be used in every
 case.
 
 When you remove a Speakr account that was connected with single sign-on, its token is revoked in
-Speakr as well, when your Speakr version permits it. A token you pasted is left in Speakr,
+Speakr as well, when this is possible in your Speakr version. A token you pasted is left in Speakr,
 because you may use it elsewhere.
 
-### Connected when you sign in
+### Connection at sign-in
 
-Your admin can set one Speakr server for everyone on your Mailr server. Its address is then
-filled in when you click **Add Speakr**. When your admin also turns on connecting at sign-in,
+Your administrator can set one Speakr server for everyone on your Mailr server. Its address is then
+filled in when you click **Add Speakr**. When your administrator also turns on connecting at sign-in,
 you are connected to that Speakr the next time you sign in to Mailr's web app with single sign-on,
 without a step of your own:
 
-- A notice in **Settings → Accounts → Recordings (Speakr)** says that the account was connected.
-  Click **Got it** to hide it.
-- Recordings stay away from hosted models unless your admin chose otherwise. You can change
+- The connection is reported in a notice in **Settings → Mail → Accounts → Speakr**.
+  Click **Got it** to hide the notice.
+- Recordings are kept away from hosted models unless your administrator chose otherwise. You can change
   this and every other switch on the card.
-- To stop it, remove the account. It is not connected again at sign-in; use **Add Speakr** when
+- To end the connection, remove the account. It is not connected again at sign-in; use **Add Speakr** when
   you want it back.
 - If you have no Speakr account yet, sign in to Speakr with single sign-on once. You are then
   connected at your next Mailr sign-in, or at once with **Connect with**.
-- When the connection does not work, the reason is shown on the card, and another try is made at
-  a later sign-in: after an hour, or after a week when your Speakr admin must act first.
+- When the connection cannot be made, the reason is shown on the card, and another attempt is made
+  at a later sign-in: after an hour, or after a week when a Speakr administrator must act first.
 
-Signing in on the Android app does not connect Speakr. An account connected at a web sign-in is
+Speakr is not connected when you sign in on the Android app. An account connected at a web sign-in is
 used by the app as well.
 
-!!! note "For admins"
+!!! note "For administrators"
     In Speakr's system settings, turn on SSO API tokens, and add Mailr's client ID from your
     identity provider to both the allowed clients and the clients that may exchange tokens. Set
     the scope limit to at least `read,write,upload` (add `share` and `webhooks` for share links
@@ -98,10 +98,10 @@ The card has these switches:
 The card also shows the token's access, with a warning when the token is missing a required
 permission. Use **Pause** to stop syncing for a while and **Resume** to start it again. Use **Remove** to
 disconnect Speakr: Mailr's copy of the recording list and your links are deleted, and the
-recordings stay in Speakr.
+recordings are kept in Speakr.
 
-!!! note "For admins"
-    A Speakr server on your own network works for admin users. For other users, add the
+!!! note "For administrators"
+    A Speakr server on your own network can be used by administrators. For other users, add the
     Speakr host to `MAILR_OUTBOUND_ALLOW`. The largest file sent to Speakr is set by
     `MAILR_SPEAKR_MAX_UPLOAD_MB`. See [Configuration](../admin/configuration.md).
 
@@ -168,7 +168,7 @@ Speakr at that moment.
 
 ## Link recordings
 
-Each recording is matched to the calendar event it most likely belongs to. When one event is a
+Each recording is matched to the most likely calendar event. When one event is a
 clear match, **Is this the recording of this meeting?** is shown on the event. Click **Yes** to link
 it. You can also link a recording to an event, a conversation or a task in the **Links** tab, or
 pick a recording for a past meeting with **Find recording…** in the event's details.
@@ -176,14 +176,14 @@ pick a recording for a past meeting with **Find recording…** in the event's de
 
 When an email contains a link to one of your recordings (a "Transcription ready" notice, or a message with
 the recording's address pasted in), its conversation is linked to that recording once the
-recording is in Mailr. The link is made directly only when the email comes from your Speakr server's own
+recording is in Mailr. The link is made directly only when the email is from your Speakr server's own
 domain and passes the sender checks, or when you sent it; from anyone else it is shown as
-**Suggested** in the **Links** tab until you click **Confirm**. For a recording order, only links
-you confirmed, links the assistant, Ambrose, made, or the email an attachment was sent from are used, and only
+**Suggested** in the **Links** tab until you click **Confirm**. For a recording routine, only links
+you confirmed, links made by the assistant, Ambrose, or the email an attachment was sent from are used, and only
 confirmed links are written to Speakr as references.
 
-Remove a link in the **Links** tab, or answer no to a suggestion. A dismissed suggestion does not
-come back.
+Remove a link in the **Links** tab, or answer no to a suggestion. A dismissed suggestion is not
+shown again.
 <!-- covers: recording.unlink -->
 
 ## Recordings in the calendar
@@ -195,7 +195,7 @@ lines, **Open recording**, **Follow-up email** and **Add tasks**.
 
 Before a meeting that repeats, the details show **Last time:** with the latest recording of the
 same series, or of an earlier meeting with the same title and people, and the first line of its
-summary. The Calendar panel beside the page shows it too.
+summary. **Last time:** is also shown in the Calendar panel beside the page.
 <!-- covers: event.last_recording -->
 
 **Events** in the recording sheet lists meetings mentioned in the recording, such as
@@ -207,15 +207,15 @@ details filled in. Nothing is saved until you click Save.
 
 Use **Follow-up email** to draft a message to the meeting's guests, without you, mailing lists
 and automated senders. Speakr's summary is used as written. Use **Draft with assistant** to have
-Ambrose write the email from the summary instead. When the meeting came from an email thread, the
-draft is a reply in that thread. It is never sent automatically: the draft is opened in compose,
+Ambrose write the email from the summary instead. When the meeting was arranged in an email conversation, the
+draft is a reply in that conversation. It is never sent automatically: the draft is opened in compose,
 to be edited and sent.
 <!-- covers: recording.follow_up -->
 
 Use **Add tasks** to see the meeting's action items, each with an owner and a due date when they
-were named in the meeting. Your own items start ticked and other people's start unticked.
-Items you already added are marked **Already added**. Tick the ones you want and add them: each
-becomes a task linked to the recording, and the task's details show the moment it came from.
+were named in the meeting. Your own items are ticked at first, and other people's items are unticked.
+Items you already added are marked **Already added**. Tick the ones you want and add them: each item
+is added as a task linked to the recording, and the task's details show the source moment in the recording.
 <!-- covers: recording.to_tasks -->
 
 ![Proposed tasks from the Lumen kickoff](../assets/shots/rec-action-items.png)
@@ -228,7 +228,7 @@ times.
 ## Ask about a recording
 
 Use **Ask Ambrose** in the recording sheet to open Ambrose with the recording attached. Ask
-"What did Dana decide about the packaging?" and the answer cites the moments it comes from. Click
+"What did Dana decide about the packaging?" and the source moments are cited in the answer. Click
 a citation to open the transcript at that moment.
 <!-- covers: recording.ask -->
 
@@ -244,15 +244,15 @@ The **People** tab of a recording shows each speaker and who they are:
 
 A choice for a named speaker applies to every recording with that speaker name. Use **Not them in
 this recording** to limit a change to one recording. With **Allow edits in Speakr** on, the
-person's address is also saved on the speaker in Speakr; when an agent or token maps a speaker,
-approval is asked first for that part (`speakr.write`).
+person's address is also saved on the speaker in Speakr; when a speaker is mapped by an agent or
+token, approval is requested first for that part (`speakr.write`).
 <!-- covers: speaker.map -->
 
 ![The People tab of a recording, with suggested people for each speaker](../assets/shots/rec-speakers.png)
 
 ### Merge participants
 
-The same person can appear under several spellings, such as "Dana", "Dana W." and "Dana
+The same person can be listed under several spellings, such as "Dana", "Dana W." and "Dana
 Whitfield". In the **Participants** list of the Recordings app, open a person's menu and choose
 **Same person as…** to merge them. Merges with high confidence are also suggested. Use **Separate**
 to undo a merge. With edits allowed, you can rename the speaker in Speakr too.
@@ -282,7 +282,7 @@ choose **Record this meeting** in the details of a meeting that is under way, or
 
 <!-- covers: recording.record -->
 
-Close the dialog and the recording keeps going in a small bar at the bottom of the window. If you
+When you close the dialog, the recording is continued in a small bar at the bottom of the window. If you
 close the tab by accident, you are offered the audio for upload the next time you open the
 Recordings app.
 
@@ -290,12 +290,12 @@ Recordings app.
 
 ## Transcribe an attachment
 
-An audio or video attachment in an email has **Transcribe in Speakr**. With it, the file is sent
+An audio or video attachment in an email has **Transcribe in Speakr**. With **Transcribe in Speakr**, the file is sent
 to Speakr, the recording is linked to the conversation, and a link back to the email is put in the
 recording's notes. When the file is over Speakr's size limit, an error is shown.
 <!-- covers: mail.to_speakr -->
 
-Above an email from Speakr announcing that a recording is ready, the recording itself is shown,
+Above an email from Speakr with the notice that a recording is ready, the recording itself is shown,
 with **Open**, **Follow-up email** and **Add tasks**.
 
 ## On the phone

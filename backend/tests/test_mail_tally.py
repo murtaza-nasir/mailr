@@ -9,6 +9,7 @@ import itertools
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+from helpers.dead_code_moved import tally_invalidate
 from helpers.mailgroups import LIST, _ago, _ingest, _role, _set
 from sqlalchemy import select, text
 
@@ -256,7 +257,7 @@ async def test_stale_tally_counts_live_until_rebuilt(user, raw):
     until the build job has counted again."""
     await _box(user, raw)
     async with sessionmaker()() as db:
-        tally.invalidate(db, user.id)
+        tally_invalidate(db, user.id)
         await db.commit()
         assert (await tally.state(db, user.id))[0] == "stale"
         assert await mg._tally_anchor(db, _p(user), 0) is None

@@ -8,7 +8,6 @@ import type { CalActions } from './actions'
 import type { Busy } from './geometry'
 import type { CalPrefs } from './prefs'
 import type { ApiTask, CalEvent, Collection } from './types'
-import { t } from '../../i18n'
 
 export interface CalCtx {
   prefs: CalPrefs
@@ -44,6 +43,6 @@ export const CalContext = createContext<CalCtx | null>(null)
 
 export function useCal(): CalCtx {
   const c = useContext(CalContext)
-  if (!c) throw new Error(t('calendar.context.usecalOutsideCalendarapp'))
+  if (!c) throw new Error('useCal outside CalendarApp') // i18n-ignore: a developer error
   return c
 }

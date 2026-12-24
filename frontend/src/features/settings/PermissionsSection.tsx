@@ -14,7 +14,7 @@ import { Skeleton } from '../../components/bits'
 import { Dialog } from '../../components/Dialog'
 import { toastError } from '../../stores/ui'
 import { Section } from './common'
-import { t as tr, appLocale } from '../../i18n'
+import { t as tr, dateLocale } from '../../i18n'
 import { assistantNameNow } from '../rail/assistant/assistantName'
 
 type Effect = 'allow' | 'ask' | 'deny'
@@ -262,7 +262,7 @@ export function PermissionsSection() {
               <span className="grow">
                 <b>{ACTION_LABELS[r.action] ?? r.action}</b>
                 <span className="muted"> — {describeConstraints(r.constraints ?? {}, labelName)}</span>
-                {r.expires_at && <span className="muted">{' '}{tr('settings.permissionsSection.until', { value: new Date(r.expires_at).toLocaleString(appLocale()) })}</span>}
+                {r.expires_at && <span className="muted">{' '}{tr('settings.permissionsSection.until', { value: new Date(r.expires_at).toLocaleString(dateLocale()) })}</span>}
               </span>
               <button type="button" className="icon-btn sm" aria-label={tr('settings.permissionsSection.editRule')} data-tip={tr('common.edit2')} onClick={() => setEditing(r)}>
                 <Pencil />
@@ -311,16 +311,20 @@ function RuleDialog({ rule, classes, onClose, onSaved }: { rule: Partial<Permiss
   const isCal = action.startsWith('calendar.')
   const isTask = action.startsWith('tasks.')
   const isLabel = action === 'mail.label'
+  // Send limits only make sense on Allow rules, and "only replies / only known people" not on
+  // Deny rules: the server refuses them there.
+  const showLimits = effect === 'allow'
+  const showReplyKnown = effect !== 'deny'
 
   const constraints = () => {
     const out: Record<string, unknown> = {}
     if (isSend) {
-      if (repliesOnly) out.replies_only = true
-      if (knownOnly) out.known_only = true
+      if (showReplyKnown && repliesOnly) out.replies_only = true
+      if (showReplyKnown && knownOnly) out.known_only = true
       if (parseCsv(domains).length) out.domains = parseCsv(domains)
       if (parseCsv(recipients).length) out.recipients = parseCsv(recipients)
-      if (Number(perHour) > 0) out.max_per_hour = Number(perHour)
-      if (Number(perDay) > 0) out.max_per_day = Number(perDay)
+      if (showLimits && Number(perHour) > 0) out.max_per_hour = Number(perHour)
+      if (showLimits && Number(perDay) > 0) out.max_per_day = Number(perDay)
     }
     if (isCal && cals.length) out.calendars = cals
     if (isTask && lists.length) out.lists = lists
@@ -380,14 +384,18 @@ function RuleDialog({ rule, classes, onClose, onSaved }: { rule: Partial<Permiss
       </div>
       {isSend && (
         <>
-          <label className="choice">
-            <input type="checkbox" className="checkbox" checked={repliesOnly} onChange={(e) => setRepliesOnly(e.target.checked)} />
-            <span>{tr('settings.permissionsSection.onlyRepliesInsideAnExisting')}</span>
-          </label>
-          <label className="choice">
-            <input type="checkbox" className="checkbox" checked={knownOnly} onChange={(e) => setKnownOnly(e.target.checked)} />
-            <span>{tr('settings.permissionsSection.onlyPeopleIHaveCorresponded')}</span>
-          </label>
+          {showReplyKnown && (
+            <>
+              <label className="choice">
+                <input type="checkbox" className="checkbox" checked={repliesOnly} onChange={(e) => setRepliesOnly(e.target.checked)} />
+                <span>{tr('settings.permissionsSection.onlyRepliesInsideAnExisting')}</span>
+              </label>
+              <label className="choice">
+                <input type="checkbox" className="checkbox" checked={knownOnly} onChange={(e) => setKnownOnly(e.target.checked)} />
+                <span>{tr('settings.permissionsSection.onlyPeopleIHaveCorresponded')}</span>
+              </label>
+            </>
+          )}
           <div className="field">
             <label htmlFor="rule-domains">{tr('settings.permissionsSection.recipientDomainsCommaSeparatedSubdomains')}</label>
             <input id="rule-domains" className="input" placeholder={tr('settings.permissionsSection.exampleEduExampleOrg')} value={domains} onChange={(e) => setDomains(e.target.value)} />
@@ -396,16 +404,18 @@ function RuleDialog({ rule, classes, onClose, onSaved }: { rule: Partial<Permiss
             <label htmlFor="rule-recipients">{tr('settings.permissionsSection.onlyTheseRecipientsOptional')}</label>
             <input id="rule-recipients" className="input" placeholder={tr('settings.permissionsSection.aliceExampleOrg')} value={recipients} onChange={(e) => setRecipients(e.target.value)} />
           </div>
-          <div className="grid-2">
-            <div className="field">
-              <label htmlFor="rule-hour">{tr('settings.permissionsSection.atMostPerHour')}</label>
-              <input id="rule-hour" className="input" type="number" min={0} value={perHour} onChange={(e) => setPerHour(e.target.value)} />
+          {showLimits && (
+            <div className="grid-2">
+              <div className="field">
+                <label htmlFor="rule-hour">{tr('settings.permissionsSection.atMostPerHour')}</label>
+                <input id="rule-hour" className="input" type="number" min={0} value={perHour} onChange={(e) => setPerHour(e.target.value)} />
+              </div>
+              <div className="field">
+                <label htmlFor="rule-day">{tr('settings.permissionsSection.atMostPerDay')}</label>
+                <input id="rule-day" className="input" type="number" min={0} value={perDay} onChange={(e) => setPerDay(e.target.value)} />
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="rule-day">{tr('settings.permissionsSection.atMostPerDay')}</label>
-              <input id="rule-day" className="input" type="number" min={0} value={perDay} onChange={(e) => setPerDay(e.target.value)} />
-            </div>
-          </div>
+          )}
         </>
       )}
       {isCal && (

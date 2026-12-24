@@ -54,7 +54,9 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /** A new due for a repeating task, waiting for the series question; [draft] is the editor's whole change, if it came from there. */
-data class DuePrompt(val task: TaskItem, val due: String, val draft: TaskDraft?, val onDone: (Boolean) -> Unit = {})
+data class DuePrompt(val task: TaskItem, val due: String, val draft: TaskDraft?, val onDone: (Boolean) -> Unit = {},
+                     /** The editor's live-editing base, sent with the save once the question is answered. */
+                     val live: io.github.murtazanasir.mailr.data.cal.LiveSave? = null)
 
 /** The screen's own settings beside the view: sort, completed, deferred, search. */
 data class TaskScreenOptions(val sort: TaskSort? = null, val showCompleted: Boolean = false, val showDeferred: Boolean = false,
@@ -169,9 +171,6 @@ class TasksViewModel(private val g: AppGraph, private val clock: () -> Long = Ap
 
     fun say(text: String) { viewModelScope.launch { _messages.emit(UiMessage(text)) } }
 
-    /** Old entry point: a list, or every list. */
-    fun setList(url: String?) = open(url?.let { TaskView.ListView(it) } ?: TaskView.SmartView(Smart.ALL))
-
     fun setSort(s: TaskSort?) { _options.value = _options.value.copy(sort = s) }
 
     fun toggleCompleted() {
@@ -274,7 +273,7 @@ class TasksViewModel(private val g: AppGraph, private val clock: () -> Long = Ap
              quiet: Boolean = false, onDone: (Boolean) -> Unit = {}) {
         if (orig != null && orig.recurring && scope == null && d.due != null && orig.due != null && d.due != orig.due) {
             if (quiet) return  // a repeating task's new due asks which ones move: that waits for Save
-            _duePrompt.value = DuePrompt(orig, d.due, d, onDone)
+            _duePrompt.value = DuePrompt(orig, d.due, d, onDone, live)
             return
         }
         viewModelScope.launch {
@@ -374,7 +373,7 @@ class TasksViewModel(private val g: AppGraph, private val clock: () -> Long = Ap
         val p = _duePrompt.value ?: return
         _duePrompt.value = null
         if (scope == null) { p.onDone(false); return }
-        if (p.draft != null) save(p.task, p.draft, scope, onDone = p.onDone) else reschedule(p.task, p.due, scope)
+        if (p.draft != null) save(p.task, p.draft, scope, live = p.live, onDone = p.onDone) else reschedule(p.task, p.due, scope)
     }
 
     /** ACT task.reschedule: the due (null = no date); [scope] for a repeating task. Undo puts the due and rule back. */
@@ -485,7 +484,7 @@ class TasksViewModel(private val g: AppGraph, private val clock: () -> Long = Ap
             _selection.value = _selection.value - t.uid
             _messages.emit(UiMessage(if (kids > 0) AppText.plural(R.plurals.cal_tasks_deleted_with_subtasks, kids, kids) else AppText.get(R.string.cal_qa_task_deleted), AppText.get(R.string.cal_undo)) {
                 g.calendar.undoDeleteTask(token)
-            })
+            }.until(g.calendar.undoUntil()))
         }
     }
 
@@ -568,6 +567,7 @@ class TasksViewModel(private val g: AppGraph, private val clock: () -> Long = Ap
     fun bulkDelete() = bulkAct(AppText.get(R.string.cal_tasks_fail_delete)) { items ->
         val tokens = items.map { g.calendar.deleteTask(it) }
         UiMessage(AppText.plural(R.plurals.cal_tasks_bulk_deleted, items.size, items.size), AppText.get(R.string.cal_undo)) { tokens.forEach { g.calendar.undoDeleteTask(it) } }
+            .until(g.calendar.undoUntil())
     }
 
     /** ACT task.clear_completed @android.tasks: no undo (the screen confirms with the count first). */
@@ -734,13 +734,9 @@ class TasksViewModel(private val g: AppGraph, private val clock: () -> Long = Ap
     }
 
     /** [due] moved by [days], keeping its time (and its date-only form). */
-    private fun shift(due: String, days: Long): String =
+    /** [due] moved by [days] at the same wall-clock time in the phone's zone (a DST change between keeps 9:00 at 9:00). */
+    internal fun shift(due: String, days: Long): String =
         if (ReminderPlan.isDateOnly(due)) LocalDate.parse(due.take(10)).plusDays(days).toString()
-        else catching { OffsetDateTime.parse(due).plusDays(days).toString() }.getOrElse {
-            ReminderPlan.instant(due, zone)?.let { ZonedDateTime.ofInstant(Instant.ofEpochMilli(it), zone).plusDays(days).toOffsetDateTime().toString() } ?: due
-        }
+        else ReminderPlan.instant(due, zone)?.let { ZonedDateTime.ofInstant(Instant.ofEpochMilli(it), zone).plusDays(days).toOffsetDateTime().toString() } ?: due
 
-    /** The due string for [d] at [t] (null: date only). */
-    fun dueString(d: LocalDate, t: java.time.LocalTime?): String =
-        t?.let { LocalDateTime.of(d, it).atZone(zone).toOffsetDateTime().toString() } ?: d.toString()
 }

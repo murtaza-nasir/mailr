@@ -100,7 +100,7 @@ test.describe('two accounts', () => {
     await expect(page.getByTestId('nav-accounts')).toHaveCount(0)
     await shots(page, 'classic-off')
     // Settings → Mail → Inbox.
-    await page.goto('/settings/mail/inbox')
+    await page.goto('/settings/mail/labels')
     const box = page.getByRole('checkbox', { name: /Show each account separately/ })
     await expect(box).not.toBeChecked()
     await box.check()

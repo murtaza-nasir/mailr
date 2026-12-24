@@ -162,7 +162,7 @@ nav:
       - Triage signals and importance: user-guide/triage.md
       - The Screener: user-guide/screener.md
       - Snooze, follow-ups and reminders: user-guide/snooze-and-reminders.md
-      - Waiting for you: user-guide/waiting.md
+      - Waiting: user-guide/waiting.md
     - Calendar and tasks:
       - Calendar: user-guide/calendar.md
       - Calendar sharing and import: user-guide/calendar-sharing.md
@@ -171,11 +171,11 @@ nav:
       - Tasks: user-guide/tasks.md
       - Quick add: user-guide/quick-add.md
     - Notes and tables:
-      - Notes and checklists: user-guide/notes.md
+      - Notes and lists: user-guide/notes.md
       - Tables: user-guide/tables.md
     - Ambrose, the assistant:
       - Ask Ambrose: user-guide/assistant.md
-      - Standing orders and briefs: user-guide/standing-orders.md
+      - Routines and briefs: user-guide/standing-orders.md
       - Trusted addresses: user-guide/forwarded-notes.md
       - Approvals: user-guide/approvals.md
     - People and recordings:

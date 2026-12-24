@@ -9,6 +9,8 @@ export interface PendingAttachment extends Partial<ComposeAttachment> {
   progress: number
   error?: string
   abort?: () => void
+  /** The file of an upload not finished yet, for Retry after a failure. */
+  file?: File
 }
 
 let attSeq = 1

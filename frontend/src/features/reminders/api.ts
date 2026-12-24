@@ -10,7 +10,7 @@ import { qk } from '../../api/hooks'
 import { toast, toastError } from '../../stores/ui'
 import type { ReminderItem } from './logic'
 import { closeTag } from './notify'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 
 export interface ReminderSettings {
@@ -51,6 +51,12 @@ export function useReminderSettings() {
     queryFn: ({ signal }) => api.get<ReminderSettings>('/reminders/settings', undefined, signal),
     staleTime: 5 * 60_000,
   })
+}
+
+/** The hour of "Tomorrow morning" and date-only reminders: the one setting of Calendar & tasks →
+ *  Preferences → Reminder defaults (the server falls back to the old flat `morning_hour`). */
+export function useMorningHour(): number {
+  return useReminderSettings().data?.morning_hour ?? 9
 }
 
 /** ACT notification.subscribe @web.settings (the per-kind switches and the web toggles): a partial PUT. */
@@ -112,11 +118,11 @@ function drop(qc: QueryClient, key: string) {
   void closeTag(key)
 }
 
-const clock = (d: Date) => d.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })
+const clock = (d: Date) => d.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })
 const moment = (d: Date) => {
   const today = new Date()
   const same = d.toDateString() === today.toDateString()
-  return same ? clock(d) : `${d.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })} ${clock(d)}`
+  return same ? clock(d) : `${d.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })} ${clock(d)}`
 }
 
 export function useReminderActions() {

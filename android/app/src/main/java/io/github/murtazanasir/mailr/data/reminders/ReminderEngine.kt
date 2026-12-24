@@ -418,7 +418,7 @@ class AlarmScheduler(private val context: Context) : AlarmArm {
         val pi = fireIntent()
         if (at == null) {
             am.cancel(pi)
-            prefs.edit().remove("armed_at").apply()
+            prefs.edit().remove("armed_at").apply()   // a key older versions wrote
             return
         }
         val t = maxOf(at, System.currentTimeMillis() + 1_000)  // clock-ok: AlarmManager runs on the real clock
@@ -441,10 +441,7 @@ class AlarmScheduler(private val context: Context) : AlarmArm {
         } catch (e: SecurityException) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
         }
-        prefs.edit().putLong("armed_at", t).apply()
     }
-
-    fun armedAt(): Long? = prefs.getLong("armed_at", 0).takeIf { it > 0 }
 
     fun describe(at: Long): String = ZonedDateTime.ofInstant(Instant.ofEpochMilli(at), ZoneId.systemDefault()).toString()
 }

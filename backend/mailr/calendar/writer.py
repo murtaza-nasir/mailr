@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import logging
 import re
 import uuid
 from collections.abc import Callable
@@ -33,7 +34,10 @@ from mailr.calendar import dav, ical, mirror
 from mailr.calendar import tz as tzmod
 from mailr.calendar.sync import dav_client, uid_lock
 from mailr.core.events import record_change
+from mailr.i18n import ApiError
 from mailr.models import CalCollection, CalObject, Connector, User
+
+log = logging.getLogger("mailr.calendar")
 
 
 class CalendarNotConnected(Exception):
@@ -161,14 +165,15 @@ def refuse_read_only(coll: CalCollection | None) -> None:
 
     if phonecal.is_phone(coll):
         raise phonecal.read_only_error(coll)
-    raise ValueError(read_only_message(coll))
+    raise ical.Invalid("calendar.read_only_named", name=coll.displayname or "this calendar")
 
 
 def read_only_message(coll: CalCollection) -> str:
     """Why nothing was written: the calendar is read-only for this user (a read-only share, or a
     group calendar only its editors change)."""
-    name = coll.displayname or "this calendar"
-    return f"“{name}” is read-only for you, so nothing was changed. Choose another calendar."
+    from mailr.i18n import DEFAULT, t
+
+    return t("errors.calendar.read_only_named", DEFAULT, name=coll.displayname or "this calendar")
 
 
 def _refused(e: dav.DavError, coll: CalCollection | None) -> None:
@@ -176,7 +181,7 @@ def _refused(e: dav.DavError, coll: CalCollection | None) -> None:
     narrowed since the last sync). The caller gets a plain message; the next sync reads the
     new rights."""
     if e.status == 403 and coll is not None and not isinstance(e, dav.Unauthorized):
-        raise ValueError(read_only_message(coll)) from None
+        raise ical.Invalid("calendar.read_only_named", name=coll.displayname or "this calendar") from None
 
 
 # ---------------- the read-modify-write ----------------
@@ -368,6 +373,36 @@ async def target_collection(db: AsyncSession, user_id: int, p: Any, url: str | N
 # ---------------- events ----------------
 
 
+def _has_occurrence(cal: Calendar, occ: datetime | date, user_tz: Any) -> bool:
+    """Does the series have an instance at `occ`? An override with that RECURRENCE-ID counts;
+    a rule too costly to expand is taken on trust."""
+    from mailr.calendar import expand
+
+    _, overrides = ical.master_and_overrides(cal)
+    if any(ical.same_instant(o.get("recurrence-id"), occ) for o in overrides):
+        return True
+    at = ical.as_utc(occ, user_tz)
+    if at is None:  # no time to check against: trusted, as a costly rule is
+        return True
+    lo, hi = at - timedelta(days=2), at + timedelta(days=2)
+    if expand.costly(cal, lo, user_tz):
+        return True
+    want = ical.canonical_occurrence(occ)
+    found, _ = expand.instances(cal, lo, hi, user_tz)
+    return any(i.occurrence == want or (not i.is_override and ical.same_instant(i.start, occ)) for i in found)
+
+
+def _excluded(cal: Calendar, occ: datetime | date) -> bool:
+    """Is `occ` one of the master's EXDATEs?"""
+    master, _ = ical.master_and_overrides(cal)
+    ex = master.get("exdate")
+    for prop in ex if isinstance(ex, list) else [ex] if ex is not None else []:
+        for d in getattr(prop, "dts", []):
+            if ical.same_instant(d, occ):
+                return True
+    return False
+
+
 def _occurrence_value(occurrence: str | None, user_tz: Any) -> datetime | date | None:
     return ical.parse_when(occurrence, user_tz) if occurrence else None
 
@@ -440,6 +475,9 @@ async def update_event(db: AsyncSession, user_id: int, uid: str, changes: dict[s
     coll = await db.get(CalCollection, obj.collection_id)
 
     if obj.recurring and occ is not None and scope == "this":
+        if not _has_occurrence(Calendar.from_ical(obj.ics), occ, user_tz):
+            raise ApiError(400, "calendar.no_such_occurrence")
+
         def this(cal: Calendar) -> str:
             master, overrides = ical.master_and_overrides(cal)
             ov = next((o for o in overrides if ical.same_instant(o.get("recurrence-id"), occ)), None)
@@ -453,46 +491,10 @@ async def update_event(db: AsyncSession, user_id: int, uid: str, changes: dict[s
         return await _instance(db, obj, rid, user_tz)
 
     if obj.recurring and occ is not None and scope == "following":
-        new_uid = f"{uuid.uuid4()}@mailr"
-        holder: dict[str, Any] = {}
-
-        def split(cal: Calendar) -> None:
-            master, overrides = ical.master_and_overrides(cal)
-            new = copy.deepcopy(master)
-            ical.truncate_series(master, occ)
-            for o in overrides:  # exceptions after the split move to the new series
-                rid = getattr(o.get("recurrence-id"), "dt", None)
-                if rid is not None and ical.as_utc(rid, user_tz) >= ical.as_utc(occ, user_tz):
-                    cal.subcomponents.remove(o)
-            new.pop("uid", None)
-            new.add("uid", new_uid)
-            start = ical.in_zone_of(master.get("dtstart"), occ, user_tz)
-            dur = None
-            if new.get("dtend") is not None:
-                dur = new["dtend"].dt - new["dtstart"].dt
-            new.pop("dtstart", None)
-            new.add("dtstart", start)
-            if dur is not None:
-                new.pop("dtend", None)
-                new.add("dtend", start + dur)
-            rule = dict(new.get("rrule") or {})
-            rule.pop("COUNT", None)
-            new.pop("rrule", None)
-            if rule:
-                new.add("rrule", rule)
-            ical.apply_changes(new, changes, user_tz, bump=False)
-            out = ical.new_calendar()
-            out.add_component(new)
-            for tz in cal.walk("VTIMEZONE"):
-                out.add_component(tz)
-            holder["cal"] = out
-
         if ical.as_utc(occ, user_tz) <= (obj.start_at or ical.as_utc(occ, user_tz)):
             scope = "all"  # "following" from the first occurrence is the whole series
         else:
-            await rmw(db, user_id, p, obj, split, client_etag=etag)
-            new_obj = await create(db, user_id, target or coll, holder["cal"], new_uid)
-            return await mirror.object_out(db, new_obj, user_tz)
+            return await _split(db, user_id, p, obj, occ, changes, target or coll, user_tz, etag)
 
     def whole(cal: Calendar) -> None:
         master, _ = ical.master_and_overrides(cal)
@@ -504,6 +506,53 @@ async def update_event(db: AsyncSession, user_id: int, uid: str, changes: dict[s
     elif changes:
         obj, _ = await rmw(db, user_id, p, obj, whole, client_etag=etag)
     return await mirror.object_out(db, obj, user_tz)
+
+
+class _SeriesChanged(Exception):
+    """The series changed on the server between building the later part and ending the earlier."""
+
+
+async def _split(db: AsyncSession, user_id: int, p: Any, obj: CalObject, occ: datetime | date,
+                 changes: dict[str, Any], coll: CalCollection | None, user_tz: Any, etag: str | None) -> dict[str, Any]:
+    """"This and following": the later series is written first, then the earlier one is ended
+    before `occ` (calendar/split.py). When ending it fails, the later series is deleted again, so
+    the calendar holds either both parts or the series as it was."""
+    from mailr.calendar import split
+
+    if coll is None:
+        raise ValueError("unknown calendar")
+    new_uid = f"{uuid.uuid4()}@mailr"
+    await db.refresh(obj)
+    if obj.deleted_at is not None:
+        raise Gone(obj.uid)
+    if etag and obj.etag and etag != obj.etag:
+        fresh = await refresh(db, obj)
+        if fresh is None:
+            raise Gone(obj.uid)
+        obj = fresh
+        if etag != obj.etag:
+            raise Conflict(obj.kind, await _out(db, obj))
+    seen = ical.serialize(Calendar.from_ical(obj.ics))
+    new_obj = await create(db, user_id, coll, split.following(Calendar.from_ical(obj.ics), occ, changes, user_tz,
+                                                              new_uid), new_uid)
+
+    def end_earlier(cal: Calendar) -> None:
+        if ical.serialize(cal) != seen:
+            raise _SeriesChanged
+        split.cut(cal, occ, user_tz)
+
+    try:
+        await rmw(db, user_id, p, obj, end_earlier, client_etag=etag)
+    except Exception as e:
+        try:
+            await delete(db, user_id, new_obj)
+        except Exception:  # the first error is the one to report
+            log.warning("could not remove the new series %s after a failed split", new_uid, exc_info=True)
+        if isinstance(e, _SeriesChanged):
+            await db.refresh(obj)
+            raise Conflict(obj.kind, await _out(db, obj)) from None
+        raise
+    return await mirror.object_out(db, new_obj, user_tz)
 
 
 async def _instance(db: AsyncSession, obj: CalObject, occurrence: str, user_tz: Any) -> dict[str, Any]:
@@ -534,6 +583,11 @@ async def delete_event(db: AsyncSession, user_id: int, uid: str, scope: str = "a
     occ = _occurrence_value(occurrence, user_tz)
     if obj.recurring and occ is not None and scope in ("this", "following") and not (
             scope == "following" and obj.start_at is not None and ical.as_utc(occ, user_tz) <= obj.start_at):
+        if scope == "this" and not _has_occurrence(Calendar.from_ical(obj.ics), occ, user_tz):
+            if _excluded(Calendar.from_ical(obj.ics), occ):
+                return True  # already removed
+            raise ApiError(400, "calendar.no_such_occurrence")
+
         def drop(cal: Calendar) -> None:
             master, overrides = ical.master_and_overrides(cal)
             for o in overrides:
@@ -544,7 +598,7 @@ async def delete_event(db: AsyncSession, user_id: int, uid: str, scope: str = "a
             if scope == "this":
                 master.add("exdate", ical.in_zone_of(master.get("dtstart"), occ, user_tz))
             else:
-                ical.truncate_series(master, occ)
+                ical.truncate_series(master, occ, user_tz)
             master.pop("dtstamp", None)
             master.add("dtstamp", datetime.now(UTC))
 

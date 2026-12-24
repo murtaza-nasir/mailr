@@ -56,8 +56,8 @@ test('Create from email makes a checklist and a note from the email, both linked
   await openConv(page, cid, 'E2E Read me')
   // ACT note.from_email @web.reader: a checklist; the toast offers Open and Undo.
   await page.getByTestId('reader-create').click()
-  await page.getByRole('menuitem', { name: 'Checklist', exact: true }).click()
-  await expect(page.locator('.toast').filter({ hasText: 'Checklist created' })).toBeVisible()
+  await page.getByRole('menuitem', { name: 'List', exact: true }).click()
+  await expect(page.locator('.toast').filter({ hasText: 'List created' })).toBeVisible()
   await expect.poll(async () => (await linkedNotes(page.request, cid)).map((n) => n.kind)).toEqual(['checklist'])
   await expect(run(page).getByTestId('linked-note')).toHaveCount(1)
   // A note: it opens in the editor, linked to the email.
@@ -78,7 +78,7 @@ test('at phone width ⋮ holds Create from email, Report spam and Ask assistant,
   await expect(page.getByRole('menuitem', { name: 'Report spam' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Ask Ambrose' })).toBeVisible()
   await page.getByRole('menuitem', { name: 'Create from email' }).click()
-  for (const name of ['Task', 'Event', 'Meeting with these people', 'Note', 'Checklist', 'Link to a note or table…']) {
+  for (const name of ['Task', 'Event', 'Meeting with these people', 'Note', 'List', 'Link to a note or table…']) {
     await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible()
   }
 })

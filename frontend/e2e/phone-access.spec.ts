@@ -1,8 +1,8 @@
 // ACT-SURFACES: web.settings
 // Phones and desktop apps on the built-in calendars (backend calendar/phones.py,
-// calendar/phone_check.py): the user's "Phones and other apps" section in Settings → Calendar &
-// Tasks (app passwords shown once, the iPhone profile, delete) and the admin's switch, address
-// and check in Settings → Admin → Calendars. The instance settings stay off in the e2e database
+// calendar/phone_check.py): the user's "Calendar and contact apps" part of Settings → You → Devices & apps
+// (app passwords shown once, the iPhone profile, delete) and the admin's switch, address
+// and check in Settings → Admin → Phones & apps. The instance settings stay off in the e2e database
 // (other specs share it), so the responses are mocked here. Backend: tests/test_phone_access*.py.
 // Actions covered: settings.phone_passwords, settings.phone_access, settings.phone_access_check.
 import type { Page } from '@playwright/test'
@@ -54,9 +54,9 @@ test('a user makes an app password for a phone, sees it once with the profile, a
     passwords.splice(0, passwords.length)
     await route.fulfill({ json: { ok: true } })
   })
-  await page.goto('/settings/calendar')
+  await page.goto('/settings/you/devices')
   const section = page.getByTestId('phone-apps')
-  await expect(page.getByRole('heading', { name: 'Phones and other apps' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Calendar and contact apps' })).toBeVisible()
   await expect(section.getByTestId('phone-server')).toHaveText('dav.northwind.example')
   await expect(section.getByTestId('phone-username')).toHaveText('sam@northwind.example')
   await expect(section).toContainText('nobody is invited')
@@ -90,9 +90,10 @@ test('the section says why when phone access is off for the user, and shows paus
   await withBuiltin(page)
   let body = info({ instance: false, available: false, reason: 'Phone access is off on this server. Ask your administrator to turn it on.' })
   await page.route('**/api/v1/me/dav', (route) => route.fulfill({ json: body }))
-  await page.goto('/settings/calendar')
+  await page.goto('/settings/calendar/accounts')
   await expect(page.getByTestId('builtin-calendar')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Phones and other apps' })).toHaveCount(0)
+  await page.goto('/settings/you/devices')
+  await expect(page.getByRole('heading', { name: 'Calendar and contact apps' })).toHaveCount(0)
   body = info({ instance: false, available: false, reason: 'Phone access is off on this server. Ask your administrator to turn it on.',
                 passwords: [{ id: 'c', name: 'Old iPad', created_at: '2026-10-01T09:00:00Z', paused: true }] })
   await page.reload()
@@ -136,9 +137,9 @@ accessTest('an admin sets the address, turns phone access on and checks the addr
       } })
     }
   })
-  await page.goto('/settings/admin/calendars')
+  await page.goto('/settings/admin/phones')
   const panel = page.getByTestId('phone-access')
-  await expect(panel.getByRole('heading', { name: 'Phones and desktop apps' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Phone access' })).toBeVisible()
   const sw = panel.getByRole('checkbox', { name: 'Let phones and desktop apps connect' })
   await expect(sw).toBeDisabled()
   await expect(panel).toContainText('Enter the public address first')

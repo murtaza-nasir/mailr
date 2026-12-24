@@ -1,20 +1,19 @@
-import { Copy, KeyRound, Lock, Plus, ShieldQuestion } from 'lucide-react'
+import { Copy, KeyRound, Lock, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, asList } from '../../api/client'
 import { useApiList, useMe } from '../../api/hooks'
-import { ALL_SCOPES, type ApiToken, type AuditEntry, type Connector, type Outbox, type Scope, type SendPolicy } from '../../api/types'
+import { ALL_SCOPES, type ApiToken, type AuditEntry, type Connector, type Scope, type SendPolicy } from '../../api/types'
 import { Skeleton } from '../../components/bits'
 import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { formatDateTime, formatRelative } from '../../lib/format'
 import { toast, toastError } from '../../stores/ui'
 import { Check, Radio, Section } from './common'
-import { ACTION_LABELS, PermissionsSection } from './PermissionsSection'
+import { PermissionsSection } from './PermissionsSection'
 import { useVisibility } from './useVisibility'
 import { localOnlyChoice } from './visibility'
-import { ApprovalList } from '../approvals/ApprovalList'
-import { STATUS_TEXT, actorLabel, historyLine, useApprovals } from '../approvals/approvals'
-import { t as tr, tx, appLocale } from '../../i18n'
+import { isMailConnector } from './connectors'
+import { t as tr, tx, dateLocale } from '../../i18n'
 import { assistantNameNow } from '../rail/assistant/assistantName'
 
 const SCOPE_DESC: Record<Scope, string> = {
@@ -34,8 +33,9 @@ const SCOPE_DESC: Record<Scope, string> = {
   admin: tr('settings.agentsTab.instanceAdministration'),
 }
 
-// Settings → Agents & API (groups.ts): approvals and failed messages always show; permissions,
-// tokens and the audit log need advanced mode and the API tokens switch of the access policy.
+// Settings → Agents & API (groups.ts): permissions, tokens and the audit log, in advanced mode
+// with the API tokens switch of the access policy. Approvals are in the Waiting panel
+// (features/approvals) and failed messages in the Outbox.
 
 function useAgentTools(): boolean {
   return useVisibility().agentTools
@@ -51,89 +51,6 @@ export function TokensPart() {
 
 export function AuditPart() {
   return useAgentTools() ? <AuditSection /> : null
-}
-
-/** Recent decisions shown at first; each "Show more" adds twice as many. */
-const HISTORY_STEP = 5
-
-export function ApprovalsSection() {
-  const qc = useQueryClient()
-  const pending = useApprovals('pending', { refetchInterval: 20_000 })
-  const history = useApprovals('approved,executing,executed,denied,expired,failed', { limit: 30 })
-  const refresh = () => {
-    void qc.invalidateQueries({ queryKey: ['approvals'] })
-    void qc.invalidateQueries({ queryKey: ['outbox'] })
-  }
-  const list = pending.data ?? []
-  // The latest few decisions show; the rest (up to 30, older ones are in the audit log) open on
-  // request, so the history no longer pushes the sections below it a few screens down (17 Dec 2026).
-  const [shown, setShown] = useState(HISTORY_STEP)
-  const decided = history.data ?? []
-  const rows = decided.slice(0, shown)
-  return (
-    <Section title={tr('common.approvals')} desc={tr('settings.agentsTab.actionsAgentsAskedToTake')}>
-      {pending.isLoading ? (
-        <Skeleton height={60} />
-      ) : list.length === 0 ? (
-        <div className="card row">
-          <ShieldQuestion size={18} /> <span className="muted">{tr('settings.agentsTab.nothingIsWaitingForApproval')}</span>
-        </div>
-      ) : (
-        <div className="approvals-grid">
-          <ApprovalList items={list} onStatus={refresh} onDecided={refresh} withExpiry />
-        </div>
-      )}
-      {decided.length > 0 && (
-        <>
-          <h3 className="sub-h">{tr('settings.agentsTab.recentDecisions')}</h3>
-          <div className="table-wrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>{tr('settings.agentsTab.action')}</th>
-                  <th>{tr('settings.agentsTab.by')}</th>
-                  <th>{tr('settings.agentsTab.outcome')}</th>
-                  <th>{tr('common.when')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((p) => (
-                  <tr key={p.id}>
-                    <td>
-                      <b>{p.display?.title || p.preview?.title || ACTION_LABELS[p.action] || p.action}</b>
-                      {/* The card's wording, never the raw target (an event uid, a calendar URL). */}
-                      {historyLine(p.display) && <div className="muted" style={{ fontSize: 12 }}>{historyLine(p.display)}</div>}
-                    </td>
-                    <td>{actorLabel(p)}</td>
-                    <td>
-                      <span className={`status-pill ${p.status === 'executed' ? 'idle' : p.status === 'failed' ? 'error' : ''}`}>{STATUS_TEXT[p.status] ?? p.status}</span>
-                      {p.status === 'executed' && p.outcome?.text && <div className="muted" style={{ fontSize: 12 }}>{p.outcome.text.replace(/^Approved · /, '')}</div>}
-                      {p.status === 'failed' && p.result && typeof p.result.error === 'string' && <div className="muted" style={{ fontSize: 12 }}>{p.result.error}</div>}
-                    </td>
-                    <td>{formatRelative(p.executed_at ?? p.decided_at ?? p.created_at ?? '')}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {(decided.length > HISTORY_STEP) && (
-            <div className="row" style={{ gap: 8, marginTop: 8 }}>
-              {decided.length > rows.length && (
-                <button type="button" className="btn text sm" data-testid="decisions-more" onClick={() => setShown((n) => n + HISTORY_STEP * 2)}>
-                  {tr('mail.mailList.showMore', { count: Math.min(HISTORY_STEP * 2, decided.length - rows.length) })}
-                </button>
-              )}
-              {rows.length > HISTORY_STEP && (
-                <button type="button" className="btn text sm" data-testid="decisions-fewer" onClick={() => setShown(HISTORY_STEP)}>
-                  {tr('mail.mailList.showFewer')}
-                </button>
-              )}
-            </div>
-          )}
-        </>
-      )}
-    </Section>
-  )
 }
 
 function TokensSection() {
@@ -196,7 +113,7 @@ function TokensSection() {
                   </div>
                 </td>
                 <td style={{ fontSize: 12.5 }}>{t.scopes.includes('send') ? policySummary(t.send_policy) : '—'}</td>
-                <td>{t.last_used_at ? formatRelative(t.last_used_at) : 'never'}</td>
+                <td>{t.last_used_at ? formatRelative(t.last_used_at) : tr('common.never')}</td>
                 <td>
                   <button type="button" className="btn text sm" onClick={() => setRevoking(t)}>
                     {tr('settings.agentsTab.revoke3')}
@@ -234,9 +151,9 @@ function policySummary(p: SendPolicy): string {
   if (p.replies_only) parts.push(tr('settings.agentsTab.repliesOnly'))
   if (p.known_only) parts.push(tr('settings.agentsTab.knownCorrespondents'))
   if (p.domains?.length) parts.push(tr('settings.agentsTab.domains', { domains: p.domains.join(', ') }))
-  if (p.max_per_hour) parts.push(`${p.max_per_hour}/h`)
-  if (p.max_per_day) parts.push(`${p.max_per_day}/day`)
-  return tr('settings.agentsTab.autoSend', { parts: parts.join(', ') || 'any' })
+  if (p.max_per_hour) parts.push(tr('settings.agentsTab.perHour', { n: p.max_per_hour }))
+  if (p.max_per_day) parts.push(tr('settings.agentsTab.perDay', { n: p.max_per_day }))
+  return parts.length ? tr('settings.agentsTab.autoSend', { parts: parts.join(', ') }) : tr('settings.agentsTab.autoSendAny')
 }
 
 function TokenDialog({ onClose }: { onClose: () => void }) {
@@ -269,7 +186,7 @@ function TokenDialog({ onClose }: { onClose: () => void }) {
     },
     onError: (e) => toastError(e, tr('settings.agentsTab.tokenNotCreated')),
   })
-  const mailConnectors = (connectors.data ?? []).filter((c) => c.kind !== 'caldav')
+  const mailConnectors = (connectors.data ?? []).filter(isMailConnector)
   const restrictedAccounts = mailConnectors.filter((c) => c.data_class === 'local_only')
   const localOnlyPart = localOnlyChoice(restrictedAccounts.length, localOnlyAllowed)
 
@@ -427,46 +344,6 @@ function TokenDialog({ onClose }: { onClose: () => void }) {
   )
 }
 
-export function OutboxSection() {
-  const qc = useQueryClient()
-  const failed = useApiList<Outbox>(['outbox', 'failed'], '/outbox', { status: 'failed' })
-  const list = failed.data ?? []
-  if (!list.length) return null
-  return (
-    <Section title={tr('settings.agentsTab.failedMessages')} desc={tr('settings.agentsTab.theseMessagesCouldNotBe')}>
-      <div className="table-wrap"><table className="table">
-        <tbody>
-          {list.map((o) => (
-            <tr key={o.id}>
-              <td>
-                <b>{o.subject || tr('common.noSubject')}</b>
-                <div className="muted" style={{ fontSize: 12 }}>
-                  {tr('settings.agentsTab.to', { recipients: o.recipients.join(', ') })}
-                </div>
-              </td>
-              <td style={{ color: 'var(--danger)', fontSize: 12.5 }}>{o.error}</td>
-              <td>
-                <button
-                  type="button"
-                  className="btn text sm"
-                  onClick={() =>
-                    api
-                      .post(`/outbox/${o.id}/cancel`)
-                      .then(() => void qc.invalidateQueries({ queryKey: ['outbox'] }))
-                      .catch((e) => toastError(e))
-                  }
-                >
-                  {tr('settings.agentsTab.dismiss')}
-                </button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table></div>
-    </Section>
-  )
-}
-
 function AuditSection() {
   const tokens = useApiList<ApiToken>(['tokens'], '/tokens')
   const [tokenId, setTokenId] = useState<string>('')
@@ -514,7 +391,7 @@ function AuditSection() {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td style={{ whiteSpace: 'nowrap' }} title={new Date(r.created_at).toLocaleString(appLocale())}>
+                  <td style={{ whiteSpace: 'nowrap' }} title={new Date(r.created_at).toLocaleString(dateLocale())}>
                     {formatRelative(r.created_at)}
                   </td>
                   <td>{r.actor}</td>
@@ -525,7 +402,7 @@ function AuditSection() {
                     {r.target}
                   </td>
                   <td>
-                    <span className={`pill ${r.ok ? 'ok' : 'err'}`}>{r.ok ? 'ok' : 'error'}</span>
+                    <span className={`pill ${r.ok ? 'ok' : 'err'}`}>{r.ok ? tr('settings.agentsTab.ok') : tr('settings.agentsTab.error')}</span>
                   </td>
                 </tr>
               ))}

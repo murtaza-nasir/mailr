@@ -24,6 +24,7 @@ from helpers.connectors import (  # noqa: F401
     run_jobs,
     run_sync,
 )
+from helpers.dead_code_moved import seed_target
 from sqlalchemy import text
 
 from mailr.connectors.gmail import map_gmail_labels
@@ -449,7 +450,7 @@ def test_backup_target_is_seeded_with_files_exported_before_it(tmp_path, monkeyp
     # A line of the first format names no file and never counts as exported.
     (base / ".exported").write_text("legacy\nblob1\tInbox/cur/1.1.mailr:2,S\n")
     assert set(backup.exported_manifest(7)) == {"blob1"}
-    assert backup.seed_target(7) == 0  # no target configured
+    assert seed_target(7) == 0  # no target configured
 
     monkeypatch.setattr(get_settings(), "backup_target", str(tmp_path / "nas"))
     (tmp_path / "nas").mkdir()
@@ -457,7 +458,7 @@ def test_backup_target_is_seeded_with_files_exported_before_it(tmp_path, monkeyp
     from mailr.connectors.tasks import exported_blobs
 
     assert exported_blobs(7) == set()
-    assert backup.seed_target(7) == 1
+    assert seed_target(7) == 1
     assert (tmp_path / "nas" / "user-7" / "Inbox" / "cur" / "1.1.mailr:2,S").read_bytes().endswith(b"hello")
     assert exported_blobs(7) == {"blob1"}
-    assert backup.seed_target(7) == 0  # the target's manifest is complete
+    assert seed_target(7) == 0  # the target's manifest is complete

@@ -184,23 +184,23 @@ async def handle(db: AsyncSession, user: User, m: Message, raw: bytes, address: 
     from mailr.calendar import tz as tzmod
     from mailr.models import CalCollection
 
-    R = inbound._result
+    R, T = inbound._result, inbound._t
     ics = itip.find_calendar_part(raw, forwarded=True)
     if ics is None:
-        return R(False, "No calendar data", "", forwarded=True)
+        return R(False, T("no_data"), "", forwarded=True)
     inc = await inbound.parse_incoming(ics)  # size cap, off the event loop
     if inc is None:
-        return R(False, "Couldn't read the calendar data", "", forwarded=True)
+        return R(False, T("unreadable"), "", forwarded=True)
     method = str(inc.get("method", "") or "").upper()
     comps = list(inc.walk("VEVENT"))
     if not comps:
-        return R(False, "No event in the calendar data", method, forwarded=True)
+        return R(False, T("no_event"), method, forwarded=True)
     uid = str(comps[0].get("uid", "") or "")
     if method not in ("REQUEST", "CANCEL"):
-        return R(False, f"A forwarded {method or 'message'} is not applied", method, uid, forwarded=True)
+        return R(False, T("fwd_method_not_applied", method=method) if method else T("fwd_message_not_applied"), method, uid, forwarded=True)
     org = next((ical.addr(c.get("organizer")).lower() for c in comps if c.get("organizer") is not None), "")
     if not org:
-        return R(False, "The invitation names no organiser", method, uid, forwarded=True)
+        return R(False, T("no_organiser"), method, uid, forwarded=True)
     me = await mirror.my_addresses(db, user.id)
     user_tz = await tzmod.user_zone(db, user)
     obj = await writer.find(db, user.id, uid, "event") if uid else None
@@ -209,7 +209,7 @@ async def handle(db: AsyncSession, user: User, m: Message, raw: bytes, address: 
             # Never added by itself: the organizer inside the forward is not verified.
             return {**await inbound._maybe_add(db, user, inc, org, me, uid, verified=confirmed or approved),
                     "forwarded": True, "claimed_organizer": org}
-        return R(False, "Not in your calendar", method, uid, forwarded=True)
+        return R(False, T("not_in_calendar"), method, uid, forwarded=True)
     problem = inbound.organizer_problem(obj, inc, comps, org, me, user_tz, method, uid)
     if problem is not None:
         return {**problem, "forwarded": True}
@@ -229,14 +229,14 @@ async def handle(db: AsyncSession, user: User, m: Message, raw: bytes, address: 
             from mailr.knowledge import profile
 
             name = await profile.name_of(db, user.id)
-            return R(False, f"Calendar changes by {name} are off; your calendar was not changed", method, uid,
+            return R(False, T("changes_off", name=name), method, uid,
                      forwarded=True, changes=changes, claimed_organizer=org)
         if isinstance(decision, permissions.Pending):
             from mailr.core import publicid
 
-            return R(False, "Waiting for your approval", method, uid, forwarded=True, changes=changes,
+            return R(False, T("awaiting_approval"), method, uid, forwarded=True, changes=changes,
                      claimed_organizer=org, approval_id=publicid.encode("approval", decision.action.id))
-        return R(False, "Waiting for your approval", method, uid, forwarded=True, changes=changes,
+        return R(False, T("awaiting_approval"), method, uid, forwarded=True, changes=changes,
                  claimed_organizer=org)  # never reached: a forced ask is never allowed
     before = obj.ics
     out = await inbound._from_organizer(db, user, obj, inc, comps, org, me, user_tz, method, uid, verified=True,

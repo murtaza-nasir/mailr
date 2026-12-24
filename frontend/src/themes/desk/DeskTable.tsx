@@ -9,24 +9,24 @@ import { useListPrefs } from '../listPrefs'
 import type { ListRowProps, SortKey } from '../types'
 import { ActionChip } from '../../features/mail/ActionChip'
 import { RowLabelChips, RowMarker, RowMuted, RowQuickActions, RowSignals, rowLabels, useRowA11y } from '../../features/mail/RowParts'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 import { dirSign } from '../../lib/rtl'
 import { baseView } from '../../lib/views'
 import { RowAccounts } from '../../features/layout/accounts'
 
-/** Absolute, sortable dates for a table: "Today 14:05", "Sep 28 09:12", "2025-03-04". */
+/** Absolute, sortable dates for a table: "Today 2:05 PM", "Sep 28 9:12 AM" (the browser region's order and the user's clock), "2025-03-04". */
 function tableDate(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
   const now = new Date()
-  const time = d.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit', ...clockOpts() })
+  const time = d.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })
   if (d.toDateString() === now.toDateString()) return t('themes.desk.deskTable.today', { time })
   const y = new Date(now)
   y.setDate(now.getDate() - 1)
   if (d.toDateString() === y.toDateString()) return t('themes.desk.deskTable.yesterday', { time })
-  if (d.getFullYear() === now.getFullYear()) return `${d.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })} ${time}`
-  return d.toLocaleDateString(appLocale(), { year: 'numeric', month: '2-digit', day: '2-digit' })
+  if (d.getFullYear() === now.getFullYear()) return `${d.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })} ${time}`
+  return d.toLocaleDateString(dateLocale(), { year: 'numeric', month: '2-digit', day: '2-digit' })
 }
 
 /** One table row: star, attachment, from, subject, labels, message count, date. The quick actions

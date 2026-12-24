@@ -84,7 +84,7 @@ test('Classic: More folders holds the rest with their unread sum, remembers open
   for (const id of [ids.beta, ids.alpha]) {
     const f = folder(work, `acct:${a.work}:label:${id}`)
     await f.hover()
-    await f.locator('.more-btn').click()
+    await f.locator('xpath=..').locator('.more-btn').click()
     await page.getByRole('menuitem', { name: `Pin to ${a.work_address}` }).click()
     await expect(page.locator('.toast', { hasText: `Pinned to ${a.work_address}` })).toBeVisible()
   }
@@ -106,7 +106,7 @@ test('Classic: More folders holds the rest with their unread sum, remembers open
   await apiSettled(page)
   const alpha = folder(work, `acct:${a.work}:label:${ids.alpha}`)
   await alpha.hover()
-  await alpha.locator('.more-btn').click()
+  await alpha.locator('xpath=..').locator('.more-btn').click()
   await page.getByRole('menuitem', { name: 'Move down' }).click()
   await expect.poll(async () => (await settings(page)).account_folder_pins).toEqual({ [a.work]: [ids.beta, ids.alpha] })
 
@@ -114,7 +114,7 @@ test('Classic: More folders holds the rest with their unread sum, remembers open
   await apiSettled(page)
   const beta = folder(work, `acct:${a.work}:label:${ids.beta}`)
   await beta.hover()
-  await beta.locator('.more-btn').click()
+  await beta.locator('xpath=..').locator('.more-btn').click()
   await page.getByRole('menuitem', { name: 'Unpin' }).click()
   await expect.poll(async () => (await settings(page)).account_folder_pins).toEqual({ [a.work]: [ids.alpha] })
   await expect(more).toBeVisible()
@@ -195,7 +195,7 @@ test('New folder in an account pins it there; the option shows unread folders ab
   expect(zb.y).toBeLessThan((await more.boundingBox())!.y)
 
   // The option (Settings → Mail → Inbox): off by default; on, unread folders show above More folders.
-  await page.goto('/settings/mail/inbox')
+  await page.goto('/settings/mail/labels')
   const option = page.getByRole('checkbox', { name: 'Show folders with unread mail above More folders' })
   await expect(option).not.toBeChecked()
   await option.check()

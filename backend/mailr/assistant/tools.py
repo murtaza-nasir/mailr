@@ -49,7 +49,7 @@ _ORDER_FIELDS = {
         "message orders: add the email's meeting invitation to the user's calendar, with no reply to the organizer "
         "(an invitation the user forwarded from a trusted address counts too)")},
     "from_trusted": {"type": "boolean", "description": (
-        "message orders: only mail the user forwards from one of their trusted addresses (Settings → Ambrose → "
+        "message orders: only mail the user forwards from one of their trusted addresses (Settings → Ambrose → Mail help → "
         "Trusted addresses), verified. E.g. 'when I forward a meeting invite from work, add it to my "
         "calendar': from_trusted + add_to_calendar.")},
     "from_me": {"type": "boolean", "description": (
@@ -71,8 +71,8 @@ _ORDER_FIELDS = {
       "Create, update, pause, resume, delete or list standing orders and routines: instructions that make the "
       "assistant act on its own when matching mail arrives (trigger=message) or on a schedule (trigger=schedule). "
       "Use an order (not a filter) when the condition needs judgement ('bill reminders', 'job listings for me') or "
-      "when the assistant should do work (brief, note, prepared reply, digest). Creating or changing one needs the "
-      "user's approval.",
+      "when the assistant should do work (brief, note, prepared reply, digest). Creating or changing one usually "
+      "waits for the user's approval.",
       _obj({"action": {"type": "string", "enum": ["list", "create", "update", "pause", "resume", "delete"]},
             "order_id": {"type": "integer"}, **_ORDER_FIELDS}, ["action"]), scope="rules")
 async def manage_order(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
@@ -105,7 +105,7 @@ async def manage_order(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
             name = await profile.name_of(ctx.db, user.id)
             raise ToolError(f"order {existing.id} ('{existing.name}') is built in: it can be paused or resumed, not "
                             "changed or deleted. Its permission (Ask me or Allow) is the user's choice in Settings → "
-                            f"{name} → Standing orders.")
+                            f"{name} → Routines.")
     lines: list[str] = []
     if action in ("create", "update"):
         o: dict[str, Any] = {k: args[k] for k in ("name", "trigger", "schedule", "query", "question", "errand",
@@ -226,7 +226,7 @@ async def _order_executor(db, user: User, payload: dict[str, Any]) -> dict[str, 
                 from mailr.knowledge import profile
 
                 name = await profile.name_of(db, user.id)
-                return {"error": f"order '{o.name}' already covers {o.query}; edit it in Settings → {name} "
+                return {"error": f"order '{o.name}' already covers {o.query}; edit it in Settings → {name} → Routines "
                                  "instead of adding a second one"}
     try:
         res = await ord_.apply_order_op(db, user, payload)
@@ -344,7 +344,8 @@ def apply_brief_change(run, change: dict[str, Any]) -> str:
 
 # ACT brief.read @assistant
 @tool("get_brief",
-      "The brief on a conversation: the report a standing order's background work left on it, shown in a card "
+      "Only when the screen says the conversation shows a brief. The brief on a conversation: the report a "
+      "routine's background work left on it, shown in a card "
       "above (or beside) the messages. It is not a draft and not an email. Its text carries citation markers "
       "[[m:<message_id> \"quote\"]]: copy them as they are to cite the same places. Defaults to the open "
       "conversation.",

@@ -21,6 +21,8 @@ import { AccountColourButton } from './AccountColour'
 import { SentCopiesFields, SentCopiesRetry, sentCopiesWarning, type SaveSent } from './SentCopies'
 import { useMailAccounts } from '../layout/accounts'
 import { RecoveryReview } from './RecoveryReview'
+import { isMailConnector } from './connectors'
+import { PhoneAppsPart } from './PhoneApps'
 import { t, tx } from '../../i18n'
 
 function pillText(c: Connector): string {
@@ -53,7 +55,7 @@ export function healthSummary(accounts: Connector[]): { state: string; text: str
   return { state: first.health!.state, text: `${first.name}: ${first.health!.text}.${bad.length > 1 ? t('settings.accountsTab.moreNeedALook', { count: bad.length - 1 }) : ''}` }
 }
 
-/** Settings → Mail → Mail accounts: the accounts, with the add-account wizard (?add=1 opens it). */
+/** Settings → Mail → Accounts → Mail accounts: the accounts, with the add-account wizard (?add=1 opens it). */
 export function MailAccountsSection() {
   const [params, setParams] = useSearchParams()
   const [wizard, setWizard] = useState(params.get('add') === '1')
@@ -116,7 +118,7 @@ export function IdentitiesSection() {
                     {t('settings.accountsTab.editInfo')}
                   </button>
                   <button type="button" className="btn text sm" onClick={() => setDeleting(i)} disabled={i.is_default && identities.length > 1}>
-                    {t('common.delete')}
+                    {t('common.delete2')}
                   </button>
                 </td>
               </tr>
@@ -206,7 +208,7 @@ function IdentityDialog({ identity, onClose }: { identity: Partial<Identity>; on
     },
     onError: (e) => toastError(e, t('settings.accountsTab.couldNotSave')),
   })
-  const mailConnectors = (connectors.data ?? []).filter((c) => c.kind !== 'caldav' && c.kind !== 'speakr')
+  const mailConnectors = (connectors.data ?? []).filter(isMailConnector)
   return (
     <Dialog
       open
@@ -284,6 +286,8 @@ function ConnectorsSection({ onAdd }: { onAdd: () => void }) {
   const [armBusy, setArmBusy] = useState(false)
   const [removing, setRemoving] = useState<Connector | null>(null)
   const [editing, setEditing] = useState<Connector | null>(null)
+  // "Resync from scratch" downloads the whole mailbox again: it asks first.
+  const [resyncing, setResyncing] = useState<Connector | null>(null)
   const done = () => void qc.invalidateQueries({ queryKey: ['connectors'] })
   const act = (c: Connector, path: string, msg: string) =>
     api
@@ -293,7 +297,7 @@ function ConnectorsSection({ onAdd }: { onAdd: () => void }) {
         toast({ message: msg })
       })
       .catch((e) => toastError(e))
-  const mail = (q.data ?? []).filter((c) => c.kind !== 'caldav' && c.kind !== 'speakr')
+  const mail = (q.data ?? []).filter(isMailConnector)
   // The colour of each mail account (its dot on rows and in the navigation), from GET /counts.
   const { byId: mailAccounts, multi } = useMailAccounts()
 
@@ -402,7 +406,7 @@ function ConnectorsSection({ onAdd }: { onAdd: () => void }) {
                     <Play size={16} aria-hidden />{' '}{t('common.resume')}
                   </button>
                 )}
-                <button type="button" className="icon-btn" aria-label={t('settings.accountsTab.resyncFromScratch')} data-tip={t('settings.accountsTab.resyncFromScratch')} onClick={() => void act(c, 'resync', t('settings.accountsTab.fullResyncStarted'))}>
+                <button type="button" className="icon-btn" aria-label={t('settings.accountsTab.resyncFromScratch')} data-tip={t('settings.accountsTab.resyncFromScratch')} onClick={() => setResyncing(c)}>
                   <RotateCcw />
                 </button>
                 <button type="button" className="btn text sm" onClick={() => setEditing(c)}>
@@ -490,6 +494,18 @@ function ConnectorsSection({ onAdd }: { onAdd: () => void }) {
             .catch((e) => toastError(e))
         }}
       />
+      <ConfirmDialog
+        open={!!resyncing}
+        title={t('settings.accountsTab.resyncTitle', { name: resyncing?.name })}
+        body={t('settings.accountsTab.resyncBody')}
+        confirmLabel={t('settings.accountsTab.resyncFromScratch')}
+        onClose={() => setResyncing(null)}
+        onConfirm={() => {
+          const c = resyncing!
+          setResyncing(null)
+          void act(c, 'resync', t('settings.accountsTab.fullResyncStarted'))
+        }}
+      />
       {editing && <EditConnectorDialog c={editing} onClose={() => setEditing(null)} />}
     </Section>
   )
@@ -498,7 +514,8 @@ function ConnectorsSection({ onAdd }: { onAdd: () => void }) {
 function EditConnectorDialog({ c, onClose }: { c: Connector; onClose: () => void }) {
   const qc = useQueryClient()
   const [name, setName] = useState(c.name)
-  const [retention, setRetention] = useState(c.retention_days)
+  // Typed freely ("30" over "7" passes through ""), kept to at least one day when saved.
+  const [retention, setRetention] = useState(String(c.retention_days))
   const [localOnly, setLocalOnly] = useState(c.data_class === 'local_only')
   const [password, setPassword] = useState('')
   const [saveSent, setSaveSent] = useState<SaveSent>(c.sent_copies?.setting ?? 'auto')
@@ -506,7 +523,7 @@ function EditConnectorDialog({ c, onClose }: { c: Connector; onClose: () => void
     mutationFn: () =>
       api.patch(`/connectors/${c.id}`, {
         name: name.trim(),
-        retention_days: retention,
+        retention_days: Math.max(1, Number(retention) || 1),
         data_class: localOnly ? 'local_only' : 'normal',
         ...(password ? { secrets: { password } } : {}),
         ...(c.sent_copies && saveSent !== c.sent_copies.setting ? { save_sent: saveSent } : {}),
@@ -542,7 +559,7 @@ function EditConnectorDialog({ c, onClose }: { c: Connector; onClose: () => void
         {c.mode === 'store' && (
           <div className="field">
             <label htmlFor="ec-ret">{t('settings.accountsTab.retentionAtTheProviderDays')}</label>
-            <input id="ec-ret" className="input" inputMode="numeric" value={retention} onChange={(e) => setRetention(Math.max(1, Number(e.target.value.replace(/\D/g, '')) || 1))} />
+            <input id="ec-ret" className="input" inputMode="numeric" value={retention} onChange={(e) => setRetention(e.target.value.replace(/\D/g, ''))} onBlur={() => setRetention(String(Math.max(1, Number(retention) || 1)))} />
           </div>
         )}
         <div className="field">
@@ -562,9 +579,21 @@ function EditConnectorDialog({ c, onClose }: { c: Connector; onClose: () => void
   )
 }
 
-// ---------- IMAP access for phone apps ----------
+// ---------- app passwords: mail apps (IMAP) and calendar and contact apps (DAV) ----------
 
-export function ImapSection() {
+/** Settings → You → Devices & apps → App passwords: everything an app outside Mailr signs in with,
+ *  in one section: the IMAP password for mail apps, then the DAV app passwords. */
+export function AppPasswordsSection() {
+  return (
+    <Section title={t('settings.groups.appPasswords')} desc={t('settings.accountsTab.appPasswordsDesc')}>
+      <h3 className="sub-h">{t('settings.accountsTab.mailApps')}</h3>
+      <ImapPart />
+      <PhoneAppsPart />
+    </Section>
+  )
+}
+
+function ImapPart() {
   const info = useApi<{ host: string; port: number; security: string; username: string; smtp_host?: string; smtp_port?: number }>(['me', 'imap'], '/me/imap')
   const [pw, setPw] = useState<string | null>(null)
   const make = useMutation({
@@ -573,7 +602,8 @@ export function ImapSection() {
     onError: (e) => toastError(e, t('settings.accountsTab.couldNotCreateAppPassword')),
   })
   return (
-    <Section title={t('settings.accountsTab.phoneAndDesktopApps')} desc={t('settings.accountsTab.anyImapAppFairemailThunderbird')}>
+    <>
+      <p className="muted" style={{ marginTop: 0 }}>{t('settings.accountsTab.anyImapAppFairemailThunderbird')}</p>
       {info.isLoading ? (
         <Skeleton height={60} />
       ) : info.isError ? (
@@ -609,7 +639,7 @@ export function ImapSection() {
           )}
         </div>
       )}
-    </Section>
+    </>
   )
 }
 
@@ -631,7 +661,20 @@ function mailAppsNote(r: SignedOut | undefined): string {
   return ''
 }
 
+/** Settings → You → Sign-in → Password: only for someone who signs in with a password that can
+ *  be changed; a single sign-on account gets one line instead. */
 export function PasswordSection() {
+  const me = useMe().data
+  if (me && me.sign_in && !me.sign_in.password)
+    return (
+      <Section title={t('settings.groups.changePassword')}>
+        <p className="muted" style={{ margin: 0 }} data-testid="no-password">{t('settings.accountsTab.noPasswordHere')}</p>
+      </Section>
+    )
+  return <PasswordForm />
+}
+
+function PasswordForm() {
   const qc = useQueryClient()
   const [cur, setCur] = useState('')
   const [next, setNext] = useState('')
@@ -653,7 +696,7 @@ export function PasswordSection() {
     onError: (e) => toastError(e, t('settings.accountsTab.passwordNotChanged')),
   })
   return (
-    <Section title={t('settings.accountsTab.changePassword')} desc={t('settings.accountsTab.forAccountsThatSignIn')}>
+    <Section title={t('settings.groups.changePassword')} desc={t('settings.accountsTab.forAccountsThatSignIn')}>
       <form
         className="grid-3"
         style={{ maxWidth: 760, alignItems: 'end' }}
@@ -688,16 +731,11 @@ export function PasswordSection() {
   )
 }
 
-export function DevicesSection() {
+/** Settings → You → Sign-in → Sign out everywhere: recovery without a password change (single
+ *  sign-on has none), and what to review afterwards. */
+export function SignOutEverywhereSection() {
   const qc = useQueryClient()
-  const sessions = useApiList<SessionInfo>(['me', 'sessions'], '/me/sessions')
   const [asking, setAsking] = useState(false)
-  const revoke = (id: string) =>
-    api
-      .del(`/me/sessions/${id}`)
-      .then(() => void qc.invalidateQueries({ queryKey: ['me', 'sessions'] }))
-      .catch((e) => toastError(e))
-  // Recovery without a password change (single sign-on has none).
   const everywhere = useMutation({
     // ACT settings.sign_out_everywhere @web.settings
     mutationFn: () => api.post<SignedOut & { ended_sessions?: number }>('/me/sign-out-everywhere', {}),
@@ -710,9 +748,9 @@ export function DevicesSection() {
     onError: (e) => toastError(e),
   })
   return (
-    <Section title={t('settings.accountsTab.signedInDevices')} desc={t('settings.accountsTab.sessionsStayValidUntilThey')}>
+    <Section title={t('settings.accountsTab.signOutEverywhere')} desc={t('settings.accountsTab.signOutEverywhereDesc')}>
       <RecoveryReview />
-      <div className="row" style={{ marginBottom: 8 }}>
+      <div className="row">
         <button type="button" className="btn outlined sm" onClick={() => setAsking(true)}>
           {t('settings.accountsTab.signOutEverywhere')}
         </button>
@@ -727,6 +765,23 @@ export function DevicesSection() {
         onConfirm={() => everywhere.mutate()}
         onClose={() => setAsking(false)}
       />
+    </Section>
+  )
+}
+
+/** Settings → You → Devices & apps → Signed-in devices: browsers and phones, each with Sign out. */
+export function DevicesSection() {
+  const qc = useQueryClient()
+  const sessions = useApiList<SessionInfo>(['me', 'sessions'], '/me/sessions')
+  const revoke = (id: string) =>
+    api
+      .del(`/me/sessions/${id}`)
+      .then(() => void qc.invalidateQueries({ queryKey: ['me', 'sessions'] }))
+      .catch((e) => toastError(e))
+  return (
+    <Section title={t('settings.accountsTab.signedInDevices')} desc={t('settings.accountsTab.sessionsStayValidUntilThey')}>
+      {/* A failed load says so, instead of looking like "no devices". */}
+      {sessions.isLoading ? <Skeleton height={60} /> : failedEmpty(sessions) ? <LoadFailed what={t('settings.accountsTab.signedInDevices')} q={sessions} /> : (
       <div className="table-wrap"><table className="table">
         <thead>
           <tr>
@@ -761,6 +816,7 @@ export function DevicesSection() {
           ))}
         </tbody>
       </table></div>
+      )}
     </Section>
   )
 }

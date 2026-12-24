@@ -30,7 +30,6 @@ from dateutil import parser as dateparser
 from sqlalchemy import String, cast, delete, func, literal, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from mailr.core.spamtrash import live_sql
 from mailr.intel import learn
 from mailr.intel.features import Signals, compute_batch, is_bulk, learned_vector
 from mailr.models import ClassifierModel, Label, LabelDecision, Message, User, has_embedding
@@ -210,7 +209,7 @@ async def retrain_label(db: AsyncSession, user: User, label_id: int) -> dict | N
         await drop()
         return None
     neg_q = select(Message.id).where(
-        Message.user_id == user.id, ~Message.label_ids.any(label_id), Message.deleted.is_(False),
+        Message.user_id == user.id, ~Message.label_ids.contains([label_id]), Message.deleted.is_(False),
         Message.sent_by_me.is_(False), has_embedding())
     neg_ids = set((await db.execute(neg_q.order_by(func.random()).limit(min(2000, 3 * len(pos_ids) + 50)))).scalars())
     neg_ids |= {m for m, v in explicit.items() if not v}
@@ -830,52 +829,3 @@ async def smart(db: AsyncSession, user: User, m: Message, s: Signals, *, sensiti
                                  value=True, source=source, source_ref=h["deadline_date"] or "", confidence=conf,
                                  reason=(f"{why} · from {label}" if label else why)[:300], status="applied"))
     return out
-
-
-# Mail in Spam or Trash carries no signal (core/spamtrash.py): "latest" is the newest message in
-# neither, and a deadline counts only on such a message.
-_LIVE = live_sql("m")
-SMART_SQL = {
-    # Latest non-draft message is inbound, flagged needs_reply, and not answered.
-    "needs_reply": """
-        SELECT c.id FROM conversations c
-        JOIN LATERAL (SELECT id, sent_by_me, answered FROM messages m WHERE m.conversation_id=c.id
-                      AND NOT m.deleted AND NOT m.draft AND """ + _LIVE + """
-                      ORDER BY m.date DESC NULLS LAST LIMIT 1) last ON true
-        WHERE c.user_id=:u AND NOT last.sent_by_me AND NOT last.answered
-          AND EXISTS (SELECT 1 FROM label_decisions d WHERE d.message_id=last.id AND d.kind='smart'
-                      AND d.target='needs_reply' AND d.value AND d.status <> 'rejected')
-          {cond}
-        ORDER BY c.last_date DESC LIMIT :lim""",
-    # Latest message is mine, asked something, and nobody answered for 2+ days.
-    "waiting_on": """
-        SELECT c.id FROM conversations c
-        JOIN LATERAL (SELECT id, sent_by_me, date FROM messages m WHERE m.conversation_id=c.id
-                      AND NOT m.deleted AND NOT m.draft AND """ + _LIVE + """
-                      ORDER BY m.date DESC NULLS LAST LIMIT 1) last ON true
-        WHERE c.user_id=:u AND last.sent_by_me AND last.date < now() - interval '2 days'
-          AND EXISTS (SELECT 1 FROM label_decisions d WHERE d.message_id=last.id AND d.kind='smart'
-                      AND d.target='waiting_on' AND d.value AND d.status <> 'rejected')
-          {cond}
-        ORDER BY c.last_date DESC LIMIT :lim""",
-    # Any message with an upcoming (or unknown-date) deadline.
-    "deadline": """
-        SELECT c.id FROM conversations c
-        WHERE c.user_id=:u AND EXISTS (
-          SELECT 1 FROM label_decisions d JOIN messages m ON m.id=d.message_id
-          WHERE m.conversation_id=c.id AND NOT m.deleted AND """ + _LIVE + """
-            AND d.kind='smart' AND d.target='deadline' AND d.value AND d.status <> 'rejected'
-            AND (d.source_ref = '' OR d.source_ref >= to_char(now() - interval '1 day', 'YYYY-MM-DD')))
-          {cond}
-        ORDER BY c.last_date DESC LIMIT :lim""",
-}
-
-
-async def smart_conversation_ids(db: AsyncSession, user_id: int, name: str, limit: int = 200,
-                                 within: list[int] | None = None) -> list[int]:
-    cond = "AND c.id = ANY(:within)" if within is not None else ""
-    params: dict[str, Any] = {"u": user_id, "lim": limit}
-    if within is not None:
-        params["within"] = within
-    rows = await db.execute(text(SMART_SQL[name].format(cond=cond)), params)
-    return [r[0] for r in rows]

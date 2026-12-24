@@ -65,7 +65,7 @@ test('settings: calendars grouped under their account, phone, shared and links, 
   const n = await headings.count()
   const texts = (await headings.allInnerTexts()).map((s) => s.replace(/\s+/g, ' ').trim())
   // The connected account first (by its name and host), then shared, the phone, the links.
-  expect(texts.slice(-4)).toEqual(['Office dav.example.net', 'Shared with you', 'Calendars from your phone Pixel 9', 'Calendar links'])
+  expect(texts.slice(-4)).toEqual(['Office dav.example.net', 'Shared with you', 'Phone calendars Pixel 9', 'Calendar links'])
   expect(n).toBeGreaterThanOrEqual(5)
   const realHost = new URL(seeded.caldav!.url).host
   expect(texts[0]).toContain(realHost)
@@ -85,8 +85,8 @@ test('settings and calendar: an account in error says what to do, with the techn
   await mockFailure(page)
   await page.goto('/settings/calendar')
   const problem = page.getByTestId('sync-problem').first()
-  await expect(problem).toContainText('The calendar server at cal.example.org no longer has calendars at this address.')
-  await expect(problem).toContainText('disconnect this account if you no longer use it')
+  await expect(problem).toContainText('No calendars at this address on cal.example.org any more.')
+  await expect(problem).toContainText('disconnect this account if it is no longer used')
   const raw = problem.locator('code')
   await expect(raw).toBeHidden()
   await problem.getByText('Details').click()
@@ -95,7 +95,7 @@ test('settings and calendar: an account in error says what to do, with the techn
 
   await page.goto('/calendar')
   const banner = page.getByTestId('cal-account-error').first()
-  await expect(banner).toContainText('no longer has calendars at this address')
+  await expect(banner).toContainText('No calendars at this address on')
   await expect(banner.locator('code')).toBeHidden()
   await banner.getByText('Details').click()
   await expect(banner.locator('code')).toHaveText(RAW)

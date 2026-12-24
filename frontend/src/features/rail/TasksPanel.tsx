@@ -24,15 +24,18 @@ import { TaskRow, type RowHandlers } from '../tasks/TaskRow'
 import '../tasks/tasks.css'
 import { QuickSheet, TaskEditor } from './QuickSheet'
 import './panels.css'
-import { t as tr } from '../../i18n'
+import { t as tr, appLocale } from '../../i18n'
 
 interface Page { items: TaskItem[]; connected?: boolean }
+
+/** Rows asked for in Next and Completed; a full page of done tasks reads "20+". */
+const COMPLETED_PAGE = 20
 
 function useSmart(smart: 'today' | 'upcoming' | 'completed', enabled = true) {
   return useQuery<Page>({
     queryKey: qk.tasks.list({ smart, status: smart === 'completed' ? 'completed' : undefined }),
     queryFn: async ({ signal }) => {
-      const r = await api.get<Page | TaskItem[]>('/tasks', { smart, limit: smart === 'today' ? 100 : 20, ...(smart === 'completed' ? { status: 'completed' } : {}) }, signal)
+      const r = await api.get<Page | TaskItem[]>('/tasks', { smart, limit: smart === 'today' ? 100 : COMPLETED_PAGE, ...(smart === 'completed' ? { status: 'completed' } : {}) }, signal)
       return Array.isArray(r) ? { items: r } : { items: r.items ?? [], connected: r.connected }
     },
     enabled,
@@ -93,12 +96,20 @@ export function TasksPanel() {
       readOnly={!!(t.list && byList.get(t.list)?.read_only)} draggable={false} dropHint={null} table={false} now={now} prefs={prefs} lists={lists} h={h} />
   )
 
-  if (today.isError && upcoming.isError)
+  if (today.data?.connected === false || upcoming.data?.connected === false)
     return (
       <EmptyState icon={<CircleCheck />} title={tr('rail.tasksPanel.noTaskListConnected')}>
         <p>{tr('rail.tasksPanel.connectACaldavAccountWith')}</p>
         <Link className="btn tonal" to="/settings/calendar?add=1">{tr('rail.calendarPanel.connectCalendar')}</Link>
       </EmptyState>
+    )
+
+  if (today.isError && upcoming.isError && !today.data && !upcoming.data)
+    return (
+      <p className="muted tp-empty" role="alert" data-testid="tasks-panel">
+        {tr('rail.tasksPanel.couldntLoadTasks')}{' '}
+        <button type="button" className="btn text sm" onClick={() => { void today.refetch(); void upcoming.refetch() }}>{tr('common.retry')}</button>
+      </p>
     )
 
   const todayItems = (today.data?.items ?? []).filter((t) => !isDone(t) || lingering.has(t.uid))
@@ -122,13 +133,13 @@ export function TasksPanel() {
           {nextItems.length > 0 && <div className="tp-section" role="presentation">{tr('common.next')}</div>}
           {nextItems.map(row)}
           <button type="button" className="btn text sm tp-done-toggle" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-            {tr('rail.tasksPanel.completed', { value: showDone && done.data ? ` (${done.data.items.length})` : '' })}
+            {tr('rail.tasksPanel.completed', { value: showDone && done.data ? ` (${done.data.items.length.toLocaleString(appLocale())}${done.data.items.length >= COMPLETED_PAGE ? '+' : ''})` : '' })}
           </button>
           {showDone && done.isSuccess && doneItems.length === 0 && <p className="muted tp-empty">{tr('rail.tasksPanel.noCompletedTasks')}</p>}
           {showDone && doneItems.map(row)}
         </div>
       )}
-      {sheet && <QuickSheet target={{ kind: 'task', task: sheet.task as unknown as Task }} anchor={sheet.anchor} onClose={() => setSheet(null)} onEdit={() => setEditing(sheet.task)} />}
+      {sheet && <QuickSheet task={sheet.task as unknown as Task} anchor={sheet.anchor} onClose={() => setSheet(null)} onEdit={() => setEditing(sheet.task)} />}
       {editing && <TaskEditor task={editing as unknown as Task} onClose={() => setEditing(null)} />}
       {app !== 'tasks' && (
         <>

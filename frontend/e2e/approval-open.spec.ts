@@ -1,7 +1,7 @@
 // An approval card's heading opens the item the card is about (agent/present.py open_target, the
 // card's `open`): a conversation in the reader, a draft in a compose window. The heading is a real
 // link with the app's own route (a new tab on a middle click); a plain click opens the item in place
-// and closes the "Waiting for you" bell. Before approval a new draft does not exist yet, so its
+// and closes the "Waiting" bell. Before approval a new draft does not exist yet, so its
 // heading is plain text; once approved, the heading opens the draft.
 import { request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
 import { conv, expect, test } from './fixtures'
@@ -69,7 +69,7 @@ test('a new draft has no link while it waits; once approved, its heading opens t
   const card = approvals.getByRole('group', { name: /Plan for the room|someone@elsewhere/ })
   await expect(card.locator('.ap-heading')).toContainText(subject)
   await expect(card.getByTestId('approval-open')).toHaveCount(0)
-  await card.getByRole('button', { name: 'Allow once' }).click()
+  await card.getByRole('button', { name: 'Approve' }).click()
   await expect.poll(() => runApprovals(seeded.email), { timeout: 10_000 }).toBe('1')
   await expect(card).toHaveAttribute('data-status', 'executed', { timeout: 20_000 })
 

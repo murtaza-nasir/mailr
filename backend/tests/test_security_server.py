@@ -355,7 +355,7 @@ async def test_error_intake_needs_a_session_or_a_key_and_is_limited(app, client,
         ok = _envelope({"message": "boom"})
         assert (await anon.post("/api/v1/errors/envelope", content=ok)).status_code == 401
         assert (await anon.post("/api/v1/errors/envelope?k=forged", content=ok)).status_code == 401
-        assert not error_routes.tunnel_key_ok(cfg["tunnel"].split("k=")[1].replace("%3D", "="), "198.51.100.7")
+        assert error_routes.tunnel_key_id(cfg["tunnel"].split("k=")[1].replace("%3D", "="), "198.51.100.7") is None
         # Malformed shapes and deep nesting are a 400 or are dropped, never a 500.
         bad_tags = _envelope({"message": "x", "tags": ["not", "a", "dict"], "contexts": "x", "exception": 3})
         r = await anon.post(cfg["tunnel"], content=bad_tags)

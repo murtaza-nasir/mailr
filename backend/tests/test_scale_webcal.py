@@ -25,9 +25,9 @@ BUDGET_SUBSCRIBE_S = 40.0
 BUDGET_SQL = 200
 
 
-def _feed(stamp: str, n: int = N) -> bytes:
+def _feed(stamp: str, n: int = N, mark: str = "x") -> bytes:
     filler = "".join(f"BEGIN:VEVENT\r\nUID:e{i}\r\nDTSTAMP:{stamp}\r\nDTSTART:20261101T100000Z\r\n"
-                     f"DTEND:20261101T110000Z\r\nSUMMARY:{'x' * 200}\r\nEND:VEVENT\r\n" for i in range(n))
+                     f"DTEND:20261101T110000Z\r\nSUMMARY:{mark * 200}\r\nEND:VEVENT\r\n" for i in range(n))
     return ("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\n" + filler + "END:VCALENDAR\r\n").encode()
 
 
@@ -60,8 +60,8 @@ async def test_a_9000_event_calendar_link(client, user, monkeypatch):
     assert c.sql < BUDGET_SQL, c.sql
     assert probe.lag < 1.0, probe.lag
 
-    # Every event changed (a new DTSTAMP) and a third gone.
-    body["v"] = _feed("20261002T000000Z", n=6000)
+    # Every event changed (a new title) and a third gone.
+    body["v"] = _feed("20261002T000000Z", n=6000, mark="y")
     t = time.monotonic()
     with counting() as c:
         out = (await client.post(f"/api/v1/calendar/subscriptions/{sub['connector_id']}/refresh")).json()
@@ -71,7 +71,8 @@ async def test_a_9000_event_calendar_link(client, user, monkeypatch):
     assert took < BUDGET_SUBSCRIBE_S, took
     assert c.sql < BUDGET_SQL, c.sql
 
-    # Unchanged: nothing written.
+    # Unchanged but for the stamps a feed sets on each download: nothing written.
+    body["v"] = _feed("20261003T000000Z", n=6000, mark="y")
     t = time.monotonic()
     out = (await client.post(f"/api/v1/calendar/subscriptions/{sub['connector_id']}/refresh")).json()
     print(f"refresh, unchanged: {time.monotonic() - t:.1f} s")

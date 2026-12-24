@@ -178,7 +178,7 @@ export function CleanupView({ q }: { q: string }) {
                 )}
                 <button type="button" className="btn text sm" onClick={() => setOpen({ kind: 'action', action: 'label', group: g })}><Tag size={16} />{' '}{t('common.label')}</button>
                 {g.unread > 0 && (
-                  <button type="button" className="btn text sm" onClick={() => setOpen({ kind: 'action', action: 'read', group: g })}><MailOpen size={16} />{' '}{t('common.markRead')}</button>
+                  <button type="button" className="btn text sm" onClick={() => setOpen({ kind: 'action', action: 'read', group: g })}><MailOpen size={16} />{' '}{t('common.markAsRead')}</button>
                 )}
                 {by !== 'category' && (
                   <button type="button" className="btn text sm" onClick={() => setOpen({ kind: 'action', action: 'category', group: g, category: g.suggestion?.category })} title={t('mail.cleanupView.moveTheseConversationsToAn')}>
@@ -340,7 +340,7 @@ function RuleDialog({ by, group, onClose }: { by: GroupBy; group: CleanupGroup; 
         <fieldset className="mg-includes">
           <legend>{t('common.actions')}</legend>
           <label><input type="checkbox" checked={archive} onChange={(e) => setArchive(e.target.checked)} />{' '}{t('mail.cleanupView.skipTheInboxArchive')}</label>
-          <label><input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />{' '}{t('common.markRead')}</label>
+          <label><input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />{' '}{t('common.markAsRead')}</label>
           <label className="mg-field">
             <span className="muted">{t('common.label')}</span>
             <select className="select" value={labelId} aria-label={t('common.label')} onChange={(e) => setLabelId(Number(e.target.value))}>

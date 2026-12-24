@@ -206,7 +206,7 @@ class FinishingTouchesTest {
         assertEquals(501L, body["message_id"]!!.jsonPrimitive.long)
         assertEquals(3L, body["part"]!!.jsonPrimitive.long)
         assertEquals("Added “Offsite” to calendar", importSummary(r))
-        assertEquals("Already in your calendar", importSummary(ImportResult(skipped = listOf(ImportedItem("x", "Offsite", "exists")))))
+        assertEquals("Already in the calendar", importSummary(ImportResult(skipped = listOf(ImportedItem("x", "Offsite", "exists")))))
         assertEquals("Added 2 events to calendar · 1 already there",
             importSummary(ImportResult(imported = listOf(ImportedItem("a"), ImportedItem("b")), skipped = listOf(ImportedItem("c")))))
         assertTrue(Attachment(3, "invite.ics").isIcs())

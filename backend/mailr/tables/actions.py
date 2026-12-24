@@ -23,7 +23,7 @@ from mailr.core import live, merge3
 from mailr.i18n import ApiError
 from mailr.models import ItemVersion, User
 from mailr.notes import localonly, order
-from mailr.notes.actions import check_color, ensure_labels, undo
+from mailr.notes.actions import check_color, ensure_labels, said, undo
 from mailr.notes.models import NoteLink, NoteViewerState
 from mailr.tables import access, core
 from mailr.tables import types as ty
@@ -62,6 +62,17 @@ def cell_error(e: CellError) -> HTTPException:
 
 def _plural(n: int, word: str) -> str:
     return f"{n:,} {word}{'' if n == 1 else 's'}"
+
+
+def type_name(ctype: str | None, *, lower: bool = False) -> str:
+    """The name of a column type in the language of this request (`tables_types.*`). `lower`: as a
+    word inside a sentence; German keeps the capital of its nouns."""
+    from mailr import i18n
+
+    if ctype not in ty.LABELS:
+        return str(ctype)
+    name = i18n.says(f"tables_types.{ctype}")
+    return name.lower() if lower and not i18n.request_language().startswith("de") else name
 
 
 # ---------------------------------------------------------------- columns
@@ -204,7 +215,7 @@ async def create_table(db: AsyncSession, user: User, *, name: str = "", descript
 
     await queue(db, t.owner_user_id, t.owner_group)
     out = {"table": await core.table_full(db, user, t),
-           "undo": undo("DELETE", f"/tables/{t.pid}", None, label or "Table created")}
+           "undo": undo("DELETE", f"/tables/{t.pid}", None, label or said("table_created"))}
     if rows:
         out["rows"] = out_rows
     return out
@@ -269,8 +280,8 @@ async def patch_table(db: AsyncSession, user: User, t: DataTable, changes: dict[
         await queue(db, t.owner_user_id, t.owner_group)
         if bool(before["local_only"]) != bool(t.local_only):
             await localonly.tell_owner(db, "table", t, user, bool(t.local_only))
-    label = ("Colour changed" if set(changes) == {"color"} else "Primary column changed"
-             if set(changes) == {"primary_column"} else "Table changed")
+    label = (said("colour_changed") if set(changes) == {"color"} else said("primary_column_changed")
+             if set(changes) == {"primary_column"} else said("table_changed"))
     return {"table": await core.table_full(db, user, t), "merged": merged,
             "undo": revert_undo(t, log.batch, label) if log.count else None}
 
@@ -282,7 +293,7 @@ async def trash(db: AsyncSession, user: User, t: DataTable) -> dict[str, Any]:
         t.deleted_by = user.id
         await db.flush()
         await core.touch(db, t, deleted=True)
-    return {"ok": True, "undo": undo("POST", f"/tables/{t.pid}/restore", None, "Moved to Trash")}
+    return {"ok": True, "undo": undo("POST", f"/tables/{t.pid}/restore", None, said("moved_to_trash"))}
 
 
 async def restore(db: AsyncSession, user: User, t: DataTable) -> dict[str, Any]:
@@ -292,7 +303,7 @@ async def restore(db: AsyncSession, user: User, t: DataTable) -> dict[str, Any]:
         t.deleted_by = None
         await db.flush()
         await core.touch(db, t)
-    return {"table": await core.table_full(db, user, t), "undo": undo("DELETE", f"/tables/{t.pid}", None, "Restored")}
+    return {"table": await core.table_full(db, user, t), "undo": undo("DELETE", f"/tables/{t.pid}", None, said("restored"))}
 
 
 async def purge(db: AsyncSession, user: User, t: DataTable) -> dict[str, Any]:
@@ -377,7 +388,7 @@ async def duplicate(db: AsyncSession, user: User, t: DataTable, *, with_rows: bo
         await log.rows([(r.id, "add", None, core.row_state(r)) for r in made])
     await core.commit_table(db, copy)
     return {"table": await core.table_full(db, user, copy), "undo": undo("DELETE", f"/tables/{copy.pid}", None,
-                                                                          "Copy created")}
+                                                                          said("copy_created"))}
 
 
 async def set_state(db: AsyncSession, user: User, t: DataTable, body: dict[str, Any]) -> dict[str, Any]:
@@ -389,18 +400,18 @@ async def set_state(db: AsyncSession, user: User, t: DataTable, body: dict[str, 
     st = await core.state_of(db, user, t, create=True)
     before: dict[str, Any] = {}
     created: list[str] = []
-    label = "Changed"
+    label = said("changed")
     if body.get("pinned") is not None:
         before["pinned"] = st.pinned
         st.pinned = bool(body["pinned"])
-        label = "Pinned" if st.pinned else "Unpinned"
+        label = said("pinned") if st.pinned else said("unpinned")
         if st.pinned and st.archived:
             before["archived"] = True
             st.archived = False
     if body.get("archived") is not None:
         before.setdefault("archived", st.archived)
         st.archived = bool(body["archived"])
-        label = "Archived" if st.archived else "Unarchived"
+        label = said("archived") if st.archived else said("unarchived")
         if st.archived and st.pinned:
             before.setdefault("pinned", True)
             st.pinned = False
@@ -414,21 +425,21 @@ async def set_state(db: AsyncSession, user: User, t: DataTable, body: dict[str, 
             rm = {str(x).lower() for x in body.get("remove_labels") or []}
             cur = [x for x in cur if x.lower() not in rm] + [x for x in add if x not in cur]
         st.labels = cur
-        label = "Labels changed"
+        label = said("labels_changed")
     if body.get("order_key"):
         before["order_key"] = st.order
         st.order = str(body["order_key"])[:64]
-        label = "Moved"
+        label = said("moved")
     elif body.get("before") or body.get("after"):
         before["order_key"] = st.order
         st.order = await grid.key(db, user, ("table", t.id), before=body.get("before"), after=body.get("after"))
-        label = "Moved"
+        label = said("moved")
     if "calendar_column" in body:  # ACT table.on_calendar: this viewer's calendar shows the column's dates
         from mailr.tables.calendar import check_column
 
         before["calendar_column"] = st.calendar_column
         st.calendar_column = await check_column(db, t, body["calendar_column"])
-        label = "Dates on your calendar" if st.calendar_column else "Dates off your calendar"
+        label = said("dates_on_calendar") if st.calendar_column else said("dates_off_calendar")
         await notify_user(db, user.id, "calendar")
     if body.get("seen_version") is not None:
         st.seen_version = int(body["seen_version"])
@@ -463,7 +474,7 @@ async def link(db: AsyncSession, user: User, t: DataTable, target_kind: str, ref
     db.add(ln)
     await db.flush()
     await core.touch(db, t)
-    return {"link": link_out(ln), "undo": undo("DELETE", f"/tables/{t.pid}/links/{ln.id}", None, "Linked")}
+    return {"link": link_out(ln), "undo": undo("DELETE", f"/tables/{t.pid}/links/{ln.id}", None, said("linked"))}
 
 
 async def unlink(db: AsyncSession, user: User, t: DataTable, link_id: int) -> dict[str, Any]:
@@ -475,7 +486,7 @@ async def unlink(db: AsyncSession, user: User, t: DataTable, link_id: int) -> di
     await db.delete(ln)
     await db.flush()
     await core.touch(db, t)
-    return {"ok": True, "undo": undo("POST", f"/tables/{t.pid}/links", body, "Link removed")}
+    return {"ok": True, "undo": undo("POST", f"/tables/{t.pid}/links", body, said("link_removed"))}
 
 
 # ---------------------------------------------------------------- columns (column.*)
@@ -512,7 +523,7 @@ async def add_column(db: AsyncSession, user: User, t: DataTable, spec: dict[str,
     await log.schema("add", col_id=c.col_id, after=core.column_def(c))
     core.stamp(t, user)
     await core.commit_table(db, t)
-    return {"column": core.column_out(c), "undo": revert_undo(t, log.batch, f"Added column {c.name}")}
+    return {"column": core.column_out(c), "undo": revert_undo(t, log.batch, said("added_column", name=c.name))}
 
 
 async def _all_rows(db: AsyncSession, t: DataTable) -> list[TableRow]:
@@ -528,14 +539,14 @@ async def patch_column(db: AsyncSession, user: User, t: DataTable, col_id: str, 
     c = await core.get_column(db, t, col_id)
     cols = await core.columns_of(db, t)
     log = Log(db, t, user, source)
-    label = "Column changed"
+    label = said("column_changed")
     result: dict[str, Any] = {}
     if body.get("type") and body["type"] != c.type:
         res = await _retype(db, user, t, c, body["type"], body.get("config"), log, preview=bool(body.get("preview")))
         if body.get("preview"):
             return res
         result.update(res)
-        label = f"Changed {c.name} to {ty.LABELS[c.type].lower()}"
+        label = said("changed_type", name=c.name, type=type_name(c.type, lower=True))
     elif body.get("preview"):
         return {"preview": {"convert": 0, "fail": 0, "examples": []}}
     if body.get("name") is not None:
@@ -550,10 +561,10 @@ async def patch_column(db: AsyncSession, user: User, t: DataTable, col_id: str, 
                 raise HTTPException(409, f"This table has a column called {new} already")
             await log.schema("rename", col_id=c.col_id, before={"name": c.name}, after={"name": new})
             c.name = new
-            label = f"Renamed to {new}"
+            label = said("renamed_to", name=new)
     if "options" in body and body["options"] is not None and "type" not in body:
         await _options(db, user, t, c, body["options"], body.get("merge") or {}, log)
-        label = f"Options of {c.name} changed"
+        label = said("options_changed", name=c.name)
     cfg_keys = {"decimals", "format", "currency", "long", "multiple"}
     if (body.get("config") is not None and "type" not in body) or "required" in body:
         before = {"config": dict(c.config or {}), "required": bool(c.required)}
@@ -574,7 +585,7 @@ async def patch_column(db: AsyncSession, user: User, t: DataTable, col_id: str, 
         after = {"config": dict(c.config or {}), "required": bool(c.required)}
         if after != before:
             await log.schema("config", col_id=c.col_id, before=before, after=after)
-            label = f"Settings of {c.name} changed"
+            label = said("settings_changed", name=c.name)
     if body.get("before") or body.get("after") or body.get("direction"):
         rest = [x for x in cols if x.col_id != c.col_id]
         ids = [x.col_id for x in rest]
@@ -602,7 +613,7 @@ async def patch_column(db: AsyncSession, user: User, t: DataTable, col_id: str, 
             return await patch_column(db, user, t, col_id, body, source=source)
         await log.schema("reorder", col_id=c.col_id, before={"order": c.order}, after={"order": new_key})
         c.order = new_key
-        label = f"Moved {c.name}"
+        label = said("moved_column", name=c.name)
     if "width" in body and body["width"] is not None:
         c.width = max(40, min(1200, int(body["width"])))
     await db.flush()
@@ -721,9 +732,20 @@ async def _retype(db: AsyncSession, user: User, t: DataTable, c: TableColumn, ne
         r.cells, r.raw = cells, rawd
         r.search_text = core.search_text(cmap, cells, rawd)
     await log.schema("retype", col_id=c.col_id, before=before_def, after=core.column_def(c), values=values)
+    # The views: a sort, filter, group or footer on this column that the new type does not allow
+    # is taken out of the view, logged with the retype so its undo puts it back.
+    views_changed = []
+    for v in await core.views_of(db, t):
+        fitted, dropped = vw.fit_spec(v.spec or {}, cmap, t.primary_column)
+        if not dropped:
+            continue
+        before = core.view_def(v)
+        v.spec = {**(v.spec or {}), **{k: fitted[k] for k in ("sort", "filters", "group_by", "footers")}}
+        await log.schema("view_save", view_id=v.view_id, before=before, after=core.view_def(v))
+        views_changed.append({"view": v.view_id, "name": v.name, "dropped": dropped})
     await db.flush()
     await _rows_changed(db, t, list(out))
-    return {"converted": conv, "kept_as_text": fail}
+    return {"converted": conv, "kept_as_text": fail, "views_changed": views_changed}
 
 
 async def delete_column(db: AsyncSession, user: User, t: DataTable, col_id: str, *, source: str = "edit") -> dict[str, Any]:
@@ -750,7 +772,7 @@ async def delete_column(db: AsyncSession, user: User, t: DataTable, col_id: str,
     await core.commit_table(db, t)
     await core.touch(db, t, rows=True)
     return {"ok": True, "values": len(values),
-            "undo": revert_undo(t, log.batch, f"Deleted column {c.name}")}
+            "undo": revert_undo(t, log.batch, said("deleted_column", name=c.name))}
 
 
 async def restore_column(db: AsyncSession, user: User, t: DataTable, col_id: str, *, source: str = "edit",
@@ -774,7 +796,7 @@ async def restore_column(db: AsyncSession, user: User, t: DataTable, col_id: str
     core.stamp(t, user)
     await core.commit_table(db, t)
     await core.touch(db, t, rows=True)
-    return {"column": core.column_out(c), "undo": revert_undo(t, log.batch, f"Restored column {c.name}")}
+    return {"column": core.column_out(c), "undo": revert_undo(t, log.batch, said("restored_column", name=c.name))}
 
 
 # ---------------------------------------------------------------- views
@@ -797,7 +819,7 @@ async def save_view(db: AsyncSession, user: User, t: DataTable, *, name: str, sp
             raise ApiError(404, "tables.view_not_found")
         before = core.view_def(v)
         v.name, v.spec, v.updated_at = name, clean, datetime.now(UTC)
-        label = f"Saved view {name}"
+        label = said("saved_view", name=name)
     else:
         if len(views) >= LIMITS["views"]:
             raise HTTPException(422, f"A table can have at most {LIMITS['views']} views")
@@ -805,7 +827,7 @@ async def save_view(db: AsyncSession, user: User, t: DataTable, *, name: str, sp
         v = TableView(table_id=t.id, view_id=ty.new_id("v"), name=name, spec=clean, is_default=not views,
                       order=order.after(max((x.order for x in views), default=None)))
         db.add(v)
-        label = f"Made view {name}"
+        label = said("made_view", name=name)
     if default:
         for x in views:
             if x.is_default and x.view_id != v.view_id:
@@ -852,7 +874,7 @@ async def delete_view(db: AsyncSession, user: User, t: DataTable, view_id: str, 
     await db.delete(v)
     await db.flush()
     await core.commit_table(db, t)
-    return {"ok": True, "undo": revert_undo(t, log.batch, f"Deleted view {v.name}")}
+    return {"ok": True, "undo": revert_undo(t, log.batch, said("deleted_view", name=v.name))}
 
 
 # ---------------------------------------------------------------- rows
@@ -1042,7 +1064,7 @@ async def add_rows(db: AsyncSession, user: User, t: DataTable, rows_in: list[dic
                 vers[r.id] = await core.commit_row(db, t, r, aud)
     raw_count = sum(len(r.raw or {}) for r in made)
     n = len(made)
-    lbl = label or ("Added a row" if n == 1 else f"Added {_plural(n, 'row')}")
+    lbl = label or said("rows_added", count=n)
     return {"rows": [core.row_out(r, nm, vers.get(r.id)) for r in made + existing], "added": n,
             "kept_as_text": raw_count, "batch": log.batch,
             "undo": revert_undo(t, log.batch, lbl) if n else None}
@@ -1154,7 +1176,7 @@ async def edit_row(db: AsyncSession, user: User, t: DataTable, row_id: str, cell
     core.stamp(t, user)
     v = await core.commit_row(db, t, r) if notify else head
     names_ = [cols[k].name for k in after.get("cells", {})]
-    label = f"Changed {names_[0]}" if len(names_) == 1 else "Row changed"
+    label = said("changed_column", name=names_[0]) if len(names_) == 1 else said("row_changed")
     return {"row": core.row_out(r, nm, v), "merged": merged, "kept_as_text": sum(1 for _, rw in changes.values() if rw),
             "undo": revert_undo(t, log.batch, label)}
 
@@ -1176,7 +1198,7 @@ async def delete_rows(db: AsyncSession, user: User, t: DataTable, ids: list[str]
     await _rows_changed(db, t, [], deleted=[r.id for r in rows])
     n = len(rows)
     return {"deleted": n, "ids": [r.id for r in rows],
-            "undo": revert_undo(t, log.batch, "Deleted a row" if n == 1 else f"Deleted {_plural(n, 'row')}") if n else None}
+            "undo": revert_undo(t, log.batch, said("rows_deleted", count=n)) if n else None}
 
 
 async def restore_rows(db: AsyncSession, user: User, t: DataTable, ids: list[str], *, source: str = "edit",
@@ -1200,14 +1222,14 @@ async def restore_rows(db: AsyncSession, user: User, t: DataTable, ids: list[str
     n = len(rows)
     nm = await core.names(db, {r.created_by for r in rows})
     return {"restored": n, "rows": [core.row_out(r, nm, None) for r in rows],
-            "undo": revert_undo(t, log.batch, "Restored a row" if n == 1 else f"Restored {_plural(n, 'row')}") if n else None}
+            "undo": revert_undo(t, log.batch, said("rows_restored", count=n)) if n else None}
 
 
 async def duplicate_row(db: AsyncSession, user: User, t: DataTable, row_id: str, *, source: str = "edit") -> dict[str, Any]:
     """ACT row.duplicate: a copy below."""
     r = await core.get_row(db, t, row_id)
     res = await add_rows(db, user, t, [{"cells": dict(r.cells or {}), "raw": dict(r.raw or {})}], after=r.id,
-                         source=source, defaults=False, label="Row duplicated")
+                         source=source, defaults=False, label=said("row_duplicated"))
     return {"row": res["rows"][0], "undo": res["undo"]}
 
 
@@ -1250,7 +1272,7 @@ async def move_row(db: AsyncSession, user: User, t: DataTable, row_id: str, body
     log = Log(db, t, user)
     await log.row(r.id, "move", {"order": old}, {"order": key})
     v = await core.commit_row(db, t, r)
-    return {"row": core.row_out(r, {}, v), "undo": revert_undo(t, log.batch, "Row moved")}
+    return {"row": core.row_out(r, {}, v), "undo": revert_undo(t, log.batch, said("row_moved"))}
 
 
 async def bulk(db: AsyncSession, user: User, t: DataTable, body: dict[str, Any], *, source: str = "edit") -> dict[str, Any]:
@@ -1301,12 +1323,12 @@ async def bulk(db: AsyncSession, user: User, t: DataTable, body: dict[str, Any],
     await _rows_changed(db, t, rows_now)
     if added:
         await core.touch(db, t, rows=True)
-    parts = []
-    if edited:
-        parts.append(f"changed {_plural(edited, 'row')}")
-    if added:
-        parts.append(f"added {_plural(added, 'row')}")
-    label = (", ".join(parts) or "No change").capitalize()
+    if edited and added:
+        label = said("bulk_changed_added", changed=said("bulk_changed", count=edited),
+                     added=said("bulk_also_added", count=added))
+    else:
+        label = (said("bulk_changed", count=edited) if edited else said("bulk_added", count=added) if added
+                 else said("no_change"))
     return {"edited": edited, "added": added, "kept_as_text": kept, "batch": log.batch,
             "undo": revert_undo(t, log.batch, label) if log.count else None}
 

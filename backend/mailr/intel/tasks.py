@@ -33,7 +33,17 @@ from mailr.core.jobs import Retry, enqueue, handler
 from mailr.core.store import user_store
 from mailr.core.visibility import touches_local_only
 from mailr.db import session_scope
-from mailr.intel import categories, classify, embed, features, importance, llm, passages, spam
+from mailr.intel import (
+    categories,
+    classify,
+    embed,
+    features,
+    importance,
+    learn,
+    llm,
+    passages,
+    spam,
+)
 from mailr.models import ClassifierModel, Job, Label, LabelDecision, Message, User
 
 log = logging.getLogger("mailr.intel")
@@ -180,7 +190,8 @@ async def _decide(db: AsyncSession, user: User, m: Message, s, raw: bytes | None
     from mailr.intel import actions
 
     try:
-        m.primary_action = await actions.extract(db, user, m, raw, sensitive=sensitive, allow_model=live and not skip)
+        m.primary_action = await actions.extract(db, user, m, raw, sensitive=sensitive, allow_model=live and not skip,
+                                                 spam=bool(skip))
     except Exception as e:  # noqa: BLE001 - a chip is never worth failing triage
         log.info("primary action for %s failed: %s", m.id, e)
 
@@ -437,6 +448,8 @@ async def intel_train_all(payload: dict[str, Any], ctx) -> None:
             # A label with a model is retrained even with little data (its model is then deleted).
             if n >= classify.MIN_POSITIVES_TRAIN or f"label:{lid}" in trained:
                 await classify.retrain_label(db, user, lid)
+        # A model from before 0.40.68 that no retrain replaced goes (intel/learn.py retrain_legacy).
+        await learn.drop_legacy(db, uid)
 
 
 @handler("spam.train")

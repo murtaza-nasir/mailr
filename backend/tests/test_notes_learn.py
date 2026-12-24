@@ -150,6 +150,23 @@ async def test_open_trip_waits_until_it_closes(client):
     assert _section_texts(got, costco) == ["c", "b", "a"]
 
 
+async def test_a_late_trip_is_learned_on_its_own(client):
+    """Checks from a phone that was offline arrive after a later trip was learned, with older
+    device times: they are learned as a trip of their own, and nothing is learned twice."""
+    n = await _list(client, "Costco:\na\nb\nc")
+    costco = n["sections"][0]["id"]
+    await _log(n["id"], [(t, costco, at(1440 + k)) for k, t in enumerate(["a", "b", "c"])])
+    got = await _note(client, n["id"])
+    assert got["sections"][0]["trips"] == 1 and _section_texts(got, costco) == ["a", "b", "c"]
+    await _log(n["id"], [(t, costco, at(k)) for k, t in enumerate(["c", "b", "a"])])  # a day earlier
+    got = await _note(client, n["id"])
+    assert got["sections"][0]["trips"] == 2
+    a = next(i for i in got["items"] if i["text"] == "a")
+    assert a["rank"] == pytest.approx(0.3)  # 0 + 0.3 × (1 − 0): the late trip had a last
+    again = await _note(client, n["id"])
+    assert again["sections"][0]["trips"] == 2
+
+
 async def test_uncheck_within_trip_removes_the_check(client):
     n = await _list(client, "a\nb\nc")
     pid = n["id"]

@@ -43,7 +43,9 @@ import io.github.murtazanasir.mailr.data.reminders.ReminderConfig
 import io.github.murtazanasir.mailr.data.reminders.ReminderPlan
 import io.github.murtazanasir.mailr.data.repo.MailRepository
 import io.github.murtazanasir.mailr.i18n.AppText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -57,6 +59,7 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import java.io.IOException
 import java.net.URLEncoder
@@ -108,9 +111,11 @@ class LiveSave(
 enum class WriteResult { SENT, QUEUED }
 
 /** POST /tasks/bulk operations. */
-enum class BulkOp(val api: String) {
-    COMPLETE("complete"), REOPEN("reopen"), RESCHEDULE("reschedule"), MOVE("move"), TAG("tag"), UNTAG("untag"),
-    PRIORITY("priority"), DELETE("delete"),
+enum class BulkOp(val api: String, val label: Int) {
+    COMPLETE("complete", R.plurals.cal_op_bulk_complete), REOPEN("reopen", R.plurals.cal_op_bulk_reopen),
+    RESCHEDULE("reschedule", R.plurals.cal_op_bulk_reschedule), MOVE("move", R.plurals.cal_op_bulk_move),
+    TAG("tag", R.plurals.cal_op_bulk_tag), UNTAG("untag", R.plurals.cal_op_bulk_untag),
+    PRIORITY("priority", R.plurals.cal_op_bulk_priority), DELETE("delete", R.plurals.cal_op_bulk_delete),
 }
 
 /** A task list with its open-task count, for the list manager and the drawer. */
@@ -131,7 +136,28 @@ data class CalConflict(
     val serverEvent: CalendarEvent?,
     val serverTask: TaskItem?,
     val createdAt: Long,
-)
+    val path: String = "",
+) {
+    /** What the refused write did: the sheet names it, and only an edit offers "Keep both". */
+    val action: ConflictAction get() {
+        val p = path.substringBefore('?')
+        return when {
+            method == "DELETE" -> ConflictAction.DELETE
+            p.endsWith("/rsvp") -> ConflictAction.ANSWER
+            p.endsWith("/move") -> ConflictAction.MOVE
+            p.endsWith("/skip") -> ConflictAction.SKIP
+            mine?.containsKey("completed") == true && mine.keys.all { it in STATUS_KEYS } ->
+                if ((mine["completed"] as? JsonPrimitive)?.booleanOrNull == true) ConflictAction.COMPLETE else ConflictAction.REOPEN
+            else -> ConflictAction.EDIT
+        }
+    }
+
+    private companion object {
+        val STATUS_KEYS = setOf("completed", "occurrence", "etag", "base_version")
+    }
+}
+
+enum class ConflictAction { EDIT, DELETE, ANSWER, MOVE, SKIP, COMPLETE, REOPEN }
 
 /**
  * Calendar and tasks on the device, the same way mail works: Room is what the screens read
@@ -207,26 +233,20 @@ class CalendarRepository(
             val colors = cols.associate { it.url to it.color }
             val hidden = cols.filterNot { it.visible }.mapTo(HashSet()) { it.url }
             rows.filter { it.calendar !in hidden }
-                .mapNotNull { r -> decodeEvent(r)?.let { e -> e.copy(color = e.color ?: e.calendarColor ?: colors[e.calendar]) } }
-        }
+                .mapNotNull { r -> decodeEvent(r)?.let { e -> e.copy(color = e.color ?: colors[e.calendar] ?: e.calendarColor) } }
+        }.flowOn(Dispatchers.Default)
 
     /** Every task that is not deleted, minus lists hidden on this phone. */
     fun tasks(): Flow<List<TaskItem>> = dao.tasks().combine(_collections) { rows, cols ->
         val hidden = cols.filterNot { it.visible }.mapTo(HashSet()) { it.url }
         rows.filter { it.list == null || it.list !in hidden }.mapNotNull(::decodeTask)
-    }
-
-    /** A smart list, a list, a tag or a parent's subtasks ([TaskFilter]), sorted. */
-    fun tasksFor(filter: TaskFilter): Flow<List<TaskItem>> = tasks().map { TaskQueries.filter(it, filter, now(), zone()) }
-
-    /** Open tasks per smart list, list and tag (the shape of GET /tasks/counts), from Room. */
-    fun taskCounts(): Flow<TaskCounts> = tasks().map { TaskQueries.counts(it, now(), zone()) }
+    }.flowOn(Dispatchers.Default)
 
     /** Task lists (collections that take tasks) with their open counts. */
     fun listsWithCounts(): Flow<List<ListCount>> = combine(dao.tasks(), _collections) { rows, cols ->
         val counts = TaskQueries.counts(rows.mapNotNull(::decodeTask), now(), zone()).lists
         cols.filter { it.tasks }.map { ListCount(it, counts[it.url] ?: 0) }
-    }
+    }.flowOn(Dispatchers.Default)
 
     /**
      * Tags with open counts: every tag a task carries, plus the ones mailr keeps a colour or
@@ -238,19 +258,28 @@ class CalendarRepository(
         val names = (saved.map { it.name } + tasks.flatMap { it.categories }).distinct()
         names.map { n -> TagInfo(n, counts[n] ?: 0, known[n]?.color, known[n]?.ord ?: Int.MAX_VALUE) }
             .sortedWith(compareBy<TagInfo> { it.order }.thenBy { it.name.lowercase() })
-    }
+    }.flowOn(Dispatchers.Default)
 
     /** Writes the server refused because the item changed elsewhere, oldest first (the conflict sheet). */
     val conflicts: Flow<List<CalConflict>> get() = dao.conflicts().map { rows -> rows.map(::toConflict) }
 
     /** Keys of the occurrences in [fromMs, toMs) changed on this phone and not yet confirmed (drawn dashed). */
     fun pendingKeys(fromMs: Long, toMs: Long): Flow<Set<String>> =
-        dao.events(fromMs, toMs).map { rows -> rows.filter { it.dirty }.mapTo(HashSet()) { it.key } }
+        dao.events(fromMs, toMs).map { rows -> rows.filter { it.dirty }.mapTo(HashSet()) { it.key } }.flowOn(Dispatchers.Default)
 
     /** How many events a calendar holds on this phone (the delete confirmation). */
     suspend fun eventCount(url: String): Int = dao.eventsInCollection(url).map { it.uid }.distinct().size
 
     suspend fun eventsNow(fromMs: Long, toMs: Long): List<CalendarEvent> = dao.eventsNow(fromMs, toMs).mapNotNull(::decodeEvent)
+
+    /**
+     * [eventsNow] with the colour every surface draws: the event's own colour, then its calendar's
+     * current colour, then the colour stored with the event.
+     */
+    suspend fun eventsShown(fromMs: Long, toMs: Long): List<CalendarEvent> {
+        val colors = _collections.value.associate { it.url to it.color }
+        return eventsNow(fromMs, toMs).map { e -> e.copy(color = e.color ?: colors[e.calendar] ?: e.calendarColor) }
+    }
 
     /**
      * Every stored event, hidden calendars too, for matching phone events against Mailr's calendar
@@ -272,8 +301,15 @@ class CalendarRepository(
         dao.master(uid)?.let { r -> catching { MailrJson.decodeFromString(CalendarEvent.serializer(), r.json) }.getOrNull() }
             ?: catching { api.event(uid) }.getOrNull()
 
-    private fun decodeEvent(r: CalEventEntity) = catching { MailrJson.decodeFromString(CalendarEvent.serializer(), r.json) }.getOrNull()
-    private fun decodeTask(r: CalTaskEntity) = catching { MailrJson.decodeFromString(TaskItem.serializer(), r.json) }.getOrNull()
+    // Decoded rows by their JSON: the calendar, the task list, the counts and the tags read the same
+    // rows again on each change, and only the rows that changed are parsed again.
+    private val eventCache = android.util.LruCache<String, CalendarEvent>(DECODE_CACHE)
+    private val taskCache = android.util.LruCache<String, TaskItem>(DECODE_CACHE)
+
+    private fun decodeEvent(r: CalEventEntity): CalendarEvent? = eventCache.get(r.json)
+        ?: catching { MailrJson.decodeFromString(CalendarEvent.serializer(), r.json) }.getOrNull()?.also { eventCache.put(r.json, it) }
+    private fun decodeTask(r: CalTaskEntity): TaskItem? = taskCache.get(r.json)
+        ?: catching { MailrJson.decodeFromString(TaskItem.serializer(), r.json) }.getOrNull()?.also { taskCache.put(r.json, it) }
     private fun decodeCollection(r: CalCollectionEntity) =
         catching { MailrJson.decodeFromString(CalendarCollection.serializer(), r.json) }.getOrNull()?.copy(deviceHidden = r.deviceHidden)
 
@@ -357,21 +393,6 @@ class CalendarRepository(
             if (max != null) put("max", JsonPrimitive(max))
         } else mapOf("enabled" to JsonPrimitive(false))
         storeReminderSettings(api.putReminderSettings(JsonObject(mapOf("repeat" to JsonObject(repeat)))))
-        onChanged()
-    }
-
-    /** PUT /reminders/settings with the whole object (nulls sent as null). Online only. */
-    suspend fun updateReminderSettings(s: ReminderSettings) {
-        val body = JsonObject(mapOf(
-            "events" to JsonPrimitive(s.events), "tasks" to JsonPrimitive(s.tasks),
-            "default_timed_event" to (s.defaultTimedEvent?.let(::JsonPrimitive) ?: JsonNull),
-            "default_all_day_event" to (s.defaultAllDayEvent?.let(::JsonPrimitive) ?: JsonNull),
-            "default_task" to JsonPrimitive(s.defaultTask), "morning_hour" to JsonPrimitive(s.morningHour),
-            "web" to JsonObject(mapOf("desktop" to JsonPrimitive(s.web.desktop), "push" to JsonPrimitive(s.web.push))),
-            "missed" to JsonPrimitive(s.missed), "sound" to JsonPrimitive(s.sound),
-        ) + (s.repeat?.let { r -> mapOf("repeat" to JsonObject(mapOf("enabled" to JsonPrimitive(r.enabled),
-            "every_min" to JsonPrimitive(r.everyMin), "max" to JsonPrimitive(r.max)))) } ?: emptyMap()))
-        storeReminderSettings(api.putReminderSettings(body))
         onChanged()
     }
 
@@ -595,9 +616,22 @@ class CalendarRepository(
         }
     }
 
-    /** A window the user scrolled to (month view, far weeks). Quiet on failure. */
+    /**
+     * A window the user scrolled to (month view, far weeks). Quiet on failure. With the delta sync
+     * Room already holds its stored window, so only a range outside it asks the server.
+     */
     suspend fun ensureRange(fromMs: Long, toMs: Long) {
+        if (deltaSupported == true && insideDeltaWindow(fromMs, toMs)) return
         catching { syncRange(fromMs, toMs) }
+    }
+
+    private suspend fun insideDeltaWindow(fromMs: Long, toMs: Long): Boolean {
+        val from = db.cache().get(KV_DELTA_FROM)?.let { catching { LocalDate.parse(it) }.getOrNull() } ?: return false
+        val to = db.cache().get(KV_DELTA_TO)?.let { catching { LocalDate.parse(it) }.getOrNull() } ?: return false
+        val z = zone()
+        val a = Instant.ofEpochMilli(fromMs).atZone(z).toLocalDate()
+        val b = Instant.ofEpochMilli(toMs).atZone(z).toLocalDate()
+        return !a.isBefore(from) && !b.isAfter(to)
     }
 
     /** ACT calendar.sync (live): change entities that mean "read the delta". */
@@ -614,6 +648,12 @@ class CalendarRepository(
             val headers = if (etag != null) mapOf("If-Match" to etag) else emptyMap()
             Sent(WriteResult.SENT, api.client.send(method, path, JsonElement.serializer(), body, key, headers = headers))
         } catch (e: IOException) {
+            mail.enqueue(method, path, body, key, description)
+            Sent(WriteResult.QUEUED, null)
+        } catch (e: ApiException) {
+            // A 5xx, 429 or 408 (a proxy during a server restart): the queue sends it again with the
+            // same Idempotency-Key, as for no connection. The rows stay as changed.
+            if (!e.retryable) throw e
             mail.enqueue(method, path, body, key, description)
             Sent(WriteResult.QUEUED, null)
         }
@@ -761,14 +801,46 @@ class CalendarRepository(
             onChanged()
             return WriteResult.SENT
         }
-        val withScope = JsonObject(body +
+        // The series master kept on the phone moves with it (a later move or the Undo starts from there).
+        var masterBefore: CalMasterEntity? = null
+        val seriesBody = if (orig.recurring && scope == "all") seriesTimes(orig, d, body) { masterBefore = it } else body
+        val withScope = JsonObject(seriesBody +
             mapOf("scope" to JsonPrimitive(if (orig.recurring) scope else "all")) +
             (if (orig.recurring) mapOf("occurrence" to JsonPrimitive(orig.occurrence)) else emptyMap())).toString()
         val path = "calendar/events/${pathUid(orig.uid)}"
         val sendBody = withEtag(withScope, etag)
-        return guarded("PATCH", path, sendBody, { dao.dropEvents(changed.map { it.key }); dao.putEvents(before) }, live) {
+        return guarded("PATCH", path, sendBody, {
+            dao.dropEvents(changed.map { it.key }); dao.putEvents(before); masterBefore?.let { dao.putMasters(listOf(it)) }
+        }, live) {
             send("PATCH", path, sendBody, AppText.get(R.string.cal_op_change_event, d.summary), etag).also { applyResponse("event", it.response, live) }.result
         }.also { afterWrite(it, minOf(eventRow(orig)?.startMs ?: t, eventRow(edited)?.startMs ?: t)) }
+    }
+
+    /**
+     * The times of a change to a whole series made from the occurrence [orig] (scope "all"). The
+     * occurrence's own times would move the series' first date to that occurrence, and the earlier
+     * occurrences would be gone. Unchanged times (a colour or a reminder) are left out; a new time moves
+     * the series by the same change ([SeriesShift], as the web does).
+     */
+    private suspend fun seriesTimes(orig: CalendarEvent, d: EventDraft, body: JsonObject, movedMaster: (CalMasterEntity) -> Unit): JsonObject {
+        val keys = setOf("start", "end", "all_day", "tz")
+        if (keys.none { it in body }) return body
+        val z = zone()
+        val occ = SeriesShift.Times(orig.start, orig.end, orig.allDay)
+        if (SeriesShift.sameTimes(occ, d.start, d.end, d.allDay, z)) return JsonObject(body - keys)
+        val m = master(orig.uid) ?: throw ApiException(0, AppText.get(R.string.cal_offline_try_again))
+        val shifted = SeriesShift.shift(occ, SeriesShift.Times(d.start, d.end, d.allDay), SeriesShift.Times(m.start, m.end, m.allDay), z)
+            ?: throw ApiException(0, AppText.get(R.string.cal_offline_try_again))
+        dao.master(orig.uid)?.let { row ->
+            movedMaster(row)
+            dao.putMasters(listOf(row.copy(json = MailrJson.encodeToString(CalendarEvent.serializer(),
+                m.copy(start = shifted.start, end = shifted.end, allDay = shifted.allDay)))))
+        }
+        return JsonObject(body - "end" + buildMap {
+            put("start", JsonPrimitive(shifted.start))
+            shifted.end?.let { put("end", JsonPrimitive(it)) }
+            put("all_day", JsonPrimitive(shifted.allDay))
+        })
     }
 
     /**
@@ -801,12 +873,23 @@ class CalendarRepository(
 
     private val pendingUndo = java.util.concurrent.ConcurrentHashMap<String, List<String>>()
 
-    suspend fun undoDeleteEvent(token: String) {
+    /** False when it is too late: the delete already went to the queue ([delayedRan]); the rows stay hidden. */
+    suspend fun undoDeleteEvent(token: String): Boolean {
+        val keys = pendingUndo.remove(token) ?: return false
         cancelDelayed(token)
         val t = now()
-        pendingUndo.remove(token)?.forEach { dao.markEventDeleted(it, false, t) }
+        keys.forEach { dao.markEventDeleted(it, false, t) }
         onChanged()
+        return true
     }
+
+    /** The delayed delete [name] goes to the server now: its Undo no longer brings the rows back. */
+    fun delayedRan(name: String) {
+        pendingUndo.remove(name)
+    }
+
+    /** When an Undo offered now for a delete stops working (the snackbar goes then). */
+    fun undoUntil(): Long = now() + UNDO_WINDOW_MS - UNDO_MARGIN_MS
 
     /**
      * ACT event.rsvp @android.calendar @android.sheet: Yes / Maybe / No on an invitation, with an optional note to the organizer.
@@ -970,13 +1053,15 @@ class CalendarRepository(
         return name
     }
 
-    suspend fun undoDeleteTask(token: String) {
+    suspend fun undoDeleteTask(token: String): Boolean {
+        val keys = pendingUndo.remove(token) ?: return false
         cancelDelayed(token)
         val now = now()
-        pendingUndo.remove(token)?.forEach { k ->
+        keys.forEach { k ->
             dao.task(k.removePrefix("task:"))?.let { dao.putTasks(listOf(it.copy(deleted = false, localAt = now))) }
         }
         onChanged()
+        return true
     }
 
     /**
@@ -1047,7 +1132,7 @@ class CalendarRepository(
         val body = JsonObject(mapOf("uids" to JsonArray(uids.map(::JsonPrimitive)), "op" to JsonPrimitive(op.api),
             "args" to JsonObject(args))).toString()
         val sent = guarded("POST", "tasks/bulk", body, { dao.putTasks(rows) }) {
-            send("POST", "tasks/bulk", body, "${op.api} ${uids.size} tasks")
+            send("POST", "tasks/bulk", body, AppText.plural(op.label, uids.size, uids.size))
         }
         val result = sent.response?.let { catching { MailrJson.decodeFromJsonElement(BulkResult.serializer(), it) }.getOrNull() }
         if (result != null && result.failed.isNotEmpty()) dao.putTasks(rows.filter { r -> result.failed.any { it.uid == r.uid } })
@@ -1064,6 +1149,15 @@ class CalendarRepository(
         dao.clearConflicts()
         listOf(KV_DELTA_CURSOR, KV_DELTA_FROM, KV_DELTA_TO).forEach { db.cache().put(KvEntity(it, "")) }
         _collections.value = emptyList()
+        // The account's settings and status go too: the next account starts from nothing.
+        _defaults.value = CalendarDefaults()
+        _connected.value = null
+        _error.value = null
+        _reminderSettings.value = null
+        _accounts.value = emptyList()
+        _lastSyncAt.value = null
+        eventCache.evictAll()
+        taskCache.evictAll()
         deltaSupported = null
     }
 
@@ -1229,7 +1323,7 @@ class CalendarRepository(
             catching { MailrJson.parseToJsonElement(r.body) as? JsonObject }.getOrNull(),
             if (r.kind == "event") server?.let { catching { MailrJson.decodeFromJsonElement(CalendarEvent.serializer(), it) }.getOrNull() } else null,
             if (r.kind == "task") server?.let { catching { MailrJson.decodeFromJsonElement(TaskItem.serializer(), it) }.getOrNull() } else null,
-            r.createdAt)
+            r.createdAt, r.path)
     }
 
     /** The kind and UID a stored write is about: "calendar/events/{uid}…" or "tasks/{uid}…". */
@@ -1464,6 +1558,10 @@ class CalendarRepository(
 
         const val DAY = 24 * 60 * 60_000L
         const val UNDO_WINDOW_MS = 7_000L
+        /** The Undo button goes this long before the delete is sent, so a late tap never races it. */
+        const val UNDO_MARGIN_MS = 500L
+        /** Decoded events and tasks kept by their JSON (see decodeEvent). */
+        const val DECODE_CACHE = 4000
         const val LOCAL_GRACE_MS = 2 * 60_000L
         /** The delta window for the instances of series: this many days back and ahead. */
         const val WINDOW_BACK = 30L

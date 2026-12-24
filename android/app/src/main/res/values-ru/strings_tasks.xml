@@ -32,20 +32,20 @@
     <string name="tasks_chip_tomorrow_at">Завтра, %1$s</string>
     <string name="tasks_qa_after_done">%1$s, после выполнения</string>
     <string name="tasks_qa_priority">Приоритет: %1$s</string>
-    <string name="tasks_qa_new_list">Новый список: %1$s</string>
+    <string name="tasks_qa_new_list">Новый список задач %1$s</string>
     <string name="tasks_qa_remind">Напоминание: %1$s</string>
     <string name="tasks_swipe_complete">Выполнить</string>
     <string name="tasks_swipe_reschedule">Перенести</string>
     <string name="tasks_swipe_delete">Удалить</string>
     <string name="tasks_swipe_move">Переместить в список</string>
     <string name="tasks_share_sign_in">Войдите в Mailr, затем попробуйте снова.</string>
-    <string name="tasks_share_queued">Задача сохранена. Отправлена в очередь до восстановления подключения.</string>
+    <string name="tasks_share_queued">Задача сохранена. В очереди до появления сети.</string>
     <string name="tasks_share_added">Задача добавлена</string>
     <string name="tasks_drawer_title">Задачи</string>
-    <string name="tasks_my_lists">Мои списки</string>
+    <string name="tasks_my_lists">Мои списки задач</string>
     <string name="tasks_edit">Изменить</string>
     <string name="tasks_read_only">Только для чтения</string>
-    <string name="tasks_new_list">Новый список</string>
+    <string name="tasks_new_list">Новый список задач</string>
     <string name="tasks_tags">Метки</string>
     <string name="tasks_manage">Управление</string>
     <string name="tasks_qa_placeholder">Добавить задачу: Позвонить Дане в пт в 15:00</string>
@@ -137,7 +137,7 @@
     <string name="tasks_colour_grape">Виноградный</string>
     <string name="tasks_colour_graphite">Графитовый</string>
     <string name="tasks_colour_cocoa">Какао</string>
-    <string name="tasks_edit_lists">Изменить списки</string>
+    <string name="tasks_edit_lists">Изменить списки задач</string>
     <string name="tasks_close">Закрыть</string>
     <string name="tasks_move_up">Вверх</string>
     <string name="tasks_move_down">Вниз</string>
@@ -169,7 +169,7 @@
     <string name="tasks_no_colour">Без цвета</string>
     <string name="tasks_delete_tag_title">Удалить @%1$s?</string>
     <string name="tasks_delete_tag_text">Тег будет удален из всех задач. Задачи останутся.</string>
-    <string name="tasks_edit_list">Изменить список</string>
+    <string name="tasks_edit_list">Изменить список задач</string>
     <string name="tasks_name">Название</string>
     <string name="tasks_auto_colour">Автоматический цвет</string>
     <string name="tasks_create">Создать</string>
@@ -181,7 +181,7 @@
         <item quantity="other">Переместить %d задач в другой список</item>
     </plurals>
     <string name="tasks_chosen">Выбрано</string>
-    <string name="tasks_delete_them_too">Удалить их тоже</string>
+    <string name="tasks_delete_them_too">Удалить и задачи</string>
     <plurals name="tasks_delete_list_and_tasks">
         <item quantity="one">Удалит список и его %d задачу. Это действие нельзя отменить.</item>
         <item quantity="few">Удалит список и его %d задачи. Это действие нельзя отменить.</item>
@@ -190,7 +190,7 @@
     </plurals>
     <string name="tasks_delete_list_only">Удалит список.</string>
     <string name="tasks_delete_again">Нажмите «Удалить» ещё раз, чтобы подтвердить.</string>
-    <string name="tasks_delete_list">Удалить список</string>
+    <string name="tasks_delete_list">Удалить список задач</string>
     <string name="tasks_a11y_move_up">Вверх</string>
     <string name="tasks_a11y_move_down">Вниз</string>
     <string name="tasks_a11y_make_subtask">Сделать подзадачей</string>
@@ -200,10 +200,10 @@
     <string name="tasks_a11y_drag">Переместить</string>
     <string name="tasks_add">Добавить</string>
     <string name="tasks_a11y_open_task">Открыть задачу</string>
-    <string name="tasks_state_done">Выполнено</string>
-    <string name="tasks_state_not_done">Не выполнено</string>
-    <string name="tasks_mark_not_done">Отметить как невыполненную</string>
-    <string name="tasks_mark_done">Готово</string>
+    <string name="tasks_state_done">Завершено</string>
+    <string name="tasks_state_not_done">Не завершено</string>
+    <string name="tasks_mark_not_done">Возобновить</string>
+    <string name="tasks_mark_done">Завершить</string>
     <string name="tasks_open_email">Открыть письмо</string>
     <string name="tasks_open_tag">Открыть @%1$s</string>
     <string name="tasks_repeats">Повторяется</string>
@@ -215,10 +215,10 @@
     <string name="tasks_hide_subtasks">Скрыть подзадачи</string>
     <string name="tasks_show_subtasks">Показать подзадачи</string>
     <plurals name="tasks_subtasks_done">
-        <item quantity="one">Выполнено %1$d из %2$d подзадачи</item>
-        <item quantity="few">Выполнено %1$d из %2$d подзадач</item>
-        <item quantity="many">Выполнено %1$d из %2$d подзадач</item>
-        <item quantity="other">Выполнено %1$d из %2$d подзадач</item>
+        <item quantity="one">Завершено %1$d из %2$d подзадачи</item>
+        <item quantity="few">Завершено %1$d из %2$d подзадач</item>
+        <item quantity="many">Завершено %1$d из %2$d подзадач</item>
+        <item quantity="other">Завершено %1$d из %2$d подзадачи</item>
     </plurals>
     <string name="tasks_repeating">Повторяющаяся задача</string>
     <string name="tasks_follow_up">Напомнить о %1$s</string>

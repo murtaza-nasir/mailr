@@ -105,10 +105,6 @@ def tunnel_key_id(key: str, ip: str) -> str | None:
     return data["id"]
 
 
-def tunnel_key_ok(key: str, ip: str) -> bool:
-    return tunnel_key_id(key, ip) is not None
-
-
 @router.get("/errors/config")
 async def error_config(request: Request):
     dsn = browser_dsn()

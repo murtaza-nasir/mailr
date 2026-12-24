@@ -14,7 +14,9 @@
 //   /notes[/<view>]                     notes (view: lists, tables, archive, trash, shared, label/<name>)
 //   /notes/search?q=<query>             a notes search
 //   /notes/n/<id>[#i-<item>]            one note open over its grid (an item focused)
-//   /tables/t/<id>[/v/<view>][/r/<row>] one table (part of the Notes app), a view, a row's form
+//   /notes/tables/<id>[/v/<view>][/r/<row>] one table (Notes → Tables), a view, a row's form
+//   /notes/tables/<id>/add              a table's "Add a row" form on its own
+//   /tables[/t/<id>…]                   old addresses: they redirect to /notes/tables[/<id>…]
 //   /settings/:group/:page              settings (features/settings/groups.ts)
 
 export type AppId = 'mail' | 'calendar' | 'tasks' | 'recordings' | 'notes' | 'settings'
@@ -25,7 +27,7 @@ export type CalendarView = (typeof CALENDAR_VIEWS)[number]
 export function appFromPath(pathname: string): AppId {
   const seg = pathname.split('/')[1] ?? ''
   if (seg === 'calendar' || seg === 'tasks' || seg === 'recordings' || seg === 'notes' || seg === 'settings') return seg
-  // A table is part of the Notes app.
+  // The old table addresses (/tables/t/<id>) redirect into Notes.
   if (seg === 'tables') return 'notes'
   return 'mail'
 }
@@ -213,6 +215,8 @@ const NOTE_VIEWS = new Set(['lists', 'tables', 'archive', 'trash', 'shared', 're
 export function parseNotesPath(pathname: string, search = '', hash = ''): NotesRoute | null {
   const parts = pathname.split('/').filter(Boolean)
   if (parts[0] !== 'notes') return null
+  // /notes/tables/<id>: one table (parseTablePath), not a view of the grid.
+  if (parts[1] === 'tables' && parts[2]) return null
   const q = new URLSearchParams(search).get('q') ?? ''
   const item = /^#i-(.+)$/.exec(hash)?.[1] ?? null
   if (parts[1] === 'n' && parts[2]) return { view: 'all', label: null, q: '', open: dec(parts[2]), item: item && dec(item) }
@@ -249,7 +253,7 @@ export interface TableRoute {
 
 export function parseTablePath(pathname: string): TableRoute | null {
   const parts = pathname.split('/').filter(Boolean)
-  if (parts[0] !== 'tables' || parts[1] !== 't' || !parts[2]) return null
+  if (parts[0] !== 'notes' || parts[1] !== 'tables' || !parts[2]) return null
   const out: TableRoute = { id: dec(parts[2]), view: null, row: null }
   if (parts[3] === 'add') return { ...out, form: true }
   for (let i = 3; i + 1 < parts.length; i += 2) {
@@ -259,14 +263,26 @@ export function parseTablePath(pathname: string): TableRoute | null {
   return out
 }
 
-/** The members-only "Add a row" form of a table: /tables/t/<id>/add (never public; sign-in first). */
+/** The members-only "Add a row" form of a table: /notes/tables/<id>/add (never public; sign-in first). */
 export function tableFormPath(id: string): string {
-  return `/tables/t/${enc(id)}/add`
+  return `/notes/tables/${enc(id)}/add`
 }
 
-/** /tables/t/<id>, /tables/t/<id>/v/<view>, /tables/t/<id>/r/<row> (both: view first). */
+/** /notes/tables/<id>, /notes/tables/<id>/v/<view>, /notes/tables/<id>/r/<row> (both: view first). */
 export function tableRoutePath(id: string, view?: string | null, row?: string | null): string {
-  return `/tables/t/${enc(id)}${view ? `/v/${enc(view)}` : ''}${row ? `/r/${enc(row)}` : ''}`
+  return `/notes/tables/${enc(id)}${view ? `/v/${enc(view)}` : ''}${row ? `/r/${enc(row)}` : ''}`
+}
+
+/**
+ * Where an old table address goes: /tables/t/<id>[/…] → /notes/tables/<id>[/…], and
+ * /tables or anything else under it → /notes/tables. The query and the hash stay. Null when the
+ * path is not under /tables.
+ */
+export function legacyTableRedirect(pathname: string, search = '', hash = ''): string | null {
+  const parts = pathname.split('/').filter(Boolean)
+  if (parts[0] !== 'tables') return null
+  const rest = parts[1] === 't' && parts[2] ? parts.slice(2) : []
+  return `/notes/tables${rest.length ? `/${rest.join('/')}` : ''}${search}${hash}`
 }
 
 // ---------- last place in each app ----------
@@ -285,7 +301,7 @@ export function rememberAppPath(pathname: string, search = ''): void {
   else if (app === 'recordings') last.recordings = /^\/recordings\/\d+\/\d+/.test(pathname) ? (last.recordings ?? '/recordings') : pathname + search
   // One note is not a place to come back to; its grid is.
   // A table is a place to come back to; its row form is not.
-  else if (app === 'notes' && pathname.startsWith('/tables/')) last.notes = pathname.replace(/\/r\/[^/]+$/, '')
+  else if (app === 'notes' && parseTablePath(pathname)) last.notes = pathname.replace(/\/r\/[^/]+$/, '')
   else if (app === 'notes') last.notes = pathname.startsWith('/notes/n/') ? (last.notes ?? '/notes') : pathname + (pathname.startsWith('/notes/search') ? search : '')
   else last.settings = pathname
 }

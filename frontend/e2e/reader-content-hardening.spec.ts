@@ -41,7 +41,7 @@ test('a forged inner From on an attached email never turns its images on', async
   await page.route(/^https?:\/\/(?!localhost|127\.0\.0\.1)/, (r) => r.abort())
   expect((await page.request.patch('/api/v1/me/settings', { data: { images: 'ask' } })).ok()).toBeTruthy()
   // The user once chose "Always display images from news@bigshop.example" (a newsletter).
-  await page.addInitScript(() => localStorage.setItem('mailr.imagesAllowed', JSON.stringify(['news@bigshop.example'])))
+  expect((await page.request.patch('/api/v1/me/settings', { data: { images_from: ['news@bigshop.example'] } })).ok()).toBeTruthy()
   const b = `b${id()}`
   const inner = [
     'From: Big Shop <news@bigshop.example>', `To: ${seeded.email}`, 'Subject: Your order',
@@ -95,6 +95,13 @@ test('the invitation card shows the organizer address and flags a name that show
   // The real organizer address is on the card, and the name's other address is flagged.
   await expect(page.getByTestId('invite-organizer')).toContainText('x@evil.test')
   await expect(page.getByTestId('invite-organizer-warning')).toContainText('helpdesk@example.com')
+  // The organizer line is one run of text that wraps as text (on a phone it once split into three
+  // flex columns, with spaces inside the angle brackets).
+  const row = page.getByTestId('invite-organizer')
+  await expect(row).toHaveText(/^\s*IT Helpdesk \(helpdesk@example\.com\) <x@evil\.test> · 1 guest\s*$/)
+  const runs = await row.evaluate((el) => Array.from(el.childNodes).filter((n) =>
+    (n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName.toLowerCase() !== 'svg') || (n.nodeType === Node.TEXT_NODE && n.textContent!.trim())).length)
+  expect(runs, 'the icon and one run of text').toBe(1)
   await page.screenshot({ path: test.info().outputPath('invite-organizer.png') })
 })
 

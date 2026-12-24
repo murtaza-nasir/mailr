@@ -2,7 +2,7 @@
 // switcher, search (`/`), the zone chip (display zone and a second zone), Find a time, settings,
 // and the sync status ("Synced", or "Synced 4 min ago ⟳").
 
-import { CalendarSearch, ChevronDown, ChevronLeft, ChevronRight, Globe, Menu, RefreshCw } from 'lucide-react'
+import { CalendarCheck, CalendarSearch, ChevronDown, ChevronLeft, ChevronRight, Globe, Menu, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { MenuItem, Popover } from '../../components/Popover'
 import { formatDate, isoDate, MONTH_SHORT, parseISODate, zoneAbbr, type ISODate } from '../../lib/dates'
@@ -58,7 +58,14 @@ export function Header(p: HeaderProps) {
       >
         <Menu size={20} />
       </button>
-      <button type="button" className="btn outlined cal-today" onClick={p.onToday} title={t('calendar.header.todayT')}>{t('common.today')}</button>
+      {cal.narrow ? (
+        // On a phone, an icon: the words left the period title too little room ("2." for a week).
+        <button type="button" className="icon-btn sm cal-today-icon" onClick={p.onToday} aria-label={t('common.today')} data-tip={t('calendar.header.todayT')}>
+          <CalendarCheck size={20} />
+        </button>
+      ) : (
+        <button type="button" className="btn outlined cal-today" onClick={p.onToday} title={t('calendar.header.todayT')}>{t('common.today')}</button>
+      )}
       <div className="cal-arrows">
         <button type="button" className="icon-btn sm" aria-label={t('calendar.header.previousPeriodK')} data-tip={t('calendar.header.previousK')} onClick={p.onPrev}><ChevronLeft size={20} /></button>
         <button type="button" className="icon-btn sm" aria-label={t('calendar.header.nextPeriodJ')} data-tip={t('calendar.header.nextJ')} onClick={p.onNext}><ChevronRight size={20} /></button>

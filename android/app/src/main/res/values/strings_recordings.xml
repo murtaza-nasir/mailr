@@ -25,7 +25,7 @@
     <string name="rec_hide_details">Hide details</string>
     <string name="rec_show_details">Show details</string>
     <string name="rec_title_label">Title</string>
-    <string name="rec_title_sub">Leave empty to name it from the summary</string>
+    <string name="rec_title_sub">Leave empty to use a title from the summary</string>
     <string name="rec_participants">Participants</string>
     <string name="rec_meeting_date">Meeting date</string>
     <string name="rec_change_date">Change meeting date</string>
@@ -111,7 +111,7 @@
     <string name="rec_events_then">Events at that time</string>
     <string name="rec_link">Link</string>
     <string name="rec_followup_reply">Follow-up drafted as a reply.</string>
-    <string name="rec_followup_drafted">Follow-up drafted. Nothing is sent until you send it.</string>
+    <string name="rec_followup_drafted">Follow-up drafted. Not sent yet.</string>
     <string name="rec_followup_failed">Couldn\'t draft a follow-up: %1$s</string>
     <plurals name="rec_tasks_added">
         <item quantity="one">%d task added.</item>
@@ -151,6 +151,6 @@
     <string name="rec_italic">Italic</string>
     <string name="rec_heading">Heading</string>
     <string name="rec_bulleted">Bulleted list</string>
-    <string name="rec_checklist">Checklist item</string>
+    <string name="rec_checklist">List item</string>
     <string name="rec_insert_time">Insert recording time</string>
 </resources>

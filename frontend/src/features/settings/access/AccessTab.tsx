@@ -65,8 +65,8 @@ export function AccessTab() {
                     <span className="pill warn"><AlertTriangle size={12} aria-hidden />{' '}{tr('settings.access.accessTab.needsEndpoints')}</span>
                   )}
                   <span style={{ flex: 1 }} />
-                  <button type="button" className="btn text sm" onClick={() => setEditing({ policy: p, group: p.group })}>{tr('common.edit')}</button>
-                  {!p.builtin && <button type="button" className="btn text sm" onClick={() => setDeleting(p)}>{tr('common.delete')}</button>}
+                  <button type="button" className="btn text sm" onClick={() => setEditing({ policy: p, group: p.group })}>{tr('common.edit2')}</button>
+                  {!p.builtin && <button type="button" className="btn text sm" onClick={() => setDeleting(p)}>{tr('common.delete2')}</button>}
                 </div>
                 {p.description && <div className="muted">{p.description}</div>}
                 {Object.entries(p.needs_endpoints).map(([t, what]) => (

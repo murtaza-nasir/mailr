@@ -24,7 +24,6 @@
     <string name="ui_shell_picture_unreadable">не удалось прочитать фото</string>
     <string name="ui_shell_no_camera">Приложение камеры не найдено.</string>
     <string name="ui_shell_task_swipes">Вправо: %1$s · Влево: %2$s</string>
-    <string name="ui_shell_remind_again_failed">Не удалось сохранить. Проверьте подключение.</string>
     <string name="ui_shell_push_test_sent">Отправлено. Тестовое уведомление должно появиться через несколько секунд.</string>
     <string name="ui_shell_push_test_failed">Не отправлено: %1$s</string>
     <string name="ui_shell_unknown_error">неизвестная ошибка</string>

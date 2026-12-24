@@ -289,11 +289,6 @@ fun NavigationDrawerItem(
     }
 }
 
-/** Space between rows of a web-style list: the web's 1 px divider. */
-@Composable
-fun WebDivider(modifier: Modifier = Modifier) =
-    Box(modifier.fillMaxWidth().heightIn(min = 1.dp, max = 1.dp).background(look.palette.divider))
-
 /** The web's 1 px lines drawn over a box's own background (a row's bottom divider, a bar's top border). */
 object Hairline {
     fun bottom(color: Color): Modifier = Modifier.drawWithContent {

@@ -56,7 +56,7 @@ test('Ask assistant on a list: the note goes with the turn; the answer cites it,
   await editor.getByRole('button', { name: 'Ask Ambrose' }).click()
   const ask = page.getByTestId('ask-capture')
   await expect(ask.getByTestId('ask-chip')).toContainText('E2E Shopping')
-  await ask.getByRole('textbox', { name: 'Your words for Ambrose' }).fill('Add milk')
+  await ask.getByRole('textbox', { name: 'Message for Ambrose' }).fill('Add milk')
   await ask.getByRole('button', { name: 'Send' }).click()
   await expect(page.getByTestId('chat-about')).toContainText('E2E Shopping')
   await expect.poll(() => bodies.length).toBe(1)

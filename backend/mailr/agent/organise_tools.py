@@ -16,6 +16,7 @@ from mailr.agent.tools import (
     _ids,
     _obj,
     gate,
+    label_named,
     tool,
 )
 from mailr.models import Label
@@ -75,7 +76,8 @@ async def _action(ctx: ToolCtx, ids: list[int], action: str, extra: dict[str, An
         raise ToolError(str(e.detail)) from None
     from mailr.core import activity
 
-    act_entry = activity.mail(action, msgs, ids, "conversation", res.get("undo"))
+    act_entry = activity.mail(action, msgs, ids, "conversation", res.get("undo"),
+                              subject=await activity.conversation_subject(ctx.db, msgs))
     await _audit(ctx, f"agent.{action}", ",".join(map(str, ids[:50])), extra,
                  {activity.KEY: act_entry} if act_entry else None)
     await ctx.db.commit()
@@ -151,8 +153,7 @@ async def apply_label(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
     name = (args.get("label") or "").strip()
     if not name:
         raise ToolError("'label' is required")
-    lb = (await ctx.db.execute(select(Label).where(Label.user_id == ctx.p.user_id,
-                                                   Label.name.ilike(name)))).scalars().first()
+    lb = await label_named(ctx.db, ctx.p.user_id, name)
     if lb is None:
         if not args.get("create"):
             raise ToolError(f"no label named {name!r} (pass create=true to create it)")
@@ -235,7 +236,7 @@ async def modify_conversations(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult
 @tool("show_in_tab",
       "Make conversations show in one tab of the user's inbox layout (the tab bar above the inbox: "
       "Inbox, a label tab such as Github, a category tab such as Promotions). `tab` is the tab's name "
-      "or id. Mailr adds the tab's label or category and removes the labels of tabs that would "
+      "or id. mailr adds the tab's label or category and removes the labels of tabs that would "
       "otherwise take the conversation first. Tabs defined by a search or a state filter cannot be "
       "chosen. Only act when the user asked.",
       _obj({"conversation_ids": {"type": "array", "items": {"type": "integer"}},

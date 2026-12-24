@@ -18,6 +18,7 @@ from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core.access import effective_groups, is_admin
+from mailr.i18n import ApiError
 from mailr.models import User
 from mailr.notes import acl
 from mailr.notes.models import Note
@@ -26,7 +27,11 @@ LEVELS = acl.LEVELS
 RANK = acl.RANK
 
 NOT_FOUND = "note not found"
-VIEW_ONLY = "You have view access to this note only"
+
+
+def _list(note: Note) -> str:
+    """The error code's suffix: a list is named a list."""
+    return "_list" if note.kind == "checklist" else ""
 
 
 def groups(user: User) -> list[str]:
@@ -83,12 +88,29 @@ async def get(db: AsyncSession, user: User, pid: str, *, need: str = "view", tra
         raise HTTPException(404, NOT_FOUND)
     if need == "delete":
         if not can_delete(user, note):
-            raise HTTPException(403, "Only the owner can delete this note")
+            raise ApiError(403, "notes.owner_deletes" + _list(note))
     elif not at_least(lv, need):
-        raise HTTPException(403, VIEW_ONLY)
+        raise ApiError(403, "notes.view_only" + _list(note))
     if not trashed and note.deleted_at is not None:
-        raise HTTPException(409, "This note is in Trash. Restore it to change it.")
+        raise ApiError(409, "notes.in_trash" + _list(note))
     return note
+
+
+async def history_since(db: AsyncSession, user: User, note: Note) -> Any:
+    """For a view-only sharee, the time the note was shared with them: their history starts
+    there, so text removed before the share stays private. None for everyone else."""
+    if level(user, note) != "view":
+        return None
+    from mailr.notes.models import NoteShare as S
+
+    gs = effective_groups(user)
+    rows = (await db.execute(select(S.principal_kind, S.created_at).where(
+        S.item_kind == "note", S.item_id == note.id, S.left_at.is_(None),
+        (S.principal_kind == "user") & (S.principal == str(user.id))
+        | ((S.principal_kind == "group") & S.principal.in_(gs or [""]))))).all()
+    own = [r.created_at for r in rows if r.principal_kind == "user"]
+    times = own or [r.created_at for r in rows]
+    return min(times) if times else None
 
 
 def live_uid(note: Note) -> int:

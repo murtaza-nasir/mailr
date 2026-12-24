@@ -41,7 +41,9 @@ MANUAL_INDEXES = {"ix_msg_upstream_ref", "ix_outbox_sending", "ix_passage_embedd
                   "ix_msg_intel_todo",
                   # The attachments page and substring searches (a8d4e2f6c9b3): expression indexes.
                   "ix_msg_attachments", "ix_msg_to_trgm", "ix_msg_cc_trgm", "ix_msg_bcc_trgm",
-                  "ix_msg_attachments_trgm", "ix_msg_list_trgm", "ix_msg_from_lower"}
+                  "ix_msg_attachments_trgm", "ix_msg_list_trgm", "ix_msg_from_lower",
+                  # People by domain (a3b035e2c7d4): the Screener's colleague and known-domain counts.
+                  "ix_people_user_domain"}
 
 
 def include_object(obj, name, type_, reflected, compare_to):

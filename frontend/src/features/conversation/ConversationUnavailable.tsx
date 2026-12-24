@@ -1,7 +1,7 @@
 // The reader when a conversation's detail is not on screen: offline or unreachable shows
 // what the list already holds for it; only a real 404 says it may have been deleted.
 import { useQueryClient } from '@tanstack/react-query'
-import { CloudOff, WifiOff } from 'lucide-react'
+import { CloudOff } from 'lucide-react'
 import { useMemo } from 'react'
 import type { ConversationSummary, Page } from '../../api/types'
 import { EmptyState } from '../../components/bits'
@@ -22,6 +22,12 @@ function useCachedRow(id: number): ConversationSummary | null {
   }, [qc, id])
 }
 
+/** A list snippet ends where it was cut, often mid-word: it gets an ellipsis. */
+export function cutSnippet(s: string): string {
+  const t = s.trimEnd()
+  return /[.!?…)"'”»]$/.test(t) ? t : `${t}…`
+}
+
 export function ConversationUnavailable({ id, error, paused, onRetry }: { id: number; error: unknown; paused: boolean; onRetry: () => void }) {
   const online = useOnline()
   const row = useCachedRow(id)
@@ -32,11 +38,10 @@ export function ConversationUnavailable({ id, error, paused, onRetry }: { id: nu
     const people = row?.participants?.map((p) => p.name || p.email).filter(Boolean).join(', ')
     return (
       <div className="conv-offline" role="status" style={{ padding: '24px 32px', maxWidth: 760 }}>
-        <div className="banner" style={{ borderRadius: 12, marginBottom: 20 }}>
-          {online ? <CloudOff /> : <WifiOff />}
-          <span style={{ flex: 1 }}>
-            {t('conversation.conversationUnavailable.thisConversationOpensWhenThe', { value: online ? t('conversation.conversationUnavailable.cantReachMailrShowingWhats') : t('conversation.conversationUnavailable.youreOfflineShowingWhatsCached') })}
-          </span>
+        {/* Offline, the page's own banner (ConnectionBanner) says so: here only Retry. */}
+        <div className={online ? 'banner' : 'conv-offline-retry'} style={{ borderRadius: 12, marginBottom: 20 }}>
+          {online && <CloudOff />}
+          {online && <span style={{ flex: 1 }}>{t('conversation.conversationUnavailable.cantReachMailrShowingWhats')}</span>}
           <button type="button" className="btn tonal sm" onClick={onRetry}>
             {t('common.retry')}
           </button>
@@ -49,7 +54,7 @@ export function ConversationUnavailable({ id, error, paused, onRetry }: { id: nu
               {row.last_date ? ` · ${formatDateTime(row.last_date)}` : ''}
               {row.message_count > 1 ? t('conversation.conversationUnavailable.messages', { count: row.message_count }) : ''}
             </p>
-            {row.snippet && <p dir="auto" style={{ margin: 0 }}>{row.snippet}</p>}
+            {row.snippet && <p dir="auto" style={{ margin: 0 }}>{cutSnippet(row.snippet)}</p>}
           </article>
         ) : (
           <p className="muted">{t('conversation.conversationUnavailable.nothingFromThisConversationIs')}</p>

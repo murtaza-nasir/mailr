@@ -24,9 +24,9 @@
     <string name="memory_review_open_all">Revisar en la página de Memoria</string>
     <string name="memory_review_other">Otros</string>
     <string name="memory_review_retire">Retirar</string>
-    <string name="memory_review_keep_note">Conservar la nota</string>
-    <string name="memory_review_retires">Ambrose sugiere dejar de usar esta memoria guardada.</string>
-    <string name="memory_review_retires_why">Ambrose sugiere dejar de usar esta memoria guardada: %1$s</string>
+    <string name="memory_review_keep_note">Conservar la memoria</string>
+    <string name="memory_review_retires">%1$s sugiere dejar de usar este recuerdo guardado.</string>
+    <string name="memory_review_retires_why">%1$s sugiere dejar de usar este recuerdo guardado: %2$s</string>
     <plurals name="memory_review_merges">
         <item quantity="one">Conservar esto reemplaza %d memoria guardada:</item>
         <item quantity="other">Conservar esto reemplaza %d memorias guardadas:</item>
@@ -36,11 +36,14 @@
     <string name="memory_tidy_queued">Ordenación iniciada. Cualquier elemento para combinar o retirar aparece en \"Para revisar\".</string>
     <string name="memory_review_merge">Combinar</string>
     <plurals name="memory_merged_from">
-        <item quantity="one">Combinado de %d nota</item>
-        <item quantity="other">Combinado de %d notas</item>
+        <item quantity="one">Combinada de %d memoria</item>
+        <item quantity="other">Combinada de %d memorias</item>
     </plurals>
-    <string name="memory_updates_saved">Al mantener esto, se modifica la nota guardada: “%1$s”</string>
-    <string name="memory_learning_paused">Se revisó %1$s. Hay 15 sugerencias pendientes de revisión, por lo que no se añadió nada nuevo. Revísalas para reanudar el aprendizaje.</string>
+    <string name="memory_updates_saved">Al conservar esto, se modifica la memoria guardada: “%1$s”</string>
+    <plurals name="memory_learning_paused">
+        <item quantity="one">Se revisó %1$s. Hay %2$d sugerencia pendiente de revisión, por lo que no se añadió nada nuevo. Revísala para reanudar el aprendizaje.</item>
+        <item quantity="other">Se revisó %1$s. Hay %2$d sugerencias pendientes de revisión, por lo que no se añadió nada nuevo. Revísalas para reanudar el aprendizaje.</item>
+    </plurals>
     <string name="memory_learning_off">El aprendizaje desde el correo está desactivado.</string>
     <string name="memory_never_learned">Aún no se ha aprendido nada del correo.</string>
     <string name="memory_error_model_failed">El modelo no respondió. Se reintentará en una hora.</string>
@@ -53,7 +56,7 @@
     <string name="memory_filter_all">Todos</string>
     <string name="memory_kind_fact">Hecho</string>
     <string name="memory_kind_preference">Preferencia</string>
-    <string name="memory_kind_routine">Rutina</string>
+    <string name="memory_kind_routine">Hábito</string>
     <string name="memory_kind_commitment">Compromiso</string>
     <string name="memory_kind_fact_example">Trabaja en Northwind</string>
     <string name="memory_kind_preference_example">Prefiere respuestas cortas</string>
@@ -79,7 +82,7 @@
     </plurals>
     <string name="memory_sure">%1$d%% de confianza</string>
     <string name="memory_about_you">Sobre ti</string>
-    <string name="memory_about_you_empty">Aquí se muestran las notas sobre ti.</string>
+    <string name="memory_about_you_empty">Aquí se muestran las memorias sobre ti.</string>
     <string name="memory_people">Personas</string>
     <string name="memory_topics">Temas</string>
     <string name="memory_open_card">Abrir ficha</string>
@@ -131,7 +134,7 @@
     <string name="memory_settings_sub">La memoria de %1$s sobre ti y las personas a las que escribes.</string>
     <string name="person_card_title">Persona</string>
     <string name="person_knows">Memoria de %1$s</string>
-    <string name="person_knows_nothing">Aquí se muestran las notas sobre ellos.</string>
+    <string name="person_knows_nothing">Aquí se muestran las memorias sobre esta persona.</string>
     <string name="person_no_mail">Sin correo</string>
     <string name="person_vip">VIP</string>
     <string name="person_mail">Correo</string>
@@ -151,6 +154,6 @@
     <string name="person_close">Cerrar</string>
     <string name="person_card_chip">Tarjeta: %1$s</string>
     <string name="memory_open_chat">Abrir el chat de origen</string>
-    <string name="memory_chat_still_answering">%1$s sigue respondiendo. Inténtalo de nuevo cuando termine.</string>
+    <string name="memory_chat_still_answering">%1$s sigue respondiendo. Inténtalo de nuevo cuando la respuesta esté completa.</string>
     <string name="memory_chat_open_failed">No se pudo abrir el chat. Comprueba la conexión.</string>
 </resources>

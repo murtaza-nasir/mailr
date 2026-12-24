@@ -237,6 +237,44 @@ class NotesSyncTest {
         assertEquals("PATCH", writes().last().method)
     }
 
+    /** Undoing a write that joined a queued one keeps the earlier edit in that write. */
+    @Test fun undoOfAJoinedWriteKeepsTheEarlierEdit() = runBlocking {
+        val n = fake.note("text", "Plan")
+        repo.pull()
+        fake.offline = true
+        repo.editNote(n.id, title = "Plan B", body = "buy paint")
+        val colour = repo.editNote(n.id, color = "blue")
+        assertEquals(1, repo.ops.first().size)
+        colour.undo()
+        assertEquals("Plan B", repo.noteNow(n.id)!!.title)
+        assertNull(repo.noteNow(n.id)!!.color)
+        assertEquals("the text edit is still queued", 1, repo.ops.first().size)
+        fake.offline = false
+        repo.drain()
+        assertEquals("Plan B", fake.notes[n.id]!!.title)
+        assertEquals("buy paint", fake.notes[n.id]!!.body)
+        assertNull(fake.notes[n.id]!!.color)
+        assertFalse("color" in writes().single { it.method == "PATCH" }.body!!.keys)
+    }
+
+    /** Two cell edits on one row offline, the second undone: the first still reaches the server. */
+    @Test fun undoOfAJoinedRowEditKeepsTheEarlierCell() = runBlocking {
+        val t = fake.table("Expenses", listOf("Item" to "text", "Amount" to "number"), listOf(mapOf("c0" to "Rent", "c1" to "900")))
+        repo.pull()
+        val rent = repo.rows(t.id).first().single().row
+        fake.offline = true
+        repo.editRow(t.id, rent.id, JsonObject(mapOf("c1" to JsonPrimitive("950"))))
+        val second = repo.editRow(t.id, rent.id, JsonObject(mapOf("c0" to JsonPrimitive("Rent (Oct)"))))
+        second.undo()
+        val row = repo.rows(t.id).first().single().row
+        assertEquals("950", row.cells["c1"]!!.jsonPrimitive.content)
+        assertEquals("Rent", row.cells["c0"]!!.jsonPrimitive.content)
+        fake.offline = false
+        repo.drain()
+        assertEquals(setOf("c1"), writes().single { it.method == "PATCH" }.body!!["cells"]!!.jsonObject.keys)
+        assertEquals("Rent", fake.rows[rent.id]!!.cells["c0"]!!.jsonPrimitive.content)
+    }
+
     @Test fun aRefusedWriteIsKeptAsFailedUntilDiscarded() = runBlocking {
         val shop = fake.note("text", "Plan")
         repo.pull()
@@ -250,6 +288,26 @@ class NotesSyncTest {
         fake.refuse.clear()
         repo.discard(op)
         assertEquals("Plan", repo.noteNow(shop.id)!!.title)
+        assertTrue(repo.ops.first().isEmpty())
+    }
+
+    /** A refused create holds back the writes made to the new note; discarding it takes them too. */
+    @Test fun aRefusedCreateHoldsItsWritesAndDiscardTakesThem() = runBlocking {
+        fake.offline = true
+        val (tmp, _) = repo.createNote("checklist", title = "Packing")
+        repo.addItems(tmp, "socks")
+        repo.addItems(tmp, "hat")
+        repo.drain()
+        fake.offline = false
+        fake.refuse["notes"] = 422
+        repo.drain()
+        // Only the create was sent; the item writes wait behind it.
+        assertEquals(listOf("notes"), writes().map { it.path })
+        val ops = repo.ops.first()
+        assertEquals(listOf(OpState.FAILED), ops.filter { it.creates == tmp }.map { it.state })
+        assertTrue(ops.filter { it.creates != tmp }.all { it.state == OpState.QUEUED })
+        fake.refuse.clear()
+        repo.discard(ops.first { it.creates == tmp })
         assertTrue(repo.ops.first().isEmpty())
     }
 

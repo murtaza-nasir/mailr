@@ -149,7 +149,7 @@ async def build_for_message(db: AsyncSession, m: Message, *, rebuild: bool = Fal
         return 0
     chunks = chunk(m.body_text or "") or [Chunk(0, 0, "")]
     for i, c in enumerate(chunks):
-        db.add(MessagePassage(user_id=m.user_id, message_id=m.id, conversation_id=m.conversation_id, idx=i,
+        db.add(MessagePassage(user_id=m.user_id, message_id=m.id, idx=i,
                               start=c.start, end=c.end, text=c.text,
                               content_hash=content_hash((m.subject or "") + "\n" + m.from_email + "\n" + c.text)))
     await db.flush()

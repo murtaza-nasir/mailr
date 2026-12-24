@@ -52,6 +52,8 @@ class PresentFixturesTest {
 
     private fun shows(s: String) = compose.onAllNodesWithText(s, substring = true, useUnmergedTree = true)
         .fetchSemanticsNodes().isNotEmpty()
+    private fun showsExactly(s: String) = compose.onAllNodesWithText(s, useUnmergedTree = true)
+        .fetchSemanticsNodes().isNotEmpty()
 
     @Test fun everyApprovalFixtureShowsItsWords() {
         assertEquals(1, blocks["version"]!!.jsonPrimitive.int)
@@ -82,7 +84,7 @@ class PresentFixturesTest {
                 card = Approval(id = 1, action = f["action"]!!.jsonPrimitive.content, display = display(f), status = o.state, outcome = o)
                 compose.waitForIdle()
                 assertTrue("${f["name"]}/${o.state}", shows(o.text))
-                assertTrue("buttons are gone once decided", !shows("Allow once"))
+                assertTrue("buttons are gone once decided", !showsExactly("Approve"))
             }
         }
     }

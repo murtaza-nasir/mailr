@@ -156,8 +156,10 @@ test('web.reader: mail.to_task and mail.to_event from the message menu', async (
   await page.locator('[data-mail-list] [role="row"]').filter({ hasText: 'E2E Task me' }).first().click()
   const message = page.getByRole('article')
 
+  // The message's ⋮ has the reader's Create from email choices, for this message.
   await message.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Add to tasks' }).click()
+  await page.getByRole('menuitem', { name: 'Create from email' }).hover()
+  await page.getByRole('menuitem', { name: 'Task', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Add to tasks' })
   // The suggestion (model or heuristic) fills the title; replace it with a known one.
   await expect(dialog.getByLabel('Title')).not.toHaveValue('')
@@ -168,7 +170,8 @@ test('web.reader: mail.to_task and mail.to_event from the message menu', async (
   await expect.poll(async () => (await tasks(page.request)).find((t) => t.summary === 'E2E Task from mail')?.conversation_id).toBe(source.id)
 
   await message.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Create event' }).click()
+  await page.getByRole('menuitem', { name: 'Create from email' }).hover()
+  await page.getByRole('menuitem', { name: 'Event', exact: true }).click()
   // The Calendar app's editor, prefilled from the suggestion and linked to the email.
   const editor = page.getByTestId('cal-editor')
   await expect(editor.getByRole('textbox', { name: 'Title' })).not.toHaveValue('')

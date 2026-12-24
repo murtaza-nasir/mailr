@@ -21,44 +21,42 @@ sign-in and security settings are never changed by an agent.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from mailr.agent.tools import ToolCtx, ToolError, ToolResult, _audit, _obj, gate, tool
-from mailr.core import mdmail, permissions
+from mailr.agent.tools import (
+    ToolCtx,
+    ToolError,
+    ToolResult,
+    _audit,
+    _obj,
+    gate,
+    hidden_account_names,
+    label_named,
+    tool,
+    visible_identities,
+)
+from mailr.core import mdmail, permissions, settingrules
+from mailr.core.settingrules import CATEGORIES
 from mailr.models import Identity, Label, Rule, User
 
-CATEGORIES = ("primary", "promotions", "social", "updates", "forums", "purchases")
-# key -> allowed values (tuple), or a type. Everything else (sign-in, security, privacy lookups,
-# spam thresholds, sending) is not changeable by an agent.
-SETTINGS: dict[str, Any] = {
-    "reading_pane": ("none", "right", "below"),
-    "density": ("default", "comfortable", "compact"),
-    "theme": ("system", "light", "dark"),
-    "conversation_view": bool,
-    "undo_send_seconds": (5, 10, 20, 30),
-    "importance_markers": bool,
-    "keyboard_shortcuts": bool,
-    "images": ("always", "ask", "never"),
-    "send_and_archive": bool,
-    "default_reply": ("reply", "reply_all"),
-    "page_size": (25, 50, 100),
-    "mail_notifications": ("off", "vip", "important", "primary", "all"),
-    "notify_approvals": bool,
-    "notify_assistant": bool,
-    "notify_accounts": bool,
-    "auto_advance": ("list", "newer", "older"),
-    "categories": list,
-    "inbox_type": str,
-    "inbox_count": ("first_tab", "all"),  # ACT settings.inbox_count @assistant
-    "llm_triage": bool,
-    "archive_removes_current_label": bool,
-    "archive_also_removes": "label_ids",
-    "sweep_rules": "text",  # ACT settings.sweep_rules @assistant
-}
+_ACCOUNT_RE = re.compile(r'\baccount:("[^"]+"|\S+)', re.I)
+
+# The settings an agent may change; their allowed values are core/settingrules.py RULES, the table
+# PATCH /me/settings checks too. Everything else (sign-in, security, privacy lookups, spam
+# thresholds, sending) is not changeable by an agent.
+SETTINGS: dict[str, Any] = {k: settingrules.RULES[k] for k in (
+    "reading_pane", "density", "theme", "conversation_view", "undo_send_seconds", "importance_markers",
+    "keyboard_shortcuts", "images", "send_and_archive", "default_reply", "page_size", "mail_notifications",
+    "notify_approvals", "notify_assistant", "notify_accounts", "auto_advance", "categories", "inbox_type",
+    "inbox_count",  # ACT settings.inbox_count @assistant
+    "llm_triage", "archive_removes_current_label", "archive_also_removes",
+    "sweep_rules",  # ACT settings.sweep_rules @assistant
+)}
 SETTINGS_HELP = {
     "reading_pane": "none | right | below", "density": "default | comfortable | compact",
     "theme": "system | light | dark", "undo_send_seconds": "5 | 10 | 20 | 30", "images": "always | ask | never",
@@ -104,21 +102,12 @@ async def _settings_of(db: AsyncSession, user: User) -> dict[str, Any]:
 
 def clean_sweep_rules(v: Any) -> str:
     """The setting sweep_rules: plain text of at most 2000 characters (agent/review.py RULES_MAX)."""
-    from mailr.agent.review import RULES_MAX
-
-    if v is None:
-        return ""
-    if not isinstance(v, str):
-        raise ValueError("sweep_rules must be text")
-    v = v.replace("\r\n", "\n").strip()
-    if len(v) > RULES_MAX:
-        raise ValueError(f"sweep_rules can have at most {RULES_MAX} characters")
-    return v
+    return settingrules.sweep_rules("sweep_rules", v)
 
 
 def validate_settings(changes: dict[str, Any], custom_layout_ids: set[str]) -> dict[str, Any]:
-    from mailr.core.layouts import PRESET_IDS
-
+    """Check an agent's settings change against the shared table (core/settingrules.py). A model's
+    loose forms are taken too: a number as text, one category as a string."""
     if not isinstance(changes, dict) or not changes:
         raise ValueError("give the settings to change, e.g. {\"density\": \"compact\"}")
     out: dict[str, Any] = {}
@@ -126,34 +115,20 @@ def validate_settings(changes: dict[str, Any], custom_layout_ids: set[str]) -> d
         rule = SETTINGS.get(k)
         if rule is None:
             raise ValueError(f"{k!r} cannot be changed by the assistant. Changeable: {', '.join(SETTINGS)}")
-        if rule is bool:
-            if not isinstance(v, bool):
-                raise ValueError(f"{k} must be true or false")
-        elif rule is list:
-            vals = [v] if isinstance(v, str) else list(v or [])
-            bad = [x for x in vals if x not in CATEGORIES]
-            if bad or not vals:
+        choices = getattr(rule, "choices", ())
+        if choices and isinstance(choices[0], int) and isinstance(v, str) and v.strip().isdigit():
+            v = int(v)
+        if k == "categories":
+            v = [v] if isinstance(v, str) else v
+            if not v:
                 raise ValueError(f"categories must be a non-empty subset of {', '.join(CATEGORIES)}")
-            v = [c for c in CATEGORIES if c in vals]
-        elif rule == "label_ids":
-            # Only this user's non-system labels are ever removed (core/actions.py filters).
-            vals = v if isinstance(v, list) else [v]
-            if not all(isinstance(x, int) and not isinstance(x, bool) for x in vals):
-                raise ValueError(f"{k} must be a list of label ids")
-            v = sorted(set(vals))
-        elif rule == "text":
-            v = clean_sweep_rules(v)
-        elif k == "inbox_type":
-            if not (v in PRESET_IDS or (isinstance(v, str) and v.startswith("layout:") and v[7:] in custom_layout_ids)):
-                raise ValueError(f"inbox_type must be one of {', '.join(PRESET_IDS)} or layout:<custom layout id>")
-        elif isinstance(rule, tuple):
-            if isinstance(rule[0], int):
-                try:
-                    v = int(v)
-                except (TypeError, ValueError):
-                    raise ValueError(f"{k} must be one of {rule}") from None
-            if v not in rule:
-                raise ValueError(f"{k} must be one of {', '.join(map(str, rule))}")
+        if k == "archive_also_removes" and not isinstance(v, list):
+            v = [v]
+        v = settingrules.clean_one(k, v)
+        if k == "categories":
+            v = [c for c in CATEGORIES if c in v]
+        if k == "inbox_type" and str(v).startswith("layout:") and str(v)[7:] not in custom_layout_ids:
+            raise ValueError("inbox_type must be one of the presets or layout:<custom layout id>")
         out[k] = v
     return out
 
@@ -314,6 +289,10 @@ async def get_configuration(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
                          if sec == "labels" or not lb.role]
     if sec in ("overview", "filters"):
         rules = list((await db.execute(select(Rule).where(Rule.user_id == uid).order_by(Rule.position))).scalars())
+        # Filters that name an account the caller cannot see are left out.
+        hidden = await hidden_account_names(db, ctx.p)
+        if hidden:
+            rules = [r for r in rules if not {v.lower().strip('"') for v in _ACCOUNT_RE.findall(r.query or "")} & hidden]
         items = []
         for r in rules:
             d = rule_out(r)
@@ -336,12 +315,18 @@ async def get_configuration(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
                                         "exclude_above, inbox_only?: only conversations in the Inbox "
                                         "(for a base other than inbox)}]}]}")
     if sec in ("overview", "identities"):
-        ids = (await db.execute(select(Identity).where(Identity.user_id == uid).order_by(Identity.id))).scalars()
         from mailr.agent.screen import html_to_text
 
+        def sig(i: Identity, c: Any) -> Any:
+            # A local-only account's signature reaches only a chat kept on a local model, as in
+            # chat_signature (tokens that may see local-only accounts see it).
+            if sec != "identities" or (ctx.assistant and not ctx.session_sensitive and c is not None
+                                       and c.data_class == "local_only"):
+                return bool(i.signature_html)
+            return html_to_text(i.signature_html)[:400]
+
         out["identities"] = [{"id": i.id, "email": i.email, "name": i.name, "default": i.is_default,
-                              "signature": html_to_text(i.signature_html)[:400] if sec == "identities"
-                              else bool(i.signature_html)} for i in ids]
+                              "signature": sig(i, c)} for i, c in await visible_identities(db, ctx.p)]
     if sec in ("overview", "skills"):
         from mailr.knowledge import skills
 
@@ -377,8 +362,7 @@ async def _label_ids(ctx: ToolCtx, names: list[str], create: bool) -> list[int]:
             lb = await ctx.db.get(Label, int(n))
             lb = lb if lb and lb.user_id == ctx.p.user_id else None
         else:
-            lb = (await ctx.db.execute(select(Label).where(Label.user_id == ctx.p.user_id,
-                                                           Label.name.ilike(str(n).strip())))).scalars().first()
+            lb = await label_named(ctx.db, ctx.p.user_id, str(n))
         if lb is None:
             if not create:
                 raise ToolError(f"no label named {n!r}; pass create_missing_labels=true or create it first")
@@ -468,7 +452,7 @@ def match_result(m: dict[str, Any] | None) -> dict[str, Any]:
 @tool("manage_filter",
       "Create, update, delete or apply a filter (rule). A filter matches new mail with a search query (Gmail "
       "syntax: from:, to:, subject:, has:attachment, \"phrase\", OR, -word) and applies actions. Label names are "
-      "used for add_labels/remove_labels. apply_existing also runs it on existing mail. Needs the user's approval.",
+      "used for add_labels/remove_labels. apply_existing also runs it on existing mail. Usually waits for the user's approval.",
       _obj({"action": {"type": "string", "enum": ["create", "update", "delete", "apply"]},
             "filter_id": {"type": "integer", "description": "for update, delete, apply"},
             "name": {"type": "string"}, "query": {"type": "string"},
@@ -489,7 +473,7 @@ async def manage_filter(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
         if existing is None or existing.user_id != ctx.p.user_id:
             raise ToolError("filter not found")
         if (existing.actions or {}).get("forward_to") and action != "apply":
-            raise ToolError("forwarding filters are changed by the user in Settings → Mail → Filters & blocking")
+            raise ToolError("forwarding filters are changed by the user in Settings → Mail → Filters")
     from mailr.core.rules import scope_of
 
     payload: dict[str, Any] = {"op": action, "source": "agent", "scope": scope_of(ctx.p)}
@@ -597,8 +581,7 @@ async def _find_label(ctx: ToolCtx, ref: Any) -> Label | None:
     if isinstance(ref, int) or str(ref).isdigit():
         lb = await ctx.db.get(Label, int(ref))
         return lb if lb and lb.user_id == ctx.p.user_id else None
-    return (await ctx.db.execute(select(Label).where(Label.user_id == ctx.p.user_id,
-                                                     Label.name.ilike(str(ref).strip())))).scalars().first()
+    return await label_named(ctx.db, ctx.p.user_id, str(ref))
 
 
 @tool("manage_label",
@@ -607,7 +590,7 @@ async def _find_label(ctx: ToolCtx, ref: Any) -> Label | None:
       "\"@default/teal/3\" (schemes default, muted, vivid, pastel, earth, ocean; hues red, orange, yellow, green, "
       "teal, blue, indigo, purple, pink, grey; shade 1 lightest to 4 solid), \"#rrggbb\" or \"#background,#text\") "
       "or sets show_in_list "
-      "(show, hide, unread). Deleting needs the user's approval.",
+      "(show, hide, unread). Deleting usually waits for the user's approval.",
       _obj({"action": {"type": "string", "enum": ["create", "update", "delete"]},
             "label": {"type": "string", "description": "the label's name (or id); for create, the new name"},
             "new_name": {"type": "string"}, "parent": {"type": "string", "description": "nest under this label"},
@@ -672,7 +655,7 @@ async def _custom_layout_ids(ctx: ToolCtx) -> set[str]:
       "Change mailr settings (only these keys): reading_pane, density, theme, conversation_view, undo_send_seconds, "
       "importance_markers, keyboard_shortcuts, images, send_and_archive, default_reply, page_size, "
       "mail_notifications, notify_approvals, notify_assistant, notify_accounts, auto_advance, categories, inbox_type, inbox_count, llm_triage, sweep_rules. get_configuration section=settings "
-      "lists the allowed values. Needs the user's approval.",
+      "lists the allowed values. Usually waits for the user's approval.",
       _obj({"changes": {"type": "object", "description": "setting → new value, e.g. {\"density\": \"compact\"}"}},
            ["changes"]), scope="rules")
 async def update_settings(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
@@ -688,7 +671,7 @@ async def update_settings(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 @tool("manage_layout",
       "Inbox layouts (tabs and sections). activate: make a preset (default, important_first, unread_first, "
       "starred_first, priority, multiple) or a custom layout the inbox. save: create or replace one custom layout "
-      "(see get_configuration section=layouts for the format). delete: remove a custom layout. Needs approval.",
+      "(see get_configuration section=layouts for the format). delete: remove a custom layout. Usually waits for the user's approval.",
       _obj({"action": {"type": "string", "enum": ["activate", "save", "delete"]},
             "layout_id": {"type": "string"}, "layout": {"type": "object"},
             "activate": {"type": "boolean", "description": "with save: also make it the inbox"}}, ["action"]),
@@ -732,14 +715,15 @@ async def manage_layout(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 @tool("update_signature",
       "Set the signature of one of the user's send-as identities (get_configuration section=identities). Plain "
-      "text; blank lines separate paragraphs. Addresses themselves cannot be changed. Needs approval.",
+      "text; blank lines separate paragraphs. Addresses themselves cannot be changed. Usually waits for the user's approval.",
       _obj({"identity_id": {"type": "integer"}, "signature": {"type": "string"}}, ["identity_id", "signature"]),
       scope="rules")
 async def update_signature(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
     from mailr.agent.tools import body_html
 
-    i = await ctx.db.get(Identity, int(args.get("identity_id") or 0))
-    if i is None or i.user_id != ctx.p.user_id:
+    i = next((i for i, _c in await visible_identities(ctx.db, ctx.p) if i.id == int(args.get("identity_id") or 0)),
+             None)
+    if i is None:
         raise ToolError("identity not found")
     sig = str(args.get("signature") or "")
     if len(sig) > 4000:
@@ -757,7 +741,7 @@ async def update_signature(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 @tool("update_profile",
       "Update what the assistant knows about the user (\"About you\"): preferred_name, signoff_name, role, timezone "
-      "(IANA, e.g. Europe/London), languages, writing (style preferences), about. Needs approval.",
+      "(IANA, e.g. Europe/London), languages, writing (style preferences), about. Usually waits for the user's approval.",
       _obj({k: {"type": "string"} for k in ("preferred_name", "signoff_name", "role", "timezone", "languages",
                                              "writing", "about")}), scope="rules")
 async def update_profile(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:

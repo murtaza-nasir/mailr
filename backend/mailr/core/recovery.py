@@ -15,7 +15,7 @@ costs nothing when nothing new was added:
   until then (filters forward only to verified addresses).
 
 The list is kept as the server-owned setting `recovery_review` (never written by a client: see
-api/auth_routes.CLIENT_SETTINGS), shown under Settings → You → Password & devices as "Review after
+api/auth_routes.CLIENT_SETTINGS), shown under Settings → You → Sign-in as "Review after
 signing out" until the user dismisses it (DELETE /me/recovery-review), and returned by the
 recovery routes as `review`.
 """
@@ -25,7 +25,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.models import ForwardAddress, PermissionRule, TrustedAddress, User
@@ -52,7 +52,8 @@ async def reset_channels(db: AsyncSession, user: User, since: datetime) -> dict[
                               "paused_rules": [], "trusted": [], "forwards": []}
     rules = (await db.execute(select(PermissionRule).where(
         PermissionRule.user_id == user.id, PermissionRule.effect == "allow",
-        PermissionRule.subject.in_(_SUBJECTS), PermissionRule.created_at >= since))).scalars().all()
+        PermissionRule.subject.in_(_SUBJECTS),
+        func.coalesce(PermissionRule.updated_at, PermissionRule.created_at) >= since))).scalars().all()
     for r in rules:
         if r.action == trusted.ACTION and not r.constraints:
             review["forwarded_notes_reset"] = True

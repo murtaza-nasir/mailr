@@ -3,7 +3,7 @@ provider: the authorization request (state, nonce, PKCE S256, a safe `next`), a 
 and every refusal of the callback: the provider's error, an expired or missing sign-in cookie, a
 state that does not match, a refused code exchange, an ID token that is unsigned by the
 provider, expired, from another issuer or for another app, and a nonce that does not match.
-A refusal lands on the sign-in page with the reason and never sets a session."""
+A refusal lands on the sign-in page with the reason's code and never sets a session."""
 
 import base64
 import hashlib
@@ -99,7 +99,9 @@ def _refused(r: httpx.Response, code: str) -> None:
     assert r.status_code in (302, 307), r.text
     loc = urlsplit(r.headers["location"])
     assert loc.path == "/login", r.headers["location"]
-    assert parse_qs(loc.query)["error"] == [f"Single sign-on failed: {EN[code]}"]
+    # A code, never text: the page shows its own words for a code it knows.
+    assert code in EN
+    assert parse_qs(loc.query) == {"error": ["sso_failed"], "code": [f"auth.{code}"]}
     assert "mailr_session" not in r.cookies
     # The one-time sign-in cookie is gone, so the same state cannot be tried again.
     assert any(h.startswith("mailr_oidc=") and "Max-Age=0" in h for h in r.headers.get_list("set-cookie"))
@@ -217,3 +219,14 @@ async def test_an_id_token_that_is_not_for_this_sign_in_is_refused(sso, bad, cod
     _refused(await _callback(sso, code="c", state=auth["state"]), code)
     # Nothing signed in: /me is still refused.
     assert (await sso.client.get("/api/v1/me")).status_code == 401
+
+
+@pytest.mark.parametrize("over, code", [
+    ({"email": "nobody-here@sso.example.test"}, "no_account"),
+    ({"email_verified": False}, "email_unverified_link"),
+])
+async def test_an_account_the_sign_in_cannot_use_is_refused_with_its_code(sso, over, code):
+    """The account checks after a good token (core/users.py) send their code too."""
+    auth = await _start(sso)
+    sso.provider.claims = _claims(sso, auth, **over)
+    _refused(await _callback(sso, code="c", state=auth["state"]), code)

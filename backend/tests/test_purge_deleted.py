@@ -77,7 +77,7 @@ async def test_delete_forever_leaves_a_tombstone_and_removes_what_was_made_from_
     assert conv == conv2
     sid = f"s-{uuid.uuid4().hex[:12]}"
     async with session_scope() as db:
-        db.add(MessagePassage(user_id=user.id, message_id=first, conversation_id=conv, idx=0, start=0, end=20,
+        db.add(MessagePassage(user_id=user.id, message_id=first, idx=0, start=0, end=20,
                               text="The quay rent rises", content_hash="x"))
         db.add(LabelDecision(user_id=user.id, message_id=first, kind="category", target="updates", value=True,
                              source="classifier", reason="mentions the quay rent", status="applied"))

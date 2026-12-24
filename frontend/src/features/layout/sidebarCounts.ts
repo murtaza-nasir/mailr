@@ -79,7 +79,9 @@ export function adjustCounts(qc: QueryClient, from: string | null, to: string | 
     }
     move(from, -1)
     move(to, 1)
-    const inbox_count = from === 'inbox' && c.inbox_count ? { ...c.inbox_count, count: Math.max(0, c.inbox_count.count - unread) } : c.inbox_count
+    // The Inbox number moves with the unread conversations leaving or entering the Inbox.
+    const delta = (to === 'inbox' ? unread : 0) - (from === 'inbox' ? unread : 0)
+    const inbox_count = delta && c.inbox_count ? { ...c.inbox_count, count: Math.max(0, c.inbox_count.count + delta) } : c.inbox_count
     return { ...c, views, inbox_count }
   })
 }

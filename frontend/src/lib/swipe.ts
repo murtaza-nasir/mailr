@@ -90,7 +90,7 @@ export function swipeEffect(choice: SwipeChoice, c: Pick<ConversationSummary, 'u
       return { action: 'trash', label: t('common.delete2'), tone: 'danger', removes: true }
     case 'read':
       return c.unread_count > 0
-        ? { action: 'read', label: t('common.markRead'), tone: 'neutral', removes: false }
+        ? { action: 'read', label: t('common.markAsRead'), tone: 'neutral', removes: false }
         : { action: 'unread', label: t('lib.swipe.markUnread'), tone: 'neutral', removes: false }
     case 'star':
       return c.starred

@@ -63,7 +63,7 @@ class PictureSettingsScreenshotTest(private val dark: Boolean) {
             MailrTheme(if (dark) ThemeMode.DARK else ThemeMode.LIGHT, dynamic = false) {
                 Surface(Modifier.fillMaxSize()) {
                     SettingsScreen(Prefs(), "Alex Example", "alex@example.com", "https://mail.example.com", emptyList(),
-                        SettingsCallbacks({}, {}, {}, {}, {}, picture = PictureUi(pic)))
+                        SettingsCallbacks({}, {}, {}, {}, {}, picture = PictureUi(pic)), group = io.github.murtazanasir.mailr.ui.settings.SettingsGroup.YOU)
                 }
             }
         }

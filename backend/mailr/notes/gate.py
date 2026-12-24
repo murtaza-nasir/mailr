@@ -25,6 +25,7 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from mailr import i18n
 from mailr.core import live, permissions
 from mailr.notes import access, core, localonly, ops
 from mailr.notes.models import Note
@@ -108,13 +109,19 @@ def _short(v: Any, n: int = 80) -> str:
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
+def _T(key: str, /, **params: Any) -> i18n.Text:
+    """A card text (`approvals.note_op.<key>`): English, with its msg for the reader's language."""
+    return i18n.text(f"approvals.note_op.{key}", **params)
+
+
 def describe(name: str, args: dict[str, Any], note: Note | None) -> tuple[str, list[str], bool]:
     """(title, lines, danger) of one operation for its approval card. Every line is what will run:
-    the whole text of an item, a body or a section name, never a summary of it."""
+    the whole text of an item, a body or a section name, never a summary of it. The title and the
+    fixed lines are `Text`s; a "Label: value" line has its label translated by the card
+    (agent/present.py)."""
     t = _short(note_title(note), 60)
     a = args
     if name == "note.create":
-        kind = "checklist" if a.get("kind") == "checklist" else "note"
         lines = [f"Title: {a['title']}"] if a.get("title") else []
         if a.get("body"):
             lines.append(str(a["body"]))
@@ -124,33 +131,38 @@ def describe(name: str, args: dict[str, Any], note: Note | None) -> tuple[str, l
             lines.append(f"Item: {it.get('text')}")
         if a.get("labels"):
             lines.append("Labels: " + ", ".join(map(str, a["labels"])))
-        return (f"Create a {kind}" + (f" “{_short(a['title'], 60)}”" if a.get("title") else ""), lines, False)
+        lst = a.get("kind") == "checklist"
+        if a.get("title"):
+            title = _T("create_list_named" if lst else "create_note_named", name=_short(a["title"], 60))
+        else:
+            title = _T("create_list" if lst else "create_note")
+        return (title, lines, False)
     if name == "note.edit":
         lines = []
         if "title" in a:
             lines.append(f"Title: {a['title']}")
         if "body" in a:
-            lines += ["New text:", str(a["body"])]
+            lines += [_T("new_text"), str(a["body"])]
         for k in ("color", "shopping"):
             if k in a:
                 lines.append(f"{k.capitalize()}: {a[k]}")
         if "local_only" in a and a["local_only"] is not None:
             lines.append(localonly.card_line(a["local_only"]))
-        return (f"Change the note “{t}”", lines, bool(note is not None and localonly.lowers(note, a.get("local_only"))))
+        return (_T("change_note", name=t), lines, bool(note is not None and localonly.lowers(note, a.get("local_only"))))
     if name == "note.trash":
-        return (f"Move “{t}” to Trash", [f"Note: {t}", "It stays in Trash for 30 days."], True)
+        return (_T("trash", name=t), [f"Note: {t}", _T("trash_days")], True)
     if name == "note.restore":
-        return (f"Restore “{t}” from Trash", [f"Note: {t}"], False)
+        return (_T("restore", name=t), [f"Note: {t}"], False)
     if name == "note.convert":
-        return (f"Make “{t}” a {'list' if a.get('to') == 'checklist' else 'text note'}", [f"Note: {t}"], False)
+        return (_T("make_list" if a.get("to") == "checklist" else "make_text", name=t), [f"Note: {t}"], False)
     if name == "note.state":
         parts = []
         if a.get("archived") is not None:
-            parts.append("Archive" if a["archived"] else "Unarchive")
+            parts.append("archive" if a["archived"] else "unarchive")
         if a.get("pinned") is not None:
-            parts.append("Pin" if a["pinned"] else "Unpin")
+            parts.append("pin" if a["pinned"] else "unpin")
         if a.get("labels") is not None or a.get("add_labels") or a.get("remove_labels"):
-            parts.append("Change labels")
+            parts.append("labels")
         lines = [f"Note: {t}"]
         if a.get("add_labels"):
             lines.append("Add labels: " + ", ".join(a["add_labels"]))
@@ -158,7 +170,7 @@ def describe(name: str, args: dict[str, Any], note: Note | None) -> tuple[str, l
             lines.append("Remove labels: " + ", ".join(a["remove_labels"]))
         if a.get("labels") is not None:
             lines.append("Labels: " + (", ".join(a["labels"]) or "none"))
-        return (f"{' and '.join(parts) or 'Change'} “{t}”", lines, False)
+        return (_T("state_" + "_".join(parts) if 0 < len(parts) <= 2 else "change", name=t), lines, False)
     if name == "items.add":
         lines = [f"List: {t}"]
         if a.get("new_sections"):
@@ -168,7 +180,7 @@ def describe(name: str, args: dict[str, Any], note: Note | None) -> tuple[str, l
         for it in a.get("items") or []:
             lines.append(f"Item: {it.get('text')}")
         n = len([x for x in lines if x.startswith("Item: ")])
-        return (f"Add {n} item{'s' if n != 1 else ''} to “{t}”" if n else f"Add to “{t}”", lines, False)
+        return (_T("add_items", count=n, name=t) if n else _T("add_to", name=t), lines, False)
     if name == "item.patch":
         lines = [f"List: {t}"]
         if a.get("_text_before"):
@@ -178,72 +190,79 @@ def describe(name: str, args: dict[str, Any], note: Note | None) -> tuple[str, l
         if "extra" in a:
             lines.append(f"Extra line: {a['extra']}")
         if "checked" in a:
-            lines.append("Check it" if a["checked"] else "Uncheck it")
-        return (f"Change an item of “{t}”", lines, False)
+            lines.append(_T("check_it") if a["checked"] else _T("uncheck_it"))
+        return (_T("change_item", name=t), lines, False)
     if name == "item.delete":
-        return (f"Delete an item of “{t}”", [f"List: {t}"] + ([f"Item: {a['_text_before']}"]
-                                                            if a.get("_text_before") else []), True)
+        return (_T("delete_item", name=t), [f"List: {t}"] + ([f"Item: {a['_text_before']}"]
+                                                             if a.get("_text_before") else []), True)
     if name == "item.to_task":
-        return ("Make a task from an item", [f"List: {t}"] + ([f"Task: {a['_text_before']}"]
-                                                             if a.get("_text_before") else []), False)
+        return (_T("item_to_task"), [f"List: {t}"] + ([f"Task: {a['_text_before']}"]
+                                                      if a.get("_text_before") else []), False)
     if name == "items.clear_checked":
-        return (f"Clear the checked items of “{t}”", [f"List: {t}", "Version history keeps them for 30 days."], True)
+        return (_T("clear_checked", name=t), [f"List: {t}", _T("history_days")], True)
     if name == "items.uncheck_all":
-        return (f"Uncheck every item of “{t}”", [f"List: {t}"], False)
+        return (_T("uncheck_all", name=t), [f"List: {t}"], False)
     if name == "section.create":
-        return (f"Add a section to “{t}”", [f"List: {t}", f"Section: {a.get('name')}"], False)
+        return (_T("add_section", name=t), [f"List: {t}", f"Section: {a.get('name')}"], False)
     if name == "section.patch":
         lines = [f"List: {t}"] + ([f"New name: {a['name']}"] if a.get("name") else [])
-        return (f"Change a section of “{t}”", lines, False)
+        return (_T("change_section", name=t), lines, False)
     if name == "section.delete":
-        return (f"Delete a section of “{t}”", [f"List: {t}", "Its items are deleted too" if a.get("items") == "delete"
-                                                 else "Its items move to the top of the list"], a.get("items") == "delete")
+        gone = a.get("items") == "delete"
+        return (_T("delete_section", name=t), [f"List: {t}", _T("section_items_deleted" if gone else "section_items_move")],
+                gone)
     if name == "revision.restore":
-        return (f"Restore an earlier version of “{t}”", [f"Note: {t}", f"Version: {a.get('rev')}"], False)
+        return (_T("restore_version", name=t), [f"Note: {t}", f"Version: {a.get('rev')}"], False)
     if name in ("link.add", "link.remove"):
-        return (f"{'Link' if name == 'link.add' else 'Unlink'} “{t}”", [f"Note: {t}"], False)
+        return (_T("link" if name == "link.add" else "unlink", name=t), [f"Note: {t}"], False)
     if name == "label.create":
-        return (f"Create the note label “{_short(a.get('name'), 40)}”", [f"Label: {a.get('name')}"], False)
+        return (_T("label_create", name=_short(a.get("name"), 40)), [f"Label: {a.get('name')}"], False)
     if name == "label.patch":
         lines = [f"Label: {a.get('label')}"] + ([f"New name: {a['name']}"] if a.get("name") else []) + \
             ([f"Colour: {a['color']}"] if "color" in a else [])
-        return (f"Change the note label “{_short(a.get('label'), 40)}”", lines, False)
+        return (_T("label_change", name=_short(a.get("label"), 40)), lines, False)
     if name == "label.delete":
-        return (f"Delete the note label “{_short(a.get('label'), 40)}”",
-                [f"Label: {a.get('label')}", "The notes stay; only the label goes."], True)
+        return (_T("label_delete", name=_short(a.get("label"), 40)),
+                [f"Label: {a.get('label')}", _T("label_delete_notes_stay")], True)
     if name == "note.remind":
         times = ", ".join(str(x) for x in a.get("at") or []) or "none"
-        return (f"Set a reminder on “{t}”" if a.get("at") else f"Remove the reminders of “{t}”",
+        return (_T("remind", name=t) if a.get("at") else _T("remind_off", name=t),
                 [f"Note: {t}", f"Reminders: {times}"], False)
     if name == "note.save_template":
-        return (f"Save “{t}” as a template", [f"Note: {t}"] + ([f"Template: {a['name']}"] if a.get("name") else []),
+        return (_T("save_template", name=t), [f"Note: {t}"] + ([f"Template: {a['name']}"] if a.get("name") else []),
                 False)
     if name == "note.from_template":
-        return ("Make a note from a template", [f"Template: {a.get('template')}"]
+        return (_T("from_template"), [f"Template: {a.get('template')}"]
                 + ([f"Title: {a['title']}"] if a.get("title") else []), False)
     if name == "note.from_recording":
-        return ("Make a note from a recording", ["A text note with the recording's title, date, summary and "
-                                                  "action items, linked to it"], False)
+        return (_T("from_recording"), [_T("from_recording_line")], False)
     if name == "template.create":
-        return (f"Save the template “{_short(a.get('name'), 40)}”", [f"Template: {a.get('name')}"], False)
+        return (_T("template_create", name=_short(a.get("name"), 40)), [f"Template: {a.get('name')}"], False)
     if name == "template.delete":
-        return ("Delete a template", [f"Template: {a.get('template')}"], True)
+        return (_T("template_delete"), [f"Template: {a.get('template')}"], True)
     if name in ("note.purge", "note.empty_trash"):
-        return ("Delete forever" + (f" “{t}”" if note is not None else ": empty Trash"), [f"Note: {t}"] if note else [],
-                True)
+        return (_T("purge", name=t) if note is not None else _T("empty_trash"), [f"Note: {t}"] if note else [], True)
     return (name.replace(".", " ").capitalize() + (f" on “{t}”" if t else ""), [f"Note: {t}"] if t else [], False)
 
 
 def preview_of(items: list[dict[str, Any]], note: Note | None) -> dict[str, Any]:
-    """The card of one request: the first operation names it; every operation adds its lines."""
+    """The card of one request: the first operation names it; every operation adds its lines.
+    `title_msg` and `line_msgs` (one per line, None for a line of the user's own text) let the
+    card show the fixed words in the reader's language."""
     titles, lines, danger = [], [], False
     for it in items:
         tt, ll, dd = describe(it["op"], it.get("args") or {}, note)
         titles.append(tt)
         lines += [x for x in ll if x not in lines or x.startswith(("Item: ", "New text"))]
         danger = danger or dd
-    title = titles[0] if len(titles) == 1 else f"{titles[0]} (and {len(titles) - 1} more)"
-    pv: dict[str, Any] = {"title": title, "kind": "note", "lines": lines, "danger": danger}
+    first = titles[0]
+    title: Any = first if len(titles) == 1 else i18n.text("approvals.note_op.and_more", title=i18n.msg_of(first) or first,
+                                                          count=len(titles) - 1)
+    pv: dict[str, Any] = {"title": str(title), "kind": "note", "lines": [str(x) for x in lines], "danger": danger}
+    if (m := i18n.msg_of(title)) is not None:
+        pv["title_msg"] = m
+    if any(i18n.msg_of(x) for x in lines):
+        pv["line_msgs"] = [i18n.msg_of(x) for x in lines]
     if note is not None:
         pv["note"] = {"id": note.pid, "title": note.title, "kind": note.kind}
     return pv

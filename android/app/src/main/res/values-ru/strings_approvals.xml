@@ -73,14 +73,14 @@
     </plurals>
     <string name="appr_session_help_12h">Этот агент может %1$s в течение 12 часов, с любым вводом, без подтверждения. Ожидающие запросы этого типа также будут подтверждены.</string>
     <string name="appr_session_help_chat">Этот агент может %1$s в этом чате, с любым вводом, без подтверждения. Ожидающие запросы этого типа также будут подтверждены.</string>
-    <string name="appr_always_help">Постоянное правило для этого агента и действия. Измените его в веб-версии: Настройки → Агенты и API. Ожидающие запросы, на которые оно распространяется, также будут подтверждены.</string>
+    <string name="appr_always_help">Постоянное правило для этого агента и действия. Изменить его можно в веб-версии: Настройки → Агенты и API → Разрешения. Ожидающие запросы такого типа тоже будут подтверждены.</string>
     <string name="appr_outcome_done">Выполнено</string>
     <string name="appr_outcome_running">Выполняется</string>
     <string name="appr_outcome_failed">Ошибка</string>
     <string name="appr_outcome_denied">Отклонено</string>
     <string name="appr_outcome_expired">Истёк срок</string>
     <string name="appr_sending_again">Повторная отправка…</string>
-    <string name="appr_allowed">Разрешено</string>
+    <string name="appr_allowed">Подтверждено</string>
     <string name="appr_denied">Отклонено</string>
     <plurals name="appr_waiting_description">
         <item quantity="one">%d действие агента ожидает</item>
@@ -91,10 +91,10 @@
     <string name="appr_source_this_chat">этот чат</string>
     <string name="appr_source_an_agent">агент</string>
     <plurals name="appr_allowed_count">
-        <item quantity="one">Разрешён %d запрос.</item>
-        <item quantity="few">Разрешено %d запроса.</item>
-        <item quantity="many">Разрешено %d запросов.</item>
-        <item quantity="other">Разрешено %d запроса.</item>
+        <item quantity="one">Подтвержден %d запрос.</item>
+        <item quantity="few">Подтверждено %d запроса.</item>
+        <item quantity="many">Подтверждено %d запросов.</item>
+        <item quantity="other">Подтверждено %d запроса.</item>
     </plurals>
     <plurals name="appr_skipped">
         <item quantity="one"> %d уже был решён.</item>
@@ -127,15 +127,13 @@
         <item quantity="other">%1$d напоминания (%2$d пропущено)</item>
     </plurals>
     <string name="appr_nothing_waiting">Ничего не ожидает</string>
-    <string name="appr_waiting_for_you_list">Ожидает вас: %1$s</string>
+    <string name="appr_waiting_for_you_list">Ожидают: %1$s</string>
     <string name="appr_an_agent_action">Действие агента</string>
     <string name="appr_review">Проверить</string>
     <string name="appr_an_agent">Агент</string>
     <string name="appr_arrival_line">%1$s требует вашего подтверждения</string>
     <string name="appr_arrival_more">%1$s · ещё %2$d</string>
-    <string name="appr_allow_each_once">Разрешить каждый из этих запросов один раз?</string>
-    <string name="appr_allow_all_n">Разрешить все %1$d</string>
-    <string name="appr_allow_all">Разрешить все</string>
+    <string name="appr_allow_all">Подтвердить все</string>
     <string name="appr_deny_all">Отклонить все</string>
     <plurals name="appr_deny_all_title">
         <item quantity="one">Отклонить %d запрос?</item>
@@ -152,7 +150,7 @@
     <string name="appr_group_fold">Свернуть эти запросы</string>
     <string name="appr_group_unfold">Показать эти запросы</string>
     <string name="appr_cancel">Отмена</string>
-    <string name="appr_waiting_for_you">Ожидает вас</string>
+    <string name="appr_waiting_for_you">Ожидают</string>
     <string name="appr_back">Назад</string>
     <string name="appr_cant_load">Не удалось загрузить подтверждения</string>
     <string name="appr_try_again">Повторить</string>

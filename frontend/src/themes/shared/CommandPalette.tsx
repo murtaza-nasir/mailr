@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, BookmarkMinus, BookmarkPlus, Bot, CalendarDays, Cir
 import { useAssistantName } from '../../features/rail/assistant/useAssistantName'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
+import { useModalFocus } from '../../hooks/useModalFocus'
 import { useActions, useUpdateSettings } from '../../api/hooks'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTheme } from '../../hooks/useTheme'
@@ -28,6 +29,7 @@ import { useNotePaletteItems } from '../../features/notes/palette'
 import { currentAskTarget, openAsk } from '../../features/ask/askStore'
 import { askLabel } from '../../features/assistant-context/askAbout'
 import { settingsEntries } from '../../features/settings/palette'
+import { paletteMatch } from './paletteMatch'
 import { useVisibility } from '../../features/settings/useVisibility'
 import { t as tr, tx } from '../../i18n'
 
@@ -74,8 +76,7 @@ const SECTION_KEYS: Record<Section, string> = {
 const sectionLabel = (s: Section): string => tr(SECTION_KEYS[s])
 
 function matches(item: Item, words: string[]): boolean {
-  const hay = `${item.label} ${item.hint ?? ''} ${sectionLabel(item.section)} ${item.words ?? ''}`.toLowerCase()
-  return words.every((w) => hay.includes(w))
+  return paletteMatch(item.label, `${item.hint ?? ''} ${sectionLabel(item.section)}`, words, item.words, item.section === 'Settings')
 }
 
 /** The palette itself; it loads the first time the palette opens (PaletteHost.tsx). */
@@ -218,7 +219,7 @@ export function PaletteDialog({ onClose, setNewFolderIn }: { onClose: () => void
         : { id: 'app:ask', section: 'App', label: tr('themes.shared.commandPalette.ask', { name: aName }), hint: tr('themes.shared.commandPalette.typeOrDictate'), icon: <Bot />, keys: 'A', run: () => openAsk(null) },
       { id: 'app:settings', section: 'App', label: tr('common.settings'), icon: <Settings />, run: () => nav('/settings') },
       // ACT mail.review_importance @web.palette
-      { id: 'app:review-importance', section: 'App', label: tr('common.reviewImportance'), hint: tr('themes.shared.commandPalette.confirmOrCorrectWhatThe'), icon: <Flag />, run: () => nav('/settings/ambrose/importance') },
+      { id: 'app:review-importance', section: 'App', label: tr('common.reviewImportance'), hint: tr('themes.shared.commandPalette.confirmOrCorrectWhatThe'), icon: <Flag />, run: () => nav('/settings/mail/importance#importance') },
       { id: 'app:help', section: 'App', label: tr('common.keyboardShortcuts'), icon: <Keyboard />, keys: '?', run: () => useUI.getState().setHelp(true) },
       {
         id: 'app:colour',
@@ -273,9 +274,10 @@ export function PaletteDialog({ onClose, setNewFolderIn }: { onClose: () => void
   useEffect(() => {
     listRef.current?.querySelector(`[data-idx="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
-  useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
+  // A modal: the focus starts in the input, Tab stays inside, Escape closes, and the focus goes back
+  // to where it was on close.
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useModalFocus(dialogRef, true, onClose, { initialFocus: '.palette-input input' }) // i18n-ignore: a CSS selector
 
   const run = (i: Item | undefined) => {
     if (!i) return
@@ -292,7 +294,7 @@ export function PaletteDialog({ onClose, setNewFolderIn }: { onClose: () => void
   let lastSection = ''
   return (
     <div className="scrim palette-scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="palette" role="dialog" aria-modal="true" aria-label={tr('themes.shared.commandPalette.commandPalette')}>
+      <div ref={dialogRef} className="palette" role="dialog" aria-modal="true" aria-label={tr('themes.shared.commandPalette.commandPalette')}>
         <div className="palette-input">
           <Search aria-hidden />
           <input

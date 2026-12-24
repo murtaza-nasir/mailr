@@ -92,12 +92,12 @@ const SURFACES: Surface[] = [
     paged: toolbarPaged,
   },
   {
-    name: 'All Mail',
+    name: 'All mail',
     open: async (page) => {
       await page.goto('/mail/all')
       await expect(toolbarRange(page)).toContainText(/1–10 of \d/)
     },
-    check: (page) => ({ lists: [{ name: 'All Mail', api: { view: 'all' }, rows: rowsIn(list(page)), range: toolbarRange(page) }] }),
+    check: (page) => ({ lists: [{ name: 'All mail', api: { view: 'all' }, rows: rowsIn(list(page)), range: toolbarRange(page) }] }),
     paged: toolbarPaged,
   },
   {

@@ -41,7 +41,7 @@ object TouchGuard {
 
     fun tellUser(ctx: Context) {
         catching {
-            Toast.makeText(ctx, ctx.getString(R.string.session_overlay_warning), Toast.LENGTH_LONG).show()
+            Toast.makeText(ctx, ctx.getString(R.string.session_overlay_warning, ctx.applicationInfo.loadLabel(ctx.packageManager)), Toast.LENGTH_LONG).show()
         }
     }
 }

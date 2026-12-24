@@ -1,4 +1,4 @@
-// Settings → Calendar & tasks → Calendars and task lists: the calendars grouped by where they come
+// Settings → Calendar & tasks → Accounts: the calendars grouped by where they come
 // from (backend mirror.source_of): the Mailr calendar, each connected account by its name and host,
 // calendars shared with the user (group calendars too), each phone's calendars, calendar links.
 // The default pickers use the same groups, so two calendars of the same name stay apart.

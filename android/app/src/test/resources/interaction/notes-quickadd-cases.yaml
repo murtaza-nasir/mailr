@@ -76,6 +76,7 @@ cases:
   - {"id": "qty-half-unicode", "mode": "list", "list": "n-shop", "in": "½ watermelon", "expect": {"items": [{"text": "watermelon", "qty": {"amount": "0.5", "unit": null}}], "tokens": ["qty:½"]}}
   - {"id": "qty-mixed-unicode", "mode": "list", "list": "n-shop", "in": "1½ lb ground beef", "expect": {"items": [{"text": "ground beef", "qty": {"amount": "1.5", "unit": "lb"}}], "tokens": ["qty:1½ lb"]}}
   - {"id": "qty-mixed-slash", "mode": "list", "list": "n-shop", "in": "1 1/2 cups sugar", "expect": {"items": [{"text": "sugar", "qty": {"amount": "1.5", "unit": "cup"}}], "tokens": ["qty:1 1/2 cups"]}}
+  - {"id": "qty-zero-denominator", "mode": "list", "list": "n-shop", "in": "1/0 cup sugar", "expect": {"items": [{"text": "1/0 cup sugar"}], "tokens": []}}
   - {"id": "qty-slash-dozen", "mode": "list", "list": "n-shop", "in": "1/2 dozen eggs", "expect": {"items": [{"text": "eggs", "qty": {"amount": "0.5", "unit": "dozen"}}], "tokens": ["qty:1/2 dozen"]}}
   - {"id": "qty-third", "mode": "list", "list": "n-shop", "in": "⅓ cup oil", "expect": {"items": [{"text": "oil", "qty": {"amount": "0.333", "unit": "cup"}}], "tokens": ["qty:⅓ cup"]}}
 

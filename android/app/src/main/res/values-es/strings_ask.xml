@@ -6,7 +6,7 @@
     <string name="askui_close">Cerrar</string>
     <string name="askui_title">Preguntar a %1$s</string>
     <string name="askui_voice_on_device">Voz procesada en este teléfono</string>
-    <string name="askui_voice_server">Voz enviada a tu servidor de voz</string>
+    <string name="askui_voice_server">Voz enviada al servidor de voz</string>
     <string name="askui_voice_none">No hay dictado disponible. Escribe en su lugar.</string>
     <string name="askui_remove_about">Quitar %1$s de la pregunta</string>
     <string name="askui_hint_approval">Haz una pregunta, p. ej. ¿por qué necesita aprobación?</string>

@@ -119,6 +119,14 @@ interface NotesDao {
     @Query("SELECT * FROM notes_labels") suspend fun labelsNow(): List<LabelEntity>
     @Upsert suspend fun putLabels(rows: List<LabelEntity>)
     @Query("DELETE FROM notes_labels") suspend fun clearLabels()
+    @Query("SELECT * FROM notes_items WHERE json LIKE '%' || :text || '%'") suspend fun itemsMentioning(text: String): List<ItemEntity>
+    @Query("SELECT * FROM notes_sections WHERE id = :id") suspend fun sectionById(id: String): SectionEntity?
+    @Query("DELETE FROM notes_notes") suspend fun clearNotes()
+    @Query("DELETE FROM notes_items") suspend fun clearItems()
+    @Query("DELETE FROM notes_sections") suspend fun clearSections()
+    @Query("DELETE FROM notes_tables") suspend fun clearTables()
+    @Query("DELETE FROM notes_rows") suspend fun clearRows()
+    @Query("DELETE FROM notes_ops") suspend fun clearOps()
     @Query("DELETE FROM notes_labels WHERE name = :name") suspend fun deleteLabel(name: String)
 
     // ---- tables and rows

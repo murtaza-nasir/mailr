@@ -7,6 +7,7 @@ import {
   type QueryKey,
 } from '@tanstack/react-query'
 import { liveCounts } from './liveState'
+import { ownConversationChanges } from './ownChanges'
 import { useCallback, useMemo } from 'react'
 import { ApiError, api, asList, buildUrl, newIdempotencyKey, notifyUnauthorized, request } from './client'
 import { batchedListPage } from './listBatch'
@@ -660,6 +661,8 @@ export function useActions() {
       return null
     }
     const convIds = scope === 'conversations' ? req.ids : (opts.conversationIds ?? [])
+    // The server's change event for these comes back to this tab; the refetch below covers it.
+    ownConversationChanges.note(convIds)
     await qc.cancelQueries({ queryKey: qk.conversations })
     const snapshot = qc.getQueriesData({ queryKey: qk.conversations })
     const detailSnap = convIds.map((id) => [qk.conversation(id), qc.getQueryData(qk.conversation(id))] as const)
@@ -684,6 +687,15 @@ export function useActions() {
         const n = req.ids.length
         const what = opts.message ?? (pair ? (n === 1 ? pair[0] : tr(pair[1], { count: n })) : tr('api.hooks.done'))
         tid = toast({ message: tr('api.hooks.itSyncsWhenYouAre', { what }), actionLabel: tr('common.undo'), onAction: undoFn })
+        // Once the change has been sent (or left the queue), its toast and Undo go.
+        if (op) {
+          const stop = usePending.subscribe((st) => {
+            if (st.ops.some((o) => o.id === op.id && o.state === 'queued')) return
+            stop()
+            useUI.getState().dismissToast(tid)
+            if (useUI.getState().lastUndo === undoFn) useUI.getState().setUndo(null)
+          })
+        }
       }
       opts.onDone?.()
       return null
@@ -763,9 +775,11 @@ export function useActions() {
     } finally {
       // The last action of a run refetches the lists for all of them; a failed one at once, so its
       // rows come back.
+      // While the live stream is open the server sends the label and sidebar numbers itself.
+      ownConversationChanges.note(convIds)
       if (flight.end() || failed) {
         qc.invalidateQueries({ queryKey: qk.conversations })
-        qc.invalidateQueries({ queryKey: qk.labels })
+        if (failed || !liveCounts.open) qc.invalidateQueries({ queryKey: qk.labels })
       }
       for (const id of convIds) qc.invalidateQueries({ queryKey: qk.conversation(id) })
     }
@@ -829,7 +843,7 @@ async function followJob(qc: QueryClient, job: number, total: number, text: Bulk
         if (st.status === 'failed') toast({ message: tr('api.hooks.stoppedAfterOf', { done: st.done, total: st.total, error: st.error || 'error' }), error: true })
         else {
           const n = st.total
-          bulkDone(qc, text.done ? text.done(n) : tr('api.hooks.conversationsUpdated2', { count: n }), offerUndo ? st.undo : null)
+          bulkDone(qc, text.done ? text.done(n) : tr('api.hooks.conversationsUpdated', { count: n }), offerUndo ? st.undo : null)
         }
         return
       }
@@ -866,7 +880,7 @@ export async function followBulkResult(qc: QueryClient, res: BulkResult | null |
     // `affected` counts messages; the conversations are what the list counts.
     const undoIds = (res?.undo as { ids?: unknown[] } | null | undefined)?.ids
     const n = res?.conversations ?? undoIds?.length ?? res?.affected ?? total
-    bulkDone(qc, text.done ? text.done(n) : tr('api.hooks.conversationsUpdated2', { count: n }), res?.undo)
+    bulkDone(qc, text.done ? text.done(n) : tr('api.hooks.conversationsUpdated', { count: n }), res?.undo)
     invalidateMail(qc)
     return
   }

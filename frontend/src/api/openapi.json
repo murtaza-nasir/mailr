@@ -186,6 +186,18 @@
               "default": 500,
               "title": "Limit"
             }
+          },
+          {
+            "name": "head",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Only the newest change id as the cursor, no rows: where a new client starts.",
+              "default": false,
+              "title": "Head"
+            },
+            "description": "Only the newest change id as the cursor, no rows: where a new client starts."
           }
         ],
         "responses": {
@@ -2183,6 +2195,14 @@
             "type": "boolean",
             "title": "Total Capped",
             "description": "Counting stopped at `total` (shown as 200,000+)."
+          },
+          "not_understood": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Understood",
+            "description": "Search operators whose value could not be read, as typed (\"is:bogus\", \"before:2026/13/45\"); only when there are some."
           }
         },
         "type": "object",
@@ -2980,6 +3000,17 @@
           "store_backup_check": {
             "type": "boolean",
             "title": "Store Backup Check"
+          },
+          "max_attachment_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Attachment Bytes"
           }
         },
         "type": "object",
@@ -3618,6 +3649,9 @@
           },
           "setup": {
             "$ref": "#/components/schemas/SetupInfo"
+          },
+          "sign_in": {
+            "$ref": "#/components/schemas/SignInInfo"
           },
           "version": {
             "type": "string",
@@ -5143,6 +5177,20 @@
         ],
         "title": "SidebarCounts",
         "description": "GET /counts: every sidebar number. Each view counts what its list shows."
+      },
+      "SignInInfo": {
+        "properties": {
+          "password": {
+            "type": "boolean",
+            "title": "Password",
+            "description": "The user signs in with a password that Change password can change (they have one and password sign-in is on)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "password"
+        ],
+        "title": "SignInInfo"
       },
       "Signal": {
         "properties": {

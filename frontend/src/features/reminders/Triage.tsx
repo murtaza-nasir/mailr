@@ -9,6 +9,7 @@
 
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useModalFocus } from '../../hooks/useModalFocus'
 import { createPortal } from 'react-dom'
 import { toast } from '../../stores/ui'
 import { useActiveReminders, useReminderActions, useReminderUI } from './api'
@@ -52,12 +53,12 @@ function TriageDialog({ keys }: { keys: string[] }) {
     }
   }, [active.isSuccess, keys.length, queue.length, handled.size])
 
+  // A modal: the focus moves in, Tab stays inside, Escape closes, the focus goes back on close.
+  const ref = useRef<HTMLDivElement>(null)
+  useModalFocus(ref, !!cur, close)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        close()
-      } else if (arrowStep(e.key) === 1 && !(e.target as HTMLElement)?.closest?.('input,textarea')) setI((x) => Math.min(x + 1, queue.length - 1))
+      if (arrowStep(e.key) === 1 && !(e.target as HTMLElement)?.closest?.('input,textarea')) setI((x) => Math.min(x + 1, queue.length - 1))
       else if (arrowStep(e.key) === -1 && !(e.target as HTMLElement)?.closest?.('input,textarea')) setI((x) => Math.max(0, x - 1))
     }
     document.addEventListener('keydown', onKey, true)
@@ -67,7 +68,7 @@ function TriageDialog({ keys }: { keys: string[] }) {
   if (!cur) return null
   return (
     <div className="scrim rm-triage-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="rm-triage" role="dialog" aria-modal="true" aria-label={t('reminders.triage.reviewReminders')}>
+      <div ref={ref} className="rm-triage" role="dialog" aria-modal="true" aria-label={t('reminders.triage.reviewReminders')}>
         <header className="rm-triage-head">
           <button type="button" className="icon-btn sm" aria-label={t('reminders.triage.previousReminder')} disabled={idx === 0} onClick={() => setI(idx - 1)}>
             <ChevronLeft size={20} />

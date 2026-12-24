@@ -37,8 +37,8 @@ def _brief(d: dict[str, Any]) -> dict[str, Any]:
 
 # ACT person.find @assistant
 @tool("find_people",
-      "Find people you correspond with, best match first: recent two-way correspondents rank highest. Gives "
-      "name, address, organisation, title and phone numbers when known. With no query it lists your strongest "
+      "Find the user's correspondents, best match first: recent two-way correspondents rank highest. Gives "
+      "name, address, organisation, title and phone numbers when known. With no query: the user's strongest "
       "contacts. Use get_person for one person's history.",
       _obj({"query": {"type": "string", "description": "part of a name, address or organisation"},
             "limit": {"type": "integer", "minimum": 1, "maximum": 50}}))
@@ -70,9 +70,10 @@ async def find_people(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 # ACT group.list @assistant
 @tool("list_groups",
-      "List your contact groups (made by you, accepted from suggestions, or from your address book) with their "
-      "members. To write to or invite a group, put \"group:<group name>\" among the recipients or guests; it is "
-      "expanded to the members, and anyone you have never written to still needs the user's approval.",
+      "List the user's contact groups (made by the user, accepted from suggestions, or from their address book) "
+      "with their members. To write to or invite a group, put \"group:<group name>\" among the recipients or "
+      "guests; mailr expands it to the members, and anyone the user has never written to still needs the user's "
+      "approval.",
       _obj({"query": {"type": "string", "description": "part of a group name"}}))
 async def list_groups(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
     from mailr.contacts import groups as gm

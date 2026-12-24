@@ -84,7 +84,7 @@ class WhenSheetTest {
     /** event.remind_before: only the offsets ahead, each with its minutes. */
     @Test fun remindBefore() {
         val g = WhenSheet.groups(Spec(Verb.REMIND, false, t(10, 1, 10), t(10, 1, 10, 40)))
-        assertEquals(listOf("Before it starts"), g.map { it.label })
+        assertEquals(listOf("Before start"), g.map { it.label })
         assertEquals(listOf(0, 5, 10, 15, 30), g[0].tiles.map { it.minutes })
         assertEquals(t(10, 2, 13), WhenSheet.custom(Spec(Verb.REMIND, false, t(10, 1, 10), t(10, 2, 15)), Base.NOW, 2, SpanUnit.HOURS).first)
     }

@@ -37,7 +37,6 @@ from mailr.tables.models import DataTable
 from mailr.tables.types import Col
 
 READ_TOOLS = ("list_tables", "get_table", "table_stats", "table_history")
-CITE_HELP = "Cite a table as [[table:<id>]] and a row as [[table:<id>#<row_id>]]."
 HIDDEN = "This table is local-only: it is hidden from this model."
 ROW_LIMIT = 200
 
@@ -346,7 +345,7 @@ async def _semantic(ctx: ToolCtx, q: str, limit: int = 10) -> list[str]:
 # ACT table.search @assistant
 @tool("list_tables",
       "The user's tables (and tables shared with them): ids, names, row counts, columns and labels. "
-      "`query` finds words in names and row text. " + CITE_HELP,
+      "`query` finds words in names and row text.",
       _obj({"query": {"type": "string"}, "label": {"type": "string"},
             "archived": {"type": "boolean", "description": "list archived tables instead"},
             "limit": {"type": "integer", "minimum": 1, "maximum": 100}}), scope="notes")
@@ -403,7 +402,7 @@ async def list_tables(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
       "([{column, op, value}]; ops by type: text contains/is/starts_with/…, number eq/ne/lt/lte/gt/gte/between, "
       "date is/before/after/between/last_days/next_days, checkbox checked/not_checked, select is/is_not/any_of, "
       "multi_select has_any/has_all/has_none, any empty/not_empty) and `sort` ([{column, dir}]). `query` finds "
-      "words in the rows. Without `table`, the table on screen. " + CITE_HELP,
+      "words in the rows. Without `table`, the table on screen.",
       _obj({"table": {"type": "string", "description": "id (t…) or name"}, "view": {"type": "string"},
             "filters": {"type": "array", "items": {"type": "object"}}, "sort": {"type": "array", "items": {"type": "object"}},
             "query": {"type": "string"}, "offset": {"type": "integer", "minimum": 0},
@@ -566,7 +565,7 @@ async def table_history(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
       "(\"82.5\"), dates (\"2026-10-05\", \"today\", \"fri\"), date-times, true/false, option names (a new name "
       "adds an option), and links ({kind: \"row\", table, row} | {kind: \"conversation\", conversation_id} | "
       "{kind: \"event\", uid} | {kind: \"task\", uid} | {kind: \"note\", id}). Without rows, edit and delete use "
-      "the rows selected on screen. Deleting asks the user first. " + CITE_HELP,
+      "the rows selected on screen. Deleting asks the user first.",
       _obj({"table": {"type": "string"},
             "action": {"type": "string", "enum": ["add", "edit", "duplicate", "delete", "bulk_edit"]},
             "rows": {"type": "array", "items": {}}, "column": {"type": "string"}, "value": {}},

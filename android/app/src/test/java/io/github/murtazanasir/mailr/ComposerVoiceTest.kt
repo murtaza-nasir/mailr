@@ -276,7 +276,7 @@ class ComposerVoiceTest {
             ApprovalsScreen(Fixtures.approvals, emptyList(), null, false, SnackbarHostState(), {}, {},
                 { a, ok, scope -> decided += Triple(a.id, ok, scope) })
         }
-        compose.onAllNodesWithText("Allow once").onFirst().performClick()
+        compose.onAllNodesWithText("Approve").onFirst().performClick()
         compose.onAllNodesWithText("Deny").onFirst().performClick()
         assertEquals(listOf(Triple(41L, true, "once"), Triple(41L, false, "once")), decided)
     }
@@ -291,7 +291,7 @@ class ComposerVoiceTest {
                 noop.copy(decide = { a, ok, scope -> decided += Triple(a.id, ok, scope) }))
         }
         compose.onNodeWithText("Deny").performScrollTo().performClick()
-        compose.onNodeWithText("Allow once").performScrollTo().performClick()
+        compose.onNodeWithText("Approve").performScrollTo().performClick()
         assertEquals(listOf(Triple(42L, false, "once"), Triple(42L, true, "once")), decided)
     }
 

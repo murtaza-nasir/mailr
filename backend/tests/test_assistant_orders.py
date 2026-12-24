@@ -204,8 +204,8 @@ async def test_away_message_replies_once_per_sender_and_never_to_lists(client, u
     now = datetime.now(UTC).strftime("%a, %d %b %Y %H:%M:%S +0000")
     # The away message answers only a proven sender: a trusted DMARC pass here.
     ok = "Authentication-Results: mx.example; spf=pass; dkim=pass header.d=example.org; dmarc=pass"
-    a, _ = await _ingest(user, raw("Question", frm="Ann <ann@example.org>", date=now, extra=ok))
-    b, _ = await _ingest(user, raw("Follow-up", frm="Ann <ann@example.org>", date=now, extra=ok))
+    a, _ = await _ingest(user, raw("Question", frm="Ann <ann@example.org>", date=now, extra=ok, to=user.email))
+    b, _ = await _ingest(user, raw("Follow-up", frm="Ann <ann@example.org>", date=now, extra=ok, to=user.email))
     c, _ = await _ingest(user, raw("Deals", frm="No Reply <noreply@shop.example>", date=now))
     async with sessionmaker()() as db:
         from mailr.models import User as U

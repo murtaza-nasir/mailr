@@ -5,6 +5,7 @@ import { accountTokens, hasToken, SEARCH_CHIPS, toggleToken } from '../../lib/se
 import { mailPath } from '../../lib/views'
 import { AccountDot, useMailAccounts } from '../layout/accounts'
 import { t } from '../../i18n'
+import { useNotUnderstood } from './notUnderstood'
 
 const ICONS: Record<string, ReactNode> = {
   attachment: <Paperclip />,
@@ -20,6 +21,7 @@ export function SearchChips({ q, view }: { q: string; view: string }) {
   const { accounts } = useMailAccounts()
   // The account the search is in (account:<address or id>), as a chip that takes it out again.
   // ACT mail.search_account @web.list
+  const bad = useNotUnderstood(q)
   const scoped = accountTokens(q).map((v) => ({ v, a: accounts.find((x) => x.address === v.toLowerCase() || String(x.id) === v || x.addresses.includes(v.toLowerCase())) }))
   return (
     <div className="search-chips no-print" role="group" aria-label={t('search.searchChips.refineSearch')}>
@@ -45,6 +47,11 @@ export function SearchChips({ q, view }: { q: string; view: string }) {
         <Filter />
         {t('common.createFilter')}
       </button>
+      {bad.length > 0 && (
+        <p className="search-not-understood" role="status" data-testid="search-not-understood">
+          {t('search.searchChips.notUnderstood', { terms: bad.join(', ') })}
+        </p>
+      )}
     </div>
   )
 }

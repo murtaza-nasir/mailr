@@ -16,7 +16,7 @@ describe('withoutDeadline', () => {
     expect(withoutDeadline(page, new Set([9]))).toBe(page) // nothing to change: same object
   })
   it('names the date', () => {
-    expect(dueText('2027-12-03')).toBe('Due Dec 3')
+    expect(dueText('2027-12-03')).toBe('Due 3 Dec')
     expect(dueText(null)).toBe('Deadline')
   })
 })

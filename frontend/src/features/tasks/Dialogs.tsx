@@ -34,11 +34,13 @@ export function AskDialog() {
   const a = useAsk((s) => s.ask)
   if (!a || first !== id) return null
   return (
-    <Dialog open onClose={() => a.resolve('cancel')} title={a.title} initialFocus={a.altPlain ? '.tk-ask-default' : undefined} footer={
+    // A delete question starts on Cancel, as ConfirmDialog does (Enter never deletes by accident);
+    // any other question on its answer.
+    <Dialog open onClose={() => a.resolve('cancel')} title={a.title} initialFocus={a.danger && !a.altPlain ? '.tk-ask-cancel' : '.tk-ask-default'} footer={
       <>
-        <button type="button" className="btn text" onClick={() => a.resolve('cancel')}>{a.cancel ?? tr('common.cancel')}</button>
+        <button type="button" className="btn text tk-ask-cancel" onClick={() => a.resolve('cancel')}>{a.cancel ?? tr('common.cancel')}</button>
         {a.alt && <button type="button" className={`btn ${a.altPlain ? 'tonal' : 'danger'}`} onClick={() => a.resolve('alt')}>{a.alt}</button>}
-        <button type="button" className={`btn ${a.danger && !a.alt ? 'danger' : 'filled'} tk-ask-default`} onClick={() => a.resolve('confirm')} autoFocus>{a.confirm}</button>
+        <button type="button" className={`btn ${a.danger && !a.alt ? 'danger' : 'filled'} tk-ask-default`} onClick={() => a.resolve('confirm')}>{a.confirm}</button>
       </>
     }>
       {a.body && <p className="tk-dialog-text">{a.body}</p>}

@@ -26,7 +26,7 @@
     <string name="rec_hide_details">Details ausblenden</string>
     <string name="rec_show_details">Details anzeigen</string>
     <string name="rec_title_label">Titel</string>
-    <string name="rec_title_sub">Leer lassen, um den Namen aus der Zusammenfassung abzuleiten</string>
+    <string name="rec_title_sub">Leer lassen, um einen Titel aus der Zusammenfassung zu verwenden</string>
     <string name="rec_participants">Teilnehmer</string>
     <string name="rec_meeting_date">Termin des Meetings</string>
     <string name="rec_change_date">Termin des Meetings ändern</string>
@@ -112,7 +112,7 @@
     <string name="rec_events_then">Termine zu dieser Zeit</string>
     <string name="rec_link">Verknüpfen</string>
     <string name="rec_followup_reply">Nachfass-E-Mail als Antwort entworfen.</string>
-    <string name="rec_followup_drafted">Nachfass-E-Mail entworfen. Nichts wird gesendet, bis du es sendest.</string>
+    <string name="rec_followup_drafted">Nachfass-E-Mail entworfen. Noch nicht gesendet.</string>
     <string name="rec_followup_failed">Nachfass-E-Mail konnte nicht entworfen werden: %1$s</string>
     <plurals name="rec_tasks_added">
         <item quantity="one">%d Aufgabe hinzugefügt.</item>
@@ -152,6 +152,6 @@
     <string name="rec_italic">Kursiv</string>
     <string name="rec_heading">Überschrift</string>
     <string name="rec_bulleted">Aufzählungsliste</string>
-    <string name="rec_checklist">Aufgabenliste</string>
+    <string name="rec_checklist">Listeneintrag</string>
     <string name="rec_insert_time">Aufnahmezeit einfügen</string>
 </resources>

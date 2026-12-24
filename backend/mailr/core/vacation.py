@@ -10,7 +10,8 @@ Precedence, no-reply senders), the user's own mail, or mail older than LIVE_WIND
 goes through the send gate as the user and carries `Auto-Submitted: auto-replied` (RFC 3834),
 which other responders honour, so two away messages never ping-pong.
 
-A reply goes only to a sender whose address is proven: a trusted DMARC pass or a DKIM pass for
+Only mail that names the user in To or Cc and arrived after the away period began (its first day,
+or the moment it was turned on) gets a reply. A reply goes only to a sender whose address is proven: a trusted DMARC pass or a DKIM pass for
 the sender's domain, or an SPF pass for an envelope sender (Return-Path) equal to From. Mail in
 Spam or Trash, from a blocked sender or scored as likely spam gets none, and the reply waits for
 spam scoring. Its subject is the user's own (default "Away message"), never the sender's, and at
@@ -24,7 +25,7 @@ import re
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from mailr.core.jobs import Retry, enqueue, handler
 from mailr.db import session_scope
@@ -41,8 +42,10 @@ _NOREPLY = re.compile(r"(^|[._+-])(no-?reply|do-?not-?reply|mailer-daemon|postma
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def clean(v: dict[str, Any]) -> dict[str, Any]:
-    """Validate the setting (raises ValueError)."""
+def clean(v: dict[str, Any], prev: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Validate the setting (raises ValueError). With `prev` (the stored setting), `enabled_at`
+    records when the away message was turned on: mail that arrived earlier gets no reply. It is
+    the server's, never the client's."""
     out = {**DEFAULTS, **{k: v[k] for k in DEFAULTS if k in v}}
     out["enabled"] = bool(out["enabled"])
     out["contacts_only"] = bool(out["contacts_only"])
@@ -60,6 +63,11 @@ def clean(v: dict[str, Any]) -> dict[str, Any]:
         out["resend_days"] = max(1, min(int(out["resend_days"]), 30))
     except (TypeError, ValueError):
         out["resend_days"] = 4
+    if prev is not None:
+        was = prev.get("enabled_at") if isinstance(prev, dict) and prev.get("enabled") else None
+        out["enabled_at"] = (was or datetime.now(UTC).isoformat()) if out["enabled"] else ""
+    elif isinstance(v.get("enabled_at"), str):
+        out["enabled_at"] = v["enabled_at"]
     return out
 
 
@@ -128,10 +136,38 @@ def _return_path(raw: bytes | None) -> str:
     return parseaddr(str(rp[0]))[1].lower() if len(rp) == 1 else ""
 
 
-async def _refusal(db, user: User, m: Message, raw: bytes | None) -> str | None:
+def _away_since(user: User, v: dict[str, Any]) -> datetime | None:
+    """When the away period began: the start of its first day in the user's zone, or the moment
+    it was turned on when that is later."""
+    from mailr.calendar.tz import user_zone_from
+
+    since = None
+    if v.get("start"):
+        since = datetime.combine(date.fromisoformat(v["start"]), datetime.min.time(), tzinfo=user_zone_from(user))
+    try:
+        on = datetime.fromisoformat(v["enabled_at"]) if v.get("enabled_at") else None
+    except ValueError:
+        on = None
+    if on is not None and (since is None or on > since):
+        since = on
+    return since
+
+
+async def _refusal(db, user: User, m: Message, raw: bytes | None, v: dict[str, Any] | None = None) -> str | None:
     """Why this message gets no away reply, or None."""
     from mailr.intel import spam
+    from mailr.intel.features import my_addresses
     from mailr.models import Job, Label
+
+    # RFC 3834: reply only to mail that names the user in To or Cc (not Bcc'd bulk mail).
+    mine = await my_addresses(db, user.id)
+    named = {str(a.get("email") or "").lower() for a in [*(m.to or []), *(m.cc or [])] if isinstance(a, dict)}
+    if not named & mine:
+        return "not addressed to the user"
+    since = _away_since(user, v) if v else None
+    arrived = m.received_at or m.date
+    if since is not None and arrived is not None and arrived < since:
+        return "arrived before the away period"
 
     trash = (await db.execute(select(Label.id).where(Label.user_id == m.user_id, Label.role == "trash"))).scalar()
     if trash is not None and trash in (m.label_ids or []):
@@ -167,7 +203,7 @@ async def vacation_reply(payload: dict[str, Any], ctx) -> None:
             return
         user = await db.get(User, m.user_id)
         v = active(user) if user else None
-        if v is None:
+        if user is None or v is None:
             return
         sender = (m.from_email or "").lower()
         raw = None
@@ -177,7 +213,7 @@ async def vacation_reply(payload: dict[str, Any], ctx) -> None:
             raw = await (await user_store(db, user)).get_raw(m)
         except Exception:  # noqa: BLE001 - without the raw message only stored facts count
             raw = None
-        why = await _refusal(db, user, m, raw)
+        why = await _refusal(db, user, m, raw, v)
         if why == "wait":
             raise Retry(delay=60)  # spam scoring first
         if why:
@@ -188,9 +224,12 @@ async def vacation_reply(payload: dict[str, Any], ctx) -> None:
                 Person.user_id == user.id, Person.email == sender, Person.sent_count > 0))).first()
             if not known:
                 return
+        # One away-reply job per user at a time, to its commit: two mails from one sender handled
+        # together would both see no earlier reply and both send one.
+        await db.execute(text("SELECT pg_advisory_xact_lock(hashtext('vacation.reply:' || :u))"), {"u": str(user.id)})
         prof = await profile.get(db, user.id)
-        state = dict(prof.state or {})
-        sent: dict[str, str] = dict(state.get("vacation_sent") or {})
+        await db.refresh(prof)
+        sent: dict[str, str] = dict((prof.state or {}).get("vacation_sent") or {})
         last = sent.get(sender)
         now = datetime.now(UTC)
         if last and datetime.fromisoformat(last) > now - timedelta(days=v["resend_days"]):
@@ -212,6 +251,5 @@ async def vacation_reply(payload: dict[str, Any], ctx) -> None:
         sent[sender] = datetime.now(UTC).isoformat()
         if len(sent) > 2000:  # keep the most recent senders
             sent = dict(sorted(sent.items(), key=lambda kv: kv[1])[-2000:])
-        state["vacation_sent"] = sent
-        prof.state = state
+        await profile.set_state_keys(db, prof, {"vacation_sent": sent})
         log.info("away message sent to %s for user %s", sender, user.id)

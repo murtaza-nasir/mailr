@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.glance.GlanceModifier
 import androidx.glance.Image
 import androidx.glance.ImageProvider
@@ -87,13 +89,22 @@ class AgendaWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val firstVersion = AgendaWidgets.version.value
         val widgetId = catching { GlanceAppWidgetManager(context).getAppWidgetId(id) }.getOrDefault(AppWidgetManager.INVALID_APPWIDGET_ID)
         val styles = AgendaStyles(context)
         val style = styles[widgetId]
         val columns = styles.columns(widgetId)
-        val model = AgendaWidgets.model(context)
-        AgendaTicks.request(context, AgendaTicks.nextChange(style, model, AppClock.millis()))
-        provideContent { AgendaWidgetContent(model, style, widgetId, columns) }
+        val first = AgendaWidgets.model(context)
+        AgendaTicks.request(context, AgendaTicks.nextChange(style, first, AppClock.millis()))
+        provideContent {
+            // A refresh while this session still runs (a tick on the face, a change on the phone) only
+            // recomposes the content: the model is read again from here when the version moves.
+            val version by AgendaWidgets.version.collectAsState()
+            val model by androidx.compose.runtime.produceState(first, version) {
+                if (version != firstVersion) value = AgendaWidgets.model(context)
+            }
+            AgendaWidgetContent(model, style, widgetId, columns)
+        }
     }
 }
 
@@ -131,7 +142,11 @@ object AgendaWidgets {
     fun graph(context: Context): AppGraph? = TodayWidgets.graph(context)
 
     /** Every Agenda widget drawn again (a calendar or task change, a new weather reading, new settings, a tick). */
+    /** Moves on every refresh: a running widget session reads its model again. */
+    val version = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
     suspend fun refresh(context: Context) {
+        version.value = version.value + 1
         try {
             AgendaWidget().updateAll(context)
         } catch (e: CancellationException) {
@@ -154,7 +169,7 @@ object AgendaWidgets {
         val from = AgendaModel.from(today).atStartOfDay(now.zone).toInstant().toEpochMilli()
         val to = AgendaModel.until(today, days).atStartOfDay(now.zone).toInstant().toEpochMilli()
         val hidden = g.calendar.collections.value.filterNot { it.visible }.map { it.url }.toSet()
-        val events = catching { g.calendar.eventsNow(from, to) }.getOrDefault(emptyList()).filter { it.calendar !in hidden }
+        val events = catching { g.calendar.eventsShown(from, to) }.getOrDefault(emptyList()).filter { it.calendar !in hidden }
         val tasks = catching { g.calendar.tasksNow() }.getOrDefault(emptyList()).filter { it.list !in hidden }
         return AgendaModel.build(events, tasks, now, days, h24, weather, TodayUndo.get(), weatherHint)
     }
@@ -176,6 +191,7 @@ class CompleteAgendaTaskAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val g = AgendaWidgets.graph(context) ?: return
         TodayWidgets.complete(g, parameters[KEY_AGENDA_TASK] ?: return)
+        AgendaWidgets.version.value = AgendaWidgets.version.value + 1
         AgendaWidget().update(context, glanceId)
         g.scope.launch { delay(TodayUndo.UNDO_MS + 300); AgendaWidgets.refresh(context); TodayWidgets.refresh(context) }
     }
@@ -185,6 +201,7 @@ class UndoAgendaTaskAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val g = AgendaWidgets.graph(context) ?: return
         TodayWidgets.undo(g)
+        AgendaWidgets.version.value = AgendaWidgets.version.value + 1
         AgendaWidget().update(context, glanceId)
     }
 }

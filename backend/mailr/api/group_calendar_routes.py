@@ -9,6 +9,7 @@ before a delete.
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -74,9 +75,10 @@ class GroupCalendarIn(BaseModel):
 def _fail(e: Exception) -> HTTPException:
     if isinstance(e, groups.GroupCalendarError):
         return HTTPException(400, str(e))
+    logging.getLogger("mailr.calendar").warning("group calendar change failed: %s", str(e)[:500])
     if isinstance(e, dav.DavError):
-        return ApiError(502, "calendar.server_rejected_change", error=str(e)[:256])
-    return ApiError(502, "calendar.store_rejected_change", error=str(e)[:259])
+        return ApiError(502, "calendar.server_rejected_change", error=dav.public_reason(e))
+    return ApiError(502, "calendar.store_rejected_change", error=dav.public_reason(e))
 
 
 @router.post("/groups")

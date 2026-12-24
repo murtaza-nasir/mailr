@@ -1,17 +1,17 @@
 import { ImageOff, ShieldCheck } from 'lucide-react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useAttachedEmail, useMessageBody, useSettings } from '../../api/hooks'
+import { useAttachedEmail, useMessageBody, useSettings, useUpdateSettings } from '../../api/hooks'
 import type { MessageBody as Body } from '../../api/types'
 import { Skeleton } from '../../components/bits'
 import { Popover } from '../../components/Popover'
-import { bodyColorScheme, buildBodyDoc, fitBodyZoom, isTextAsHtml, looksStyled, quotedHtml, reflowPlainText, setQuotedShown, splitMarkedQuote, textToHtml, trackersLabel } from '../../lib/html'
+import { bodyColorScheme, breakLongRuns, buildBodyDoc, fitBodyZoom, isTextAsHtml, markFailedImages, looksStyled, quotedHtml, reflowPlainText, setQuotedShown, splitMarkedQuote, splitPlainQuote, textToHtml, trackersLabel } from '../../lib/html'
 import { useTheme } from '../../hooks/useTheme'
 import { usePhoneChrome } from '../pwa/PhoneChrome'
 import { markInFrame, revealMark, useHighlightedBody } from './highlight'
 import { captureMailtoClicks } from '../compose/mailtoLinks'
 import { captureMaskedLinks } from './maskedLinks'
 import { ConfirmDialog } from '../../components/Dialog'
-import { imagesShownByDefault, trustSender } from './imageTrust'
+import { imagesShownByDefault, syncTrusted, withTrusted } from './imageTrust'
 import { t } from '../../i18n'
 
 // The body (srcDoc) each frame document was made from: tells a frame's new document from the
@@ -59,6 +59,8 @@ let lastBoxWidth = 0
 export function MessageBody({ messageId, sender, spam, highlight = null, attachedPart }: { messageId: number; sender: string; spam: boolean; highlight?: string | null; attachedPart?: number }) {
   const attachedView = attachedPart !== undefined
   const settings = useSettings()
+  syncTrusted(settings.images_from)
+  const updateSettings = useUpdateSettings()
   const dark = useTheme() === 'dark'
   // Images come through mailr's image proxy (backend core/imageproxy.py). ACT mail.show_images @web.reader
   const [byDefault] = useState(() => imagesShownByDefault(settings.images, spam, sender))
@@ -130,9 +132,7 @@ export function MessageBody({ messageId, sender, spam, highlight = null, attache
     }
     const text = b.text ?? ''
     // Plain text: collapse the trailing quoted block ("On … wrote:" + "> " lines).
-    const m = /\n(On .{5,200}wrote:\s*\n(>.*\n?)+|(>.*\n?){3,})\s*$/s.exec(text)
-    const mainText = m ? text.slice(0, m.index) : text
-    const quotedText = m ? text.slice(m.index) : ''
+    const { main: mainText, quoted: quotedText } = splitPlainQuote(text)
     return {
       main: `<div style="white-space:pre-wrap">${textToHtml(reflowPlainText(mainText))}</div>`,
       quoted: quotedText ? `<div style="white-space:pre-wrap">${textToHtml(quotedText)}</div>` : '',
@@ -197,11 +197,13 @@ export function MessageBody({ messageId, sender, spam, highlight = null, attache
       unMasked?.()
       unMailto = captureMailtoClicks(d)
       unMasked = captureMaskedLinks(d, setMasked)
+      breakLongRuns(d)
       measure()
       ro?.disconnect()
       ro = new ResizeObserver(measure)
       ro.observe(d.body)
       d.querySelectorAll('img').forEach((img) => img.addEventListener('load', measure))
+      markFailedImages(d)
     }
     // This body's document, once parsed: not the frame's first about:blank, and not the previous
     // body's document, which stays until the new one replaces it.
@@ -223,6 +225,8 @@ export function MessageBody({ messageId, sender, spam, highlight = null, attache
       if (!d) return
       cancelAnimationFrame(raf)
       prepare(d)
+      // Images that failed before their listener was there.
+      markFailedImages(d)
       measure()
       // Scroll to the cited passage once; a reload of the same body (refetch) keeps the mark
       // but leaves the reader where they are.
@@ -320,7 +324,7 @@ export function MessageBody({ messageId, sender, spam, highlight = null, attache
                   <button
                     type="button"
                     onClick={() => {
-                      trustSender(sender)
+                      updateSettings.mutate({ images_from: withTrusted(settings.images_from, sender) })
                       setAllow(true)
                     }}
                   >

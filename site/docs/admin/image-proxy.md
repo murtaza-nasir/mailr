@@ -4,13 +4,13 @@ From remote images in mail, a sender can learn who opened a message, when, and f
 
 ## Proxy behaviour
 
-- A message's images are fetched when it arrives and kept in a private cache under the data directory.
-- The cache stores each image once, but it is fetched once for each person whose mail shows it. So nobody can tell from how quickly an image loads that the same image was in someone else's mail.
+- A message's images are fetched when the message is received and kept in a private cache under the data directory.
+- Each image is stored once in the cache, but the image is fetched once for each person who has it in their mail. So nobody can tell from the loading time of an image that the same image was in someone else's mail.
 - Images are fetched only from public addresses over HTTPS, never from private network addresses, whatever the value of `MAILR_ALLOW_PRIVATE_HOSTS`. Redirects are checked one by one.
 - Known tracker images and 1×1 pixels are never requested.
-- Only PNG, JPEG, GIF, WebP and AVIF images are kept, decided by their content, with size limits per image and per message.
-- Fetches are sent with no cookies, no referrer and a generic user agent.
-- Mail in Spam is never fetched ahead of time. Loading its images takes a click and a confirmation.
+- Only PNG, JPEG, GIF, WebP and AVIF images are kept, as determined by their content, with size limits per image and per message.
+- Fetches are sent without cookies or a referrer, and with a generic user agent.
+- The images of mail in Spam are never fetched ahead of time. They are loaded only after a click and a confirmation.
 
 Turn the proxy off or on for the whole server under **Settings → Admin → Data & privacy → Image proxy → Load images through Mailr**.
 
@@ -22,13 +22,13 @@ Image display is set per user under **Settings → Mail → Reading** (the `imag
 
 | Choice | Effect |
 |---|---|
-| **Always display images** (default) | Images appear at once, from Mailr's cache. |
-| **Ask before displaying images** | Images load only after a click, still through Mailr. |
-| **Never display images** | Remote images stay hidden. |
+| **Always display images** (default) | Images are shown at once, from Mailr's cache. |
+| **Ask before displaying images** | Images are loaded only after a click, still through Mailr. |
+| **Never display images** | Remote images are kept hidden. |
 
 ## Send image fetches through a VPN
 
-Image fetches come from the server's address. To hide that address too, send them through an HTTP proxy with its exit through a VPN. The other requests made because of a sender also go through the same proxy: one-click unsubscribe and sender logos (BIMI, Gravatar).
+Image fetches are made from the server's address. To hide that address too, send them through an HTTP proxy with its exit through a VPN. The other requests made because of a sender are also sent through the same proxy: one-click unsubscribe and sender logos (BIMI, Gravatar).
 
 The stack includes an optional gluetun container as such a proxy. In `.env`:
 
@@ -41,7 +41,7 @@ MAILR_EGRESS_PASSWORD=<a random password, letters and digits>
 MAILR_IMAGE_PROXY_EGRESS=http://mailr:<the same password>@egress:8888
 ```
 
-Then run `docker compose up -d`. The `egress` container is on a network of its own with only the app, the worker and the optional [browser for page readers](web-search.md#a-browser-in-mailrs-stack). It is protected by the password, and nothing is published from it. The database, the mail store and the resolver are not on that network, so a link whose name resolves to one of their addresses goes nowhere. Any provider supported by gluetun can be set in `MAILR_VPN_PROVIDER`.
+Then run `docker compose up -d`. The `egress` container is on a network of its own with only the app, the worker and the optional [browser for page readers](web-search.md#a-browser-in-mailrs-stack). It is protected by the password, and nothing is published from it. The database, the mail store and the resolver are not on that network, so their addresses cannot be reached through a link whose name resolves to one of them. Any provider supported by gluetun can be set in `MAILR_VPN_PROVIDER`.
 
 To use a proxy you already run elsewhere, set `MAILR_IMAGE_PROXY_EGRESS` to its address, such as `http://user:password@vpn.local:8888`, and keep that port closed to everything but Mailr.
 
@@ -62,19 +62,19 @@ MAILR_REQUIRE_EGRESS=true
 
 While the setting is on:
 
-- no fetch caused by a sender (remote images, sender logos and pictures, one-click unsubscribe) is made without a working egress proxy, and nothing goes out directly from the server;
+- no fetch caused by a sender (remote images, sender logos and pictures, one-click unsubscribe) is made without a working egress proxy, and nothing is sent directly from the server;
 - fetches are paused while the VPN is down or leaking according to the [egress check](#the-egress-check), and resumed once it passes again;
-- the image proxy stays on: **Load images through Mailr** cannot be turned off, since images would otherwise be loaded in the browser from the senders' servers;
-- readers see "Images are not displayed" with the reason instead of broken images; the images load once the egress works again;
-- Page reads by the assistant, Ambrose, go through the egress proxy too, or are paused. The one exception is a browser page reader an admin set to **Directly from this network** ([Web search](web-search.md#page-readers)): that admin choice, for that reader only, is allowed, marked **direct** in the list and recorded in the audit log.
+- the image proxy is kept on: **Load images through Mailr** cannot be turned off, since images would otherwise be loaded in the browser from the senders' servers;
+- readers see "Images are not displayed" with the reason instead of broken images; the images are loaded once the egress is working again;
+- Page reads by the assistant, Ambrose, are also sent through the egress proxy, or are paused. The one exception is a browser page reader an administrator set to **Directly from this network** ([Web search](web-search.md#page-readers)): that admin choice, for that reader only, is allowed, marked **direct** in the list and recorded in the audit log.
 
 ![A newsletter with its images paused because the VPN egress is not reachable](../assets/shots/mail-images-paused.png)
 
-The setting is off by default, so images still load on a server without a VPN. Turn it on together with a VPN egress.
+The setting is off by default, so images are still loaded on a server without a VPN. Turn it on together with a VPN egress.
 
 ## The egress check
 
-While an egress proxy is set, it is checked every 5 minutes (every minute while it fails). Through the proxy, a public address-echo service (`api.ipify.org`, with two fallbacks) is asked which address the request came from. The check fails when the proxy does not answer, or when that address is the server's own public address; the proxy is then not on the VPN.
+While an egress proxy is set, it is checked every 5 minutes (every minute while the check fails). Through the proxy, a public address-echo service (`api.ipify.org`, with two fallbacks) is asked which address the request came from. The check fails when there is no response from the proxy, or when that address is the server's own public address; the proxy is then not on the VPN.
 
 The server's own address is learned with one direct request to the same service, and asked again every 6 hours. To skip that request, list the address yourself:
 
@@ -92,4 +92,4 @@ The result is shown in three places:
 
 ![The egress proxy field with a passing egress check through the exit 198.51.100.24](../assets/shots/admin-egress-check.png)
 
-`state` is one of `ok`, `down` (the proxy does not answer), `leak` (the exit address is the server's own), `stale` (no check in the last 15 minutes, for example because the worker stopped), `unchecked`, `unconfigured` (the egress is required but not set) or `off` (no egress set and none required; answers `200`). See [Monitoring](monitoring.md#watch-the-vpn-egress) for an Uptime Kuma monitor.
+`state` is one of `ok`, `down` (no response from the proxy), `leak` (the exit address is the server's own), `stale` (no check in the last 15 minutes, for example because the worker is not running), `unchecked`, `unconfigured` (the egress is required but not set) or `off` (no egress set and none required; the response is `200`). See [Monitoring](monitoring.md#watch-the-vpn-egress) for an Uptime Kuma monitor.

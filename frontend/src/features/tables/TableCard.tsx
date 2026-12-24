@@ -14,7 +14,7 @@ import { CardPeople, leaveShared } from '../notes/sharing'
 import { colorName, trashLine } from '../notes/model'
 import { useNotesUI } from '../notes/store'
 import { duplicateTable, exportCsv, patchTable, restoreTable, setTableState, trashTable } from './actions'
-import { plural } from './model'
+import { countText } from './model'
 import type { Table } from './types'
 import './tables.css'
 import { t as tr } from '../../i18n'
@@ -139,12 +139,12 @@ export function TableCard({ table, focused, selected, draggable, onSelect, onDro
         </table>
       )}
       <div className="nt-card-foot">
-        <span className="tb-card-kind"><Table2 size={14} aria-hidden /> {plural(table.counts.rows, 'row')}</span>
+        <span className="tb-card-kind"><Table2 size={14} aria-hidden /> {countText(table.counts.rows, 'row')}</span>
         {table.state.labels.map((l) => <span key={l} className="nt-label-chip" dir="auto">{l}</span>)}
         <span className="spacer" />
         <CardPeople item={table} />
         {!!table.links?.length && <Link2 size={14} aria-label={tr('tables.tableCard.hasLinks')} />}
-        {table.local_only && <Lock size={14} aria-label={tr('common.localOnly2')} />}
+        {table.local_only && <Lock size={14} aria-label={tr('common.localOnly')} />}
       </div>
       {trashed && <div className="nt-card-trash muted">{trashLine(table)}</div>}
       <div className="nt-card-actions" onClick={(e) => e.stopPropagation()}>

@@ -24,7 +24,6 @@
     <string name="ui_shell_picture_unreadable">Bild konnte nicht gelesen werden</string>
     <string name="ui_shell_no_camera">Keine Kamera-App gefunden.</string>
     <string name="ui_shell_task_swipes">Rechts: %1$s · Links: %2$s</string>
-    <string name="ui_shell_remind_again_failed">Speichern fehlgeschlagen. Verbindung prüfen.</string>
     <string name="ui_shell_push_test_sent">Gesendet. Die Testbenachrichtigung sollte in wenigen Sekunden angezeigt werden.</string>
     <string name="ui_shell_push_test_failed">Nicht gesendet: %1$s</string>
     <string name="ui_shell_unknown_error">unbekannter Fehler</string>

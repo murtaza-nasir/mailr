@@ -5,7 +5,7 @@
     <string name="asst_connection_lost">Connexion perdue.</string>
     <string name="asst_retry">Réessayer</string>
     <string name="asst_retry_cd">Réessayer : poser à nouveau la même question</string>
-    <string name="asst_needs_ok">En attente de votre approbation</string>
+    <string name="asst_needs_ok">En attente d\'approbation</string>
     <string name="asst_failed">Impossible d\'obtenir une réponse.</string>
     <string name="asst_suggest_reply">Quels messages nécessitent une réponse de ma part cette semaine ?</string>
     <string name="asst_suggest_summary">Résumer les e-mails importants d\'aujourd\'hui</string>
@@ -16,7 +16,7 @@
     <string name="asst_jump_latest">Aller au dernier message</string>
     <string name="asst_off">%1$s est désactivé</string>
     <string name="asst_mail_works">L\'e-mail fonctionne normalement.</string>
-    <string name="asst_welcome">Posez des questions sur vos e-mails, votre agenda et vos tâches</string>
+    <string name="asst_welcome">Posez des questions sur les e-mails, l\'agenda et les tâches</string>
     <string name="asst_welcome_sub">Les réponses incluent des liens vers leurs sources.</string>
     <string name="asst_open_draft">Ouvrir le brouillon : %1$s</string>
     <string name="asst_no_subject">(sans objet)</string>
@@ -37,14 +37,14 @@
     </plurals>
     <string name="asst_waiting_approval">en attente d\'approbation</string>
     <string name="asst_failed_desc">Échec</string>
-    <string name="asst_tool_search_mail">Recherche dans vos e-mails</string>
+    <string name="asst_tool_search_mail">Recherche dans les e-mails</string>
     <string name="asst_tool_passages">Recherche des passages pertinents</string>
     <string name="asst_tool_read_conversation">Lecture d\'une conversation</string>
     <string name="asst_tool_read_message">Lecture d\'un message</string>
     <string name="asst_tool_person">Recherche d\'une personne</string>
     <string name="asst_tool_context">Rassemblement du contexte</string>
-    <string name="asst_tool_calendar">Vérification de votre agenda</string>
-    <string name="asst_tool_tasks">Vérification de vos tâches</string>
+    <string name="asst_tool_calendar">Vérification de l\'agenda</string>
+    <string name="asst_tool_tasks">Vérification des tâches</string>
     <string name="asst_tool_draft">Rédaction d\'un brouillon</string>
     <string name="asst_sources">Sources</string>
     <string name="asst_quote_not_verified">Citation non vérifiée</string>
@@ -82,7 +82,7 @@
     <string name="asst_voice_listening">Écoute…</string>
     <string name="asst_voice_transcribing">Transcription…</string>
     <string name="asst_get_model">Obtenir le modèle</string>
-    <string name="asst_after_approval">Après votre approbation</string>
+    <string name="asst_after_approval">Après approbation</string>
     <string name="asst_step_approved">approuvé</string>
     <string name="asst_step_denied">refusé</string>
     <string name="asst_step_expired">expiré</string>
@@ -110,17 +110,17 @@
     <string name="asst_cmd_picker">Commandes et compétences</string>
     <string name="asst_cmd_needs_chat">Commencez d\'abord une conversation : %1$s fonctionne sur la conversation ouverte.</string>
     <string name="asst_cmd_needs_text">Saisissez ce que vous voulez dire après %1$s, par exemple : %2$s</string>
-    <string name="asst_cmd_no_answer">Il n\'y a pas encore de réponse dans cette conversation.</string>
-    <string name="asst_cmd_no_title">Impossible de créer un titre court pour le moment. Réessayez plus tard.</string>
-    <string name="asst_cmd_local_on">À partir de votre prochain message, %1$s répondra à cette conversation uniquement sur votre modèle local.</string>
-    <string name="asst_cmd_local_already">Cette conversation reste déjà sur votre modèle local.</string>
+    <string name="asst_cmd_no_answer">Pas encore de réponse dans cette discussion.</string>
+    <string name="asst_cmd_no_title">Impossible de créer un titre court. Réessayez plus tard.</string>
+    <string name="asst_cmd_local_on">À partir du prochain message, %1$s répondra à cette discussion uniquement avec le modèle local.</string>
+    <string name="asst_cmd_local_already">Cette discussion reste déjà sur le modèle local.</string>
     <string name="asst_cmd_local_chip">Local uniquement</string>
     <string name="asst_cmd_local_off">Arrêter de garder cette conversation en local</string>
     <string name="asst_cmd_group_chat">Cette conversation</string>
     <string name="asst_cmd_group_add">Ajouter</string>
     <string name="asst_cmd_group_ask">Demander</string>
     <string name="asst_cmd_group_skills">Compétences</string>
-    <string name="asst_cmd_help_hint">Tapez / au début d\'un message pour voir ces commandes pendant la saisie.</string>
+    <string name="asst_cmd_help_hint">Tapez / au début d\'un message pour voir les commandes pendant la saisie.</string>
     <string name="asst_cmd_copy_sources">%1$s\n\nSources :\n%2$s</string>
     <string name="asst_cmd_copy_failed">Impossible de copier la réponse.</string>
     <string name="asst_note_saved">Enregistré dans une note</string>
@@ -161,7 +161,7 @@
     <string name="asst_review_move_label">Libellé “%1$s”</string>
     <string name="asst_review_keep">Conserver</string>
     <string name="asst_review_not_sure">Incertain</string>
-    <string name="asst_review_move_for">Que devient %1$s</string>
+    <string name="asst_review_move_for">Action pour %1$s</string>
     <string name="asst_review_conversations_from">Conversations de %1$s</string>
     <string name="asst_review_always_trash">Toujours déplacer vers la Corbeille</string>
     <string name="asst_review_always_archive">Toujours archiver</string>
@@ -234,8 +234,8 @@
     <string name="asst_attach">Joindre des fichiers ou des images</string>
     <string name="asst_attach_too_big">%1$s dépasse %2$d Mo et ne peut pas être joint.</string>
     <plurals name="asst_attach_limit">
-        <item quantity="one">Un message peut contenir au maximum %1$d fichier.</item>
-        <item quantity="other">Un message peut contenir au maximum %1$d fichiers.</item>
+        <item quantity="one">Un message peut contenir au plus %1$d fichier.</item>
+        <item quantity="other">Un message peut contenir au plus %1$d fichiers.</item>
     </plurals>
     <string name="asst_attach_remove">Supprimer %1$s</string>
     <string name="asst_attach_uploading">Ajout en cours…</string>

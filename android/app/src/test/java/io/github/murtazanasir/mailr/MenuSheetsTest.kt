@@ -106,7 +106,7 @@ class MenuSheetsTest {
         qualifiers(false, h = 600)
         val acted = mutableListOf<String>()
         list(acted)
-        for (label in listOf("Select all", "Mark unread", "Star", "Mark important", "Snooze", "Label as…", "Show in tab…", "Category…", "Mute", "Report spam")) {
+        for (label in listOf("Select all", "Mark as unread", "Star", "Mark as important", "Snooze", "Label as…", "Show in tab…", "Category…", "Mute", "Report spam")) {
             compose.onNodeWithContentDescription("More actions").performClick()
             compose.onNodeWithText(label).performScrollTo().performClick()
             compose.waitForIdle()
@@ -144,8 +144,8 @@ class MenuSheetsTest {
         val acted = mutableListOf<String>()
         reader(acted)
         val important = Fixtures.detail.conversation.important
-        val labels = listOf("Summarise", "Ask Ambrose", "Snooze", if (important) "Mark not important" else "Mark important", "Task", "Event", "Meeting with these people", "Note",
-            "Checklist", "Link to a note…", "Move to…", "Label as…", "Show in tab…", "Category…", "Mute", "Report spam")
+        val labels = listOf("Summarise", "Ask Ambrose", "Snooze", if (important) "Mark as not important" else "Mark as important", "Task", "Event", "Meeting with these people", "Note",
+            "List", "Link to a note…", "Move to…", "Label as…", "Show in tab…", "Category…", "Mute", "Report spam")
         for (label in labels) {
             compose.onNodeWithContentDescription("More").performClick()
             compose.onNode(hasText(label) and SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.OnClick))

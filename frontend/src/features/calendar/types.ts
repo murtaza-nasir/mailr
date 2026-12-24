@@ -42,6 +42,8 @@ export interface ApiEvent {
   is_override?: boolean
   /** The master only (GET /calendar/events/{uid}): changed occurrences that are not cancelled. */
   override_count?: number
+  /** An occurrence of the user's own series (agenda): how many of its occurrences are cancelled. */
+  cancelled_count?: number
   rrule?: string | null
   organizer?: string | null
   organizer_name?: string

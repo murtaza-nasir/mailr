@@ -100,28 +100,23 @@ export function LabelsTab() {
                   </td>
                   <td>{l.total.toLocaleString(appLocale())}</td>
                   <td>
-                    <div className="row" style={{ gap: 12 }}>
-                      {(['show', 'hide', 'unread'] as const).map((v) => (
-                        <button key={v} type="button" className="btn text sm" style={{ fontWeight: l.show_in_list === v ? 700 : 400, color: l.show_in_list === v ? 'var(--text)' : undefined }} onClick={() => update.mutate({ id: l.id, show_in_list: v })}>
-                          {v === 'show' ? 'show' : v === 'hide' ? 'hide' : t('settings.labelsTab.showIfUnread')}
-                        </button>
-                      ))}
-                    </div>
+                    {/* one select per cell, so the state is read out and seen in every theme. */}
+                    <select className="select sm" value={l.show_in_list} aria-label={t('settings.labelsTab.showInLabelListOf', { itemName: l.name })} onChange={(e) => update.mutate({ id: l.id, show_in_list: e.target.value as typeof l.show_in_list })}>
+                      <option value="show">{t('settings.labelsTab.show')}</option>
+                      <option value="hide">{t('settings.labelsTab.hide')}</option>
+                      <option value="unread">{t('settings.labelsTab.showIfUnread')}</option>
+                    </select>
                   </td>
                   <td>
-                    <div className="row" style={{ gap: 12 }}>
-                      <button type="button" className="btn text sm" style={{ fontWeight: l.show_in_message_list ? 700 : 400 }} onClick={() => update.mutate({ id: l.id, show_in_message_list: true })}>
-                        {t('settings.labelsTab.show')}
-                      </button>
-                      <button type="button" className="btn text sm" style={{ fontWeight: !l.show_in_message_list ? 700 : 400 }} onClick={() => update.mutate({ id: l.id, show_in_message_list: false })}>
-                        {t('settings.labelsTab.hide')}
-                      </button>
-                    </div>
+                    <select className="select sm" value={l.show_in_message_list ? 'show' : 'hide'} aria-label={t('settings.labelsTab.showInMessageListOf', { itemName: l.name })} onChange={(e) => update.mutate({ id: l.id, show_in_message_list: e.target.value === 'show' })}>
+                      <option value="show">{t('settings.labelsTab.show')}</option>
+                      <option value="hide">{t('settings.labelsTab.hide')}</option>
+                    </select>
                   </td>
                   <td>
                     <div className="row">
                       <button type="button" className="btn text sm" onClick={() => { setEditing(l); setName(l.name) }}>
-                        {t('common.edit')}
+                        {t('common.edit2')}
                       </button>
                       <button type="button" className="btn text sm" onClick={() => setDeleting(l)}>
                         {t('settings.labelsTab.remove')}

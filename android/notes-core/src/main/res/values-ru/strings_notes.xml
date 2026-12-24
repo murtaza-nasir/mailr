@@ -35,6 +35,9 @@
     <string name="notes_colour">Цвет</string>
     <string name="notes_done">Готово</string>
     <string name="notes_cancel">Отмена</string>
+    <string name="notes_pick_date_time">Выбрать дату и время</string>
+    <string name="notes_pick_time">Выберите время</string>
+    <string name="notes_next">Далее</string>
     <string name="notes_labels">Ярлыки</string>
     <string name="notes_find_label">Найти ярлык</string>
     <string name="notes_new_label">Новый ярлык</string>
@@ -85,7 +88,7 @@
     <string name="notes_op_row_copied">Строка скопирована</string>
     <string name="notes_op_row_deleted">Строка удалена</string>
     <string name="notes_notice_stopped_sharing">%1$s прекратил(а) доступ к «%2$s»</string>
-    <string name="notes_notice_no_longer_shared">Заметка больше не доступна вам</string>
+    <string name="notes_notice_no_longer_shared">Заметка больше не доступна по общему доступу</string>
     <string name="notes_op_reminder_set">Напоминание установлено</string>
     <plurals name="notes_op_reminders_set">
         <item quantity="one">Установлено %d напоминание</item>
@@ -173,9 +176,7 @@
     <string name="notes_local_only">Только локальные модели</string>
     <string name="notes_local_only_locked">Отключить может только владелец</string>
     <string name="notes_local_only_on">Никогда не отправляется в облачные модели</string>
-    <string name="notes_local_only_off_note">Не отправлять в облачные модели</string>
-    <string name="notes_local_only_off_list">Не отправлять в облачные модели</string>
-    <string name="notes_local_only_off_table">Не отправлять в облачные модели</string>
+    <string name="notes_local_only_off">Не отправлять в облачные модели</string>
     <string name="notes_names_and">%1$s и %2$s</string>
     <string name="notes_names_separator">, </string>
     <plurals name="notes_presence_note">
@@ -209,7 +210,7 @@
     <string name="notes_view_shared">Общие со мной</string>
     <string name="notes_view_archive">Архив</string>
     <string name="notes_view_trash">Корзина</string>
-    <string name="notes_offline_changes_wait">Нет подключения. Изменения будут отправлены, когда вы снова будете в сети.</string>
+    <string name="notes_offline_changes_wait">Нет сети. Изменения будут отправлены, когда она появится.</string>
     <string name="notes_untitled_table">Таблица без названия</string>
     <string name="notes_untitled_list">Список без названия</string>
     <string name="notes_untitled_note">Заметка без названия</string>
@@ -225,6 +226,8 @@
     <string name="notes_shortcut_note_gone">Заметка недоступна</string>
     <string name="notes_share">Поделиться</string>
     <string name="notes_remind_me">Напомнить</string>
+    <string name="notes_reminders_notifications_off">Уведомления для этого приложения отключены, поэтому напоминания не будут показаны.</string>
+    <string name="notes_reminders_turn_on">Включить</string>
     <string name="notes_more_options">Другие параметры</string>
     <string name="notes_move_to_trash">Переместить в корзину?</string>
     <string name="notes_notes_in_trash_are_deleted_after_30_days">Заметки в корзине удаляются через 30 дней.</string>
@@ -234,6 +237,8 @@
     <string name="notes_use_mine">Использовать мои</string>
     <string name="notes_try_again">Повторить попытку</string>
     <string name="notes_discard">Не сохранять</string>
+    <string name="notes_discard_row">Отменить эту строку?</string>
+    <string name="notes_keep_editing">Продолжить редактирование</string>
     <string name="notes_title">Заголовок</string>
     <string name="notes_note">Заметка</string>
     <string name="notes_rename">Переименовать</string>
@@ -242,9 +247,9 @@
     <string name="notes_move_up">Переместить вверх</string>
     <string name="notes_move_down">Переместить вниз</string>
     <string name="notes_delete">Удалить</string>
-    <string name="notes_its_items_can_stay_on_the_list_in_the_top_group">Элементы останутся в списке, в верхней группе.</string>
+    <string name="notes_its_items_can_stay_on_the_list_in_the_top_group">Пункты раздела остаются в списке, в верхней группе.</string>
     <string name="notes_keep_the_items">Сохранить элементы</string>
-    <string name="notes_delete_them_too">Удалить и их</string>
+    <string name="notes_delete_them_too">Удалить и пункты</string>
     <string name="notes_check">Отметить</string>
     <string name="notes_uncheck">Снять отметку</string>
     <string name="notes_move_to_section">Переместить в раздел</string>
@@ -252,7 +257,7 @@
     <string name="notes_edit">Изменить</string>
     <string name="notes_task_badge">☐ Задача</string>
     <string name="notes_move_to_section_ellipsis">Переместить в раздел…</string>
-    <string name="notes_make_it_a_task">Сделать задачей</string>
+    <string name="notes_make_it_a_task">Создать задачу</string>
     <string name="notes_keep_both">Оставить оба</string>
     <string name="notes_add_item">Добавить элемент</string>
     <string name="notes_usual">Часто используемые:</string>
@@ -289,10 +294,16 @@
     <string name="notes_op_labels_saved">Ярлыки сохранены</string>
     <string name="notes_view_only_shared_by">Только просмотр · доступ от %1$s</string>
     <string name="notes_view_only">Только просмотр</string>
-    <string name="notes_note_conflict">Эта заметка изменилась в другом месте, пока вы её редактировали.</string>
+    <string name="notes_note_conflict">Эта заметка изменилась на другом устройстве.</string>
     <string name="notes_op_failed">%1$s: %2$s</string>
     <string name="notes_not_saved">не сохранено</string>
     <string name="notes_remove_link">Удалить ссылку на %1$s</string>
+    <string name="notes_add_link">Добавить ссылку</string>
+    <string name="notes_link_search">Поиск по почте, событиям и задачам</string>
+    <string name="notes_link_none">Ничего не найдено</string>
+    <string name="notes_link_group_mail">Почта</string>
+    <string name="notes_link_group_events">События</string>
+    <string name="notes_link_group_tasks">Задачи</string>
     <string name="notes_tick_on_fold">%1$s: %2$s</string>
     <string name="notes_expand">Развернуть</string>
     <string name="notes_collapse">Свернуть</string>
@@ -301,12 +312,12 @@
     <string name="notes_section_learned">изучено</string>
     <string name="notes_section_options">Параметры раздела для %1$s</string>
     <plurals name="notes_order_learned_trips">
-        <item quantity="one">Порядок: Изучено (из %d поездки)</item>
-        <item quantity="few">Порядок: Изучено (из %d поездок)</item>
-        <item quantity="many">Порядок: Изучено (из %d поездок)</item>
-        <item quantity="other">Порядок: Изучено (из %d поездок)</item>
+        <item quantity="one">Порядок: изученный (по %d походу)</item>
+        <item quantity="few">Порядок: изученный (по %d походам)</item>
+        <item quantity="many">Порядок: изученный (по %d походам)</item>
+        <item quantity="other">Порядок: изученный (по %d походам)</item>
     </plurals>
-    <string name="notes_order_learned">Порядок: Изучено</string>
+    <string name="notes_order_learned">Порядок: изученный</string>
     <string name="notes_rename_section">Переименовать раздел</string>
     <string name="notes_delete_section_title">Удалить раздел %1$s?</string>
     <string name="notes_item_options">Параметры для %1$s</string>
@@ -316,6 +327,8 @@
     <string name="notes_top_of_list">Начало списка</string>
     <string name="notes_changed_elsewhere_theirs">Изменено в другом месте: «%1$s»</string>
     <string name="notes_already_on_list">%1$s уже есть в списке</string>
+    <string name="notes_add_anyway">Всё равно добавить</string>
+    <string name="notes_added_but_already_on_list">%1$s · %2$s уже есть в списке</string>
     <string name="notes_hide_usual">Скрыть %1$s</string>
     <string name="notes_count_checked">Отмечено: %1$d</string>
     <string name="notes_make_it_text">Преобразовать в текст</string>
@@ -411,7 +424,7 @@
     <string name="notes_save_and_add_another">Сохранить и добавить ещё</string>
     <string name="notes_none">Нет</string>
     <string name="notes_links_on_web">Изменяйте ссылки в веб-версии.</string>
-    <string name="notes_row_conflict">Эта строка была изменена в другом месте во время редактирования.</string>
+    <string name="notes_row_conflict">Эта строка изменилась на другом устройстве.</string>
     <string name="notes_restore_the_row_to_this_point">Восстановить строку до этого состояния</string>
     <string name="notes_use_this_value">Использовать это значение</string>
     <string name="notes_link">Ссылка</string>
@@ -431,7 +444,7 @@
     <string name="notes_row_restored">Строка восстановлена</string>
     <string name="notes_earlier_values_of">Предыдущие значения %1$s</string>
     <string name="notes_value_restored">Значение восстановлено</string>
-    <string name="notes_share_policy_groups">На этом сервере можно добавлять только людей из ваших групп.</string>
+    <string name="notes_share_policy_groups">Делиться можно только с людьми из тех же групп.</string>
     <string name="notes_share_policy_nobody">Обмен включен на этом сервере.</string>
     <string name="notes_add_people_or_groups">Добавить людей или группы</string>
     <string name="notes_name_or_address">Имя или адрес</string>

@@ -1,5 +1,5 @@
 // Settings → Assistant → Decisions lab: the run shows each model's answers beside the saved
-// decision and the rules; "Re-run on the inbox" starts the saving re-run. Model calls are stubbed
+// decision and the rules; "Re-run on the Inbox" starts the saving re-run. Model calls are stubbed
 // (backend/tests/test_decisions_lab.py covers the server).
 import { expect, test } from './fixtures'
 
@@ -26,7 +26,7 @@ test('the decisions lab shows answers side by side and starts a re-run', async (
   await page.route('**/api/v1/intel/retriage', (r) => { reran = true; return r.fulfill({ json: { queued: 12, conversations: 12 } }) })
 
   await page.goto('/settings/assistant?part=lab')
-  await page.getByRole('link', { name: 'Decisions lab' }).or(page.getByRole('button', { name: 'Decisions lab' })).first().click()
+  await expect(page).toHaveURL(/\/settings\/ambrose\/lab$/)
   await page.getByLabel('Question (optional)').fill('Is this a bill?')
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await expect(page.locator('.lab-item')).toContainText('Slides for Friday?')
@@ -35,7 +35,7 @@ test('the decisions lab shows answers side by side and starts a re-run', async (
   await expect(page.locator('.lab-table')).toContainText('updates 75%')
   expect(body).toMatchObject({ q: 'in:inbox', question: 'Is this a bill?', endpoints: ['jev', 'decider-local'] })
 
-  await page.getByRole('button', { name: 'Re-run on the inbox' }).click()
+  await page.getByRole('button', { name: 'Re-run on the Inbox' }).click()
   await expect(page.getByText(/Re-running category and signals on 12/)).toBeVisible()
   expect(reran).toBe(true)
 })

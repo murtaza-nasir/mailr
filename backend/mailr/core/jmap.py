@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
-from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
@@ -14,8 +12,6 @@ log = logging.getLogger("mailr.jmap")
 
 CORE = "urn:ietf:params:jmap:core"
 MAIL = "urn:ietf:params:jmap:mail"
-SUBMISSION = "urn:ietf:params:jmap:submission"
-SIEVE = "urn:ietf:params:jmap:sieve"
 USING = [CORE, MAIL]
 
 
@@ -99,33 +95,3 @@ class JMAPClient:
         if r.status_code >= 400:
             raise JMAPError("download", f"{r.status_code} {r.text[:300]}")
         return r.content
-
-    # ----- push -----
-
-    async def events(self, types: str = "*") -> AsyncIterator[dict[str, Any]]:
-        # With the admin service account, the stream carries changes for every account.
-        """Yield StateChange objects from the EventSource endpoint. Reconnects on error."""
-        s = await self.session()
-        url = self._rebase(
-            s["eventSourceUrl"].replace("{types}", types).replace("{closeafter}", "no")
-            .replace("{ping}", "60")
-        )
-        while True:
-            try:
-                async with self._http.stream("GET", url, timeout=None) as r:
-                    event, data = None, []
-                    async for line in r.aiter_lines():
-                        if line.startswith("event:"):
-                            event = line[6:].strip()
-                        elif line.startswith("data:"):
-                            data.append(line[5:].strip())
-                        elif line == "":
-                            if event == "state" and data:
-                                try:
-                                    yield json.loads("\n".join(data))
-                                except ValueError:
-                                    pass
-                            event, data = None, []
-            except (TimeoutError, httpx.HTTPError) as e:
-                log.info("JMAP event stream reconnecting: %s", e)
-                await asyncio.sleep(3)

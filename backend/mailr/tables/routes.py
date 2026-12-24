@@ -19,10 +19,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import any_, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from mailr import i18n
 from mailr.core import live, webheaders
 from mailr.core.auth import Principal, current
 from mailr.db import get_db
 from mailr.i18n import ApiError
+from mailr.notes.actions import said
 from mailr.notes.models import NoteLink, NoteViewerState
 from mailr.tables import access, actions, core, csvio, history, query, xlsxio
 from mailr.tables import types as ty
@@ -288,7 +290,7 @@ async def import_new(body: ImportIn, p: Principal = Depends(tables_user), db: As
 
     async def go():
         made = await actions.create_table(db, p.user, name=body.name or "Imported table", columns=specs,
-                                          source="import", label="Table imported")
+                                          source="import", label=said("table_imported"))
         t = await access.get(db, p.user, made["table"]["id"])
         cols = [c["id"] for c in made["table"]["columns"]]
         res = await actions.add_rows(db, p.user, t, _cells_from(body_rows, list(zip(mapping, cols, strict=True))),
@@ -296,8 +298,7 @@ async def import_new(body: ImportIn, p: Principal = Depends(tables_user), db: As
         await core.touch(db, t, rows=True)
         return {"table": await core.table_full(db, p.user, t), "imported": res["added"],
                 "kept_as_text": res["kept_as_text"],
-                "summary": f"Imported {actions._plural(res['added'], 'row')} · "
-                           f"{actions._plural(res['kept_as_text'], 'cell')} kept as text",
+                "summary": _import_summary(res),
                 "undo": made["undo"]}
 
     return await _run(db, go())
@@ -420,7 +421,7 @@ async def get_rows(table_id: str, view: str | None = None, q: str | None = None,
     out = {"rows": [core.row_out(r, nm, vers.get(r.id)) for r in page], "count": len(res.rows), "total": res.total,
            "offset": offset, "view": res.view_id, "spec": res.spec,
            "footers": vw.footers(res.rows, res.spec.get("footers") or {}, res.cols, res.ctx),
-           "groups": query.groups_out(res), "refs": res.titles}
+           "groups": query.groups_out(res), "refs": res.titles, "dropped": res.dropped}
     await db.commit()
     return out
 
@@ -699,26 +700,6 @@ async def delete_view(table_id: str, view_id: str, p: Principal = Depends(tables
 # ---------------------------------------------------------------- stats, export, history
 
 
-class StatsIn(BaseModel):
-    view: str | None = None
-    spec: dict[str, Any] | None = None
-    q: str | None = None
-    group_by: dict[str, Any] | str | None = None
-    columns: list[str] | None = Field(None, max_length=50)
-    aggregates: list[str] | None = Field(None, max_length=20)
-
-
-# ACT table.stats @api
-@router.post("/tables/{table_id}/stats")
-async def stats(table_id: str, body: StatsIn, p: Principal = Depends(tables_user), db: AsyncSession = Depends(get_db)):
-    t = await access.get(db, p.user, table_id)
-    res = await query.run(db, p.user, t, view=body.view, spec=body.spec, q=body.q)
-    g = {"col": body.group_by} if isinstance(body.group_by, str) else body.group_by
-    out = query.stats(res, body.columns, body.aggregates, g)
-    await db.commit()
-    return out
-
-
 # ACT table.export_csv @api
 @router.get("/tables/{table_id}/export.csv")
 async def export_csv(table_id: str, scope: str = Query("view", pattern="^(view|all)$"), view: str | None = None,
@@ -863,11 +844,16 @@ async def import_append(table_id: str, body: ImportIn, p: Principal = Depends(ta
                                      source="import", log=log, defaults=False, notify=False)
         await core.touch(db, t, rows=True)
         return {"imported": res["added"], "kept_as_text": res["kept_as_text"],
-                "summary": f"Imported {actions._plural(res['added'], 'row')} · "
-                           f"{actions._plural(res['kept_as_text'], 'cell')} kept as text",
-                "undo": actions.revert_undo(t, log.batch, "Import")}
+                "summary": _import_summary(res),
+                "undo": actions.revert_undo(t, log.batch, said("import"))}
 
     return await _run(db, go())
+
+
+def _import_summary(res: dict[str, Any]) -> str:
+    """"Imported 3 rows · 1 cell kept as text", in the language of this request."""
+    return i18n.says("tables_import.summary", rows=i18n.says("tables_import.rows", count=res["added"]),
+                     kept=i18n.says("tables_import.kept_as_text", count=res["kept_as_text"]))
 
 
 async def _rebatch(db: AsyncSession, t: DataTable, old: str, new: str) -> None:

@@ -210,7 +210,7 @@ data class AgendaModel(
                         s < from -> AppText.get(R.string.agenda_until, TodayModel.time(end, zone, h24))
                         else -> TodayModel.time(s, zone, h24)
                     },
-                    e.calendarColor ?: e.color, e.calendar, allDay, now = d == today && !allDay && s <= nowMs && end > nowMs,
+                    e.color ?: e.calendarColor, e.calendar, allDay, now = d == today && !allDay && s <= nowMs && end > nowMs,
                     start = s, end = end, place = e.location?.takeIf { it.isNotBlank() },
                     past = !allDay && end <= nowMs && !(end == s && s >= nowMs), endTime = TodayModel.time(end, zone, h24))
             }
@@ -227,7 +227,7 @@ data class AgendaModel(
             val ws = weekStart(today)
             val week = (0L until 7L).map { i ->
                 val d = ws.plusDays(i)
-                val dots = on(d).map { it.first.calendar to (it.first.calendarColor ?: it.first.color) }.distinct().take(3).toList()
+                val dots = on(d).map { it.first.calendar to (it.first.color ?: it.first.calendarColor) }.distinct().take(3).toList()
                 WeekDay(d, d.format(LocaleFormats.date("EEEEE", "EEEEE")), d.dayOfMonth.toString(), d == today, d.isBefore(today), dots,
                     dayLabel(d, today))
             }

@@ -261,7 +261,7 @@ async def update_message_vectors(db: AsyncSession, message_ids: list[int], key: 
 async def backfill_message_models(user_id: int | None = None, batch: int = 1000,
                                   progress=None) -> dict[str, int]:
     """Give the message vectors stored before mailr recorded their model the current model's key
-    (`mailr embed-model-backfill`). Assumption: those vectors came from the instance's current
+    (`mailr maintenance embed-model-backfill`). Assumption: those vectors came from the instance's current
     embedding model, the one every vector is meant to come from (llm.resolve_embed). The one
     exception the data shows is skipped: a message with a passage of another model was being
     re-embedded after a model change, so its vector may be the old model's; the re-embedding stamps

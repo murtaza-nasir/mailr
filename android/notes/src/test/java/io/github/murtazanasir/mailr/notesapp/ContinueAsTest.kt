@@ -105,6 +105,31 @@ class ContinueAsTest {
         assertEquals("the verifier of the challenge sent to the mailr app", challenge, Handover.challengeOf(body["verifier"]!!.jsonPrimitive.content))
     }
 
+    /** Android ended the Notes app during the consent: a new screen still redeems the answer with the kept verifier. */
+    @Test fun theAnswerWorksAfterTheAppWasEnded() {
+        val srv = graphs.closeLast(MockWebServer().apply {
+            enqueue(MockResponse().setBody("""{"session_token": "notes-session", "csrf": "c-1",
+                "user": {"id": 7, "email": "sam@example.com", "name": "Sam Example"}, "expires_at": "2026-11-05T00:00:00Z"}"""))
+            start()
+        })
+        val server = srv.url("/").toString().trimEnd('/')
+        val g = graphs.graph(ctx)
+        g.sessions.server = ""
+        val mailr = FakeMailr(HandoverAccount(server, "Sam Example", "sam@example.com"))
+        val first = OnboardingViewModel(g.sessions, g.auth, mailr)
+        first.refreshHandover()
+        compose.eventually("the mailr app's account") { first.state.value.continueAs != null }
+        first.continueAs()
+        val (challenge, _) = mailr.asked.single()
+        // A new process: a new screen, without the first one's memory.
+        val vm = graphs.vm { OnboardingViewModel(g.sessions, g.auth, mailr) }
+        vm.finishHandover(true, Intent().putExtra(Handover.EXTRA_TOKEN, "tok-1").putExtra(Handover.EXTRA_SERVER, server))
+        compose.eventually("the session") { g.sessions.session.value != null }
+        val body = Json.parseToJsonElement(srv.takeRequest().body.readUtf8()).jsonObject
+        assertEquals(challenge, Handover.challengeOf(body["verifier"]!!.jsonPrimitive.content))
+        assertNull(g.sessions.pendingHandover())
+    }
+
     @Test fun aRefusalOrAnotherServerSignsNothingIn() {
         val g = graphs.graph(ctx)
         val mailr = FakeMailr(HandoverAccount("https://mail.example.com", "Sam Example", "sam@example.com"))

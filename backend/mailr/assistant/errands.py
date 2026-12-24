@@ -323,7 +323,7 @@ async def errand_job(payload: dict[str, Any], ctx) -> None:
 async def latest_brief(db, user_id: int, conversation_id: int) -> AssistantRun | None:
     return (await db.execute(select(AssistantRun).where(
         AssistantRun.user_id == user_id, AssistantRun.conversation_id == conversation_id,
-        AssistantRun.status == "done", AssistantRun.delivered.any("brief"))
+        AssistantRun.status == "done", AssistantRun.delivered.contains(["brief"]))
         .order_by(AssistantRun.id.desc()).limit(1))).scalar_one_or_none()
 
 

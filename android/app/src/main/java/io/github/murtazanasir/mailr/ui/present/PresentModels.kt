@@ -32,6 +32,8 @@ data class Condition(
     val values: List<String> = emptyList(),
     val labels: List<LabelRef>? = null,
     val text: String = "",
+    /** The text as a msg (approvals.query.*), rendered with ServerText. */
+    val msg: Msg? = null,
 )
 
 @Serializable

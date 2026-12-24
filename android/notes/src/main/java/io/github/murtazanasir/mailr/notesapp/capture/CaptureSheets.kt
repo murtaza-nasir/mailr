@@ -202,12 +202,11 @@ internal suspend fun save(repo: NotesRepository, prefs: NotesPrefs, m: CaptureMo
         else { repo.createNote("checklist", title = title.trim(), lines = text); AppText.get(R.string.notesapp_list_saved) }
     }
     else -> {
-        val id = CaptureLogic.add(repo, plan, sectionId)
-        if (id == null) null else {
-            prefs.defaultList = id
-            prefs.opened("note", id)
-            val n = plan.items.size
-            AppText.get(R.string.notesapp_added_to, if (n == 1) plan.items[0].text else AppText.plural(R.plurals.notesapp_n_items, n, n), plan.list?.name ?: AppText.get(R.string.notesapp_the_list))
+        val a = CaptureLogic.add(repo, plan, sectionId)
+        if (a == null) null else {
+            prefs.defaultList = a.listId
+            prefs.opened("note", a.listId)
+            CaptureLogic.addedMessage(plan, a)
         }
     }
 }
@@ -243,7 +242,7 @@ fun ShareSheet(repo: NotesRepository, prefs: NotesPrefs, text: String, subject: 
     val scope = rememberCoroutineScope()
     val chosenList = lists.firstOrNull { it.id == listPick } ?: lists.firstOrNull()
     val itemsText = remember(text) { CaptureLogic.itemsOf(text) }
-    val plan = remember(itemsText, lists, chosenList) { CaptureLogic.plan(itemsText, lists, chosenList) }
+    val plan = remember(itemsText, lists, chosenList) { CaptureLogic.planAsIs(itemsText, chosenList) }
     val chosenTable = editableTables.firstOrNull { it.id == tablePick } ?: editableTables.firstOrNull()
     val rows = remember(text, chosenTable) { chosenTable?.let { CaptureLogic.rows(text, it) }.orEmpty() }
 
@@ -306,9 +305,10 @@ fun ShareSheet(repo: NotesRepository, prefs: NotesPrefs, text: String, subject: 
                             }
                             ShareMode.LIST -> {
                                 // ACT note.add_items @android.notesshare: each line or comma piece, through the grammar.
-                                val id = CaptureLogic.add(repo, plan, sectionPick)
-                                id?.let { prefs.defaultList = it; prefs.opened("note", it) }
-                                AppText.plural(R.plurals.notesapp_share_items_added, plan.items.size, plan.items.size, plan.list?.name ?: AppText.get(R.string.notesapp_the_list))
+                                val a = CaptureLogic.add(repo, plan, sectionPick)
+                                a?.let { prefs.defaultList = it.listId; prefs.opened("note", it.listId) }
+                                a?.let { CaptureLogic.addedMessage(plan, it) }
+                                    ?: AppText.plural(R.plurals.notesapp_share_items_added, plan.items.size, plan.items.size, plan.list?.name ?: AppText.get(R.string.notesapp_the_list))
                             }
                             ShareMode.TABLE -> {
                                 val n = CaptureLogic.addRows(repo, chosenTable!!, rows)

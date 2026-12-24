@@ -1,7 +1,7 @@
 # ACT-SURFACES: api
 """Calendar ORGANIZER and ATTENDEE
 addresses and names lose bidi, invisible and control characters wherever they are read, and
-`mailr address-clean-backfill` cleans rows stored before (idempotent).
+`mailr maintenance address-clean-backfill` cleans rows stored before (idempotent).
 """
 
 from __future__ import annotations

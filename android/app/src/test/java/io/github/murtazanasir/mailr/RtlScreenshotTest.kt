@@ -162,6 +162,6 @@ class RtlScreenshotTest(private val dark: Boolean) {
 
     @Test fun settings() = shot("settings") {
         SettingsScreen(Prefs(), "Alex Morgan", "me@example.com", "https://mail.example.com", emptyList(),
-            SettingsCallbacks({}, {}, {}, {}, {}))
+            SettingsCallbacks({}, {}, {}, {}, {}), appVersion = SHOT_VERSION)
     }
 }

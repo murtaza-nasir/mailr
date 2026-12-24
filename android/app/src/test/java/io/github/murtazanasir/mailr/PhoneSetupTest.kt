@@ -102,7 +102,7 @@ class PhoneSetupTest {
 
     @Test fun allDone() {
         show(PhoneSetupState(34, true, true, PushStatus.CONNECTED, "ntfy"), "done")
-        compose.onNodeWithText("Instant mail is working, through ntfy.").assertExists()
-        compose.onNodeWithText("Go to my inbox").assertExists()
+        compose.onNodeWithText("Instant mail through ntfy.").assertExists()
+        compose.onNodeWithText("Go to my Inbox").assertExists()
     }
 }

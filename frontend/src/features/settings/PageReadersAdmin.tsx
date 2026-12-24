@@ -143,11 +143,11 @@ export function PageReadersSection() {
                     {tr('settings.webSearchAdmin.test')}
                   </button>
                   <button type="button" className="btn text sm" onClick={() => setEditing(p)}>
-                    {tr('common.edit')}
+                    {tr('common.edit2')}
                   </button>
                   {!p.from_env && (
                     <button type="button" className="btn text sm" onClick={() => setDeleting(p)}>
-                      {tr('common.delete')}
+                      {tr('common.delete2')}
                     </button>
                   )}
                 </td>

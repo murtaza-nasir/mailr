@@ -2,7 +2,7 @@
 // Settings grouped by task (features/settings/groups.ts): old addresses redirect, every
 // change saves at once with Undo and no Save button, a text field saves when you leave it
 // and an edit survives switching pages, one time zone under You → Region that Ambrose's profile
-// shows, and the palette finds a setting ("Settings: …").
+// uses, and the palette finds a setting ("Settings: …").
 import { expect, test } from './fixtures'
 
 const me = async (request: import('@playwright/test').APIRequestContext) => (await (await request.get('/api/v1/me')).json()) as { user: { name: string }; settings: Record<string, unknown> }
@@ -14,14 +14,16 @@ test('old settings addresses open their new place', async ({ page }) => {
     ['/settings/templates', /\/settings\/mail\/writing#templates$/],
     ['/settings/assistant?section=models', /\/settings\/ambrose\/models$/],
     ['/settings/filters?new=from%3Ax%40example.org', /\/settings\/mail\/filters/],
-    ['/settings/agents#approvals', /\/settings\/agents#approvals$/],
   ] as const) {
     await page.goto(from)
     await expect(page).toHaveURL(to)
   }
-  await expect(page.getByRole('heading', { name: 'Approvals' })).toBeVisible()
+  // Approvals left Settings: the old address opens the approvals drawer.
+  await page.goto('/settings/agents#approvals')
+  await expect(page.getByRole('region', { name: 'Approvals' })).toBeVisible()
+  await page.goto('/settings/you')
   const groups = page.getByRole('navigation', { name: 'Settings groups' })
-  for (const g of ['You', 'Look', 'Mail', 'Calendar & tasks', 'Notes & tables', 'Notifications', 'Ambrose']) await expect(groups.getByRole('link', { name: g, exact: true })).toBeVisible()
+  for (const g of ['You', 'Look', 'Mail', 'Calendar & tasks', 'Notifications', 'Ambrose']) await expect(groups.getByRole('link', { name: g, exact: true })).toBeVisible()
 })
 
 test('a choice saves at once and Undo puts it back; no page has a Save button (settings.undo_change)', async ({ page }) => {
@@ -47,21 +49,17 @@ test('a text field saves when you leave it, and switching pages keeps the edit',
   await page.getByRole('navigation', { name: 'Mail pages' }).getByRole('link', { name: 'Inbox', exact: true }).click()
   await expect.poll(async () => ((await me(page.request)).settings.vacation as { subject?: string } | undefined)?.subject).toBe('Out this week')
   await page.goto('/settings/you')
-  const name = page.getByLabel('Your name')
+  const name = page.getByLabel('Account name')
   await name.fill('Dana Example')
   await name.blur()
   await expect.poll(async () => (await me(page.request)).user.name).toBe('Dana Example')
 })
 
-test('one time zone: Region sets it, and Ambrose → About you shows the same one (settings.region)', async ({ page }) => {
+test('one time zone: Region sets it, and Ambrose uses the same one (settings.region)', async ({ page }) => {
   await page.goto('/settings/you/region')
   await page.getByLabel('Time zone').selectOption('Europe/Lisbon')
   await expect.poll(async () => (await me(page.request)).settings.timezone).toBe('Europe/Lisbon')
   expect((await (await page.request.get('/api/v1/assistant/profile')).json()).timezone).toBe('Europe/Lisbon')
-  await page.goto('/settings/ambrose/about')
-  await expect(page.getByTestId('profile-zone')).toContainText('Europe/Lisbon')
-  await page.getByTestId('profile-zone').getByRole('link', { name: 'You → Region' }).click()
-  await expect(page).toHaveURL(/\/settings\/you\/region$/)
   // Currency and date order sit here too.
   await page.getByLabel('Currency').selectOption('EUR')
   await expect.poll(async () => (await me(page.request)).settings.currency).toBe('EUR')

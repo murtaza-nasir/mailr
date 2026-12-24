@@ -387,7 +387,7 @@ class CalendarViewModel(private val g: AppGraph, val prefs: CalendarPrefs = Cale
             val token = g.calendar.deleteEvent(e, scope, sendUpdates)
             _messages.emit(UiMessage(if (scope == "all" || !e.recurring) AppText.get(R.string.cal_event_deleted) else AppText.get(R.string.cal_deleted), AppText.get(R.string.cal_undo)) {
                 viewModelScope.launch { g.calendar.undoDeleteEvent(token) }
-            })
+            }.until(g.calendar.undoUntil()))
         }
     }
 
@@ -598,7 +598,7 @@ class CalendarViewModel(private val g: AppGraph, val prefs: CalendarPrefs = Cale
                     val token = g.calendar.deleteEvent(e, if (e.recurring) scope else "all", send)
                     _messages.emit(UiMessage(if (send == true && c.guests > 0) AppText.get(R.string.cal_event_deleted_cancellation) else c.done, AppText.get(R.string.cal_undo)) {
                         viewModelScope.launch { g.calendar.undoDeleteEvent(token) }
-                    })
+                    }.until(g.calendar.undoUntil()))
                 }
                 ChangeKind.MOVE, ChangeKind.RESIZE -> {
                     val d = c.draft!!.copy(sendUpdates = send)
@@ -610,7 +610,9 @@ class CalendarViewModel(private val g: AppGraph, val prefs: CalendarPrefs = Cale
                         val en = d.end?.let { ReminderPlan.instant(it, z) }?.let { LocalDateTime.ofInstant(Instant.ofEpochMilli(it), z) }
                         val clash = if (s != null && en != null) conflictLine(s, en, e.uid) else null
                         val text = listOfNotNull(c.done, clash, if (r == WriteResult.QUEUED) AppText.get(R.string.cal_syncs_when_online) else null).joinToString(" · ")
-                        _messages.emit(UiMessage(text, AppText.get(R.string.cal_undo)) {
+                        // No Undo for "This and following": the move split the series, and moving back would
+                        // split it again (as save() does).
+                        _messages.emit(if (scope == "following") UiMessage(text) else UiMessage(text, AppText.get(R.string.cal_undo)) {
                             catching { g.calendar.updateEvent(moved, d.copy(start = e.start, end = e.end), scope, false) }
                         })
                     } catch (x: ApiException) {

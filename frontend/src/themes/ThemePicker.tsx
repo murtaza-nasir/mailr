@@ -54,7 +54,6 @@ export function ThemePicker({ compact, undoable, colours = true }: { compact?: b
               </span>
               <span className="name">{t.name}</span>
               {!compact && <span className="tagline">{t.tagline}</span>}
-              {!compact && <span className="desc">{t.description}</span>}
             </button>
           )
         })}

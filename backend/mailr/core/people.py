@@ -138,9 +138,11 @@ def _sqlstate(e: DBAPIError) -> str | None:
 
 def _share(uid: int, email: str, name: str, when: datetime | None, received: int, sent: int,
            score: float) -> dict[str, Any] | None:
-    if not email or "@" not in email:
+    # An address longer than a mail path may be (RFC 5321: 254) is nobody to keep a person for,
+    # and would not fit the column.
+    if not email or "@" not in email or len(email) > 254:
         return None
-    return {"u": uid, "e": email.lower(), "n": name or "", "o": org_from_email(email), "r": received,
+    return {"u": uid, "e": email.lower(), "n": (name or "")[:300], "o": org_from_email(email)[:300], "r": received,
             "s": sent, "t": when, "w": score}
 
 

@@ -383,7 +383,7 @@ async def entity_for_email(db: AsyncSession, p, email: str) -> Entity | None:
     if not email:
         return None
     pid = (await db.execute(select(Person.id).where(Person.user_id == p.user_id, Person.email == email))).scalar()
-    conds = [Entity.emails.any(email)]
+    conds = [Entity.emails.contains([email])]
     if pid is not None:
         conds.append(Entity.person_id == pid)
     return (await db.execute(select(Entity).where(ent_filter(p), Entity.kind == "person", Entity.is_self.is_(False),
@@ -492,7 +492,7 @@ async def find_entity(db: AsyncSession, p, ref: str | int | None, *, kind: str |
     if kind:
         q = q.where(Entity.kind == kind)
     if "@" in r:
-        return (await db.execute(q.where(Entity.emails.any(r)).limit(1))).scalars().first()
+        return (await db.execute(q.where(Entity.emails.contains([r])).limit(1))).scalars().first()
     rows = (await db.execute(q.where(or_(func.lower(Entity.name) == r,
                                          func.lower(func.array_to_string(Entity.aliases, "\x1f")).contains(r)))
                              .order_by(Entity.updated_at.desc()).limit(10))).scalars().all()
@@ -1026,7 +1026,7 @@ async def recall_hits(db: AsyncSession, p, q: str = "", *, k: int = 8, entity_id
                                                  )).scalars() if i not in ent_ids]
     if conversation_id is not None:
         ent_ids += [i for i in (await db.execute(select(Entity.id).where(
-            ent_filter(p), Entity.conversation_ids.any(int(conversation_id))))).scalars() if i not in ent_ids]
+            ent_filter(p), Entity.conversation_ids.contains([int(conversation_id)])))).scalars() if i not in ent_ids]
     if ent_ids:
         ents = {e.id: e for e in (await db.execute(select(Entity).where(Entity.id.in_(ent_ids)))).scalars()}
         rows = (await db.execute(select(Memory.id, Memory.entity_id).where(*base, Memory.entity_id.in_(ent_ids))
@@ -1194,7 +1194,7 @@ async def prepare_context(db: AsyncSession, p, *, query: str = "", emails: list[
                                               .limit(6))).scalars() if e not in ents]
     if conversation_id is not None and not skipped:
         ents += [e for e in (await db.execute(select(Entity).where(
-            ent_filter(p), Entity.conversation_ids.any(int(conversation_id))).limit(4))).scalars() if e not in ents]
+            ent_filter(p), Entity.conversation_ids.contains([int(conversation_id)])).limit(4))).scalars() if e not in ents]
     if not allow_sensitive:
         ents = [e for e in ents if not e.sensitive]
     ents = ents[:6]

@@ -52,8 +52,8 @@ async def two():
                 "UPDATE message_embeddings SET embed_model = :k WHERE user_id = :u"), {"k": KEY, "u": uid})
             # Two passages per message: the first and the second half of the body.
             await db.execute(text("""
-                INSERT INTO message_passages (user_id, message_id, conversation_id, idx, start, "end", text, content_hash)
-                SELECT m.user_id, m.id, m.conversation_id, k, k * 300, k * 300 + 300,
+                INSERT INTO message_passages (user_id, message_id, idx, start, "end", text, content_hash)
+                SELECT m.user_id, m.id, k, k * 300, k * 300 + 300,
                        substr(m.body_text, k * 300 + 1, 300) || CASE WHEN m.id % 97 = 0 AND k = 1 THEN ' zebracorn' ELSE '' END,
                        md5(m.id::text || ':' || k)
                 FROM messages m, generate_series(0, 1) k WHERE m.user_id = :u"""), {"u": uid})

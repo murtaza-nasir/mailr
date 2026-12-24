@@ -7,7 +7,7 @@
     <string name="conv_not_spam">Не спам</string>
     <string name="conv_delete">Удалить</string>
     <string name="conv_archive">Архивировать</string>
-    <string name="conv_mark_unread">Отметить непрочитанным</string>
+    <string name="conv_mark_unread">Отметить как непрочитанное</string>
     <string name="conv_ask_ambrose_about">Спросить %1$s об этой цепочке</string>
     <string name="conv_more">Ещё</string>
     <string name="conv_summarize">Краткое содержание</string>
@@ -20,7 +20,7 @@
     <string name="conv_create_event">Мероприятие</string>
     <string name="conv_create_meeting">Встреча с этими людьми</string>
     <string name="conv_create_note">Заметка</string>
-    <string name="conv_create_checklist">Список дел</string>
+    <string name="conv_create_checklist">Список</string>
     <string name="conv_link_note">Связать с заметкой…</string>
     <string name="conv_move_to">Переместить в…</string>
     <string name="conv_label_as">Пометить ярлыком…</string>
@@ -81,7 +81,7 @@
     <string name="conv_images_hidden">Изображения скрыты.</string>
     <string name="conv_show_images">Показать изображения</string>
     <string name="conv_load_images_title">Загрузить изображения?</string>
-    <string name="conv_load_images_text">Загрузка изображений может сообщить отправителю, что этот адрес активен.</string>
+    <string name="conv_load_images_text">При загрузке изображений отправитель может увидеть, что этот адрес активен.</string>
     <string name="conv_load_images">Загрузить изображения</string>
     <string name="conv_cancel">Отмена</string>
     <string name="conv_hide_quoted">Скрыть цитируемый текст</string>
@@ -120,10 +120,10 @@
         <item quantity="other">%d изображений, отслеживающих открытие этого письма, удалены:</item>
     </plurals>
     <plurals name="conv_links_redirect">
-        <item quantity="one">%d ссылка использовала перенаправление для отслеживания. Теперь она открывает реальный адрес.</item>
-        <item quantity="few">%d ссылки использовали перенаправление для отслеживания. Теперь они открывают реальный адрес.</item>
-        <item quantity="many">%d ссылок использовали перенаправление для отслеживания. Теперь они открывают реальный адрес.</item>
-        <item quantity="other">%d ссылок использовали перенаправление для отслеживания. Теперь они открывают реальный адрес.</item>
+        <item quantity="one">%d перенаправление для отслеживания заменено реальным адресом.</item>
+        <item quantity="few">%d перенаправления для отслеживания заменены реальными адресами.</item>
+        <item quantity="many">%d перенаправлений для отслеживания заменены реальными адресами.</item>
+        <item quantity="other">%d перенаправления для отслеживания заменены реальными адресами.</item>
     </plurals>
     <string name="conv_invite_all_day_range">%1$s – %2$s · весь день</string>
     <string name="conv_invite_all_day">%1$s · весь день</string>
@@ -144,8 +144,8 @@
     <string name="conv_invite_answered_yes">Ответ «Да» отправлен организатору.</string>
     <string name="conv_invite_answered_no">Ответ «Нет» отправлен организатору.</string>
     <string name="conv_invite_answered_maybe">Ответ «Возможно» отправлен организатору.</string>
-    <string name="conv_invite_calendar_failed_suffix"> Не удалось обновить календарь.</string>
-    <string name="conv_invite_calendar_failed_because_suffix"> Не удалось обновить календарь: %1$s.</string>
+    <string name="conv_invite_calendar_failed_suffix"> Календарь не обновлен.</string>
+    <string name="conv_invite_calendar_failed_because_suffix"> Календарь не обновлен: %1$s.</string>
     <string name="conv_move_inbox">Входящие</string>
     <string name="conv_move_trash">Корзина</string>
     <string name="conv_move_archive">Архив</string>
@@ -164,7 +164,7 @@
     <string name="conv_invite_nothing_changed">Ничего не изменилось.</string>
     <string name="conv_proposal_accepted">Перенесено на новое время. Гостям отправлены уведомления.</string>
     <string name="conv_proposal_declined">Время не изменилось. %1$s уведомлён.</string>
-    <string name="conv_invite_removed">Удалено из вашего календаря.</string>
+    <string name="conv_invite_removed">Удалено из календаря.</string>
     <string name="conv_change_suggested">Предлагаемое перемещение</string>
     <string name="conv_change_move_to">Переместить «%1$s» в %2$s?</string>
     <string name="conv_change_now_at">Сейчас: %1$s</string>
@@ -174,22 +174,22 @@
     <string name="conv_change_not_moved">Не перемещено</string>
     <string name="conv_change_not_changed">Не изменено</string>
     <string name="conv_invite_link">Ссылка на это приглашение</string>
-    <string name="conv_invite_linked">Связано с приглашением. Обновления от организатора теперь будут поступать в ваше мероприятие.</string>
+    <string name="conv_invite_linked">Связано с приглашением. Обновления от организатора теперь применяются к этому мероприятию.</string>
     <string name="conv_sending_again">Повторная отправка…</string>
-    <string name="conv_checklist_made">Чек-лист создан из письма</string>
+    <string name="conv_checklist_made">Список создан из письма</string>
     <string name="conv_note_made">Заметка создана и привязана</string>
     <string name="conv_open">Открыть</string>
     <string name="conv_linked_to">Привязано к «%1$s»</string>
     <string name="conv_the_note">заметка</string>
     <string name="conv_collapse_brief">Свернуть краткое описание</string>
     <string name="conv_expand_brief">Развернуть</string>
-    <string name="conv_brief_approval_waiting">Требуется ваше подтверждение</string>
+    <string name="conv_brief_approval_waiting">Ожидает подтверждения</string>
     <string name="conv_brief_approval_approved">Подтверждено</string>
     <string name="conv_brief_approval_done">Подтверждено и выполнено</string>
     <string name="conv_brief_approval_done_with">Подтверждено: %1$s</string>
     <string name="conv_brief_approval_denied">Отклонено</string>
     <string name="conv_brief_approval_expired">Срок истёк без решения</string>
-    <string name="conv_brief_approval_failed">Подтверждено, но не удалось выполнить</string>
+    <string name="conv_brief_approval_failed">Подтверждено, но не выполнено</string>
     <string name="conv_reading_email">Чтение письма…</string>
     <plurals name="conv_invite_conflict_more">
         <item quantity="one">У вас занято %1$s и ещё %2$d мероприятие в это время</item>
@@ -257,7 +257,7 @@
     <string name="conv_rsvp_yes">Да</string>
     <string name="conv_rsvp_maybe">Возможно</string>
     <string name="conv_rsvp_no">Нет</string>
-    <string name="conv_in_your_calendar">В вашем календаре</string>
+    <string name="conv_in_your_calendar">В календаре</string>
     <string name="conv_suggested_replies">Предложенные ответы</string>
     <string name="conv_not_sent"> Не отправлено. %1$s</string>
     <string name="conv_waiting_approval"> Ожидает подтверждения</string>
@@ -272,7 +272,7 @@
     <string name="conv_no_notes_yet">Заметок пока нет</string>
     <string name="conv_no_notes_match">Нет подходящих заметок</string>
     <string name="conv_untitled">(без названия)</string>
-    <string name="conv_kind_checklist">Чек-лист</string>
+    <string name="conv_kind_checklist">Список</string>
     <string name="conv_kind_note">Заметка</string>
     <plurals name="conv_invite_organiser_guests">
         <item quantity="one"> %1$s · %2$d гость</item>
@@ -304,7 +304,7 @@
     <string name="conv_no_app_opens">Нет приложения для открытия %1$s.</string>
     <string name="conv_import_added_one">Добавлено «%1$s» в календарь</string>
     <string name="conv_import_one_event">1 мероприятие</string>
-    <string name="conv_import_already">Уже есть в вашем календаре</string>
+    <string name="conv_import_already">Уже есть в календаре</string>
     <string name="conv_import_separator"> · </string>
     <string name="conv_import_nothing">В файле нет мероприятий</string>
     <plurals name="conv_import_added_n">

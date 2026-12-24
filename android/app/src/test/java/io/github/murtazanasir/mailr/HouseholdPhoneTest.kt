@@ -1,6 +1,7 @@
 // ACT-SURFACES: android.setup android.drawer android.editor
 package io.github.murtazanasir.mailr
 
+import androidx.compose.ui.test.performTextInput
 import android.app.Application
 import android.os.Looper
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +36,7 @@ import io.github.murtazanasir.mailr.ui.compose.ComposeScreen
 import io.github.murtazanasir.mailr.ui.compose.ComposeState
 import io.github.murtazanasir.mailr.ui.compose.ComposeViewModel
 import io.github.murtazanasir.mailr.ui.compose.insertAt
+import io.github.murtazanasir.mailr.ui.compose.freeTimeLine
 import io.github.murtazanasir.mailr.ui.compose.templateText
 import io.github.murtazanasir.mailr.ui.mail.MailDrawer
 import io.github.murtazanasir.mailr.ui.mail.OutboxCount
@@ -100,6 +102,8 @@ class HouseholdPhoneTest {
                         """{"payload":{"to":[{"email":"bob@example.com","name":"Bob"}],"subject":"Re: Q3","in_reply_to_message_id":502}}""")
                     path == "/api/v1/templates/3/expand" -> MockResponse().setBody(
                         """{"id":3,"subject":"Office hours","body_html":"<p>Hi Bob,</p><p>My office hours are Tuesday 2–4.</p>"}""")
+                    path == "/api/v1/agent/draft" -> MockResponse().setBody(
+                        """{"payload":{"subject":"Re: Q3","html":"<p>Thanks, Bob. Tuesday works for me.</p>"},"edit":true}""")
                     path.startsWith("/api/v1/drafts") -> MockResponse().setBody("""{"draft":{"id":42,"draft":true},"version":1}""")
                     else -> MockResponse().setResponseCode(404).setBody("""{"detail":"not here"}""")
                 }
@@ -205,5 +209,41 @@ class HouseholdPhoneTest {
         until("template inserted") { "office hours are Tuesday" in vm.state.value.body }
         val expand = seen.first { it.startsWith("POST /api/v1/templates/3/expand") }
         assertTrue(expand, "bob@example.com" in expand)
+    }
+
+    /** ACT draft.help_write: Help me write edits the reply by the instruction; Undo puts the text back. */
+    @Test fun helpMeWriteInCompose() {
+        val asked = mutableListOf<String>()
+        compose.setContent {
+            MaterialTheme {
+                ComposeScreen(ComposeState(loading = false, identities = listOf(Identity(7, "me@example.com", "Me", isDefault = true)), identityId = 7,
+                    to = listOf(Address("bob@example.com", "Bob")), blocks = ComposeBody.ofText("")), SnackbarHostState(),
+                    ComposeCallbacks({}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> true }, { _, _ -> }, { _, _ -> }, { _, _ -> }, {}, {}, {},
+                        helpWrite = { asked += it }))
+            }
+        }
+        compose.onNodeWithContentDescription("More").performClick()
+        compose.onNodeWithText("Help me write…").performClick()
+        compose.onNodeWithTag("compose-help-ask").performTextInput("say Tuesday works")
+        compose.onNodeWithTag("compose-help-write").performClick()
+        assertEquals(listOf("say Tuesday works"), asked)
+
+        val g = start()
+        val vm = graphs.vm { ComposeViewModel(g, ComposeArgs(replyToMessageId = 502, mode = "reply", body = "Sounds good."), SavedStateHandle(), "test") }
+        until("reply loaded") { !vm.state.value.loading }
+        vm.helpWrite("say Tuesday works")
+        until("the assistant's text") { vm.state.value.body == "Thanks, Bob. Tuesday works for me." }
+        val sent = seen.first { it.startsWith("POST /api/v1/agent/draft") }
+        assertTrue(sent, "\"mode\":\"reply\"" in sent && "\"message_id\":502" in sent && "Sounds good." in sent)
+        assertEquals("Re: Q3", vm.state.value.subject)
+        vm.undoHelp()
+        assertEquals("Sounds good.", vm.state.value.body)
+        assertNull(vm.state.value.helpUndo)
+    }
+
+    /** ACT event.insert_times: a free time goes into the message as a line of its own. */
+    @Test fun aFreeTimeIsALineOfTheMessage() {
+        val line = freeTimeLine(java.time.LocalDateTime.of(2026, 10, 6, 15, 0), java.time.LocalDateTime.of(2026, 10, 6, 15, 30), java.util.Locale.US)
+        assertTrue(line, line.startsWith("Tue") && "3:00" in line && line.endsWith("3:30\u202FPM") && " – " in line)
     }
 }

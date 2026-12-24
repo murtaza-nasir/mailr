@@ -1,4 +1,4 @@
-"""`mailr decisions reattribute-orders`: past standing-order decisions stored as the user's.
+"""`mailr maintenance reattribute-orders`: past standing-order decisions stored as the user's.
 
 Until 0.40.37 a standing order's actions ran as the user, so each label, importance flag and
 category an order set was stored as a "user" decision ("user action", status "accepted"), and the

@@ -174,6 +174,15 @@ class MailRepository(val api: MailrApi, private val db: MailrDb) {
 
     suspend fun total(view: MailView): Int? = db.lists().key(view.key)?.total
 
+    /**
+     * Drops the cached lists not loaded for [LIST_KEEP_MS] (every search, label and section opened
+     * stays otherwise), and the offline search answers. Run from the background sync.
+     */
+    suspend fun trimLists(now: Long = System.currentTimeMillis()) {  // clock-ok: cache age
+        db.lists().dropListsBefore(now - LIST_KEEP_MS)
+        _offlineResults.value = emptySet()
+    }
+
     /** A short, non-paged list (Priority Inbox's upper sections). Cached for offline start. */
     suspend fun section(view: MailView, limit: Int = 25): List<ConversationSummary> = sectionPage(view, limit).first
 
@@ -284,7 +293,6 @@ class MailRepository(val api: MailrApi, private val db: MailrDb) {
         return made
     }
 
-    fun labelById(id: Long): Label? = _labels.value.firstOrNull { it.id == id }
     fun roleLabel(role: String): Label? = _labels.value.firstOrNull { it.role == role }
 
     // ---------------- conversation ----------------
@@ -333,7 +341,14 @@ class MailRepository(val api: MailrApi, private val db: MailrDb) {
             fromLabelId = if (action == "archive") contextLabelId else null, tab = tab, category = category)
         applyOptimistic(ids, action, labelIds, currentView)
         val key = UUID.randomUUID().toString()
-        val out = try {
+        // A change to one of these conversations still waiting in the queue goes first: this one
+        // waits behind it (drain keeps the order), or the older one would undo it on replay.
+        val mine = ids.mapTo(HashSet()) { "c:$it" }
+        val behind = db.pending().queued().any { op -> PendingScopes.of(op).let { s -> "mail" in s || s.any { it in mine } } }
+        val out = if (behind) {
+            enqueue("POST", "conversations/actions", MailrJson.encodeToString(req), key, PendingScopes.describe(action, ids.size))
+            ActionOutcome(ids.size, null, queuedOffline = true)
+        } else try {
             val resp: ActionResponse = api.conversationAction(req, key)
             ActionOutcome(resp.affected, undoOf(resp, ids), queuedOffline = false)
         } catch (e: IOException) {
@@ -580,14 +595,14 @@ class MailRepository(val api: MailrApi, private val db: MailrDb) {
 
     // ---------------- sync cursor ----------------
 
-    suspend fun changeCursor(): Long = db.cache().get("changes_cursor")?.toLongOrNull() ?: 0L
-    suspend fun setChangeCursor(v: Long) = db.cache().put(KvEntity("changes_cursor", v.toString()))
     suspend fun kv(key: String): String? = db.cache().get(key)
     suspend fun putKv(key: String, value: String) = db.cache().put(KvEntity(key, value))
 
     companion object {
         /** Server failures (5xx, 408, 429) a change survives before it turns FAILED. */
         const val MAX_ATTEMPTS = 8
+        /** A cached list not loaded for 14 days is dropped (trimLists). */
+        const val LIST_KEEP_MS = 14L * 24 * 60 * 60 * 1000
 
         /** 15 s, 30 s, 1 min… up to 30 min between tries of one change. */
         fun backoff(attempt: Int): Long = (15_000L shl (attempt - 1).coerceIn(0, 7)).coerceAtMost(30 * 60_000L)

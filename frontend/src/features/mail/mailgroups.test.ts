@@ -75,7 +75,7 @@ describe('cleanup scope and preview', () => {
     const lines = previewLines(p, 'trash')
     expect(lines[0]).toBe('120 conversations (340 messages) move to Trash. Nothing is deleted forever.')
     expect(lines[1]).toBe('Left alone: 1 starred and 2 with your replies.')
-    expect(lines.at(-1)).toBe('You can undo it afterwards.')
+    expect(lines.at(-1)).toBe('This can be undone.')
     const big = previewLines({ ...p, conversations: 12000, background: true, undo: false }, 'archive')
     expect(big).toContain('You can keep working while the change is made.')
     expect(big.at(-1)).toContain("can't be undone")

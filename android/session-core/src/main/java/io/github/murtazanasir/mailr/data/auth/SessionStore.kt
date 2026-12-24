@@ -44,12 +44,6 @@ class SessionStore(
         _session.value = read()
     }
 
-    fun updateCsrf(csrf: String) {
-        if (csrf.isBlank() || csrf == store.get(KEY_CSRF)) return
-        store.put(mapOf(KEY_CSRF to csrf))
-        _session.value = read()
-    }
-
     fun clear() {
         store.put(mapOf(KEY_TOKEN to null, KEY_CSRF to null, KEY_EMAIL to null, KEY_NAME to null))
         _session.value = null
@@ -57,8 +51,33 @@ class SessionStore(
 
     /** Keep [s] to end it on the server later (sign-out while offline). */
     fun savePendingLogout(s: Session) {
+        // One still waiting (a second sign-out while offline): it moves to the list, so both end.
+        pendingLogout()?.let { older -> if (older.token != s.token) keepOlderLogout(older) }
         store.put(mapOf(KEY_PL_SERVER to s.server, KEY_PL_TOKEN to s.token, KEY_PL_CSRF to s.csrf))
     }
+
+    /** Sign-outs that waited behind a newer one, oldest first (each ended by [LogoutRetryWorker]). */
+    fun olderLogouts(): List<PendingLogout> = store.get(KEY_PL_OLDER)?.lines()?.mapNotNull { l ->
+        l.split('\t').takeIf { it.size == 3 }?.let { PendingLogout(it[0], it[1], it[2]) }
+    }.orEmpty()
+
+    fun setOlderLogouts(list: List<PendingLogout>) {
+        store.put(mapOf(KEY_PL_OLDER to list.takeLast(MAX_OLDER_LOGOUTS).joinToString("\n") { "${it.server}\t${it.token}\t${it.csrf}" }.ifEmpty { null }))
+    }
+
+    private fun keepOlderLogout(p: PendingLogout) = setOlderLogouts(olderLogouts() + p)
+
+    /**
+     * A "Continue as" hand-over waiting for the Mailr app's answer: its PKCE verifier and server,
+     * kept here so that the answer still works when Android ended this app in the meantime.
+     */
+    fun pendingHandover(): Pair<String, String>? {
+        val v = store.get(KEY_HO_VERIFIER) ?: return null
+        return v to (store.get(KEY_HO_SERVER) ?: return null)
+    }
+
+    fun setPendingHandover(verifier: String?, server: String?) =
+        store.put(mapOf(KEY_HO_VERIFIER to verifier, KEY_HO_SERVER to server))
 
     fun pendingLogout(): PendingLogout? {
         val token = store.get(KEY_PL_TOKEN) ?: return null
@@ -124,6 +143,10 @@ class SessionStore(
         private const val KEY_PL_SERVER = "pending_logout_server"
         private const val KEY_PL_TOKEN = "pending_logout_token"
         private const val KEY_PL_CSRF = "pending_logout_csrf"
+        private const val KEY_PL_OLDER = "pending_logout_older"
+        private const val KEY_HO_VERIFIER = "handover_verifier"
+        private const val KEY_HO_SERVER = "handover_server"
+        private const val MAX_OLDER_LOGOUTS = 5
         private const val KEY_MOVED = "moved_from_v1"
         private const val V1 = "mailr_session"
         private const val V2 = "mailr_session_v2"

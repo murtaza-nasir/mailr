@@ -17,16 +17,15 @@ Scope: a signed-in session.
 | `GET /api/v1/auth/config` | Which sign-in methods are offered on the server. |
 | `POST /api/v1/auth/login` | Sign in with email and password; starts a cookie session. |
 | `POST /api/v1/auth/logout` | Sign out of this session. |
-| `GET /api/v1/auth/session` | Like `GET /me`, but answers `{"authenticated": false}` with 200 when you are signed out. |
+| `GET /api/v1/auth/session` | Like `GET /me`, but returns `{"authenticated": false}` with 200 when you are signed out. |
 | `GET /api/v1/auth/oidc/start` | Start sign-in at your OIDC provider; `next` is the page to open afterwards. |
 | `GET /api/v1/auth/native-config` | The sign-in settings for the Android apps (`app=notes` for the Notes app's redirect address). No sign-in needed. |
 | `POST /api/v1/auth/oidc/native` | Sign in from an Android app with an ID token from your OIDC provider; starts a device session. |
 | `POST /api/v1/auth/native/logout` | Sign out of an Android app's device session. |
-| `POST /api/v1/auth/handover` | A one-time hand-over token, so another Mailr app on the same phone can sign in without a second sign-in. |
+| `POST /api/v1/auth/handover` | A one-time hand-over token, for sign-in to another Mailr app on the same phone without a second sign-in. |
 | `POST /api/v1/auth/handover/redeem` | Exchange a hand-over token for a device session of the Notes app. |
 | `GET /api/v1/auth/oidc/callback` | The return address after sign-in at your OIDC provider. Register `${MAILR_BASE_URL}/api/v1/auth/oidc/callback` as the redirect URI. |
 | `GET /api/v1/auth/oidc/connect` | Sign in again at your OIDC provider to connect another app with single sign-on; `ticket` comes from `POST /api/v1/speakr/sso/start`. |
-| `POST /api/v1/auth/signup` | Create an account (only when `MAILR_ALLOW_SIGNUP` is on). |
 | `GET /api/v1/app/releases` | The Android apps offered on this server, with version, size and SHA-256. No sign-in needed. |
 | `GET /api/v1/app/{app}.apk` | Download the APK of `mailr` or `notes`. No sign-in needed. |
 | `GET /api/v1/me` | Your account: name, email, role and settings, and `setup` (whether a mail account is connected, the setup guide's status, whether a calendar is there, and the setup address). |
@@ -36,11 +35,11 @@ Scope: a signed-in session.
 | `GET /api/v1/me/dav` | The server address and user name for calendar and contacts apps, and your DAV app passwords. |
 | `POST /api/v1/me/dav/app-passwords` | Create a DAV-only app password (shown once), with an iOS/macOS profile that holds it. |
 | `DELETE /api/v1/me/dav/app-passwords/{pid}` | Delete a DAV app password. |
-| `POST /api/v1/me/password` | Change your password. Other sessions end and API tokens are revoked; with `sign_out_mail_apps` (default true), the IMAP password is replaced and the DAV app passwords are deleted. |
-| `POST /api/v1/me/sign-out-everywhere` | End every other session, revoke every API token, replace the IMAP password and delete the DAV app passwords. This session stays. |
+| `POST /api/v1/me/password` | Change your password. Other sessions are ended and API tokens are revoked; with `sign_out_mail_apps` (default true), the IMAP password is replaced and the DAV app passwords are deleted. |
+| `POST /api/v1/me/sign-out-everywhere` | End every other session, revoke every API token, replace the IMAP password and delete the DAV app passwords. This session is kept. |
 | `GET /api/v1/me/sessions` | Your signed-in browsers and devices. |
 | `DELETE /api/v1/me/sessions/{sid}` | Sign a browser or device out. |
-| `DELETE /api/v1/me/recovery-review` | Dismiss "Review after signing out" (what a sign-out everywhere, password change or reset took back). |
+| `DELETE /api/v1/me/recovery-review` | Dismiss "Review after signing out" (the access removed by a sign-out everywhere, password change or reset). |
 | `PATCH /api/v1/me/settings` | Change settings (send only the keys you change). |
 
 ## Setup guide
@@ -65,9 +64,9 @@ See [Users → Connect a member's mail account](../admin/users.md#connect-a-memb
 | `GET /api/v1/admin/managed-accounts` | The setting (`enabled`) and every account an administrator connected (no passwords). |
 | `PUT /api/v1/admin/managed-accounts` | Turn the setting on or off (`{enabled}`). |
 | `GET /api/v1/admin/users/{uid}/accounts` | The accounts an administrator connected for this person, and the ones they disconnected. |
-| `POST /api/v1/admin/users/{uid}/accounts/test` | Sign in to the servers as the person's account would. |
+| `POST /api/v1/admin/users/{uid}/accounts/test` | Test sign-in to the servers with the person's account details. |
 | `POST /api/v1/admin/users/{uid}/accounts` | Connect an IMAP/SMTP account for the person (`reconnect: true` for one they disconnected). |
-| `DELETE /api/v1/admin/users/{uid}/accounts/{cid}` | Remove an account an administrator connected; its mail stays. |
+| `DELETE /api/v1/admin/users/{uid}/accounts/{cid}` | Remove an account an administrator connected; its mail is kept. |
 
 ## Invites
 
@@ -87,9 +86,10 @@ Scope: a signed-in session (API tokens are refused with 403). See [Notes](../use
 
 | Route | Description |
 |---|---|
-| `POST /api/v1/imports/preview` | Read uploaded files (`{kind: keep \| ics \| vcf, blobs, calendar?}`) and count what would come in. Nothing is written. |
-| `POST /api/v1/imports` | Run the import; its counts and its id are returned. |
+| `POST /api/v1/imports/preview` | Read uploaded files (`{kind: keep \| ics \| vcf, blobs, calendar?}`) and count the items that would be imported. Nothing is written. |
+| `POST /api/v1/imports` | Run the import; its counts and its id are returned. An .ics file of more than 50 events is written in the background: the answer has `running: true` and `counts.done` of `counts.total`. |
 | `GET /api/v1/imports` | Your recent imports (`kind=` to filter). |
+| `GET /api/v1/imports/{bid}` | One import, with its progress while `running`. |
 | `POST /api/v1/imports/{bid}/undo` | Take a whole import back. |
 
 ## Mail
@@ -101,8 +101,8 @@ Scope: `read`; `label`, `delete` or `send` for actions; `draft` for drafts.
 | `GET /api/v1/attachments` | Attachments of the messages a search matches, newest first. |
 | `GET /api/v1/bulk/{job_id}` | Progress of a bulk action on many conversations. |
 | `GET /api/v1/cleanup/groups` | Mail grouped for a cleanup (`by`: sender, domain, list or category), in a scope (`where`, `older_than_days`, `uncategorised`, `bulk_only`, `include_*`). |
-| `GET /api/v1/cleanup/preview` | Exactly what an action on one group changes: conversations, messages, 20 samples, what is left alone. |
-| `POST /api/v1/cleanup/apply` | Archive, label, trash, mark read, set a category on, or keep one group (`expect`: the previewed count). Large groups are run as a bulk job. Signed-in users only. |
+| `GET /api/v1/cleanup/preview` | The exact changes of an action on one group: conversations, messages, 20 samples, what is left alone. |
+| `POST /api/v1/cleanup/apply` | Archive, label, trash, mark as read, set a category on, or keep one group (`expect`: the previewed count). Large groups are run as a bulk job. Signed-in users only. |
 | `POST /api/v1/cleanup/rule` | A filter for a group's future mail. |
 | `POST /api/v1/cleanup/suggest` | Ask your sorting model for categories of uncategorised groups, tonight or now. Suggestions only. |
 | `GET /api/v1/cleanup/suggest` | The state of the last suggestion run. |
@@ -115,37 +115,35 @@ Scope: `read`; `label`, `delete` or `send` for actions; `draft` for drafts.
 | `GET /api/v1/conversations/{cid}` | One conversation with its messages. |
 | `POST /api/v1/conversations/{cid}/split` | Split messages out into a new conversation. |
 | `POST /api/v1/drafts` | Save a new draft. |
-| `PUT /api/v1/drafts/{mid}` | Update a draft. Send `base_version` (the version you read) to have changes saved meanwhile merged in; an overlapping change is answered with 409 (see [Live editing](../agents/rest-api.md#live-editing)). |
+| `PUT /api/v1/drafts/{mid}` | Update a draft. Send `base_version` (the version you read) to have changes saved meanwhile merged in; an overlapping change is refused with 409 (see [Live editing](../agents/rest-api.md#live-editing)). |
 | `GET /api/v1/drafts/{mid}` | Read a draft, with its `version`. |
 | `DELETE /api/v1/drafts/{mid}` | Discard a draft. |
 | `GET /api/v1/live/{kind}/{item}` | The current version and editable content of a draft, event, task, memory or filter (`kind`: `draft`, `event`, `task`, `memory`, `rule`). |
 | `POST /api/v1/live/typing` | Report typing from an open editor (signed-in apps only), so that an assistant write is held until the user pauses. |
-| `GET /api/v1/identities/default` | The address you send from by default. |
 | `GET /api/v1/labels` | Your labels with unread and total counts. |
 | `POST /api/v1/labels` | Create a label (nest it with `/` in the name). |
 | `POST /api/v1/labels/colours` | Recolour several labels at once, or apply a colour scheme. |
 | `PATCH /api/v1/labels/{lid}` | Rename, recolour, nest or hide a label. |
-| `DELETE /api/v1/labels/{lid}` | Delete a label (the mail stays). |
+| `DELETE /api/v1/labels/{lid}` | Delete a label (the mail is kept). |
 | `POST /api/v1/messages/actions` | Act on single messages instead of whole conversations. |
 | `GET /api/v1/messages/{mid}` | One message: headers, people, attachments. |
-| `GET /api/v1/messages/{mid}/attachments/{part}` | Download an attachment. `download=1` always downloads it; `thumb=1` returns a large image as a small copy (320 pixels on its long side, without metadata), as the Attachments view shows it. |
-| `GET /api/v1/messages/{mid}/attachments/{part}/email` | An attached email as the reader shows it: its headers, its body as safe HTML (`images=allowed` to show remote images) and its files, numbered as parts of the outer message. |
+| `GET /api/v1/messages/{mid}/attachments/{part}` | Download an attachment. With `download=1`, it is always downloaded; with `thumb=1`, a large image is returned as a small copy (320 pixels on its long side, without metadata), as shown in the Attachments view. |
+| `GET /api/v1/messages/{mid}/attachments/{part}/email` | An attached email as shown in the reader: its headers, its body as safe HTML (`images=allowed` to show remote images) and its files, numbered as parts of the outer message. |
 | `GET /api/v1/messages/{mid}/body` | The message body as safe HTML. |
-| `GET /api/v1/messages/{mid}/cid/{cid}` | An inline image of the message. |
 | `GET /api/v1/messages/{mid}/images/{h}` | A remote image of the message, fetched through the image proxy. |
 | `GET /api/v1/messages/{mid}/raw` | The original message source (.eml). |
 | `POST /api/v1/messages/{mid}/unsubscribe` | Unsubscribe from a mailing list (one-click when the sender supports it). |
-| `GET /api/v1/outbox` | Messages waiting to send: in the undo window, scheduled, or waiting for approval. `active=true`: what has not left yet (queued to go within a minute, sending, waiting for approval, not sent this week) and what left in the last two minutes, each with its `draft_id`. |
+| `GET /api/v1/outbox` | Messages waiting to be sent: in the undo window, scheduled, or waiting for approval. `active=true`: messages not yet sent (queued to be sent within a minute, sending, waiting for approval, not sent this week) and messages sent in the last two minutes, each with its `draft_id`. |
 | `POST /api/v1/outbox/{oid}/approve` | Approve a held message. |
 | `POST /api/v1/outbox/{oid}/cancel` | Cancel a message before it is sent (undo send). |
 | `POST /api/v1/outbox/{oid}/reject` | Reject a held message. |
 | `POST /api/v1/outbox/{oid}/send-now` | Send a scheduled or held message now. |
-| `POST /api/v1/outbox/{oid}/retry` | Put a message that was not sent back in the queue, to go now. |
+| `POST /api/v1/outbox/{oid}/retry` | Put a message that was not sent back in the queue, to be sent now. |
 | `POST /api/v1/send` | Send a message, now or at `send_at`. |
 | `GET /api/v1/subscriptions` | Your mailing lists and bulk senders, one row each (`sort`, `filter`, `q`), with volume, reading and the unsubscribe method. |
 | `GET /api/v1/subscriptions/unsubscribe` | How unsubscribing from one (`key`) would work, before anything is sent. |
-| `POST /api/v1/subscriptions/unsubscribe` | Unsubscribe from one (`{key}`): a one-click request or an unsubscribe mail. Signed-in users only; agents use the `unsubscribe` tool. |
-| `GET /api/v1/subscriptions/preview` | What Archive all or Label would change for one subscription. |
+| `POST /api/v1/subscriptions/unsubscribe` | Unsubscribe from one (`{key}`): a one-click request or an unsubscribe mail. Signed-in users only; for agents, the `unsubscribe` tool. |
+| `GET /api/v1/subscriptions/preview` | The effect of Archive all or Label on one subscription. |
 | `POST /api/v1/subscriptions/actions` | `archive_all`, `label`, `auto_archive`, `remove_auto_archive`, `keep` or `unkeep` one subscription. Signed-in users only. |
 | `POST /api/v1/uploads` | Upload a file to attach or an image to insert. |
 | `GET /api/v1/uploads/{blob}` | An uploaded image. |
@@ -158,8 +156,8 @@ Scope: `read`, `rules` to change.
 |---|---|
 | `GET /api/v1/layouts` | Your inbox layouts and the presets. |
 | `PUT /api/v1/layouts` | Save your custom layouts. |
-| `POST /api/v1/layouts/preview` | Count what a section you are editing would show. |
-| `GET /api/v1/layouts/show-in-tab` | The tabs "Show in tab" offers for `conversation_ids`, and the tab they show in now. |
+| `POST /api/v1/layouts/preview` | Count the conversations in a section you are editing. |
+| `GET /api/v1/layouts/show-in-tab` | The tabs offered under "Show in tab" for `conversation_ids`, and the tab in which they are shown now. |
 | `GET /api/v1/layouts/{layout_id}/counts` | Counts and indicators for every tab of a layout. |
 | `GET /api/v1/inbox/count` | The number by Inbox: unread mail in the active layout's first tab, or in the whole Inbox (the `inbox_count` setting). |
 | `GET /api/v1/counts` | Every number shown in the sidebar, in one answer: for each view (Inbox, Drafts, Spam, Trash, Snoozed, Scheduled, each label and the rest) its unread and total, counted as in that view's list, plus the Inbox number. The same numbers are sent on the live stream after each change. |
@@ -171,6 +169,7 @@ Scope: `rules`.
 | Route | Description |
 |---|---|
 | `GET /api/v1/forwarding` | Your forwarding addresses. |
+| `GET /api/v1/forwarding/policy` | Whether forwarding by filters is limited to verified addresses. |
 | `POST /api/v1/forwarding` | Add a forwarding address; a confirmation code is sent to it. |
 | `POST /api/v1/forwarding/verify` | Confirm a forwarding address with its code. |
 | `DELETE /api/v1/forwarding/{email}` | Remove a forwarding address. |
@@ -178,7 +177,7 @@ Scope: `rules`.
 | `POST /api/v1/rules` | Create a filter from a search and its actions. |
 | `POST /api/v1/rules/import-gmail` | Import filters exported from Gmail (XML). |
 | `POST /api/v1/rules/preview` | Show the mail a filter's search matches. |
-| `POST /api/v1/rules/reorder` | Change the order filters run in. |
+| `POST /api/v1/rules/reorder` | Change the order in which filters are run. |
 | `PATCH /api/v1/rules/{rid}` | Change a filter. |
 | `DELETE /api/v1/rules/{rid}` | Delete a filter. |
 | `POST /api/v1/rules/{rid}/apply` | Apply a filter to mail you already have. |
@@ -222,9 +221,9 @@ Scope: `read`, `draft` to change.
 | `GET /api/v1/me/picture/info` | Whether you have an account picture, where it came from, and its version. |
 | `PUT /api/v1/me/picture` | Upload your account picture (multipart `file`; signed-in user only). |
 | `DELETE /api/v1/me/picture` | Remove your account picture. |
-| `POST /api/v1/me/picture/use-sign-in` | Use the picture from your sign-in provider. |
+| `POST /api/v1/me/picture/use-sign-in` | Use the picture from the identity provider. |
 | `GET /api/v1/pictures/local` | Hashed addresses of this server's users that have a picture, so that `/avatars/{email}` is requested only for those. |
-| `GET /api/v1/me/picture/providers` | Per sending address: whether mail from it is sent through Google or Microsoft, and whether its domain belongs to a shared mailbox provider. |
+| `GET /api/v1/me/picture/providers` | Per sending address: whether mail from it is sent through Google or Microsoft, and whether its domain is one of a shared mailbox provider. |
 | `POST /api/v1/me/picture/publish-check` | Ask Gravatar and Libravatar whether they have a picture for each of your addresses, or for those in `{"identity_ids": [...]}`. |
 | `POST /api/v1/me/picture/bimi-check` | Check the BIMI requirements of one sending address's domain (`{"identity_id": …}`). Admins only. |
 
@@ -254,7 +253,7 @@ Scope: `read`.
 ## The Screener
 
 Scope: `read` to list, `label` to decide. An API token's decision is always held for approval
-(class `mail.screener`). Changing the settings and Screen again require a signed-in session (no token).
+(class `mail.screener`). A signed-in session (no token) is required for changing the settings and for Screen again.
 
 | Route | Description |
 |---|---|
@@ -285,17 +284,15 @@ Scope: `read`.
 | `GET /api/v1/intel/status` | Sorting and embedding progress for your mail. |
 | `POST /api/v1/intel/train` | Retrain your label and importance models now. |
 | `POST /api/v1/intel/lab` | Run every sorting decision on some emails with the rules and each sorting model, side by side. Nothing is stored. Session only. |
-| `GET /api/v1/intel/lab/endpoints` | The sorting models the lab may use for you. |
+| `GET /api/v1/intel/lab/endpoints` | The sorting models available to the lab for your account. |
 | `GET /api/v1/messages/{mid}/body-highlight` | The message body with a quoted passage highlighted (for citations). |
 | `GET /api/v1/messages/{mid}/decisions` | Every sorting decision on a message, with its reason. |
-| `GET /api/v1/messages/{mid}/explain` | Why each filter and standing order was or was not applied to a message. |
+| `GET /api/v1/messages/{mid}/explain` | Why each filter and routine was or was not applied to a message. |
 | `POST /api/v1/messages/{mid}/importance` | Your own verdict on a message: important or not. |
 | `GET /api/v1/messages/{mid}/reply-suggestions` | Three short suggested replies to a personal email. |
 | `POST /api/v1/messages/{mid}/translate` | The message's text in another language. |
-| `GET /api/v1/passages/search` | The passages of mail that best answer a question. |
+| `GET /api/v1/passages/search` | The passages of mail with the best answer to a question. |
 | `GET /api/v1/search/semantic` | Search by meaning and keywords, ranked per conversation. |
-| `GET /api/v1/smart` | Counts of the smart lists (needs reply, waiting, deadlines). |
-| `GET /api/v1/smart/{name}` | The conversations of one smart list. |
 | `GET /api/v1/suggestions` | Pending label suggestions. |
 
 ## Mail accounts (connectors)
@@ -310,21 +307,21 @@ Scope: `read`.
 | `POST /api/v1/connectors/uploads` | Upload an mbox or Maildir archive to import. |
 | `GET /api/v1/connectors/{cid}` | One account with its sync state. An IMAP account in `mirror` mode (Keep in sync) has `sent_copies`: the `setting`, whether it is `active`, whether the provider saves its own copy (`provider_saves`), and the number of sent messages that could not be saved there (`failed`). |
 | `PATCH /api/v1/connectors/{cid}` | Change an account: name, settings, mode, days before deletion at the provider, local-only, and for an IMAP account `save_sent` (`auto`, `on` or `off`; see [Sent mail at the provider](../admin/store-and-mirror.md#sent-mail-at-the-provider)). |
-| `DELETE /api/v1/connectors/{cid}` | Remove an account from Mailr. Mail already delivered from it stays. |
+| `DELETE /api/v1/connectors/{cid}` | Remove an account from Mailr. Mail already delivered from it is kept. |
 | `POST /api/v1/connectors/{cid}/arm-deletion` | Turn on deletion at the provider for an account in `store` mode (Mailr keeps the mail), after its checks pass. |
 | `POST /api/v1/connectors/{cid}/disarm-deletion` | Turn deletion at the provider off again. |
 | `POST /api/v1/connectors/{cid}/pause` | Pause an account's sync. |
 | `POST /api/v1/connectors/{cid}/resume` | Resume a paused account. |
 | `POST /api/v1/connectors/{cid}/resync` | Scan the account again from scratch; mail already stored is skipped. |
 | `POST /api/v1/connectors/{cid}/sync` | Sync an account now. |
-| `POST /api/v1/connectors/{cid}/sent-copies/retry` | Try again to save the sent messages that could not be saved in the provider's Sent folder (IMAP accounts in `mirror` mode). Answers `{"queued": n}`. Session only. |
-| `POST /api/v1/connectors/{cid}/sent-backfill` | Copy the account's past sent mail that is missing in the provider's Sent folder, or count it (`dry_run`, the default), optionally `since` a date. A run already going for the account is returned. Session only. |
+| `POST /api/v1/connectors/{cid}/sent-copies/retry` | Try again to save the sent messages that could not be saved in the provider's Sent folder (IMAP accounts in `mirror` mode). Returns `{"queued": n}`. Session only. |
+| `POST /api/v1/connectors/{cid}/sent-backfill` | Copy the account's past sent mail that is missing in the provider's Sent folder, or count it (`dry_run`, the default), optionally `since` a date. A run already in progress for the account is returned. Session only. |
 | `GET /api/v1/connectors/{cid}/sent-backfill` | The newest count or copy for this account, or `{"status": "none"}`. |
 | `GET /api/v1/connectors/{cid}/sent-backfill/{job_id}` | The progress of one count or copy: `done`, `total` and, when finished, `result` (`total`, `present`, `copied`, `failed`). |
 | `POST /api/v1/connectors/{cid}/migration` | Copy a connected CalDAV account into your Mailr calendar: a preview (`dry_run`) or the copy. Session only. |
 | `GET /api/v1/connectors/{cid}/migration` | The newest preview or copy for this account, or `{"status": "none"}`. |
 | `GET /api/v1/connectors/{cid}/migration/{job_id}` | The progress of one preview or copy. |
-| `POST /api/v1/connectors/{cid}/migration/cutover` | After a copy: make the copies your defaults, hide the account's copied calendars, or both. Nothing changes on the account's server. |
+| `POST /api/v1/connectors/{cid}/migration/cutover` | After a copy: make the copies your defaults, hide the account's copied calendars, or both. Nothing is changed on the account's server. |
 
 ## Calendar
 
@@ -334,7 +331,7 @@ Scope: `read`, `calendar` to change.
 |---|---|
 | `GET /api/v1/calendar/accounts` | Your CalDAV accounts. |
 | `PATCH /api/v1/calendar/accounts/{cid}` | Change a CalDAV account. |
-| `DELETE /api/v1/calendar/accounts/{cid}` | Remove a CalDAV account from Mailr (its data stays on the server). |
+| `DELETE /api/v1/calendar/accounts/{cid}` | Remove a CalDAV account from Mailr (its data is kept on the server). |
 | `POST /api/v1/calendar/accounts/{cid}/check` | Test a CalDAV account's connection. |
 | `GET /api/v1/calendar/agenda` | Events and tasks for a range, for the side panel and agendas. |
 | `GET /api/v1/calendar/calendars` | Your calendars and task lists. |
@@ -352,12 +349,12 @@ Scope: `read`, `calendar` to change.
 | `GET /api/v1/calendar/defaults` | Your default calendar and default task list. |
 | `PUT /api/v1/calendar/defaults` | Set your default calendar or task list. |
 | `GET /api/v1/calendar/delta` | Everything changed since a cursor, for offline caches. |
-| `POST /api/v1/calendar/events` | Create an event (guests get invitations). |
+| `POST /api/v1/calendar/events` | Create an event (invitations are sent to guests). |
 | `GET /api/v1/calendar/events/search` | Events in a range, optionally matching words. |
 | `GET /api/v1/calendar/events/{uid}` | One event, with its repeat rule and exceptions. |
 | `PATCH /api/v1/calendar/events/{uid}` | Change an event, one occurrence, or this and following. |
 | `DELETE /api/v1/calendar/events/{uid}` | Delete an event or an occurrence. |
-| `POST /api/v1/calendar/events/{uid}/cancel` | Cancel a meeting you organise; guests get a cancellation. |
+| `POST /api/v1/calendar/events/{uid}/cancel` | Cancel a meeting you organise; a cancellation is sent to guests. |
 | `POST /api/v1/calendar/events/{uid}/counter/accept` | Accept a guest's proposed new time. |
 | `POST /api/v1/calendar/events/{uid}/counter/decline` | Decline a guest's proposed new time. |
 | `GET /api/v1/calendar/events/{uid}/ics` | Download one event as an .ics file. |
@@ -376,13 +373,14 @@ Scope: `read`, `calendar` to change.
 | `PATCH /api/v1/calendar/subscriptions/{cid}` | Rename a calendar link or change how often it is fetched. |
 | `POST /api/v1/calendar/subscriptions/{cid}/refresh` | Fetch a calendar link now. |
 | `DELETE /api/v1/calendar/subscriptions/{cid}` | Remove a calendar link and its events. |
-| `PUT /api/v1/calendar/phone-calendars/{key}` | Replace a phone calendar's busy times inside a window (`{name, color?, device?, details?, window_start, window_end, busy: [{id, start, end, all_day, title?, location?}]}`); `key` is 32 lowercase hex characters, each `id` 24. Times only by default. With `details: true` each entry may also carry `title` and `location` (each at most 300 characters); without it an entry with a title or place is refused (422). Any other field is refused (422). A snapshot with `details` false also removes the titles and places stored for that calendar outside the window. At most 5,000 entries and a 400-day window. Answers `{stored, synced_at}`. Session, or a token with the `calendar` scope. |
-| `GET /api/v1/calendar/phone-calendars` | Your phone calendars: `[{key, name, color, device, synced_at, count, stale, details}]`; `details` is true for a calendar that sends titles and places. |
+| `PUT /api/v1/calendar/phone-calendars/{key}` | Replace a phone calendar's busy times inside a window (`{name, color?, device?, details?, window_start, window_end, busy: [{id, start, end, all_day, title?, location?}]}`); `key` is 32 lowercase hex characters, each `id` 24. Times only by default. With `details: true` each entry may also have `title` and `location` (each at most 300 characters); without it an entry with a title or place is refused (422). Any other field is refused (422). With a snapshot with `details` false, the titles and places stored for that calendar outside the window are also removed. At most 5,000 entries and a 400-day window. Returns `{stored, synced_at}`. Session, or a token with the `calendar` scope. |
+| `GET /api/v1/calendar/phone-calendars` | Your phone calendars: `[{key, name, color, device, synced_at, count, stale, details}]`; `details` is true for a calendar with titles and places sent. |
 | `DELETE /api/v1/calendar/phone-calendars/{key}` | Remove a phone calendar and all its blocks. |
+| `POST /api/v1/calendar/phone-calendars/remove` | Remove several phone calendars and all their blocks (`{keys: [...]}`, at most 50); this request is sent from the Android app at sign-out, with the calendars sent from that phone. Keys that are not there are skipped. Returns `{ok, removed}`. |
 | `POST /api/v1/calendar/invite-reply` | Answer an invitation in an email (Yes, Maybe, No). |
 | `GET /api/v1/calendar/search` | Search events and tasks with words and operators. |
 | `POST /api/v1/calendar/sync` | Sync your calendars now. |
-| `GET /api/v1/calendar/sync-status` | When each calendar account last synced. |
+| `GET /api/v1/calendar/sync-status` | When each calendar account was last synced. |
 | `GET /api/v1/conversations/{cid}/links` | Events, tasks and recordings linked to a conversation. |
 | `GET /api/v1/messages/{mid}/invite` | The invitation in an email, with your answer and conflicts. |
 | `POST /api/v1/messages/{mid}/itip/apply` | Apply a calendar change from this email that was kept back because its sender could not be verified (signed-in user only). |
@@ -406,22 +404,22 @@ Scope: `read`, `calendar` to change.
 | `POST /api/v1/tasks/{uid}/move` | Move a task to another list, under a parent, or to a new place in the order. |
 | `POST /api/v1/tasks/{uid}/skip` | Skip one occurrence of a repeating task. |
 
-## Notes and checklists
+## Notes and lists
 
-Scope: a signed-in session. API tokens cannot use these routes yet. A note's id starts with `n`;
-items and sections have UUIDs. Every change is answered with an `undo`: the request for taking it back.
+Scope: a signed-in session. These routes cannot be used with API tokens yet. A note's id starts with `n`;
+items and sections have UUIDs. An `undo` is returned for every change: the request for taking it back.
 
 | Route | Description |
 |---|---|
 | `GET /api/v1/notes` | Your notes and tables as cards: Notes, Lists, Tables, Archive, Trash or one label (`view`, `label`, `sort`), and your labels. |
-| `POST /api/v1/notes` | Create a note or a checklist; `lines` are read by the item grammar. |
-| `POST /api/v1/notes/capture` | Add items from one line: `#List` picks the checklist, `Name:` a section. |
-| `POST /api/v1/notes/quick` | "New note…": with `#List` first, items are added to that list; anything else becomes a text note. |
+| `POST /api/v1/notes` | Create a note or a list; `lines` are read with the item grammar. |
+| `POST /api/v1/notes/capture` | Add items from one line, with `#List` for the list and `Name:` for a section. |
+| `POST /api/v1/notes/quick` | "New note…": with `#List` first, items are added to that list; anything else is saved as a text note. |
 | `POST /api/v1/notes/{note_id}/presence` | Say that you have a shared note open (`here`, every 15 s) or closed it (`left`). |
 | `GET /api/v1/notes/search` | Search notes and tables (`q`, with `is:list`, `is:table`, `label:`, `color:`, `section:`, `in:trash` and more). |
 | `GET /api/v1/notes/export` | A zip of every note: Markdown files and `notes.json`. |
 | `GET /api/v1/notes/sync` | Notes changed since a time, with their items (`since`). |
-| `POST /api/v1/notes/from-email` | A note or a checklist from a conversation, linked to it. |
+| `POST /api/v1/notes/from-email` | A note or a list from a conversation, linked to it. |
 | `POST /api/v1/notes/from-recording` | A text note from a recording (title, date, people, summary, action items), linked to it. |
 | `GET /api/v1/notes/templates` | The templates: the starters, then your own. |
 | `POST /api/v1/notes/templates` | Make a template from its content (`kind`, `name`, `content`). |
@@ -432,14 +430,14 @@ items and sections have UUIDs. Every change is answered with an `undo`: the requ
 | `GET /api/v1/notes/labels` | Your note labels with their counts. |
 | `POST /api/v1/notes/labels` | Create a note label. |
 | `PATCH /api/v1/notes/labels/{name}` | Rename, recolour or move a note label. |
-| `DELETE /api/v1/notes/labels/{name}` | Delete a note label; the notes stay. |
+| `DELETE /api/v1/notes/labels/{name}` | Delete a note label; the notes are kept. |
 | `POST /api/v1/notes/labels/restore` | Put a deleted label back on its notes (the undo of a delete). |
 | `GET /api/v1/notes/{note_id}` | One note with its sections and items in display order. |
 | `PATCH /api/v1/notes/{note_id}` | Change the title, text, colour or switches; send `base_version` to merge. |
 | `DELETE /api/v1/notes/{note_id}` | Move a note to Trash; with `forever=true`, it is deleted from Trash. |
 | `POST /api/v1/notes/{note_id}/restore` | Restore a note from Trash. |
 | `POST /api/v1/notes/{note_id}/duplicate` | Make a copy of a note. |
-| `POST /api/v1/notes/{note_id}/convert` | Turn a text note into a checklist, or back (`to`). |
+| `POST /api/v1/notes/{note_id}/convert` | Convert a text note to a list, or back (`to`). |
 | `PUT /api/v1/notes/{note_id}/state` | Your own pin, archive, labels and place in the grid. |
 | `GET /api/v1/notes/{note_id}/export` | One note as Markdown. |
 | `POST /api/v1/notes/{note_id}/revert` | Apply the undo of an item or section change. |
@@ -460,27 +458,27 @@ items and sections have UUIDs. Every change is answered with an `undo`: the requ
 | `GET /api/v1/notes/{note_id}/revisions` | The saved versions of a note. |
 | `GET /api/v1/notes/{note_id}/revisions/{rev}` | One saved version with its content. |
 | `POST /api/v1/notes/{note_id}/revisions/{rev}/restore` | Restore a saved version. |
-| `POST /api/v1/notes/{note_id}/revisions/checkpoint` | End an editing session, so the next change starts a new version. |
+| `POST /api/v1/notes/{note_id}/revisions/checkpoint` | End an editing session, so that a new version is started with the next change. |
 | `POST /api/v1/notes/{note_id}/links` | Link a note to a conversation, an event, a task or a recording. |
 | `DELETE /api/v1/notes/{note_id}/links/{link_id}` | Remove a link. |
 | `PUT /api/v1/notes/{note_id}/reminders` | Your reminders on the note (`at`: times with their zone; with none, they are removed). |
 | `POST /api/v1/notes/{note_id}/save-template` | Save the note or the list as a template (`name`). |
 | `GET /api/v1/notes/{note_id}/shares` | Who the note is shared with, at which level, and who you may add. |
-| `PUT /api/v1/notes/{note_id}/shares/{principal}` | Share with a person (their user id) or one of your groups (`group:<name>`) at `view`, `edit` or `share`, or change the level. For a person outside your groups who is not on the note yet, also send `email`, the address a people search showed. Without it, the id is answered as an unknown person (404). |
+| `PUT /api/v1/notes/{note_id}/shares/{principal}` | Share with a person (their user id) or one of your groups (`group:<name>`) at `view`, `edit` or `share`, or change the level. For a person outside your groups who is not on the note yet, also send `email`, the address shown in a people search. Without it, the id is treated as an unknown person (404). |
 | `DELETE /api/v1/notes/{note_id}/shares/{principal}` | Stop sharing with a person or a group. |
-| `DELETE /api/v1/notes/{note_id}/shares/me` | Remove a note shared with you from your notes; it stays for the others. |
+| `DELETE /api/v1/notes/{note_id}/shares/me` | Remove a note shared with you from your notes; the note is kept for the others. |
 | `POST /api/v1/notes/{note_id}/shares/me` | Add a note you removed back (the undo). |
 | `POST /api/v1/notes/{note_id}/move-to-group` | Move your note into one of your groups (`group`), or out of its group (`group: null`). |
 | `GET /api/v1/notes/share-notices` | Notes and tables people shared with you since you last dismissed the notice. |
 | `DELETE /api/v1/notes/share-notices` | Dismiss the notice. |
 
-The sharing routes take a signed-in session only, never an API token.
+A signed-in session is required for the sharing routes, never an API token.
 
 ## Tables
 
 Scope: a signed-in session. With an API token, tables are reached through Ambrose's table tools with the
 `notes` scope ([Tools](../agents/tools.md#tables)). A table's id starts with `t`; rows have UUIDs.
-Every change is answered with an `undo`; most undos are `POST …/revert` with the change's batch.
+An `undo` is returned for every change; most undos are `POST …/revert` with the change's batch.
 
 | Route | Description |
 |---|---|
@@ -488,7 +486,7 @@ Every change is answered with an `undo`; most undos are `POST …/revert` with t
 | `POST /api/v1/tables` | Create a table with its columns (or a template), and optional first rows. |
 | `GET /api/v1/tables/linked` | The tables linked to an email, event, task or recording, and the rows with a link to it in a link cell. |
 | `POST /api/v1/tables/import` | Preview a CSV file (`preview`), or import it into a new table. |
-| `GET /api/v1/tables/sync` | The phone's changes since a time (`since`), as `GET /notes/sync`: changed and shared tables, rows added, changed or deleted, tables in Trash, and every table you see now. |
+| `GET /api/v1/tables/sync` | The phone's changes since a time (`since`), as `GET /notes/sync`: changed and shared tables, rows added, changed or deleted, tables in Trash, and every table you can see now. |
 | `GET /api/v1/tables/{table_id}` | One table with its columns and views. |
 | `PATCH /api/v1/tables/{table_id}` | Rename, describe, recolour, mark local-only or choose the primary column; send `base_version` to merge. |
 | `DELETE /api/v1/tables/{table_id}` | Move a table to Trash; with `forever=true`, it is deleted from Trash. |
@@ -501,7 +499,7 @@ Every change is answered with an `undo`; most undos are `POST …/revert` with t
 | `POST /api/v1/tables/{table_id}/rows` | Add one row or many; typed values, or text to read (`parse`). |
 | `POST /api/v1/tables/{table_id}/rows/bulk` | Set a column on many rows, fill down, paste a range, or delete many rows. |
 | `POST /api/v1/tables/{table_id}/rows/restore` | Bring back deleted rows. |
-| `GET /api/v1/tables/{table_id}/rows/{row_id}` | One row with its link titles and the rows that link to it. |
+| `GET /api/v1/tables/{table_id}/rows/{row_id}` | One row with its link titles and the rows with a link to it. |
 | `PATCH /api/v1/tables/{table_id}/rows/{row_id}` | Change cells; send `base_version` to merge per cell. |
 | `DELETE /api/v1/tables/{table_id}/rows/{row_id}` | Delete a row (restorable for 30 days). |
 | `POST /api/v1/tables/{table_id}/rows/{row_id}/duplicate` | Copy a row below itself. |
@@ -518,7 +516,6 @@ Every change is answered with an `undo`; most undos are `POST …/revert` with t
 | `POST /api/v1/tables/{table_id}/views` | Save a view (new, or over an existing one). |
 | `PATCH /api/v1/tables/{table_id}/views/{view_id}` | Change a view's sort, filters, group, hidden columns, footers or name. |
 | `DELETE /api/v1/tables/{table_id}/views/{view_id}` | Delete a view (not the last one). |
-| `POST /api/v1/tables/{table_id}/stats` | Totals and counts for a view or a filter, optionally per group. |
 | `GET /api/v1/tables/{table_id}/export.csv` | The current view or the whole table as CSV (`scope`, `bom`). |
 | `GET /api/v1/tables/{table_id}/export.xlsx` | The whole table or the current view (`scope=view`) as an Excel workbook with typed cells. |
 | `GET /api/v1/tables/export.xlsx` | Up to 20 whole tables (`ids`, comma-separated) in one workbook, one sheet each. |
@@ -543,17 +540,17 @@ Every change is answered with an `undo`; most undos are `POST …/revert` with t
 | `POST /api/v1/push/webpush` | Turn on browser push for this browser. |
 | `DELETE /api/v1/push/webpush` | Turn off browser push for this browser. |
 | `GET /api/v1/push/webpush/key` | The VAPID key for subscribing a browser to push. |
-| `POST /api/v1/reminders/act` | A button on a browser push notification: snooze, done or dismiss. No session: the signed token in the request names you and the reminder. |
-| `GET /api/v1/reminders/active` | Reminders that fired and are waiting, and snoozes that came due. |
-| `GET /api/v1/today` | What today holds in one answer: events, tasks due, missed reminders, mail waiting on a reply, approvals (`date=` for another day). |
-| `GET /api/v1/activity` | What you, Ambrose and your agents changed, and your administrator's changes to your account, newest first, each with its `undo` request (signed-in person only). |
+| `POST /api/v1/reminders/act` | A button on a browser push notification: snooze, done or dismiss. No session: the user and the reminder are named in the signed token in the request. |
+| `GET /api/v1/reminders/active` | Reminders that were shown and are waiting, and snoozes that are due. |
+| `GET /api/v1/today` | Today's items in one answer: events, tasks due, missed reminders, mail waiting on a reply, approvals (`date=` for another day). |
+| `GET /api/v1/activity` | Changes by you, Ambrose and your agents, and your administrator's changes to your account, newest first, each with its `undo` request (signed-in person only). |
 | `POST /api/v1/activity/{entry_id}/undone` | Mark an Activity entry undone after its `undo` request was sent. |
 | `POST /api/v1/reminders/add` | Add a one-off reminder some minutes before an event. |
 | `POST /api/v1/reminders/handle` | Dismiss reminders. |
 | `GET /api/v1/reminders/settings` | Your reminder defaults. |
 | `PUT /api/v1/reminders/settings` | Change your reminder defaults. |
 | `POST /api/v1/reminders/snooze` | Snooze a task or event reminder. |
-| `GET /api/v1/reminders/state` | Reminder changes since a time, so every device stays in step. With `kinds=e,t,n`, note reminders are included. |
+| `GET /api/v1/reminders/state` | Reminder changes since a time, so that every device is kept in step. With `kinds=e,t,n`, note reminders are included. |
 
 ## Phone push targets
 
@@ -565,7 +562,7 @@ Every change is answered with an `undo`; most undos are `POST …/revert` with t
 | `GET /api/v1/admin/push-setup` | Admins: what a new member does for push on Android, and counts of people per push server. See [Member setup](../admin/push.md#member-setup). |
 | `POST /api/v1/push/targets/{tid}/test` | Send a test notification. |
 
-## Assistant: orders, memory, skills, dictation
+## Assistant: routines, memory, skills, dictation
 
 Scope: `read`, `memory` or `rules` to change.
 
@@ -576,45 +573,44 @@ Scope: `read`, `memory` or `rules` to change.
 | `GET /api/v1/assistant/entities/{eid}` | One, with its memories. |
 | `PATCH /api/v1/assistant/entities/{eid}` | Change one. |
 | `DELETE /api/v1/assistant/entities/{eid}` | Delete one. |
-| `GET /api/v1/assistant/memories` | Ambrose's memories about you and your work, and its suggestions. With `ids=1,2`, only those notes are returned (the Used memories line). |
-| `GET /api/v1/assistant/memories/learning` | How learning from mail went: the last passes, with messages read, new suggestions and an error code. |
+| `GET /api/v1/assistant/memories` | Ambrose's memories about you and your work, and its suggestions. With `ids=1,2`, only those memories are returned (the Used memories line). |
+| `GET /api/v1/assistant/memories/learning` | The state of learning from mail: the last passes, with messages read, new suggestions and an error code. |
 | `POST /api/v1/assistant/memories` | Add a memory. |
-| `POST /api/v1/assistant/memories/learn` | Learn from your recent sent mail now (results arrive as suggestions). |
+| `POST /api/v1/assistant/memories/learn` | Learn from your recent sent mail now (results are added as suggestions). |
 | `PATCH /api/v1/assistant/memories/{mid}` | Change a note. |
 | `DELETE /api/v1/assistant/memories/{mid}` | Delete a note. |
 | `POST /api/v1/assistant/memories/{mid}/accept` | Accept a suggested note. |
 | `POST /api/v1/assistant/memories/{mid}/reject` | Dismiss a suggested note. |
 | `POST /api/v1/assistant/memories/{mid}/merge` | Merge a note into another (`into`): one note, with the merged text listed under it. |
-| `POST /api/v1/assistant/memories/tidy` | Look for notes to merge or retire now (proposals arrive as suggestions). |
-| `GET /api/v1/assistant/memories/counts` | How many suggestions wait, and whether the weekly review card is due. |
+| `POST /api/v1/assistant/memories/tidy` | Look for notes to merge or retire now (proposals are added as suggestions). |
+| `GET /api/v1/assistant/memories/counts` | How many suggestions are waiting, and whether the weekly review card is due. |
 | `POST /api/v1/assistant/memories/review-card/dismiss` | Hide the weekly review card until next Monday. |
-| `GET /api/v1/assistant/orders` | Your standing orders and routines. |
-| `POST /api/v1/assistant/orders` | Create a standing order or routine. |
-| `POST /api/v1/assistant/orders/preview` | Test an order on recent mail before you save it. |
-| `PATCH /api/v1/assistant/orders/{oid}` | Change, pause or resume an order. The built-in order takes only `enabled` and `permission` (`ask` or `allow`). |
-| `DELETE /api/v1/assistant/orders/{oid}` | Delete an order (never the built-in one). |
-| `POST /api/v1/assistant/orders/{oid}/move` | Move an order up or down (`direction`); the top one is applied first. |
-| `POST /api/v1/assistant/orders/{oid}/run` | Run an order now. |
-| `POST /api/v1/assistant/orders/{oid}/test` | Ask whether an order would apply to one conversation (nothing is changed). |
+| `GET /api/v1/assistant/orders` | Your routines. |
+| `POST /api/v1/assistant/orders` | Create a routine. |
+| `POST /api/v1/assistant/orders/preview` | Test a routine on recent mail before you save it. |
+| `PATCH /api/v1/assistant/orders/{oid}` | Change, pause or resume a routine. For the built-in routine, only `enabled` and `permission` (`ask` or `allow`) are accepted. |
+| `DELETE /api/v1/assistant/orders/{oid}` | Delete a routine (never the built-in one). |
+| `POST /api/v1/assistant/orders/{oid}/move` | Move a routine up or down (`direction`); the top one is applied first. |
+| `POST /api/v1/assistant/orders/{oid}/run` | Run a routine now. |
+| `POST /api/v1/assistant/orders/{oid}/test` | Ask whether a routine would apply to one conversation (nothing is changed). |
 | `GET /api/v1/assistant/profile` | Ambrose's information about you (About you). |
 | `PUT /api/v1/assistant/profile` | Change About you. |
-| `GET /api/v1/assistant/recall` | The notes Ambrose would recall for a request. |
-| `POST /api/v1/messages/{mid}/invite/link` | Give an event already in your calendar the invitation's identity (`uid`: the event), so the organiser's updates reach it. |
+| `GET /api/v1/assistant/recall` | The notes that would be recalled for Ambrose for a request. |
+| `POST /api/v1/messages/{mid}/invite/link` | Give an event already in your calendar the invitation's identity (`uid`: the event), so that the organiser's updates are applied to it. |
 | `POST /api/v1/messages/{mid}/invite/unlink` | Undo of the link: your event as it was. |
 | `POST /api/v1/messages/{mid}/itip/remove` | Remove the event an organiser cancelled from your calendar; its copy is kept for Undo. |
 | `POST /api/v1/messages/{mid}/itip/restore` | Undo of the removal. |
 | `POST /api/v1/calendar/events/{uid}/revert` | Undo an organiser change applied from your forward (`message_id`: the forward). |
 | `POST /api/v1/messages/{mid}/event-change` | Close a suggested move: `status` `applied` or `dismissed`. |
-| `GET /api/v1/assistant/trusted-addresses` | Your addresses trusted to speak for you, addresses that look like yours, and the addresses handled by another assistant. Signed-in users only. |
+| `GET /api/v1/assistant/trusted-addresses` | Your trusted addresses (notes forwarded from them are taken as yours), addresses that look like yours, and the addresses handled by another assistant. Signed-in users only. |
 | `POST /api/v1/assistant/trusted-addresses` | Add an address of yours; a confirmation code is mailed to it. Signed-in users only. |
-| `PUT /api/v1/assistant/trusted-addresses/mode` | For older app versions: with `off`, the order Follow my forwarded notes is turned off; with `ask` or `allow`, it is turned on with that permission. |
+| `PUT /api/v1/assistant/trusted-addresses/mode` | For older app versions: with `off`, the routine Follow my forwarded notes is turned off; with `ask` or `allow`, it is turned on with that permission. |
 | `DELETE /api/v1/assistant/trusted-addresses/{tid}` | Remove an address. |
 | `POST /api/v1/assistant/trusted-addresses/{tid}/confirm` | Confirm an address with its code. |
 | `POST /api/v1/assistant/trusted-addresses/{tid}/resend` | Send a new confirmation code. |
-| `GET /api/v1/assistant/runs` | Recent runs of your standing orders and routines. |
+| `GET /api/v1/assistant/runs` | Recent runs of your routines. |
 | `GET /api/v1/assistant/skills` | Your skills. |
 | `POST /api/v1/assistant/skills` | Create a skill. |
-| `GET /api/v1/assistant/skills/resolve` | What the `/name` words in a prompt refer to. |
 | `POST /api/v1/assistant/skills/restore-builtins` | Bring back built-in skills you deleted. |
 | `POST /api/v1/assistant/skills/test` | Try a skill on a sample text. |
 | `GET /api/v1/assistant/skills/{sid}` | One skill. |
@@ -623,7 +619,7 @@ Scope: `read`, `memory` or `rules` to change.
 | `POST /api/v1/assistant/skills/{sid}/duplicate` | Copy a skill. |
 | `POST /api/v1/assistant/skills/{sid}/reset` | Restore a built-in skill's original text. |
 | `POST /api/v1/assistant/transcribe` | Turn a short voice clip into text (dictation). The clip is not stored. |
-| `GET /api/v1/conversations/{cid}/brief` | The brief a standing order left on a conversation. |
+| `GET /api/v1/conversations/{cid}/brief` | A routine's brief on a conversation. |
 
 ## Assistant chat and agent tools
 
@@ -631,7 +627,7 @@ Scope: depends on the tool.
 
 | Route | Description |
 |---|---|
-| `POST /api/v1/agent/chat` | Send a message to Ambrose; the answer is streamed back. `local_only: true` keeps the chat on the local model; `attachments` lists up to 5 uploads to send with the message. |
+| `POST /api/v1/agent/chat` | Send a message to Ambrose; the answer is streamed back. with `local_only: true`, the chat is kept on the local model; `attachments` lists up to 5 uploads to send with the message. |
 | `POST /api/v1/agent/attachments` | Upload one image or file for a message to Ambrose (multipart, field `file`, up to 15 MB): read at once, sent later with `POST /api/v1/agent/chat`. |
 | `GET /api/v1/agent/attachments/{aid}` | Download a file as it was attached. |
 | `GET /api/v1/agent/attachments/{aid}/thumb` | A small copy of an attached image, without metadata. |
@@ -639,19 +635,19 @@ Scope: depends on the tool.
 | `POST /api/v1/agent/chat/{session_id}/stop` | Stop Ambrose's current answer. |
 | `GET /api/v1/agent/chat/{session_id}/stream` | Reconnect to an answer that is still streaming. |
 | `POST /api/v1/agent/draft` | Help me write: draft a message or edit the current draft. |
-| `GET /api/v1/agent/commands` | The chat's slash commands, with what each does in your language. |
+| `GET /api/v1/agent/commands` | The chat's slash commands, with a description of each in your language. |
 | `GET /api/v1/agent/sessions` | Your past chats. With `q`, the chats whose title, questions or answers match, each with a snippet. |
 | `GET /api/v1/agent/sessions/{session_id}` | One past chat. |
 | `PATCH /api/v1/agent/sessions/{session_id}` | Rename a chat (`title`; when empty, the chat's short title, or else its first question, is used). |
 | `POST /api/v1/agent/sessions/{session_id}/retitle` | Make a new short title for a chat from its first question. |
 | `GET /api/v1/agent/reviews/{rid}` | A bulk review's progress: how many conversations are done and set aside, and its review card once ready. |
-| `POST /api/v1/agent/reviews/{rid}/stop` | Stop a bulk review after the batch in progress; what it decided so far is kept. |
-| `POST /api/v1/agent/reviews/{rid}/resume` | Continue a stopped or failed bulk review where it stopped. |
-| `GET /api/v1/agent/review-choices` | The moves you chose on review cards, remembered per sender (sender, move, count, when), latest first. Signed-in apps only. |
-| `DELETE /api/v1/agent/review-choices/{cid}` | Forget one remembered choice: that sender's mail goes to the model again in later reviews. |
-| `DELETE /api/v1/agent/review-choices` | Forget every remembered choice. |
+| `POST /api/v1/agent/reviews/{rid}/stop` | Stop a bulk review after the batch in progress; the decisions made so far are kept. |
+| `POST /api/v1/agent/reviews/{rid}/resume` | Continue a stopped or failed bulk review from the point where it was stopped. |
+| `GET /api/v1/agent/review-choices` | The moves you chose on review cards, saved per sender (sender, move, count, when), latest first. Signed-in apps only. |
+| `DELETE /api/v1/agent/review-choices/{cid}` | Forget one saved choice: that sender's mail is passed to the model again in later reviews. |
+| `DELETE /api/v1/agent/review-choices` | Forget every saved choice. |
 | `DELETE /api/v1/agent/sessions/{session_id}` | Delete a chat. |
-| `GET /api/v1/agent/tools` | The agent tools your token may call. |
+| `GET /api/v1/agent/tools` | The agent tools that may be called with your token. |
 | `POST /api/v1/agent/tools/{name}` | Call one agent tool by name. |
 | `POST /api/v1/context` | Gather a conversation, its people and related mail into one bundle for a reply. |
 
@@ -661,12 +657,12 @@ Scope: depends on the tool.
 |---|---|
 | `GET /api/v1/approvals` | Actions waiting for approval, and recent decisions. |
 | `GET /api/v1/approvals/{aid}` | One approval request. |
-| `POST /api/v1/approvals/{aid}/decide` | Approve or deny a request (`scope`: `once`, `session` or `always`). With `except_ids`, a review card or a cleanup plan is approved without those conversations. With `changes` (conversation id → `trash`, `archive`, `read`, `keep` or `label:<id>`), a review card is approved with your own moves for conversations it showed. Session only. |
-| `POST /api/v1/approvals/decide-many` | Decide several waiting requests from one requester at once (**Allow all**). Session only. |
-| `POST /api/v1/approvals/grants/{rule_id}/undo` | Undo a grant made from a card: the rule is deleted, and the requests it decided that have not started wait again. |
+| `POST /api/v1/approvals/{aid}/decide` | Approve or deny a request (`scope`: `once`, `session` or `always`). With `except_ids`, a review card or a cleanup plan is approved without those conversations. With `changes` (conversation id → `trash`, `archive`, `read`, `keep` or `label:<id>`), a review card is approved with your own moves for conversations on the card. Session only. |
+| `POST /api/v1/approvals/decide-many` | Decide several waiting requests from one requester at once (**Approve all**). Session only. |
+| `POST /api/v1/approvals/grants/{rule_id}/undo` | Undo a grant made from a card: the rule is deleted, and the requests decided by the rule that have not been started are put back to waiting. |
 | `GET /api/v1/permissions` | Your permission rules for Ambrose and agents. |
 | `POST /api/v1/permissions` | Add a permission rule. |
-| `GET /api/v1/permissions/effective` | What each tool may do for a token or Ambrose: allow, ask or deny. |
+| `GET /api/v1/permissions/effective` | The effect of each tool for a token or Ambrose: allow, ask or deny. |
 | `PATCH /api/v1/permissions/{rid}` | Change a permission rule. |
 | `DELETE /api/v1/permissions/{rid}` | Delete a permission rule. |
 
@@ -676,7 +672,7 @@ Scope: a signed-in session.
 
 | Route | Description |
 |---|---|
-| `GET /api/v1/audit` | The audit log of everything agents did with your tokens. |
+| `GET /api/v1/audit` | The audit log of every action taken by agents with your tokens. |
 | `GET /api/v1/tokens` | Your API tokens. |
 | `POST /api/v1/tokens` | Create a token (shown once). |
 | `PATCH /api/v1/tokens/{tid}` | Rename a token or change its scopes. |
@@ -690,7 +686,7 @@ Scope: a signed-in session.
 | `PUT /api/v1/me/models/{task}` | Choose your model for a task. |
 | `GET /api/v1/me/local-models` | **Local models only for me**: the household rule, your choice, the result, and whether the switch is locked. |
 | `PUT /api/v1/me/local-models` | Turn **Local models only for me** on or off. |
-| `GET /api/v1/me/model-use` | Per feature, which model did the work, local or hosted, and how often in the last `days` days (at most 90). |
+| `GET /api/v1/me/model-use` | Per feature, which model was used, local or hosted, and how often in the last `days` days (at most 90). |
 
 ## Recordings (Speakr)
 
@@ -702,7 +698,7 @@ Scope: `recordings`.
 | `POST /api/v1/speakr/connectors/{cid}/webhook` | Turn on Speakr's webhook for this account. |
 | `DELETE /api/v1/speakr/connectors/{cid}/webhook` | Turn the webhook off. |
 | `POST /api/v1/speakr/connectors/{cid}/webhook/test` | Test the webhook. |
-| `GET /api/v1/speakr/auto` | The Speakr address the admin set for this server, whether it is connected at each single sign-on, and how the last try went (`state`, `reason`); `notice` is true once after it was connected. |
+| `GET /api/v1/speakr/auto` | The Speakr address the administrator set for this server, whether it is connected at each single sign-on, and the result of the last try (`state`, `reason`); `notice` is true once after it was connected. |
 | `POST /api/v1/speakr/auto/seen` | The notice that Speakr was connected at sign-in has been shown. |
 | `POST /api/v1/speakr/sso/start` | Start connecting or renewing a Speakr account with single sign-on (`base_url` or `connector_id`, `data_class`); returns the link to open. Signed-in sessions only. |
 | `GET /api/v1/speakr/events/last-time` | The recording of the last meeting in a series. |
@@ -744,16 +740,16 @@ Scope: `recordings`.
 
 ## Administration
 
-Scope: a signed-in admin session. API tokens are refused, except an admin's token with the `tls` scope for the two `/admin/tls` routes.
+Scope: a signed-in admin session. API tokens are refused, except an administrator's token with the `tls` scope for the two `/admin/tls` routes.
 
 | Route | Description |
 |---|---|
 | `GET /api/v1/admin/models` | Model endpoints. |
 | `POST /api/v1/admin/models` | Add a model endpoint. |
-| `GET /api/v1/admin/phone-apps` | The Android apps offered on this server: the version downloaded to phones, the previous one, and the oldest version the server answers. |
+| `GET /api/v1/admin/phone-apps` | The Android apps offered on this server: the version downloaded to phones, the previous one, and the oldest version accepted by the server. |
 | `POST /api/v1/admin/phone-apps/{app}` | Publish a release APK of `mailr` or `notes` (multipart field `file`). |
 | `POST /api/v1/admin/phone-apps/{app}/rollback` | Make the previous version current again. |
-| `PUT /api/v1/admin/phone-apps/notes/min-version` | The oldest Notes app version the server answers (`{"min_version": "1.1.0"}`; empty for no limit). Older Notes apps get 426. |
+| `PUT /api/v1/admin/phone-apps/notes/min-version` | The oldest Notes app version accepted by the server (`{"min_version": "1.1.0"}`; empty for no limit). 426 is returned to older Notes apps. |
 | `GET /api/v1/admin/onboarding/presets` | Prepared defaults for new users (by email or group). |
 | `POST /api/v1/admin/onboarding/presets` | Prepare a new user. |
 | `PUT /api/v1/admin/onboarding/presets/{pid}` | Change what is prepared. |
@@ -763,22 +759,22 @@ Scope: a signed-in admin session. API tokens are refused, except an admin's toke
 | `POST /api/v1/admin/models/probe` | List the models served by an endpoint, before you save it. |
 | `PATCH /api/v1/admin/models/{eid}` | Change a model endpoint. |
 | `DELETE /api/v1/admin/models/{eid}` | Remove a model endpoint. |
-| `POST /api/v1/admin/models/{eid}/probe` | List the models a saved endpoint serves. |
+| `POST /api/v1/admin/models/{eid}/probe` | List the models served by a saved endpoint. |
 | `POST /api/v1/admin/models/{eid}/test` | Send one tiny request to an endpoint: the time it took, or the error in plain words. |
-| `POST /api/v1/admin/models/{eid}/detect` | Ask the endpoint's server again which of its models can view images. |
-| `PUT /api/v1/admin/models/{eid}/capabilities` | Set whether one model can view images (`vision`: true, false, or null for what the server said). |
+| `POST /api/v1/admin/models/{eid}/detect` | Ask the endpoint's server again which of its models support images. |
+| `PUT /api/v1/admin/models/{eid}/capabilities` | Set whether one model supports images (`vision`: true, false, or null for the value reported by the server). |
 | `GET /api/v1/admin/policies` | Server-wide policies. |
 | `PUT /api/v1/admin/policies` | Change server-wide policies. |
 | `GET /api/v1/admin/speakr` | The Speakr address for everyone on this server, whether it is connected at sign-in, and the data class for those connections. |
-| `PUT /api/v1/admin/speakr` | Set the Speakr address (`url`, `auto_connect`, `data_class`); an empty address removes it. Existing Speakr accounts are not changed. |
-| `POST /api/v1/admin/speakr/check` | Ask a Speakr server, without a token, whether it can connect with single sign-on, create accounts, and accept Mailr's client. |
+| `PUT /api/v1/admin/speakr` | Set the Speakr address (`url`, `auto_connect`, `data_class`); with an empty address, it is removed. Existing Speakr accounts are not changed. |
+| `POST /api/v1/admin/speakr/check` | Ask a Speakr server, without a token, whether single sign-on, account creation and Mailr's client are supported. |
 | `GET /api/v1/admin/access` | Access policies, the identity-provider groups seen at sign-in, and what a policy can hold. |
 | `POST /api/v1/admin/access/policies` | Add an access policy. |
 | `PUT /api/v1/admin/access/policies/{pid}` | Change an access policy. |
 | `DELETE /api/v1/admin/access/policies/{pid}` | Delete an access policy. |
 | `GET /api/v1/admin/users/{uid}/access` | A user's groups and the access that results. |
-| `PUT /api/v1/admin/users/{uid}/groups` | Assign policy groups to a password-only account. An account managed by the identity provider takes its groups from the provider (409). |
-| `GET /api/v1/admin/calendars` | Whether everyone gets the built-in Mailr calendar, and how many users have it. |
+| `PUT /api/v1/admin/users/{uid}/groups` | Assign policy groups to a password-only account. For an account managed by the identity provider, the groups are taken from the provider (409). |
+| `GET /api/v1/admin/calendars` | Whether everyone is given the built-in Mailr calendar, and how many users have it. |
 | `PUT /api/v1/admin/calendars` | Turn the built-in calendar on for everyone, or only for some groups, or off. Nothing is deleted when it is turned off. |
 | `POST /api/v1/admin/calendars/phone-check` | Check from the server that the public calendar address is reachable and restricted. |
 | `GET /api/v1/admin/calendars/groups` | Every known group with its members and its calendars. |
@@ -810,10 +806,9 @@ Scope: a signed-in admin session. API tokens are refused, except an admin's toke
 |---|---|
 | `GET /api/v1/events` | A live stream (server-sent events) of changes to your mail, calendar and reminders. |
 | `GET /api/v1/health` | A health check for monitoring (no sign-in needed). |
-| `GET /api/v1/i18n/messages` | The texts of the server's error codes in a language (`lang=de`), with English for missing texts; an error response carries its `code` and `params` beside the English `detail` (no sign-in needed). |
-| `GET /api/v1/i18n/languages` | The languages the server has texts for (no sign-in needed). |
-| `GET /api/v1/health/egress` | For a monitor: 200 while the VPN egress for remote content works, 503 otherwise. The kind of failure is shown only with the monitor token (`X-Health-Token`) or to an admin. |
+| `GET /api/v1/i18n/messages` | The texts of the server's error codes in a language (`lang=de`), with English for missing texts; an error response has its `code` and `params` beside the English `detail` (no sign-in needed). |
+| `GET /api/v1/health/egress` | For a monitor: 200 while the VPN egress for remote content works, 503 otherwise. The kind of failure is shown only with the monitor token (`X-Health-Token`) or to an administrator. |
 | `GET /api/v1/errors/config` | The browser's error-reporting settings, or `{"dsn": null}` while error reporting is off (no sign-in needed). |
 | `POST /api/v1/errors/envelope` | The web app's error reports, cleaned of personal data and passed on to the configured error server (no sign-in needed). |
-| `GET /api/v1/health/ready` | Readiness checks for monitoring: database, mail store, worker, sync, export, backup target and push; `503` when a required one fails (no sign-in needed). See [Monitoring](../admin/monitoring.md). |
-| `GET /api/v1/health/live` | Liveness, the app container's healthcheck: `200` while the database and the mail store answer, `503` otherwise (no sign-in needed). See [Monitoring](../admin/monitoring.md#container-healthchecks). |
+| `GET /api/v1/health/ready` | Readiness checks for monitoring: database, mail store, worker, sync, export, backup target and push; `503` when a required check is not passed (no sign-in needed). See [Monitoring](../admin/monitoring.md). |
+| `GET /api/v1/health/live` | Liveness, the app container's healthcheck: `200` while the database and the mail store are reachable, `503` otherwise (no sign-in needed). See [Monitoring](../admin/monitoring.md#container-healthchecks). |

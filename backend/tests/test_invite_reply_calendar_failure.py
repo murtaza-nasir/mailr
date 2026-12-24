@@ -46,7 +46,7 @@ async def test_a_calendar_server_error_is_logged_and_explained(client, user, mon
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["calendar"].startswith("error") and out["outbox"]["status"] == "queued"
-    assert out["calendar_reason"] == "your calendar server answered with an error (HTTP 500)"
+    assert out["calendar_reason"] == "the calendar server returned an error (HTTP 500)"
     assert any("calendar update failed" in rec.getMessage() for rec in caplog.records)
     assert (await client.post(f"/api/v1/outbox/{out['outbox']['id']}/cancel")).status_code == 200
 

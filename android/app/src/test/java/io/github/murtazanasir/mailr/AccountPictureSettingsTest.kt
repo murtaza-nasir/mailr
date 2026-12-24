@@ -232,9 +232,9 @@ class AccountPictureSettingsTest {
     // ---------- what the section offers ----------
 
     @Test fun theSectionsTextAndButtonsFollowThePicture() {
-        assertEquals("No picture. Your initials show.", pictureSourceText(null))
+        assertEquals("No picture. Initials are shown.", pictureSourceText(null))
         assertEquals("Uploaded by you.", pictureSourceText(AccountPicture(true, "upload", 1)))
-        assertEquals("From your sign-in provider.", pictureSourceText(AccountPicture(true, "idp", 1)))
+        assertEquals("From the identity provider.", pictureSourceText(AccountPicture(true, "idp", 1)))
         assertTrue(offersSignInPicture(AccountPicture(true, "upload", 1, idpAvailable = true)))
         assertFalse(offersSignInPicture(AccountPicture(true, "idp", 1, idpAvailable = true)))
         assertFalse(offersSignInPicture(AccountPicture(false, idpAvailable = false)))

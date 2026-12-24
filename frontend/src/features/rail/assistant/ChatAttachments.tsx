@@ -8,7 +8,7 @@ import { FileText, Paperclip, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { API, api, ApiError } from '../../../api/client'
 import { toast } from '../../../stores/ui'
-import { t as tr } from '../../../i18n'
+import { t as tr, appLocale } from '../../../i18n'
 
 /** An attached file as the server describes it (agent/chat_files.out). */
 export interface ChatFile {
@@ -43,7 +43,8 @@ export function readable(f: { name: string; type: string }): boolean {
 }
 
 export function sizeText(n: number): string {
-  return n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
+  const num = (x: number, d: number) => x.toLocaleString(appLocale(), { minimumFractionDigits: d, maximumFractionDigits: d })
+  return n >= 1048576 ? `${num(n / 1048576, 1)} MB` : `${num(Math.max(1, Math.round(n / 1024)), 0)} KB`
 }
 
 export const thumbUrl = (id: string) => `${API}/agent/attachments/${encodeURIComponent(id)}/thumb`
@@ -62,15 +63,25 @@ let seq = 0
 
 /** The uploads waiting for Send. */
 export function usePendingFiles() {
-  const [items, setItems] = useState<Pending[]>([])
+  const [items, setRendered] = useState<Pending[]>([])
+  // The list as it stands now, ahead of the next render: two quick pastes each see the other's
+  // files, so together they stay within MAX_FILES.
   const itemsRef = useRef(items)
-  itemsRef.current = items
+  const setItems = useCallback((next: (list: Pending[]) => Pending[]) => {
+    itemsRef.current = next(itemsRef.current)
+    setRendered(itemsRef.current)
+  }, [])
 
-  useEffect(() => () => itemsRef.current.forEach((p) => p.preview && URL.revokeObjectURL(p.preview)), [])
+  // Leaving the panel: previews go, and uploads never sent are deleted (the server also removes
+  // unsent uploads after a while).
+  useEffect(() => () => itemsRef.current.forEach((p) => {
+    if (p.preview) URL.revokeObjectURL(p.preview)
+    if (p.file) void api.del(`/agent/attachments/${encodeURIComponent(p.file.id)}`).catch(() => undefined)
+  }), [])
 
   const add = useCallback((files: File[]) => {
     const room = MAX_FILES - itemsRef.current.length
-    if (files.length > room) toast({ message: tr('rail.assistant.attachments.tooMany', { max: MAX_FILES }), error: true })
+    if (files.length > room) toast({ message: tr('rail.assistant.attachments.tooMany', { count: MAX_FILES }), error: true })
     for (const f of files.slice(0, Math.max(0, room))) {
       if (!readable(f)) {
         toast({ message: tr('rail.assistant.attachments.notReadable', { name: f.name }), error: true })
@@ -95,21 +106,21 @@ export function usePendingFiles() {
           toast({ message: tr('rail.assistant.attachments.uploadFailed', { name: f.name, error: why }), error: true })
         })
     }
-  }, [])
+  }, [setItems])
 
   const remove = useCallback((key: string) => {
     const p = itemsRef.current.find((x) => x.key === key)
     setItems((list) => list.filter((x) => x.key !== key))
     if (p?.preview) URL.revokeObjectURL(p.preview)
     if (p?.file) void api.del(`/agent/attachments/${encodeURIComponent(p.file.id)}`).catch(() => undefined)
-  }, [])
+  }, [setItems])
 
   /** The uploaded files, handed to Send; the chips go (their previews stay with the sent turn). */
   const take = useCallback((): ChatFile[] => {
     const files = itemsRef.current.flatMap((p) => (p.file ? [p.file] : []))
-    setItems([])
+    setItems(() => [])
     return files
-  }, [])
+  }, [setItems])
 
   const uploading = items.some((p) => p.uploading)
   return { items, add, remove, take, uploading, ready: items.length > 0 && !uploading }

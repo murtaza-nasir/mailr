@@ -114,8 +114,8 @@ class WhenSheetUiTest {
     /** event.remind_before: the offsets ahead, then a custom value counted back from the start. */
     @Test fun remindBeforeCustom() {
         card(SheetTarget(h.eventReminder, event = h.event), "offset")
-        compose.onNodeWithText("Before it starts").assertExists()
-        compose.onNodeWithText("Reminds you", substring = true).assertExists()
+        compose.onNodeWithText("Before start").assertExists()
+        compose.onNodeWithText("Reminder", substring = true).assertExists()
     }
 
     /** Pick date & time… opens the full picker. */

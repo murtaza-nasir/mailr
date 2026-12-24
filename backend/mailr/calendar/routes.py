@@ -6,12 +6,12 @@ import json
 import logging
 import re
 from datetime import UTC, date, datetime, timedelta, tzinfo
-from typing import Any
+from typing import Annotated, Any
 
 from dateutil import parser as dateparser
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr import i18n
@@ -35,6 +35,8 @@ router = APIRouter(tags=["calendar"])
 def _need_calendar(e: Exception) -> HTTPException:
     if isinstance(e, writer.Gone):
         return ApiError(404, "calendar.deleted_on_server")
+    if isinstance(e, ical.Invalid):
+        return ApiError(400, e.code, **e.params)
     if isinstance(e, cal.CalendarNotConnected):
         return HTTPException(409, str(e))
     if isinstance(e, HTTPException):
@@ -43,17 +45,19 @@ def _need_calendar(e: Exception) -> HTTPException:
         return HTTPException(400, str(e)[:300])
     if isinstance(e, dav.DavError) and e.status == 403:  # e.g. a share narrowed since the last sync
         return ApiError(403, "calendar.server_read_only")
-    return ApiError(502, "calendar.server_rejected_request", error=str(e)[:255])
+    # The server's own text holds its addresses (method, URL): logged, never answered.
+    log.warning("calendar write failed: %s", str(e)[:500])
+    return ApiError(502, "calendar.server_rejected_request", status=getattr(e, "status", None) or "?")
 
 
 # ---------------- accounts ----------------
 
 
 class ConnectIn(BaseModel):
-    url: str
-    username: str = ""
-    password: str = ""
-    name: str = ""
+    url: str = Field(max_length=2000)
+    username: str = Field("", max_length=320)
+    password: str = Field("", max_length=1000)
+    name: str = Field("", max_length=200)
 
 
 def _account_out(c: Connector) -> dict[str, Any]:
@@ -113,7 +117,7 @@ async def connect(body: ConnectIn, p: Principal = Depends(current), db: AsyncSes
 
 
 class AccountPatch(BaseModel):
-    name: str | None = None
+    name: str | None = Field(None, max_length=200)
     default_calendar: str | None = None
     default_tasklist: str | None = None
 
@@ -128,8 +132,14 @@ async def patch_account(cid: int, body: AccountPatch, p: Principal = Depends(cur
     if c.builtin and body.name and body.name != c.name:
         raise ApiError(400, "calendar.builtin_fixed")
     cfg = dict(c.config)
-    for k in ("default_calendar", "default_tasklist"):
+    mine = None
+    for k, kind in (("default_calendar", "events"), ("default_tasklist", "tasks")):
         v = getattr(body, k)
+        if v:
+            if mine is None:  # this account's own collections only
+                mine = {x["url"]: x for x in await cal.collections(db, p.user_id, p=p)
+                        if "error" not in x and x.get("connector_id") == c.id}
+            cal.check_default(mine, v, kind)
         if v is not None:
             cfg[k] = v or None
     c.config = cfg
@@ -148,7 +158,13 @@ async def delete_account(cid: int, p: Principal = Depends(current), db: AsyncSes
         raise ApiError(404, "calendar.account_not_found")
     if c.builtin:
         raise ApiError(400, "calendar.builtin_cannot_remove")
-    await db.delete(c)
+    await db.delete(c)  # its calendars and items go with it (no tombstones)
+    # So every client's delta cursor is older than the removal: the next delta answers `reset`,
+    # and phones drop this account's events and tasks with their full resync.
+    from mailr.core import usersettings
+
+    rev = int((await db.execute(text("SELECT nextval('cal_rev_seq')"))).scalar_one())
+    await usersettings.patch(db, p.user_id, {"calendar_purged_rev": rev})
     await db.commit()
     return {"ok": True}
 
@@ -194,6 +210,7 @@ async def put_defaults(body: DefaultsIn, p: Principal = Depends(current), db: As
 def _range(frm: str | None, to: str | None, default_days: int = 1,
            zone: tzinfo = UTC) -> tuple[datetime, datetime]:
     """From and to as asked; a date or a time without an offset is in `zone` (the user's)."""
+    _check_when(frm, to)
     start = ical.parse_when(frm, zone) if frm else None
     end = ical.parse_when(to, zone) if to else None
     if start is None:
@@ -372,15 +389,46 @@ _UID = r"^[A-Za-z0-9@._:\-]{8,200}$"
 
 class AttendeeIn(BaseModel):
     email: str = Field(min_length=3, max_length=320)
-    name: str = ""
+    name: str = Field("", max_length=200)
     role: str | None = Field(None, pattern="^(REQ-PARTICIPANT|OPT-PARTICIPANT|NON-PARTICIPANT|CHAIR)$")
+
+    @field_validator("email")
+    @classmethod
+    def _address(cls, v: str) -> str:
+        return guest_address(v)
+
+    @field_validator("name")
+    @classmethod
+    def _one_line(cls, v: str) -> str:
+        return " ".join(v.split())
+
+
+def guest_address(v: str) -> str:
+    """A guest's address as it is written and mailed (core/compose.canonical_address); 400 otherwise."""
+    from mailr.core.compose import AddressError, canonical_address
+
+    try:
+        return canonical_address(v)
+    except AddressError:
+        raise ApiError(400, "calendar.not_an_email", value=str(v)[:80]) from None
+
+
+def _guests(v: list[Any] | None) -> list[Any] | None:
+    return None if v is None else [guest_address(a) if isinstance(a, str) else a for a in v]
+
+
+# Minutes before the start, each within what a reminder may be (as /reminders/settings).
+Reminder = Annotated[int, Field(ge=-1440, le=60 * 24 * 28)]
 
 
 class EventFields(BaseModel):
     """Fields an event write may set besides the basics (section 3)."""
 
-    model_config = ConfigDict(populate_by_name=True)
-    tz: str | None = Field(None, max_length=64)  # IANA zone the times are written in
+    # Unknown fields are kept aside (model_extra), never written: a token's write with one is
+    # refused (_refuse_unknown), so a misnamed `rrule` is not saved as a plain event.
+    model_config = ConfigDict(populate_by_name=True, extra="allow")
+    # IANA zone the event keeps; a start or end without an offset is a wall-clock time in it.
+    tz: str | None = Field(None, max_length=64)
     all_day: bool | None = None
     transparent: bool | None = None  # show as free
     class_: str | None = Field(None, alias="class", pattern="^(PUBLIC|PRIVATE|CONFIDENTIAL|)$")
@@ -404,11 +452,16 @@ class EventIn(EventFields):
     # Minutes before the start, one VALARM each (e.g. [10, 1440]). Left out: the calendar's
     # default_reminders, else the user's default (`initial_reminders`); [] means none at all
     # (marked "no reminders", so no fallback reminder fires either).
-    reminders: list[int] | None = Field(None, max_length=10)
+    reminders: list[Reminder] | None = Field(None, max_length=10)
     # Client-chosen UID, so an app can create offline and edit before the create reaches us.
     uid: str | None = Field(None, pattern=_UID)
     connector_id: int | None = None
     conversation_id: int | None = None
+
+    @field_validator("attendees")
+    @classmethod
+    def _addresses(cls, v: list[Any] | None) -> list[Any] | None:
+        return _guests(v)
 
 
 def _check_when(*vals: str | None) -> None:
@@ -417,7 +470,15 @@ def _check_when(*vals: str | None) -> None:
             try:
                 cal.parse_when(v)
             except ValueError:
-                raise HTTPException(400, f"{v!r} is not an ISO date or datetime") from None  # i18n: internal
+                raise ApiError(400, "calendar.not_a_time", value=str(v)[:80]) from None
+
+
+def _check_instants(vals: list[str] | None) -> None:
+    """Absolute reminder times: each a date and a time (a date alone names no moment)."""
+    _check_when(*(vals or []))
+    for v in vals or []:
+        if not isinstance(cal.parse_when(v), datetime):
+            raise ApiError(400, "calendar.reminder_needs_time", value=str(v)[:80])
 
 
 def _ev_preview(title: str, d: dict[str, Any]) -> dict[str, Any]:
@@ -442,14 +503,23 @@ async def _change_preview(db: AsyncSession, p: Principal, op: str, uid: str, occ
     return await event_preview(db, p, op, uid, occurrence, scope_, changes, summary=summary)
 
 
-def _check_rrule(rule: str) -> None:
-    from mailr.calendar.ical import check_rrule
-
+def _check_rrule(rule: str, start: str | None = None) -> None:
+    """A rule mailr writes (ical.check_rrule), and with `start` one that does not end before it."""
     try:
-        check_rrule(rule)
-    except Exception as e:  # noqa: BLE001
-        detail = str(e) if "not supported" in str(e) else f"{rule!r} is not a valid RRULE"
-        raise HTTPException(400, detail) from None
+        ical.check_rrule(rule, cal.parse_when(start) if start else None)
+    except ical.Invalid as e:
+        raise ApiError(400, e.code, **e.params) from None
+
+
+def _check_event_times(body: EventIn) -> None:
+    """A create's start and end as they will be written (ical.build_event): 400 when the end is
+    before the start or one is a date and the other a time."""
+    try:
+        ical._event_times(body.model_dump(by_alias=True), None, UTC)
+    except ical.Invalid as e:
+        raise ApiError(400, e.code, **e.params) from None
+    except ValueError:
+        pass  # the start is checked by _check_when
 
 
 def _check_tz(name: str | None) -> None:
@@ -457,6 +527,13 @@ def _check_tz(name: str | None) -> None:
 
     if name and zone(name) is None:
         raise HTTPException(400, f"unknown time zone {name!r}")  # i18n: internal
+
+
+def _refuse_unknown(p: Principal, body: BaseModel) -> None:
+    """A token's write naming a field the API does not have: 422, not a silent default."""
+    extra = sorted(body.model_extra or {})
+    if extra and p.is_token:
+        raise ApiError(422, "calendar.unknown_fields", fields=", ".join(extra)[:200])
 
 
 def _etag(header: str | None, body: str | None = None) -> str | None:
@@ -509,7 +586,8 @@ def create_payload(body: EventIn, source: str) -> dict[str, Any]:
     Empty fields are dropped, but a chosen "no reminders" stays as `reminders: []`: an explicit []
     or a calendar whose default is none writes the "no reminders" marker (ical.NO_REMINDER), so
     no fallback reminder fires either. A user default of none leaves the event plain."""
-    payload = {k: v for k, v in body.model_dump(by_alias=True).items() if v not in (None, "", [])}
+    payload = {k: v for k, v in body.model_dump(by_alias=True, exclude=set(body.model_extra or {})).items()
+               if v not in (None, "", [])}
     if body.reminders == [] and source != "default":
         payload["reminders"] = []
     if body.conversation_id and payload.get("summary"):
@@ -521,16 +599,22 @@ def create_payload(body: EventIn, source: str) -> dict[str, Any]:
 
 
 async def create_event_for(db: AsyncSession, p: Principal, body: EventIn):
+    _refuse_unknown(p, body)
     _check_when(body.start, body.end)
     _check_tz(body.tz)
+    _check_event_times(body)
     await _own_conversation(db, p, body.conversation_id)
     if body.recurrence:
-        _check_rrule(body.recurrence)
+        _check_rrule(body.recurrence, body.start)
     await _collection_visible(db, p, body.calendar)
-    target = body.calendar or (await cal.defaults(db, p.user_id, p=p))["calendar"] or "default calendar"
+    default = None if body.calendar else (await cal.defaults(db, p.user_id, p=p))["calendar"]
+    target = body.calendar or default or "default calendar"
     reminders, source = await initial_reminders(db, p, body, body.calendar or target)
     body = body.model_copy(update={"reminders": reminders})
     payload = create_payload(body, source)
+    if default:
+        # The calendar the preview names; the write then does not look up the defaults again.
+        payload["calendar"] = default
     from mailr.calendar.describe import label_of
 
     preview = _ev_preview(f"Create event “{body.summary[:80]}”", payload)
@@ -553,7 +637,7 @@ class EventPatch(EventFields):
     description: str | None = None
     calendar: str | None = None  # move to another calendar
     # Replaces the event's alarms; [] clears them and marks the event "no reminders" (no fallback).
-    reminders: list[int] | None = Field(None, max_length=10)
+    reminders: list[Reminder] | None = Field(None, max_length=10)
     recurrence: str | None = None  # RRULE for the series ("" makes it a single event)
     scope: str = Field("all", pattern="^(this|following|all)$")
     occurrence: str | None = None  # start of the occurrence, for recurring events
@@ -562,6 +646,11 @@ class EventPatch(EventFields):
     message: str | None = Field(None, max_length=4000)  # a note in the guests' update or cancellation mail
     # The live version the editor started from (core/live.py): changes saved since then are merged in.
     base_version: int | None = None
+
+    @field_validator("attendees")
+    @classmethod
+    def _addresses(cls, v: list[Any] | None) -> list[Any] | None:
+        return _guests(v)
 
 
 @router.get("/calendar/events/{uid}")
@@ -583,12 +672,13 @@ async def get_event(uid: str, p: Principal = Depends(scope("read")), db: AsyncSe
 @router.patch("/calendar/events/{uid}")
 async def update_event(uid: str, body: EventPatch, p: Principal = Depends(scope("calendar")),
                        db: AsyncSession = Depends(get_db), if_match: str | None = Header(None)):
+    _refuse_unknown(p, body)
     _check_when(body.start, body.end, body.occurrence)
     await phonecal.refuse_uid(db, p.user_id, uid)
     _check_tz(body.tz)
     await _collection_visible(db, p, body.calendar)
     changes = {k: v for k, v in body.model_dump(exclude={"scope", "occurrence", "etag", "send_updates", "identity_id", "message",
-                                                         "base_version"},
+                                                         "base_version", *(body.model_extra or {})},
                                                 by_alias=True).items() if v is not None}
     if not changes:
         raise ApiError(400, "common.nothing_to_change")
@@ -999,7 +1089,7 @@ class ConfirmIn(BaseModel):
     calendar: str | None = None
     # What the editors also set (as on POST /calendar/events and /tasks). Left out, an event gets
     # the default reminders (`initial_reminders`) and a task none of its own.
-    reminders: list[int] | None = Field(None, max_length=10)
+    reminders: list[Reminder] | None = Field(None, max_length=10)
     priority: int | None = Field(None, ge=1, le=9)  # tasks
     recurrence: str | None = None  # events: RRULE
 
@@ -1132,14 +1222,16 @@ async def apply_unverified_itip(mid: int, p: Principal = Depends(current), db: A
     out["confirmed"] = True
     m.upstream = {**(m.upstream or {}), "itip": out}
     await db.commit()
-    return out
+    return inbound.localized(out, i18n.user_language(p.user))
 
 
 @router.get("/messages/{mid}/invite")
 async def get_invite(mid: int, p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
     m, _, info = await _invite(db, p, mid)
     # What the inbound iTIP job did with this message (calendar/inbound.py), for InviteCard.
-    info["itip"] = (m.upstream or {}).get("itip")
+    from mailr.calendar import inbound
+
+    info["itip"] = inbound.localized((m.upstream or {}).get("itip"), i18n.user_language(p.user))
     info["cancel_verified"] = False
     info["in_calendar"] = False
     info["calendar_match"] = None
@@ -1450,7 +1542,7 @@ async def _rsvp(db: AsyncSession, p, message_id: int, response: str, comment: st
         # The reply is out; only the calendar copy failed. Logged (it was silent before: a calendar
         # server's 500 left nothing to read) and given a reason the apps can show.
         log.warning("invitation in message %s: the calendar update failed: %s", m.id, e)
-        result["calendar"] = f"error: {e}"[:200]
+        result["calendar"] = f"error: {dav.public_reason(e)}"
         result["calendar_reason"] = calendar_failure_reason(e, i18n.user_language(p.user))
     return result
 
@@ -1690,6 +1782,7 @@ async def calendar_delta(cursor: int = Query(0, ge=0), window_from: str | None =
     """Everything changed since `cursor` (Android): collections, event masters and tasks,
     tombstones, and each changed event's occurrences inside the window."""
     now = datetime.now(UTC)
+    _check_when(window_from, window_to)
     wf = cal.parse_when(window_from) if window_from else None
     wt = cal.parse_when(window_to) if window_to else None
     wf = datetime(wf.year, wf.month, wf.day, tzinfo=UTC) if isinstance(wf, date) and not isinstance(wf, datetime) else wf

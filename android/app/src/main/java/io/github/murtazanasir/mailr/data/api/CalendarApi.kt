@@ -549,32 +549,6 @@ class CalendarApi(val client: ApiClient) {
 
     suspend fun syncStatus() = client.get("calendar/sync-status", SyncStatus.serializer())
 
-    /** Pull to refresh on the server's side (§5). */
-    suspend fun requestSync(connectorId: Long? = null, full: Boolean = false, wait: Boolean = false) = client.send(
-        "POST", "calendar/sync", JsonObject.serializer(),
-        json("connector_id" to connectorId, "full" to full, "wait" to wait), idempotencyKey = null,
-    )
-
-    /**
-     * GET /tasks with the §6 filters. [smart] is today, overdue, upcoming, no_date, scheduled
-     * or all; [sort] is manual, due, priority, created or title.
-     */
-    suspend fun taskPage(
-        smart: String? = null, lists: List<String> = emptyList(), tags: List<String> = emptyList(), status: String? = null,
-        q: String? = null, priority: Int? = null, parent: String? = null, includeFuture: Boolean = false,
-        sort: String? = null, cursor: String? = null, limit: Int = 200,
-    ): TaskPage {
-        val query = buildString {
-            lists.forEach { append("&list[]=").append(enc(it)) }
-            tags.forEach { append("&tag[]=").append(enc(it)) }
-        }
-        return client.get("tasks" + if (query.isEmpty()) "" else "?" + query.drop(1), TaskPage.serializer(), mapOf(
-            "smart" to smart, "status" to status, "q" to q, "priority" to priority, "parent" to parent,
-            "include_future" to if (includeFuture) 1 else null, "sort" to sort, "cursor" to cursor, "limit" to limit))
-    }
-
-    suspend fun taskCounts() = client.get("tasks/counts", TaskCounts.serializer())
-
     suspend fun tags() = client.get("tasks/tags", ListSerializer(TagInfo.serializer()))
 
     /** POST /calendar/collections: [kind] is events, tasks or both. */
@@ -630,11 +604,6 @@ class CalendarApi(val client: ApiClient) {
             // Note keys (n|) only when this app fires them (the Notes app is not installed).
             if (kinds != "e,t") put("kinds", kinds)
         })
-
-    suspend fun rsvp(uid: String, response: String, key: String) = client.send(
-        "POST", "calendar/events/$uid/rsvp", JsonObject.serializer(),
-        MailrJson.encodeToString(JsonObject.serializer(), buildJsonObject { put("response", response) }), key,
-    )
 
     /** ACT mail.to_task @android.reader, ACT mail.to_event @android.reader: a suggested task or event from one message ([kind] "task" or "event"). */
     suspend fun fromMessage(messageId: Long, kind: String) = client.send(

@@ -2,7 +2,6 @@ package io.github.murtazanasir.mailr.data.api
 
 import io.github.murtazanasir.mailr.notes.data.NotesHttp
 import io.github.murtazanasir.mailr.notes.data.NotesHttpException
-import kotlinx.serialization.json.JsonElement
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.UUID
@@ -24,7 +23,8 @@ class NotesTransport(private val client: ApiClient) : NotesHttp {
             b.header("Idempotency-Key", idempotencyKey ?: UUID.randomUUID().toString())
         }
         return try {
-            client.execute(b.build(), JsonElement.serializer()).toString()
+            // The Notes module parses the text itself (once).
+            client.executeText(b.build())
         } catch (e: ApiException) {
             throw NotesHttpException(e.code, e.detail, e.body, ServerMessages.text(e.messageCode, e.params))
         }

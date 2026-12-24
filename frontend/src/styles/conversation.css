@@ -83,6 +83,33 @@
   color: var(--text-2);
   line-height: 22px;
 }
+.brief-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.brief-when {
+  flex: none;
+  font-size: 12px;
+  margin-inline-end: 4px;
+  white-space: nowrap;
+}
+/* On a phone the strip keeps one line: the message header shows the time. */
+@media (max-width: 600px) {
+  .brief-when {
+    display: none;
+  }
+}
 /* Folded, the brief and the summary share one strip above the messages. */
 .brief-teaser {
   flex: 1;
@@ -106,9 +133,16 @@
 .ai-cards:not(:has(.summary-card.open)) > .brief-card {
   flex: 1;
 }
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   .ai-cards:not(:has(.summary-card.open)) {
     margin-inline-start: 16px;
+  }
+}
+/* On a phone the folded brief and Summary stack, each on one line. */
+@media (max-width: 600px) {
+  .ai-cards:not(:has(.summary-card.open)) {
+    flex-direction: column;
+    margin-inline-end: 16px;
   }
 }
 .summary-body ul {
@@ -686,6 +720,20 @@
   gap: 16px;
   margin: 8px 16px 16px 16px;
 }
+/* The avatar's room beside the reply; a phone gives the reply the whole width. */
+.inline-compose-gap {
+  flex: none;
+  width: 40px;
+}
+@media (max-width: 600px) {
+  .inline-compose {
+    gap: 0;
+    margin: 8px;
+  }
+  .inline-compose-gap {
+    display: none;
+  }
+}
 .inline-compose .box {
   flex: 1;
   min-width: 0;
@@ -751,7 +799,7 @@
   padding: 24px 72px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   .conv-subject {
     padding-inline-start: 16px;
   }
@@ -788,6 +836,10 @@
     padding: 0;
   }
   .msg-head .meta .icon-btn {
+    display: none;
+  }
+  /* Print from a message's menu: that message only (lib/print.ts). */
+  .printing-one article.msg:not(.print-this) {
     display: none;
   }
 }
@@ -890,6 +942,10 @@
   display: flex;
   align-items: center;
   gap: 4px;
+}
+.invite-org-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .invite-conflicts {
   display: flex;

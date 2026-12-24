@@ -53,6 +53,8 @@ const tables: Record<string, Table> = { en: en as Table }
 
 /** English text a module brings with it (the build splits en.json by the modules that use each key,
  *  vite.config.ts i18nKeys; development and the tests import en.json whole). */
+// The build's text plugin (vite.config.ts, virtual:mailr-text) imports this: each module's own
+// English texts join the fallback table before the full table loads.
 export function registerText(table: Record<string, string>): void {
   Object.assign(tables[FALLBACK], table)
 }
@@ -177,10 +179,22 @@ export function appLocale(): string {
   return isPseudo(current) ? 'en-US' : current
 }
 
-/** For a display the app writes in one English style ("Sep 24" in en-US, "Tue 6 Oct" in en-GB):
- *  that style in English, the chosen language's own format otherwise. */
-export function dateLocale(english: string): string {
-  return current === FALLBACK || current === PSEUDO ? english : appLocale()
+/** The locale for dates. In English, one order for the whole app, the browser region's: en-US
+ *  "Oct 8", en-GB "8 Oct"; an English page in a German browser takes en-DE (day first). Outside a
+ *  browser (unit tests) the app's own day-first English. Another language: its own format. */
+export function dateLocale(): string {
+  if (current !== FALLBACK && current !== PSEUDO) return appLocale()
+  if (typeof window === 'undefined') return 'en-GB'
+  const langs = browserLanguages()
+  const en = langs.find((l) => /^en-/i.test(l))
+  if (en) return en
+  try {
+    const region = langs[0] ? new Intl.Locale(langs[0]).region : undefined
+    if (region) return `en-${region}`
+  } catch {
+    /* not a locale tag: the default below */
+  }
+  return 'en-US'
 }
 
 /** Choose a language: keep it for this browser and reload, so every string changes at once.
@@ -345,11 +359,6 @@ export function t(key: string, params?: Params): string {
 }
 
 /** Whether `key` has a text (in this language or English). */
-export function hasText(key: string): boolean {
-  return lookup(tables[current], key) !== undefined || lookup(tables[FALLBACK], key) !== undefined
-    || lookup(tables[FALLBACK], `${key}_other`) !== undefined
-}
-
 type Tag = (chunks: ReactNode) => ReactNode
 
 /**

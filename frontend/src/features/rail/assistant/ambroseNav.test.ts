@@ -8,6 +8,8 @@ describe('appPathOf', () => {
     expect(appPathOf('/calendar/week', O)).toBe('/calendar/week')
     expect(appPathOf('/notes/n/abc#i-1', O)).toBe('/notes/n/abc#i-1')
     expect(appPathOf(`${O}/tasks/today?x=1`, O)).toBe('/tasks/today?x=1')
+    expect(appPathOf('/notes/tables/9/r/3', O)).toBe('/notes/tables/9/r/3')
+    // The old address of a table (the router redirects it).
     expect(appPathOf('/tables/t/9/r/3', O)).toBe('/tables/t/9/r/3')
   })
   it('leaves other links to the browser', () => {

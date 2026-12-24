@@ -15,7 +15,7 @@ test('make a sender VIP from the message menu, then remove them in Settings', as
   await expect(page.getByRole('menuitem', { name: 'Remove from VIP senders' })).toBeVisible()
   await page.keyboard.press('Escape')
 
-  await page.goto('/settings/mail/inbox')
+  await page.goto('/settings/mail/importance')
   await page.getByRole('button', { name: 'Remove dana-10@example.org from VIP senders' }).click()
   await expect.poll(() => vip(page.request)).toEqual([])
 })

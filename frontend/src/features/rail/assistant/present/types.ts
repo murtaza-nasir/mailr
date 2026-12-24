@@ -21,6 +21,8 @@ export interface Condition {
   values: string[]
   labels?: LabelRef[]
   text: string
+  /** The text as a msg (approvals.query.*), shown in the reader's language. */
+  msg?: Msg
 }
 
 export interface ChoiceItem {

@@ -73,7 +73,6 @@ data class TaskEntry(val task: TaskItem, val subtasks: List<SubEntry> = emptyLis
     val doneCount: Int get() = subtasks.count { it.task.completed }
     /** The subtasks the row expands to. */
     val shown: List<SubEntry> get() = if (showDone) subtasks else subtasks.filterNot { it.task.completed }
-    val openSubtasks: List<TaskItem> get() = subtasks.map { it.task }.filter { TaskQueries.open(it) }
 }
 
 /** A section of the list. [day] is the day a quick add in this section is due ("+ Add to Sat"). */

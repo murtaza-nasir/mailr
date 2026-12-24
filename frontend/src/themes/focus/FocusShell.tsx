@@ -45,20 +45,22 @@ export function FocusShell({ children }: ShellProps) {
           ? t('common.search')
           : viewTitle(route.view, labels, accounts).split('/').pop()
 
+  const brandTitle = `Mailr ${title}` // i18n-ignore: the product name and the page's own title
   return (
     <div className="app focus-app">
       <header className="f-top no-print">
-        <button type="button" className="f-where" onClick={openPalette} aria-label={t('themes.focus.focusShell.openTheCommandPaletteTo', { title })} data-tip={t('themes.focus.focusShell.goToCtrlK')}>
-          <span className="f-brand">Mailr</span>
+        <button type="button" className="f-where" onClick={openPalette} aria-label={t('themes.focus.focusShell.openTheCommandPaletteTo', { title: brandTitle })} data-tip={t('themes.focus.focusShell.goToCtrlK')}>
+          {/* Spaces between the parts: the visible words, as speech input hears them ("Mailr Inbox"). */}
+          <span className="f-brand">Mailr</span>{' '}
           <span className="f-slash" aria-hidden>
             /
-          </span>
+          </span>{' '}
           <span className="f-view">{title}</span>
           <ChevronDown aria-hidden />
         </button>
         <SearchBar />
         <div className="f-top-right">
-          <button type="button" className="f-cmd" onClick={openPalette} aria-label={t('themes.focus.focusShell.commandPalette')} data-tip={t('themes.focus.focusShell.commands')}>
+          <button type="button" className="f-cmd" onClick={openPalette} aria-label={`${t('themes.focus.focusShell.commandPalette')}, ${t('themes.focus.focusShell.ctrlK')}`} data-tip={t('themes.focus.focusShell.commands')}>
             <Command />
             <kbd>{t('themes.focus.focusShell.ctrlK')}</kbd>
           </button>

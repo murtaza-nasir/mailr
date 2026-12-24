@@ -26,13 +26,13 @@ import { currentMeeting, recKeys, useMeetingsAround, useSpeakrFolders, useSpeakr
 import * as recorder from './recorder'
 import { clock, useRecorder } from './recorderStore'
 import './recordings.css'
-import { t as tr, appLocale } from '../../i18n'
+import { t as tr, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 import { rehypeDirAuto } from '../../lib/rehypeDirAuto'
 
 const fmtEvent = (e: { summary: string; start: string }) => {
   const d = new Date(e.start)
-  return `${e.summary || tr('common.noTitle')} · ${d.toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}`
+  return `${e.summary || tr('common.noTitle')} · ${d.toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' })} ${d.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}`
 }
 
 const toLocalInput = (ms: number) => {
@@ -128,7 +128,7 @@ export default function NewRecording() {
   const footer = (
     <>
       {(s.phase === 'stopped' || recording) && (
-        <button type="button" className="btn text rx-danger" onClick={() => setDiscarding(true)} disabled={busy}>
+        <button type="button" className="btn text danger" onClick={() => setDiscarding(true)} disabled={busy}>
           <Trash2 size={16} aria-hidden />{' '}{tr('common.discard')}
         </button>
       )}
@@ -168,7 +168,7 @@ export default function NewRecording() {
                   {s.phase === 'asking' && tr('recordings.newRecording.waitingForTheMicrophone')}
                   {s.phase === 'recording' && <><span className="rx-dot" aria-hidden />{' '}{tr('recordings.newRecording.recordingTheAudioIsKept')}</>}
                   {s.phase === 'paused' && tr('recordings.newRecording.paused')}
-                  {s.phase === 'stopped' && (s.recovered ? tr('recordings.newRecording.keptFromReadyToUpload', { value: new Date(s.startedAt ?? Date.now()).toLocaleString(appLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockOpts() }) }) : tr('recordings.newRecording.stoppedReadyToUpload'))}
+                  {s.phase === 'stopped' && (s.recovered ? tr('recordings.newRecording.keptFromReadyToUpload', { value: new Date(s.startedAt ?? Date.now()).toLocaleString(dateLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockOpts() }) }) : tr('recordings.newRecording.stoppedReadyToUpload'))}
                   {s.phase === 'uploading' && tr('recordings.newRecording.uploading2', { round: Math.round((s.progress ?? 0) * 100) })}
                 </div>
               </div>

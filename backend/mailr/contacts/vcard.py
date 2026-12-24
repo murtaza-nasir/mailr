@@ -125,7 +125,8 @@ def parse(text: str) -> dict[str, Any]:
             card["members"].append(v[7:].lower() if v.lower().startswith("mailto:") else _uid_ref(v))
         elif name == "EMAIL":
             e = _unescape(value).removeprefix("mailto:").strip().lower()
-            if _EMAIL.match(e) and e not in [x["email"] for x in card["emails"]]:
+            # People.email holds 320 characters; a longer address cannot be anyone's (RFC 5321: 254).
+            if len(e) <= 320 and _EMAIL.match(e) and e not in [x["email"] for x in card["emails"]]:
                 card["emails"].append({"email": e, "type": ",".join(_types(params))})
         elif name == "TEL":
             v = _unescape(value).removeprefix("tel:").strip()

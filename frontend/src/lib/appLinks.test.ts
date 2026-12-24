@@ -6,6 +6,10 @@ const O = 'https://mail.example.com'
 describe('appLinks', () => {
   it('shows a link into this app short, by its area', () => {
     expect(appLinkLabel(`${O}/notes/n/n8c7hthcajzx#i-01a11323-426e`, O)).toBe('Open in Notes')
+    expect(appLinkLabel(`${O}/notes/tables/t3`, O)).toBe('Open in Tables')
+    expect(appLinkLabel(`${O}/notes/tables/t3/r/r1`, O)).toBe('Open in Tables')
+    expect(appLinkLabel(`${O}/notes/tables`, O)).toBe('Open in Notes')
+    // The old address of a table.
     expect(appLinkLabel(`${O}/tables/t/t3`, O)).toBe('Open in Tables')
     expect(appLinkLabel(`${O}/mail/inbox/c12`, O)).toBe('Open in Mail')
     expect(appPath(`${O}/notes/n/n8c7#i-1`, O)).toBe('/notes/n/n8c7#i-1')

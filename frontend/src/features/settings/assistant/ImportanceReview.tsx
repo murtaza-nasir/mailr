@@ -1,4 +1,4 @@
-// Settings → Ambrose → Review importance: the mail the model judged important, and the
+// Settings → Mail → Importance → Review importance: the mail the model judged important, and the
 // borderline mail it judged not important, for the user to confirm or flip. One key per row
 // (i important, n not important, j/k move, Enter opens the email) and a button for each.
 // A choice is recorded like a click on the importance marker (a "user" decision, the flag
@@ -16,14 +16,14 @@ import { mailPath } from '../../../lib/views'
 import { toastError } from '../../../stores/ui'
 import { Section } from '../common'
 import { afterChoice, pct, RANGES, rangeStart, reviewKey, type ReviewOut, type ReviewRange, type ReviewStatus } from './importanceReview'
-import { t as tr, tx, appLocale } from '../../../i18n'
+import { t as tr, tx, dateLocale } from '../../../i18n'
 import { clockOpts } from '../../../lib/dates'
 
 const qkReview = (range: ReviewRange) => ['importance-review', range] as const
 
 function when(iso: string): string {
   const d = new Date(iso)
-  return d.toLocaleString(appLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() })
+  return d.toLocaleString(dateLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() })
 }
 
 function StatusLine({ s }: { s: ReviewStatus }) {

@@ -176,7 +176,7 @@ class ReaderParityTest {
                     extras = ReaderExtrasUi(invites = mapOf(777L to copy)))
             }
         }
-        compose.onNodeWithText("In your calendar").assertExists()
+        compose.onNodeWithText("In calendar").assertExists()
         compose.onNodeWithTag("invite-conflict").assertDoesNotExist()
         compose.onNodeWithTag("invite-link").performClick()
         assertEquals(listOf("777:fresh-uuid"), linked)
@@ -206,7 +206,7 @@ class ReaderParityTest {
     @Test fun menuOffersMoveNoteLinkAndMeeting() {
         val picked = mutableListOf<String>()
         screen(ReaderExtrasUi(), actions(picked))
-        for (label in listOf("Meeting with these people", "Note", "Checklist", "Link to a note…", "Move to…")) {
+        for (label in listOf("Meeting with these people", "Note", "List", "Link to a note…", "Move to…")) {
             compose.onNodeWithContentDescription("More").performClick()
             compose.onNodeWithText(label).performClick()
         }
@@ -286,7 +286,7 @@ class ReaderParityTest {
         assertTrue(InviteText.answerable(invite))
         assertTrue(!InviteText.answerable(invite.copy(cancelled = true)))
         assertEquals("You said yes", InviteText.statusLabel("ACCEPTED"))
-        assertEquals("Maybe sent to organiser. Couldn't update your calendar.", InviteText.answered("tentative", true))
+        assertEquals("Maybe sent to organiser. Calendar not updated.", InviteText.answered("tentative", true))
     }
 
     @Test fun moveTargetsGuestsAndSendStates() {

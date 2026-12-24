@@ -4,6 +4,8 @@ import { assistantNameNow } from '../features/rail/assistant/useAssistantName'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { api, buildUrl } from './client'
+import { catchUpChanges } from './changesCursor'
+import { ownConversationChanges } from './ownChanges'
 import type { Changes, Connector } from './types'
 import { liveCounts } from './liveState'
 import { qk } from './hooks'
@@ -190,7 +192,9 @@ export function useLiveUpdates(enabled: boolean, assistantDesktop = true) {
       const conversations = pendingConvs
       pending = new Set()
       pendingConvs = new Set()
-      invalidateFor(qc, ents, { conversations, countsFollow: liveCounts.open })
+      // Conversations this tab's own action just changed: the action refetched the lists already.
+      if (ents.has('conversation') && !ents.has('message') && ownConversationChanges.all(conversations)) ents.delete('conversation')
+      if (ents.size) invalidateFor(qc, ents, { conversations, countsFollow: liveCounts.open })
     }
     /** `ids`: the conversations a change names (a `changes` event's conversation_ids, a new-mail
      *  notification's conversation_id); a conversation change without them may touch any. */
@@ -205,31 +209,13 @@ export function useLiveUpdates(enabled: boolean, assistantDesktop = true) {
     }
 
     async function catchUp() {
-      if (!cursor) {
-        try {
-          const c = await api.get<Changes>('/changes', { since: '' })
-          cursor = c.cursor
-        } catch {
-          /* changes endpoint optional */
-        }
-        return
-      }
-      try {
-        let more = true
-        let guard = 0
-        const ents = new Set<Entity>()
-        while (more && guard++ < 10) {
-          const c: Changes = await api.get<Changes>('/changes', { since: cursor })
-          cursor = c.cursor
-          c.changes.forEach((x) => ents.add(x.entity))
-          more = c.more
-        }
-        if (ents.size) invalidateFor(qc, ents)
-      } catch {
-        // Cursor expired or endpoint unavailable: refresh everything.
-        invalidateFor(qc, new Set(['conversation', 'label', 'outbox', 'calendar']))
-        cursor = null
-      }
+      const first = cursor == null
+      const r = await catchUpChanges((params) => api.get<Changes>('/changes', params), cursor)
+      cursor = r.cursor
+      // A tab's first look only finds where the log ends; a failed one has nothing to refresh yet.
+      if (r.entities === 'all') {
+        if (!first) invalidateFor(qc, new Set(['conversation', 'label', 'outbox', 'calendar']))
+      } else if (r.entities.size) invalidateFor(qc, r.entities)
     }
 
     function connect() {
@@ -305,7 +291,7 @@ export function useLiveUpdates(enabled: boolean, assistantDesktop = true) {
         } else if (ev.type === 'outbox') {
           queue('outbox')
           if (ev.status === 'awaiting_approval') {
-            toast({ message: ev.title ?? t('api.events.anAgentMessageIsWaiting'), actionLabel: t('common.review'), onAction: () => appNavigate('/settings/agents#approvals') })
+            toast({ message: ev.title ?? t('api.events.anAgentMessageIsWaiting'), actionLabel: t('common.review'), onAction: () => appNavigate('/approvals') })
           } else {
             // A send the composer follows settles its own toast (features/mail/outbox.tsx).
             const composerSpeaks = outboxEvent(ev)

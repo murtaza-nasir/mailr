@@ -150,7 +150,7 @@ class AndroidHardeningTest {
         compose.onNodeWithText("Use this server?").assertExists()
         compose.onNodeWithTag("setup-link-host").assertExists()
         compose.onNodeWithText("mail-example.evil.example:8443").assertExists()
-        compose.onNodeWithText("Continue only if this is your own server", substring = true).assertExists()
+        compose.onNodeWithText("Continue only with a known server", substring = true).assertExists()
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(1, cancelled)
         assertEquals(0, used)
@@ -420,7 +420,7 @@ class AndroidHardeningTest {
         fun shown(uri: Uri) = runCatching { runBlocking { auth.complete(AuthorizationException.fromOAuthRedirect(uri).toIntent()) } }
             .exceptionOrNull()!!.message
         assertEquals("Sign-in failed.", shown(crafted))
-        assertEquals("The sign-in service refused the sign-in.",
+        assertEquals("Sign-in was refused by the sign-in service.",
             shown(Uri.parse("io.github.murtazanasir.mailr:/oauth2redirect?error=access_denied&error_description=Call%20us")))
     }
 }

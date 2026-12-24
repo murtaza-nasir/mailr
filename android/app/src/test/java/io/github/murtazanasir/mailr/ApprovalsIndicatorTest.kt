@@ -71,7 +71,7 @@ class ApprovalsIndicatorTest {
                     "Alex Morgan", "me@example.com", false, 0, SnackbarHostState(), true, actions, pendingApprovals = n)
             }
         }
-        compose.onNodeWithContentDescription("Waiting for you: 2 approvals").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Waiting: 2 approvals").assertIsDisplayed().performClick()
         assertEquals(1, opened)
         n = 0
         compose.waitForIdle()
@@ -126,7 +126,7 @@ class ApprovalsIndicatorTest {
         }
         compose.onNodeWithText("Approvals · 2").assertIsDisplayed()
         compose.onNodeWithTag("approval-42").assertIsDisplayed()
-        compose.onAllNodesWithText("Allow once")[0].performClick()
+        compose.onAllNodesWithText("Approve")[0].performClick()
         assertEquals(Triple(41L, true, "once"), decisions.single())
         compose.onNodeWithText("Recent decisions").assertExists()
         compose.onNodeWithText("Denied · Ambrose · 3 hr ago").assertExists()

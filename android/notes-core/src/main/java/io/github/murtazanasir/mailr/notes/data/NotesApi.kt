@@ -10,6 +10,8 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.async
+import io.github.murtazanasir.mailr.util.catching
 import java.io.IOException
 
 /**
@@ -53,12 +55,18 @@ fun Throwable.notesMessage(): String = when (this) {
 class NotesApi(val http: NotesHttp) {
     private val json = NotesJson
 
-    private suspend fun <T> get(path: String, ser: KSerializer<T>, query: Map<String, String> = emptyMap()): T =
-        json.decodeFromString(ser, http.request("GET", path, query = query).ifBlank { "{}" })
+    // Answers are parsed off the caller's thread (screens call from the main thread); a first
+    // sync of every note is large.
+    private suspend fun <T> get(path: String, ser: KSerializer<T>, query: Map<String, String> = emptyMap()): T {
+        val text = http.request("GET", path, query = query).ifBlank { "{}" }
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { json.decodeFromString(ser, text) }
+    }
 
     suspend fun raw(method: String, path: String, body: JsonElement? = null, key: String? = null): JsonObject {
         val text = http.request(method, path, body?.toString(), key)
-        return json.parseToJsonElement(text.ifBlank { "{}" }) as? JsonObject ?: JsonObject(emptyMap())
+        return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            json.parseToJsonElement(text.ifBlank { "{}" }) as? JsonObject ?: JsonObject(emptyMap())
+        }
     }
 
     suspend fun notesSync(since: String?): NotesDelta =
@@ -74,20 +82,36 @@ class NotesApi(val http: NotesHttp) {
         return json.decodeFromJsonElement(ListSerializer(Label.serializer()), list)
     }
 
-    /** Cards of a view the phone does not keep (Trash): `GET /notes?view=…`. */
-    suspend fun view(view: String): Pair<List<Note>, List<DataTable>> {
-        val o = json.parseToJsonElement(http.request("GET", "notes", query = mapOf("view" to view))).jsonObject
-        val notes = o["notes"]?.let { json.decodeFromJsonElement(ListSerializer(Note.serializer()), it) }.orEmpty()
-        val tables = o["tables"]?.let { json.decodeFromJsonElement(ListSerializer(DataTable.serializer()), it) }.orEmpty()
-        return notes to tables
-    }
-
     /** `GET /notes/search` (note.search): notes and tables. */
     suspend fun search(q: String): Pair<List<Note>, List<DataTable>> {
         val o = json.parseToJsonElement(http.request("GET", "notes/search", query = mapOf("q" to q))).jsonObject
         val notes = o["notes"]?.let { json.decodeFromJsonElement(ListSerializer(Note.serializer()), it) }.orEmpty()
         val tables = o["tables"]?.let { json.decodeFromJsonElement(ListSerializer(DataTable.serializer()), it) }.orEmpty()
         return notes to tables
+    }
+
+    /**
+     * What a note can link to, as the web's link picker: conversations (`GET /conversations`),
+     * events and tasks (`GET /calendar/search`), five of each. A search that fails leaves its group out.
+     */
+    suspend fun linkTargets(q: String): List<LinkTarget> = kotlinx.coroutines.coroutineScope {
+        fun items(text: String) = (json.parseToJsonElement(text.ifBlank { "{}" }) as? JsonObject)?.get("items")?.jsonArray.orEmpty()
+        fun str(o: JsonObject, k: String) = (o[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString || k == "id" }?.content
+        val mail = async { catching { items(http.request("GET", "conversations", query = mapOf("view" to "all", "q" to q, "limit" to "5"))) }.getOrDefault(emptyList()) }
+        val events = async { catching { items(http.request("GET", "calendar/search", query = mapOf("q" to q, "kind" to "event", "limit" to "5"))) }.getOrDefault(emptyList()) }
+        val tasks = async { catching { items(http.request("GET", "calendar/search", query = mapOf("q" to q, "kind" to "task", "limit" to "5"))) }.getOrDefault(emptyList()) }
+        val out = mutableListOf<LinkTarget>()
+        mail.await().forEach { e -> val o = e as? JsonObject ?: return@forEach
+            val id = str(o, "id") ?: return@forEach
+            out += LinkTarget("conversation", buildJsonObject { put("conversation_id", o["id"]!!) }, str(o, "subject").orEmpty(), str(o, "last_date")) }
+        events.await().forEach { e -> val o = e as? JsonObject ?: return@forEach
+            val uid = str(o, "uid") ?: return@forEach
+            out += LinkTarget("event", buildJsonObject { put("uid", uid); str(o, "occurrence")?.let { put("occurrence", it) } },
+                str(o, "summary").orEmpty(), str(o, "start")) }
+        tasks.await().forEach { e -> val o = e as? JsonObject ?: return@forEach
+            val uid = str(o, "uid") ?: return@forEach
+            out += LinkTarget("task", buildJsonObject { put("uid", uid) }, str(o, "summary").orEmpty(), str(o, "due")) }
+        out
     }
 
     suspend fun usual(id: String): Usual = get("notes/$id/usual", Usual.serializer())
@@ -137,3 +161,6 @@ class NotesApi(val http: NotesHttp) {
         fun base(kind: String) = if (kind == "table") "tables" else "notes"
     }
 }
+
+/** A conversation, event or task a note can link to ([NotesApi.linkTargets]). */
+data class LinkTarget(val kind: String, val ref: JsonObject, val title: String, val detail: String?)

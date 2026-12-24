@@ -2,7 +2,7 @@
     <string name="sharing_getting_ready">Preparing…</string>
     <string name="sharing_send_to_yourself">Send to yourself</string>
     <string name="sharing_sent_to_yourself">Sent to yourself</string>
-    <string name="sharing_will_send_online">Queued until you\'re back online</string>
+    <string name="sharing_will_send_online">Queued until online</string>
     <string name="sharing_not_sent">Not sent</string>
     <string name="sharing_couldnt_send">Couldn\'t send to yourself</string>
     <string name="sharing_sign_in_first">Sign in to Mailr first</string>
@@ -26,7 +26,7 @@
     <string name="sharing_image_named">Image: %1$s</string>
     <string name="sharing_more_count">+%1$d</string>
     <string name="sharing_subject">Subject</string>
-    <string name="sharing_page_title_later">Replaced by the page title, if it has one.</string>
+    <string name="sharing_page_title_later">Replaced by the page title, if there is one.</string>
     <string name="sharing_note">Note</string>
     <string name="sharing_note_optional">Note (optional)</string>
     <string name="sharing_note_placeholder">What do you want to remember?</string>
@@ -51,7 +51,7 @@
     <string name="sharing_undoing">Undoing…</string>
     <string name="sharing_too_late_undo">Too late to undo</string>
     <string name="sharing_sign_in_to_send">Sign in to Mailr to send this.</string>
-    <string name="sharing_your_share">Your share</string>
+    <string name="sharing_your_share">Shared item</string>
     <string name="sharing_no_space">Not enough free space.</string>
     <string name="sharing_cant_read_file">Couldn\'t read %1$s</string>
     <plurals name="sharing_images_n">

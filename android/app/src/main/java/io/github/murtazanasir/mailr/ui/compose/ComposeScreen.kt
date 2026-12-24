@@ -52,6 +52,9 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Event
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.ExpandLess
@@ -136,6 +139,13 @@ data class ComposeCallbacks(
     /** ACT template.insert @android.editor: the templates (null: the menu has no entry) and the pick. */
     val templates: (suspend () -> List<io.github.murtazanasir.mailr.data.api.MailTemplate>)? = null,
     val insertTemplate: (io.github.murtazanasir.mailr.data.api.MailTemplate) -> Unit = {},
+    /** ACT draft.help_write @android.editor: Help me write (null: the menu has no entry), its Undo and Keep. */
+    val helpWrite: ((String) -> Unit)? = null,
+    val undoHelp: () -> Unit = {},
+    val keepHelp: () -> Unit = {},
+    /** ACT event.insert_times @android.editor: Insert free times (null: the menu has no entry) and the pick. */
+    val findTime: (suspend (io.github.murtazanasir.mailr.data.api.FindTimeRequest) -> io.github.murtazanasir.mailr.data.api.FindTimeResult)? = null,
+    val insertTime: (java.time.LocalDateTime, java.time.LocalDateTime) -> Unit = { _, _ -> },
 )
 
 @Composable
@@ -148,6 +158,8 @@ fun ComposeScreen(s: ComposeState, snackbar: SnackbarHostState, cb: ComposeCallb
     var scheduleMenu by remember { mutableStateOf(false) }
     var photoMenu by remember { mutableStateOf(false) }
     var templatesOpen by remember { mutableStateOf(false) }
+    var helpOpen by remember { mutableStateOf(false) }
+    var timesOpen by remember { mutableStateOf(false) }
     val bodyFocus = remember { FocusRequester() }
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -181,6 +193,10 @@ fun ComposeScreen(s: ComposeState, snackbar: SnackbarHostState, cb: ComposeCallb
                     DropdownMenu(menu, { menu = false }) {
                         if (cb.templates != null) DropdownMenuItem({ Text(stringResource(R.string.compose_insert_template)) }, { menu = false; templatesOpen = true },
                             leadingIcon = { Icon(Icons.Outlined.Description, null) })
+                        if (cb.helpWrite != null) DropdownMenuItem({ Text(stringResource(R.string.compose_help_me_write)) }, { menu = false; helpOpen = true },
+                            leadingIcon = { Icon(Icons.Outlined.AutoAwesome, null) }, modifier = Modifier.testTag("compose-help"))
+                        if (cb.findTime != null) DropdownMenuItem({ Text(stringResource(R.string.compose_insert_free_times)) }, { menu = false; timesOpen = true },
+                            leadingIcon = { Icon(Icons.Outlined.Event, null) })
                         DropdownMenuItem({ Text(stringResource(R.string.compose_schedule_send)) }, { menu = false; scheduleMenu = true },
                             leadingIcon = { Icon(Icons.AutoMirrored.Outlined.ScheduleSend, null) })
                         DropdownMenuItem({ Text(stringResource(R.string.compose_discard)) }, { menu = false; cb.discard() },
@@ -208,6 +224,8 @@ fun ComposeScreen(s: ComposeState, snackbar: SnackbarHostState, cb: ComposeCallb
             ) {
                 if (s.sending || s.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                 live?.invoke()
+                if (!s.loading && cb.helpWrite != null && (helpOpen || s.helpWriting || s.helpUndo != null))
+                    HelpBar(s, cb, onClose = { helpOpen = false })
                 // Until the stored copy arrives there is nothing to type in: what would be typed
                 // there now could only be replaced by the copy.
                 if (s.loading) {
@@ -220,10 +238,44 @@ fun ComposeScreen(s: ComposeState, snackbar: SnackbarHostState, cb: ComposeCallb
     LaunchedEffect(s.loading) {
         if (!s.loading && s.to.isNotEmpty() && s.body.isBlank()) catching { bodyFocus.requestFocus() }
     }
+    if (timesOpen && cb.findTime != null) io.github.murtazanasir.mailr.ui.calendar.FindTimeSheet(30, java.time.ZoneId.systemDefault(), cb.findTime,
+        guests = 0, onDismiss = { timesOpen = false }) { a, b -> timesOpen = false; cb.insertTime(a, b) }
     if (templatesOpen && cb.templates != null) TemplatesSheet(cb.templates, onDismiss = { templatesOpen = false }) { t ->
         templatesOpen = false
         cb.insertTemplate(t)
     }
+}
+
+/**
+ * Help me write, as the web composer's bar: what the message should say, then Write. The body
+ * becomes the assistant's text, with Undo and Keep until one is chosen.
+ */
+@Composable
+private fun HelpBar(s: ComposeState, cb: ComposeCallbacks, onClose: () -> Unit) {
+    var ask by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).testTag("compose-help-bar")) {
+        if (s.helpUndo != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.compose_help_from, io.github.murtazanasir.mailr.i18n.AssistantName.now()), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = { cb.undoHelp(); onClose() }) { Text(stringResource(R.string.compose_undo)) }
+                TextButton(onClick = { cb.keepHelp(); onClose() }) { Text(stringResource(R.string.compose_help_keep)) }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                io.github.murtazanasir.mailr.look.OutlinedTextField(ask, { ask = it }, Modifier.weight(1f).testTag("compose-help-ask"),
+                    enabled = !s.helpWriting, placeholder = { Text(stringResource(R.string.compose_help_hint)) },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = KeyboardCapitalization.Sentences))
+                IconButton(onClick = onClose, enabled = !s.helpWriting) { Icon(Icons.Outlined.Close, stringResource(R.string.compose_close_help)) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                if (s.helpWriting) LinearProgressIndicator(Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                TextButton(onClick = { cb.helpWrite?.invoke(ask) }, enabled = !s.helpWriting && (ask.isNotBlank() || s.body.isNotBlank()),
+                    modifier = Modifier.testTag("compose-help-write")) { Text(stringResource(R.string.compose_help_write)) }
+            }
+        }
+    }
+    Divider()
 }
 
 /** From, the recipients, the subject, the body, the quote and the attachments. */
@@ -505,7 +557,7 @@ private fun InlineImage(b: BodyBlock.Image, bytes: ByteArray?, onRemove: () -> U
                 .semantics { contentDescription = imageDesc },
         ) {
             if (bmp != null) {
-                Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = if (b.uploading) 0.55f else 1f)
+                Image(bmp, null, Modifier.fillMaxSize().testTag("inline-image-shown"), contentScale = ContentScale.Crop, alpha = if (b.uploading) 0.55f else 1f)
             } else {
                 Icon(Icons.Outlined.Image, null, Modifier.align(Alignment.Center).size(36.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)

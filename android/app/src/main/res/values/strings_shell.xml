@@ -22,7 +22,6 @@
     <string name="ui_shell_picture_unreadable">couldn\'t read the picture</string>
     <string name="ui_shell_no_camera">No camera app found.</string>
     <string name="ui_shell_task_swipes">Right: %1$s · Left: %2$s</string>
-    <string name="ui_shell_remind_again_failed">Couldn\'t save. Check the connection.</string>
     <string name="ui_shell_push_test_sent">Sent. The test notification should appear in a few seconds.</string>
     <string name="ui_shell_push_test_failed">Not sent: %1$s</string>
     <string name="ui_shell_unknown_error">unknown error</string>

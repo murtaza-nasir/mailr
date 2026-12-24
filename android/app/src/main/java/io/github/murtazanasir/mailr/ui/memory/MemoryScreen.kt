@@ -264,7 +264,7 @@ private fun LearningRow(s: LearningStatus?, busy: Boolean, now: ZonedDateTime, l
             !s.enabled -> stringResource(R.string.memory_learning_off)
             last == null -> stringResource(R.string.memory_never_learned)
             last.error != null -> stringResource(R.string.memory_last_failed, learnedWhen(last.at, now), stringResource(learnError(last.error)))
-            last.full -> stringResource(R.string.memory_learning_paused, learnedWhen(last.at, now))
+            last.full -> pluralStringResource(R.plurals.memory_learning_paused, last.waiting, learnedWhen(last.at, now), last.waiting)
             else -> pluralStringResource(R.plurals.memory_last_learned, last.suggested, learnedWhen(last.at, now), last.suggested)
         }
         // The line keeps its height while it loads, so nothing below it moves.
@@ -378,8 +378,8 @@ fun SuggestionChanges(m: Memory) {
     val style = MaterialTheme.typography.bodySmall
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     when {
-        m.retires != null -> Text(if (m.retires.reason.isBlank()) stringResource(R.string.memory_review_retires)
-            else stringResource(R.string.memory_review_retires_why, m.retires.reason), style = style, color = color,
+        m.retires != null -> Text(if (m.retires.reason.isBlank()) stringResource(R.string.memory_review_retires, io.github.murtazanasir.mailr.i18n.AssistantName.now())
+            else stringResource(R.string.memory_review_retires_why, io.github.murtazanasir.mailr.i18n.AssistantName.now(), m.retires.reason), style = style, color = color,
             modifier = Modifier.padding(top = 2.dp).testTag("memory-retires"))
         m.merges.isNotEmpty() && m.replaces != null -> Column(Modifier.padding(top = 2.dp).testTag("memory-merges")) {
             Text(pluralStringResource(R.plurals.memory_review_merges, m.merges.size + 1, m.merges.size + 1), style = style, color = color)

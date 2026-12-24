@@ -4,11 +4,11 @@ batched lookups, the skipped sweep of an unchanged folder, and a wake-up that is
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import event
 
 from mailr.connectors.imap import ImapConnector
 from mailr.connectors.runner import RunnerContext
@@ -142,42 +142,6 @@ async def test_threading_aggregate_skips_solo_sql_for_inbound_conversations(user
         agg_solo = await threading.aggregate(db, [c_solo.id])
         assert agg_solo[c_solo.id]["to_self"] is True
         assert agg_solo[c_solo.id]["recipients"] == []
-
-
-@pytest.mark.db_user
-async def test_rethread_all_batched_preserves_threads_and_aggregates(user):
-    t0 = datetime.now(UTC) - timedelta(hours=2)
-    t1 = t0 + timedelta(minutes=10)
-    async with sessionmaker()() as db:
-        m1 = Message(
-            user_id=user.id, message_id_hdr="<root@example.test>", subject="Project plan",
-            norm_subject="project plan", from_email="alice@example.test",
-            to=[{"email": user.email}], snippet="first", date=t0, received_at=t0,
-        )
-        m2 = Message(
-            user_id=user.id, message_id_hdr="<reply@example.test>", in_reply_to="<root@example.test>",
-            references=["<root@example.test>"], subject="Re: Project plan",
-            norm_subject="project plan", from_email=user.email,
-            to=[{"email": "alice@example.test"}], sent_by_me=True, snippet="second", date=t1, received_at=t1,
-        )
-        m3 = Message(
-            user_id=user.id, message_id_hdr="<alert@example.test>", subject="Receipt",
-            norm_subject="receipt", from_email="shop@example.test",
-            to=[{"email": user.email}], snippet="paid", date=t1, received_at=t1,
-        )
-        db.add_all([m1, m2, m3])
-        await db.flush()
-        n = await threading.rethread_all(db, user.id)
-        assert n == 3
-        await db.commit()
-
-        convs = (await db.execute(select(Conversation).where(Conversation.user_id == user.id)
-                                  .order_by(Conversation.message_count.desc()))).scalars().all()
-        assert len(convs) == 2
-        assert convs[0].message_count == 2
-        assert convs[0].snippet == "second"
-        assert convs[1].message_count == 1
-        assert convs[1].snippet == "paid"
 
 
 async def test_job_lane_does_not_lose_wake_during_claim(monkeypatch):

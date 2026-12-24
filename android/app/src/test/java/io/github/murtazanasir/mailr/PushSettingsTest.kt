@@ -71,7 +71,9 @@ class PushSettingsTest(private val dark: Boolean) {
         if (shot != null) compose.onRoot().captureRoboImage("screenshots/settings-push-$mode-$shot.png")
     }
 
-    private val ntfy = PushInfo(distributor = "io.heckel.ntfy", distributorName = "ntfy", targetId = 7)
+    private val ntfy = PushInfo(distributor = "io.heckel.ntfy", distributorName = "ntfy", targetId = 7,
+        // A message arrived lately: push works (a quiet target reads differently, BackgroundScheduleTest).
+        lastMessageAt = io.github.murtazanasir.mailr.time.AppClock.millis())
 
     @Test fun connected() {
         val info = ntfy.copy(status = PushStatus.CONNECTED)
@@ -114,7 +116,7 @@ class PushSettingsTest(private val dark: Boolean) {
     }
 
     @Test fun statusWording() {
-        assertEquals("Instant mail is working, through ntfy. Mail and approvals arrive at once; mail is also checked hourly.",
+        assertEquals("Instant mail through ntfy. Mail is also checked hourly.",
             pushStatusText(ntfy.copy(status = PushStatus.CONNECTED)))
         assertEquals("Connecting through ntfy…", pushStatusText(ntfy.copy(status = PushStatus.REGISTERING)))
         assertEquals("No notification app. Install ntfy, a free app, for instant mail. Until then, mail is checked every 15 minutes.",
@@ -136,7 +138,7 @@ class PushSettingsTest(private val dark: Boolean) {
         assertEquals(null, pushServerHint(ntfy.copy(status = PushStatus.CONNECTED, endpoint = "https://ntfy.example.com/up123"), own))
         assertEquals(null, pushServerHint(PushInfo(status = PushStatus.NO_DISTRIBUTOR), null))
         val steps = "1. Tap Copy and open ntfy.\n2. In ntfy, open Settings → Default server.\n3. Paste https://ntfy.example.com, then come back here."
-        assertEquals("Push notifications are sent through ntfy.sh, encrypted. To use your server's own ntfy:\n$steps",
+        assertEquals("Push notifications are sent through ntfy.sh, encrypted. To use this server's own ntfy:\n$steps",
             pushServerHint(ntfy.copy(status = PushStatus.CONNECTED, endpoint = "https://ntfy.sh/up123"), own))
         assertEquals("This server has its own ntfy. After installing ntfy:\n$steps",
             pushServerHint(PushInfo(status = PushStatus.NO_DISTRIBUTOR), own))
@@ -170,9 +172,9 @@ class PushSettingsTest(private val dark: Boolean) {
 
     @Test fun liveConnectionWording() {
         val ok = ntfy.copy(status = PushStatus.CONNECTED)
-        assertEquals("Standby: push notifications are sent through ntfy. The live connection is used if push stops working.", liveConnectionText(ok, true))
+        assertEquals("Standby: push goes through ntfy. If push stops, the live connection is used.", liveConnectionText(ok, true))
         assertEquals(true, liveConnectionText(PushInfo(), false).contains("permanent notification"))
-        assertEquals(true, liveConnectionText(PushInfo(), false).contains("more battery"))
+        assertEquals(true, liveConnectionText(PushInfo(), false).contains("battery use is higher"))
         assertEquals(true, liveConnectionShown(ok, true))
         assertEquals(false, liveConnectionShown(ok, false))
         assertEquals(true, liveConnectionShown(PushInfo(status = PushStatus.FAILED), false))

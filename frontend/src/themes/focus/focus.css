@@ -288,7 +288,7 @@
 .focus-app .list-pane > .cat-tabs-wrap,
 .focus-app .list-pane > .toolbar,
 .focus-app .list-pane > .search-chips,
-.focus-app .list-pane > .select-all-banner,
+.focus-app .list-pane > .select-all-anchor,
 .focus-app .list-scroll > * {
   width: var(--f-col);
   margin-inline: auto;
@@ -598,7 +598,7 @@
 .focus-app .inline-compose {
   margin: 12px 0 16px;
 }
-.focus-app .inline-compose > span {
+.focus-app .inline-compose-gap {
   display: none;
 }
 .focus-app .inline-compose .box {
@@ -700,7 +700,7 @@
 }
 .focus-app .compose-win {
   width: min(760px, calc(100vw - 32px));
-  height: min(640px, calc(100vh - 96px));
+  height: min(640px, calc(100dvh - 96px));
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   border: 1px solid var(--border);
   border-bottom: 0;
@@ -771,7 +771,7 @@ body:has(.compose-win) .focus-app .f-hints {
 html[data-phone] .focus-app .f-apps {
   display: none;
 }
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   [data-ui-theme='focus'] {
     --topbar-h: 56px;
     --f-col: calc(100% - 24px);

@@ -388,7 +388,7 @@ export function shadowedGlobal(keys: string | undefined): Binding | undefined {
 export function scopeForPath(pathname: string): AppScope {
   const seg = pathname.split('/')[1] ?? ''
   if (seg === 'mail' || seg === '') return 'mail'
-  if (seg === 'tables') return 'notes'
+  if (seg === 'tables') return 'notes' // the old table addresses (they redirect to /notes/tables/…)
   return seg === 'calendar' || seg === 'tasks' || seg === 'recordings' || seg === 'notes' ? seg : 'settings'
 }
 

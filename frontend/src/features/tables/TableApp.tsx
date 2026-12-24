@@ -1,7 +1,7 @@
 // The table screen (web.table): the header (name
 // renamed inline, colour, labels, links, ⋮), the view bar, the grid (a card list on a phone), the
-// row form where the theme opens details, and the dialogs of ⋮. Routes: /tables/t/<id>,
-// /tables/t/<id>/v/<view>, /tables/t/<id>/r/<row>.
+// row form where the theme opens details, and the dialogs of ⋮. Routes: /notes/tables/<id>,
+// /notes/tables/<id>/v/<view>, /notes/tables/<id>/r/<row>.
 
 import { useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Link2, Lock, MoreVertical, Palette, Pin, Tag, Table2, Users } from 'lucide-react'
@@ -49,7 +49,7 @@ type DialogKind = 'history' | 'deletedRows' | 'deletedCols' | 'restorePoint' | '
 export default function TableApp() {
   const loc = useLocation()
   const r = parseTablePath(loc.pathname)
-  // /tables/t/<id>/add: the members-only "Add a row" form on its own.
+  // /notes/tables/<id>/add: the members-only "Add a row" form on its own.
   if (r?.form) return <AddRowPage id={r.id} />
   return <TableScreen />
 }
@@ -187,7 +187,7 @@ function TableScreen() {
                   ;(e.target as HTMLInputElement).blur()
                 }
               }} />
-            {table.local_only && <Lock size={16} aria-label={tr('common.localOnly2')} />}
+            {table.local_only && <Lock size={16} aria-label={tr('common.localOnly')} />}
             {!narrow && table.state.labels.map((l) => <span key={l} className="nt-label-chip" dir="auto">{l}</span>)}
             <span className="spacer" />
             {/* ACT table.unlink @web.table: the chip's × */}

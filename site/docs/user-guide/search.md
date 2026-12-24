@@ -8,20 +8,20 @@ always matches the same mail as the same search.
 
 ## Search scope
 
-The search box has a chip on its right: **All**, **Mail**, **Calendar**, **Tasks** or **Notes**. It
-is set to the app you are in, so in Mail it shows **Mail** and in Calendar it shows **Calendar**.
+The search box has a chip on its right: **All**, **Mail**, **Calendar**, **Tasks** or **Notes**. The
+chip is set to the app you are in: **Mail** in Mail and **Calendar** in Calendar.
 Press Esc in the box to switch it to **All**, or click the chip to pick another place. When you
 change the chip after a search, the search is carried over.
 
 | Chip | Results |
 |---|---|
-| **All** | Mail results, with the matching notes, events and tasks above them. The app you searched from comes first. |
+| **All** | Mail results, with the matching notes, events and tasks above them. Results from the app you searched from are listed first. |
 | **Mail** | Mail only. |
 | **Calendar**, **Tasks**, **Notes** | That app's own results, as you type. |
 
-When only notes, events or tasks match, the mail part shows **No mail matches** in one line.
+When only notes, events or tasks match, **No mail matches** is shown in one line in the mail part.
 
-On a phone, the chip appears while you type in the box.
+On a phone, the chip is shown while you type in the box.
 
 ![The search box on Calendar, with its chip](../assets/shots/search-scope.png)
 
@@ -32,12 +32,12 @@ text of each message. Quoted history is left out, so an old reply does not match
 message. Put a phrase in quotes to match it exactly: `"landing page"`.
 
 A word of three or more letters also matches part of a word in the subject or the sender, so
-`invo` finds "Invoice". A word of one or two letters matches whole words only: `Q3` finds
+`invo` matches "Invoice". A word of one or two letters matches whole words only: `Q3` matches
 "Q3 report" but not "FAQ3".
 
 The text of an email attached to a message (see [Attached emails](reading.md#attached-emails)) is
-searched too, but it ranks below a message's own text. When a conversation matches only inside an
-attached email, its row says **In an attached email**.
+searched too, but matches there are ranked below matches in a message's own text. When a
+conversation matches only inside an attached email, **In an attached email** is shown on its row.
 
 Spam and Trash are left out unless the search includes `in:spam`, `in:trash` or `in:anywhere`.
 
@@ -59,7 +59,7 @@ The most-used operators are:
 | `larger:5M`, `smaller:100K` | Message size. |
 | `category:promotions` | An inbox category. |
 | `list:thegrid.example` | A mailing list. |
-| `account:work@example.com` | Mail of one of your mail accounts, by its address: mail that arrived through it, and mail you sent from its addresses. In an account's own folder, this operator is added to your search (see [Several mail accounts](inbox.md#several-mail-accounts)). |
+| `account:work@example.com` | Mail of one of your mail accounts, by its address: mail that arrived through it, and mail you sent from its addresses. In an account's own folder, this operator is added to the search (see [Several mail accounts](inbox.md#several-mail-accounts)). |
 
 Some operators are specific to Mailr and match triage signals:
 
@@ -69,7 +69,7 @@ Some operators are specific to Mailr and match triage signals:
 | `is:waiting` | Conversations where you wait for someone else. |
 | `has:deadline` | Mail with a deadline for you, such as a bill due. |
 | `is:follow_up` | Conversations with a "remind me if nobody replies" set. |
-| `is:nudged` | Conversations that came back with no reply. |
+| `is:nudged` | Conversations returned to the Inbox because nobody replied. |
 | `is:vip` | Mail from your VIP senders. |
 | `has:recording` | Conversations linked to a meeting recording. |
 
@@ -88,9 +88,9 @@ The [search operator reference](../reference/search-operators.md) lists every op
 - `-` excludes a term or group: `-label:reading`.
 - Address operators take comma lists: `from:dana@lumencoffee.example,marco.silva@bluefin.example`.
 
-!!! example "Notes to yourself"
-    `from:me to:me` matches the mail you sent to yourself. The search contains no addresses, so it
-    works in every account.
+!!! example "Notes to self"
+    `from:me to:me` matches the mail you sent to yourself. The search contains no addresses, so the
+    same search can be used in every account.
 
 ## Refine and save
 
@@ -109,8 +109,8 @@ these people, or with this subject.
 
 ## Search by meaning
 
-When you remember what an email said but not its words, ask the assistant, Ambrose: "find the thread where
-the vendor promised a refund". Ambrose searches by meaning as well as by words, and answers with
-links to the passages found. See [Ask Ambrose](assistant.md).
+When you remember the content of an email but not its words, ask the assistant, Ambrose: "find the conversation where
+the vendor promised a refund". The search by Ambrose covers meaning as well as words, and the answer
+has links to the passages found. See [Ask Ambrose](assistant.md).
 
 <!-- covers: mail.search_account -->

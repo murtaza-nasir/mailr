@@ -6,7 +6,7 @@
 // - an ISODate is a plain calendar date "YYYY-MM-DD" with no zone (all-day values, grid days).
 // Wall-clock maths (start of day, +1 day, week ranges) always names the zone it runs in.
 
-import { appLocale, language, PSEUDO, t as tr } from '../i18n'
+import { appLocale, dateLocale, language, PSEUDO, t as tr } from '../i18n'
 
 export type ISODate = string
 
@@ -61,6 +61,25 @@ export const MONTH_LONG = names({ month: 'long' }, 12, (i) => Date.UTC(2023, i, 
 
 /** English keeps the app's own date order ("Tue 6 Oct"); another language gets its own (Intl). */
 const ownStyle = () => language() === 'en' || language() === PSEUDO
+
+const firstCache = new Map<string, boolean>()
+/** English in a region that writes the month first (en-US "Oct 8"): dates come from Intl in that
+ *  order. A day-first region keeps the app's own English forms ("Tue 6 Oct"). */
+export function monthFirst(): boolean {
+  if (!ownStyle()) return false
+  const loc = dateLocale()
+  let v = firstCache.get(loc)
+  if (v === undefined) {
+    try {
+      const parts = new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', timeZone: 'UTC' }).formatToParts(new Date(Date.UTC(2026, 9, 8)))
+      v = parts.findIndex((p) => p.type === 'month') < parts.findIndex((p) => p.type === 'day')
+    } catch {
+      v = false
+    }
+    firstCache.set(loc, v)
+  }
+  return v
+}
 
 // ---------- zones ----------
 
@@ -541,9 +560,9 @@ const INTL_STYLE: Record<DateStyle, Intl.DateTimeFormatOptions> = {
 export function formatDate(value: Date | ISODate, style: DateStyle = 'day', zone: string = browserZone()): string {
   const d = typeof value === 'string' ? parseISODate(value) : zoneParts(value, zone)
   const wd = weekdayOf(isoDate(d.year, d.month, d.day))
-  if (!ownStyle()) {
+  if (!ownStyle() || monthFirst()) {
     try {
-      return new Intl.DateTimeFormat(appLocale(), { ...INTL_STYLE[style], timeZone: 'UTC' }).format(new Date(Date.UTC(d.year, d.month - 1, d.day, 12)))
+      return new Intl.DateTimeFormat(dateLocale(), { ...INTL_STYLE[style], timeZone: 'UTC' }).format(new Date(Date.UTC(d.year, d.month - 1, d.day, 12)))
     } catch {
       /* the English form below */
     }

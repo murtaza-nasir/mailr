@@ -27,9 +27,6 @@ from mailr.models import ScreenerSender, User
 
 router = APIRouter(tags=["screener"])
 
-ALWAYS_ASK_REASON = "hard rule: a sender's own mail could ask an agent to let it in"
-
-
 class Decide(BaseModel):
     decision: Literal["allow", "block", "label"]
     label_id: int | None = None

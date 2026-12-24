@@ -22,6 +22,9 @@ import re
 import time
 import zipfile
 from datetime import UTC, datetime
+from email.message import Message
+from email.parser import BytesHeaderParser
+from email.policy import compat32
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +37,20 @@ log = logging.getLogger("mailr.fileimport")
 TAKEOUT_ROLES = {"inbox": "inbox", "sent": "sent", "spam": "junk", "trash": "trash", "drafts": "drafts",
                  "archived": "archive"}
 TAKEOUT_SKIP = {"opened", "unread", "important", "starred", "chat", "chats", "draft"}
+
+
+async def _stored_by(message_id: int, upstream: dict[str, Any]) -> bool:
+    """Whether this message was stored from this place of the import (its upstream record)."""
+    import json
+
+    from sqlalchemy import text
+
+    from mailr.db import session_scope
+
+    async with session_scope() as db:
+        return bool((await db.execute(text(
+            "SELECT 1 FROM messages WHERE id = :id AND upstream @> CAST(:u AS jsonb)"),
+            {"id": message_id, "u": json.dumps(upstream)})).first())
 
 
 def imports_root(user_id: int) -> Path:
@@ -182,7 +199,7 @@ def maildir_flags(name: str) -> dict[str, bool]:
     return {"seen": "S" in info, "flagged": "F" in info, "answered": "R" in info, "draft": "D" in info}
 
 
-def _date_of(msg: mailbox.Message) -> datetime | None:
+def _date_of(msg: Message) -> datetime | None:
     try:
         d = email.utils.parsedate_to_datetime(msg.get("Date", ""))
         return d if d.tzinfo else d.replace(tzinfo=UTC)
@@ -226,7 +243,14 @@ class FileImportConnector(MailConnector):
         await self.sync_once(ctx)
 
     async def sync_once(self, ctx) -> dict[str, int]:
-        totals = {"new": 0, "duplicates": 0, "skipped": 0, "failed": int(ctx.state.get("failed_count") or 0)}
+        # The counts are saved with the place (ctx.state["counts"]), so a resumed import reports
+        # the whole import. In a resumed run, a message this import stored before the restart
+        # (read again after the last saved place) counts as imported, not as already present.
+        totals = {"new": 0, "duplicates": 0, "skipped": 0, **(ctx.state.get("counts") or {}),
+                  "failed": int(ctx.state.get("failed_count") or 0)}
+        ctx.state["counts"] = totals
+        self._resumed = bool(ctx.state.get("started"))
+        ctx.state["started"] = True
         self._in_a_row = 0
         try:
             p = self._path()
@@ -272,7 +296,10 @@ class FileImportConnector(MailConnector):
             log.warning("import %s: %s could not be imported; skipped: %s", self.row.id, where, e)
             return
         self._in_a_row = 0
-        totals["duplicates" if res.get("duplicate") else "new"] += 1
+        dup = bool(res.get("duplicate"))
+        if dup and self._resumed and kw.get("upstream"):
+            dup = not await _stored_by(res["message_id"], kw["upstream"])
+        totals["duplicates" if dup else "new"] += 1
 
     async def _import_mbox(self, ctx, key: str, path: Path, totals: dict[str, int], takeout: bool,
                            folder_kw: dict[str, Any] | None = None) -> None:
@@ -293,8 +320,9 @@ class FileImportConnector(MailConnector):
                 totals["skipped"] += 1
                 pos[key] = i + 1
                 continue
-            msg = await asyncio.to_thread(box.get_message, keys[i])
-            raw = msg.as_bytes()
+            # The stored bytes go to ingest as they are; only the header block is parsed here.
+            raw = await asyncio.to_thread(box.get_bytes, keys[i])
+            msg = BytesHeaderParser(policy=compat32).parsebytes(raw)
             if len(raw) > MAX_MESSAGE_BYTES:
                 totals["skipped"] += 1
                 continue
@@ -307,7 +335,7 @@ class FileImportConnector(MailConnector):
                     kw["category"] = lk["category"]
             else:
                 kw = dict(folder_kw or {"roles": ["archive"], "label_names": []})
-                flags = msg.get_flags() if hasattr(msg, "get_flags") else ""
+                flags = (msg.get("Status") or "") + (msg.get("X-Status") or "")
                 kw["keywords"] = {"seen": "R" in flags or "O" in flags, "flagged": "F" in flags,
                                   "answered": "A" in flags}
             kw["received_at"] = _date_of(msg)
@@ -343,7 +371,7 @@ class FileImportConnector(MailConnector):
                     done_files.add(n)
                     ctx.state["files_done"] = sorted(done_files)
                     continue
-                if not out.exists():
+                if _needs_unpack(out, infos[n]):
                     try:
                         await asyncio.to_thread(_extract, z, infos[n], out)
                     except ValueError:
@@ -388,12 +416,29 @@ class FileImportConnector(MailConnector):
                 pass
 
 
+def _needs_unpack(out: Path, info: zipfile.ZipInfo) -> bool:
+    """Whether a member must be unpacked (again): no whole file of the declared size is there."""
+    try:
+        return out.stat().st_size != info.file_size
+    except FileNotFoundError:
+        return True
+
+
 def _extract(z: zipfile.ZipFile, info: zipfile.ZipInfo, out: Path) -> None:
-    """Unpack one member to disk, stopping when it grows past what its header declared."""
+    """Unpack one member to disk, stopping when it grows past what its header declared. It is
+    written under a `.part` name and renamed when complete, so a restart mid-unpack never leaves
+    a cut-off file under the final name."""
+    part = out.with_name(out.name + ".part")
+    part.unlink(missing_ok=True)
     written = 0
-    with z.open(info) as src, open(out, "wb") as dst:
-        while chunk := src.read(1024 * 1024):
-            written += len(chunk)
-            if written > info.file_size:
-                raise ValueError(f"{info.filename} unpacks to more than it declares")
-            dst.write(chunk)
+    try:
+        with z.open(info) as src, open(part, "wb") as dst:
+            while chunk := src.read(1024 * 1024):
+                written += len(chunk)
+                if written > info.file_size:
+                    raise ValueError(f"{info.filename} unpacks to more than it declares")
+                dst.write(chunk)
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+    os.replace(part, out)

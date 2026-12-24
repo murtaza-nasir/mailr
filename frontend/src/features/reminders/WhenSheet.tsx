@@ -8,13 +8,13 @@
 import { CalendarDays } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
-  baseLabel, customResult, hasBaseToggle, initialAmount, nearest, rememberBase, rememberedBase, resultLine, sheetGroups, UNITS,
+  baseLabel, customResult, hasBaseToggle, initialAmount, nearest, rememberBase, rememberedBase, remindLine, resultLine, sheetGroups, UNITS, unitLabel,
   verbHint, type Base, type SheetSpec, type Tile, type Unit,
 } from '../../lib/whenSheet'
 import './whenSheet.css'
-import { t as tr, appLocale } from '../../i18n'
+import { t as tr, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
-import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/fields'
+import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/dateTimeField'
 import { useFieldPrefs } from '../calendar/prefs'
 
 export interface WhenSheetProps {
@@ -139,11 +139,11 @@ export function WhenSheet({ spec, confirm, time, anchorText, onPick, full, group
             setUnit(u)
             setAmount(nearest(u, amount))
           }}>
-            {UNITS.map((u) => <option key={u.id} value={u.id}>{u.label}{spec.verb === 'remind' ? ' before' : ''}</option>)}
+            {UNITS.map((u) => <option key={u.id} value={u.id}>{unitLabel(u.id, spec.verb === 'remind')}</option>)}
           </select>
         </div>
         <div className={`ws-result${past ? ' past' : ''}`} aria-live="polite" data-testid="when-result">
-          {spec.verb === 'remind' ? resultLine(result.at, spec.now, false, time).replace(/^→ (Today|Tomorrow)?/, (_m, d?: string) => tr('reminders.whenSheet.remindsYou', { value: d ? d.toLowerCase() : 'on' })) : resultLine(result.at, spec.now, result.dateOnly, time)}
+          {spec.verb === 'remind' ? remindLine(result.at, spec.now, time) : resultLine(result.at, spec.now, result.dateOnly, time)}
           {blocked && <span className="ws-past-note">{' '}{tr('reminders.whenSheet.alreadyPassed')}</span>}
         </div>
       </section>
@@ -166,8 +166,8 @@ export function WhenSheet({ spec, confirm, time, anchorText, onPick, full, group
 function tileTime(t: Tile, now: Date, time?: (d: Date) => string): string {
   const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
   const days = Math.round((startOf(t.at) - startOf(now)) / 86_400_000)
-  const clock = time ? time(t.at) : t.at.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })
-  const day = days === 0 ? tr('common.today') : days === 1 ? tr('common.tomorrow') : t.at.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
+  const clock = time ? time(t.at) : t.at.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })
+  const day = days === 0 ? tr('common.today') : days === 1 ? tr('common.tomorrow') : t.at.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
   if (t.dateOnly) return day
   return days === 0 ? clock : `${day}, ${clock}`
 }

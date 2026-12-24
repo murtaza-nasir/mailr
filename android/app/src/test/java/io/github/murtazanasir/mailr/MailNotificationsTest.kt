@@ -135,7 +135,7 @@ class MailNotificationsTest {
         post(a)
         val n = nm().activeNotifications.single { it.tag == "c${a.id}" }.notification
         val titles = n.actions.map { it.title.toString() }
-        assertEquals(listOf("Archive", "Mark read", "Reply"), titles)
+        assertEquals(listOf("Archive", "Mark as read", "Reply"), titles)
         val reply = NotificationCompat.getAction(n, 2)!!
         assertEquals(MailNotifications.KEY_REPLY, reply.remoteInputs!!.single().resultKey)
         assertTrue("Reply needs the phone unlocked", reply.isAuthenticationRequired)

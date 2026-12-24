@@ -107,6 +107,8 @@ class ConversationPage(Out):
     next_cursor: str | None
     total: int = absent(description="Left out with count=false.")
     total_capped: bool = absent(description="Counting stopped at `total` (shown as 200,000+).")
+    not_understood: list[str] = absent(description="Search operators whose value could not be read, as typed "
+                                              "(\"is:bogus\", \"before:2026/13/45\"); only when there are some.")
 
 
 class ConversationPageResult(Out):

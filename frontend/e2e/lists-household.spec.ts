@@ -187,7 +187,7 @@ test('a table shows its dates on your calendar and has an Add-a-row form', async
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   const when = iso(new Date(today.getFullYear(), today.getMonth(), 15))
   await page.request.post(`/api/v1/tables/${t.id}/rows`, { data: { cells: { [first]: 'Ana', [day]: when } } })
-  await page.goto(`/tables/t/${t.id}`)
+  await page.goto(`/notes/tables/${t.id}`)
   await expect(page.getByTestId('table-app')).toBeVisible()
   await page.getByTestId('table-more').click()
   // ACT table.local_only @web.table, ACT table.on_calendar @web.table
@@ -204,7 +204,7 @@ test('a table shows its dates on your calendar and has an Add-a-row form', async
   await expect(page.getByTestId('row-form')).toBeVisible()
 
   // ACT table.form_link @web.table: the form on its own.
-  await page.goto(`/tables/t/${t.id}/add`)
+  await page.goto(`/notes/tables/${t.id}/add`)
   await expect(page.getByTestId('add-row-page')).toBeVisible()
   await page.getByTestId('row-form').getByRole('textbox').first().fill('Ben')
   await page.getByTestId('row-form').getByRole('button', { name: 'Save', exact: true }).click()
@@ -220,7 +220,7 @@ accessTest('the Add-a-row form is for the people who share the table only', asyn
   // ACT table.form_link @web.table: someone it is not shared with is told so; a viewer cannot add.
   const other = await person(browser, access.family)
   try {
-    await other.page.goto(`/tables/t/${t.id}/add`)
+    await other.page.goto(`/notes/tables/${t.id}/add`)
     await expect(other.page.getByText('This form is not available to you')).toBeVisible()
     const s = await page.request.put(`/api/v1/tables/${t.id}/shares/${access.family.id}`, { data: { level: 'view' } })
     expect(s.ok(), await s.text()).toBeTruthy()

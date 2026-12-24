@@ -1,6 +1,6 @@
 // ACT-SURFACES: web.settings
 import { describe, expect, it, vi } from 'vitest'
-import { bodyCsp, buildBodyDoc, imagesAllowedByDefault, isEmptyHtml, joinQuote, isTextAsHtml, looksStyled, reflowPlainText, splitQuote, textToHtml, trackersLabel } from './html'
+import { bodyCsp, buildBodyDoc, imagesAllowedByDefault, isEmptyHtml, joinQuote, isTextAsHtml, looksStyled, reflowPlainText, splitPlainQuote, splitQuote, textToHtml, trackersLabel } from './html'
 
 describe('quote splitting', () => {
   it('splits at the quote marker', () => {
@@ -148,5 +148,31 @@ describe('reflowPlainText', () => {
     const kept = 'Agenda:\n- one item that is long enough to look like a wrapped line of text\n- two\n> quoted line that is long enough to look like a wrapped line too\n> more\n    code that is long enough to look like a wrapped line of the text\n    more\n-- \nDana'
     expect(reflowPlainText(kept)).toBe(kept)
     expect(reflowPlainText('Best,\nDana')).toBe('Best,\nDana')
+  })
+})
+
+describe('splitPlainQuote', () => {
+  it('keeps answers written between quoted lines', () => {
+    const text = 'Thanks.\n\n> Can you come Tuesday?\nYes, Tuesday works.\n> And bring the file?\nWill do.\n> Thanks\nBest\nSam'
+    expect(splitPlainQuote(text)).toEqual({ main: text, quoted: '' })
+  })
+  it('folds an attribution and the quoted lines after it', () => {
+    const r = splitPlainQuote('Sounds good.\n\nOn Mon, 3 Jan 2026, Ann wrote:\n> Lunch?\n')
+    expect(r.main).toBe('Sounds good.\n\n')
+    expect(r.quoted).toBe('On Mon, 3 Jan 2026, Ann wrote:\n> Lunch?\n')
+  })
+  it('folds a German attribution', () => {
+    expect(splitPlainQuote('Ja.\nAm 3. Jan. 2026 schrieb Ann:\n> Mittag?').quoted).toBe('Am 3. Jan. 2026 schrieb Ann:\n> Mittag?')
+  })
+  it('folds three trailing quoted lines, not two', () => {
+    expect(splitPlainQuote('Ok\n> a\n> b\n> c').quoted).toBe('> a\n> b\n> c')
+    expect(splitPlainQuote('Ok\n> a\n> b').quoted).toBe('')
+  })
+})
+
+describe('looksStyled', () => {
+  it('takes <font color> as the sender\'s own colours (dark mode then shows the paper)', () => {
+    expect(looksStyled('<font color="#000000">Black text</font>')).toBe(true)
+    expect(looksStyled('<font face="Arial">Plain</font>')).toBe(false)
   })
 })

@@ -13,16 +13,18 @@ import { ApiError } from '../../api/client'
 import { useMe } from '../../api/hooks'
 import { Popover } from '../../components/Popover'
 import { itemKey, useLive } from '../../lib/live/store'
+import { tableRoutePath } from '../../lib/routes'
 import { EditingBanner } from '../live/LiveBars'
 import { useEditingPerson } from '../notes/presence'
 import { toast } from '../../stores/ui'
+import { uuid7 } from '../notes/model'
 import { addRow, editRow, restoreRows, restoreVersion } from './actions'
 import { useRow, useRowHistory } from './api'
 import { LinkPicker, OptionChip, RefChip, SelectPicker } from './cells'
 import { editText, isEmpty, optionsOf, rawTip, refKey, whoWhen, dateHint } from './model'
 import { openRef } from './refs'
 import type { CellValue, Column, Filter, LinkRef, Table, ViewSpec } from './types'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 
 export interface RowFormProps {
   table: Table
@@ -85,15 +87,26 @@ export function RowForm({ table, columns, spec, rowId, canEdit, earlier, filters
     }
   }
 
+  // One id per draft: a second click, or a retry after an error, writes the same row once.
+  const [draftId, setDraftId] = useState(uuid7)
+  const [saving, setSaving] = useState(false)
   const create = async (another: boolean) => {
+    if (saving) return
     const cells: Record<string, CellValue> = {}
     const parse = Object.entries(draft).some(([k, v]) => typeof v === 'string' && columns.find((c) => c.id === k)?.type !== 'text')
     for (const [k, v] of Object.entries(draft)) if (!isEmpty(v)) cells[k] = v
-    // ACT row.add @web.table
-    const made = await addRow(qc, table.id, cells, { filters, parse })
-    setDraft({})
-    if (another) toast({ message: t('tables.rowForm.rowAdded'), duration: 2500 })
-    else onCreated?.(made.id)
+    setSaving(true)
+    try {
+      // ACT row.add @web.table (addRow's own toast says "Row added", with Undo)
+      const made = await addRow(qc, table.id, cells, { filters, parse, id: draftId })
+      setDraft({})
+      setDraftId(uuid7())
+      if (!another) onCreated?.(made.id)
+    } catch {
+      /* write() has shown the error; the draft stays for another try */
+    } finally {
+      setSaving(false)
+    }
   }
 
   const fields = (cols: Column[]) => cols.map((c) => (
@@ -140,7 +153,7 @@ export function RowForm({ table, columns, spec, rowId, canEdit, earlier, filters
               </>
             )}
             {/* The row's authors (rows show who wrote them). */}
-            {!isNew && r && <p className="muted nt-small tb-meta" data-testid="row-authors">{t('tables.rowForm.addedChanged', { value: r.created_by?.name ? t('tables.rowForm.by', { createdByName: r.created_by.name }) : '', value2: new Date(r.created_at).toLocaleString(appLocale()), value3: r.updated_by?.name ? t('tables.rowForm.by2', { updatedByName: r.updated_by.name }) : '', value4: new Date(r.updated_at).toLocaleString(appLocale()) })}</p>}
+            {!isNew && r && <p className="muted nt-small tb-meta" data-testid="row-authors">{t('tables.rowForm.addedChanged', { value: r.created_by?.name ? t('tables.rowForm.by', { createdByName: r.created_by.name }) : '', value2: new Date(r.created_at).toLocaleString(dateLocale()), value3: r.updated_by?.name ? t('tables.rowForm.by2', { updatedByName: r.updated_by.name }) : '', value4: new Date(r.updated_at).toLocaleString(dateLocale()) })}</p>}
           </>
         )}
         {tab === 'history' && !isNew && (
@@ -152,7 +165,7 @@ export function RowForm({ table, columns, spec, rowId, canEdit, earlier, filters
             <h3>{t('tables.rowForm.linkedFrom')}</h3>
             {r?.linked_from?.length ? (
               <ul>{r.linked_from.map((l) => (
-                <li key={`${l.table}:${l.row}:${l.column}`}><button type="button" className="btn text sm" onClick={() => nav(`/tables/t/${encodeURIComponent(l.table)}/r/${encodeURIComponent(l.row)}`)}>{l.title}</button>
+                <li key={`${l.table}:${l.row}:${l.column}`}><button type="button" className="btn text sm" onClick={() => nav(tableRoutePath(l.table, null, l.row))}>{l.title}</button>
                   <span className="muted nt-small"> · {l.table_name}, {l.column}</span></li>
               ))}</ul>
             ) : <p className="muted">{t('tables.rowForm.noRowLinksHere')}</p>}
@@ -168,8 +181,8 @@ export function RowForm({ table, columns, spec, rowId, canEdit, earlier, filters
       {isNew && (
         <footer className="tb-form-foot">
           <button type="button" className="btn text" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="button" className="btn tonal" onClick={() => void create(true)}>{t('tables.rowForm.saveAndAddAnother')}</button>
-          <button type="button" className="btn filled" onClick={() => void create(false)}>{t('common.save')}</button>
+          <button type="button" className="btn tonal" disabled={saving} onClick={() => void create(true)}>{t('tables.rowForm.saveAndAddAnother')}</button>
+          <button type="button" className="btn filled" disabled={saving} onClick={() => void create(false)}>{t('common.save')}</button>
         </footer>
       )}
     </div>

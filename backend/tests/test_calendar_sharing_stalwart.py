@@ -192,7 +192,7 @@ async def test_share_view_edit_reshare_revoke(people):
     assert w_b["shared"] == {"kind": "user", "owner": "Alice", "owner_id": users["alice"].id, "level": "view",
                              "access": "read", "can_share": False}
     r = await bob.post(f"{API}/calendar/events", json={**EV, "calendar": w_b["url"]})
-    assert r.status_code == 400 and "read-only for you" in r.json()["detail"], r.text
+    assert r.status_code == 400 and "is read-only" in r.json()["detail"], r.text
     # No rename, no delete; a colour is Bob's own.
     r = await bob.patch(f"{API}/calendar/collections/{w_b['calendar_id']}", json={"name": "Mine"})
     assert r.status_code == 409 and "Alice" in r.json()["detail"], r.text
@@ -348,7 +348,7 @@ async def test_a_groups_grant_counts_as_the_server_counts_it(people):
         else:
             assert w_b["read_only"] is True and w_b["shared"]["level"] == "view" and "via" not in w_b["shared"]
             assert await _dav_put(bob_login, path) == 403
-            assert r.status_code == 400 and "read-only for you" in r.json()["detail"], r.text
+            assert r.status_code == 400 and "is read-only" in r.json()["detail"], r.text
         # The owner's dialog says where Bob's access comes from, when a group gives more.
         got = (await clients["alice"].get(f"{API}/calendar/collections/{work['calendar_id']}/shares")).json()
         [row] = got["people"]

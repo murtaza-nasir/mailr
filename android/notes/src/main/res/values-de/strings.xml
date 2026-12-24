@@ -7,7 +7,7 @@
     <string name="tile_new_note">Neue Notiz</string>
     <string name="share_label">Notizen</string>
     <string name="capture_label">Schnellnotiz</string>
-    <string name="widget_checklist">Checkliste</string>
+    <string name="widget_checklist">Liste</string>
     <string name="widget_checklist_description">Eine Liste, direkt auf dem Startbildschirm abhakbar</string>
     <string name="widget_note">Notiz</string>
     <string name="widget_note_description">Titel und Text einer Notiz</string>
@@ -16,5 +16,5 @@
     <string name="widget_capture">Schnellfassung</string>
     <string name="widget_capture_description">Neue Notiz, neue Liste, zu Liste hinzufügen, diktieren</string>
     <string name="channel_note_reminders">Erinnerungen an Notizen</string>
-    <string name="channel_note_reminders_description">Erinnerungen an Notizen, Listen und Tabellen</string>
+    <string name="channel_note_reminders_description">Erinnerungen zu Notizen und Listen</string>
 </resources>

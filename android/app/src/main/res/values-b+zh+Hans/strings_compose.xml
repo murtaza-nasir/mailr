@@ -14,11 +14,12 @@
     <string name="compose_image_unreadable">无法将“%1$s”读取为图片。</string>
     <string name="compose_image_not_inserted">无法插入“%1$s”：%2$s</string>
     <string name="compose_template_failed">无法插入模板：%1$s</string>
+    <string name="compose_help_failed">无法撰写邮件：%1$s</string>
     <string name="compose_attach_failed">无法附加文件：%1$s</string>
     <string name="compose_need_recipient">请至少添加一位收件人。</string>
     <string name="compose_wait_images">图片仍在上传中。</string>
     <string name="compose_wait_attachments">附件仍在上传中。</string>
-    <string name="compose_offline_not_sent">未发送：您处于离线状态。已保存在此手机上。</string>
+    <string name="compose_offline_not_sent">未发送：离线。已保存在此手机上。</string>
     <string name="compose_title_draft">草稿</string>
     <string name="compose_title_forward">转发</string>
     <string name="compose_title_reply_all">全部回复</string>
@@ -42,6 +43,13 @@
     <string name="compose_send">发送</string>
     <string name="compose_more">更多</string>
     <string name="compose_insert_template">插入模板…</string>
+    <string name="compose_help_me_write">帮我写…</string>
+    <string name="compose_insert_free_times">插入空闲时间…</string>
+    <string name="compose_help_hint">邮件要写些什么？</string>
+    <string name="compose_help_write">撰写</string>
+    <string name="compose_help_from">来自 %1$s 的文本</string>
+    <string name="compose_help_keep">保留</string>
+    <string name="compose_close_help">关闭“帮我写”</string>
     <string name="compose_schedule_send">定时发送</string>
     <string name="compose_discard">丢弃</string>
     <string name="compose_pick_date_time">选择日期和时间</string>

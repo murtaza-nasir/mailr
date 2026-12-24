@@ -1,5 +1,5 @@
 import { assistantNameNow, withAssistantName } from '../../rail/assistant/useAssistantName'
-// Settings → Ambrose → Skills: named prompts invoked as //name.
+// Settings → Ambrose → Routines → Skills: named prompts invoked as //name.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Pencil, Play, Plus, RotateCcw, Trash2, Wand2 } from 'lucide-react'

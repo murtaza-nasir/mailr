@@ -102,7 +102,7 @@ QUOTE_MAX = 60_000
 def v_quote(text: str, limit: int = 1200) -> dict[str, Any]:
     t = str(text or "").strip()
     if len(t) > QUOTE_MAX:
-        t = t[:QUOTE_MAX] + f"… ({len(t) - QUOTE_MAX} more characters not shown)"
+        t = t[:QUOTE_MAX] + f"… ({len(t) - QUOTE_MAX} more characters)"
     return {"t": "quote", "text": t}
 
 
@@ -219,19 +219,26 @@ def _people(v: Any) -> list[dict[str, Any]]:
 
 # ---------------------------------------------------------------- search queries
 
-FIELD_WORDS = {"from": "From", "to": "To", "cc": "Cc", "bcc": "Bcc", "deliveredto": "Delivered to",
-               "list": "From the mailing list"}
-IS_WORDS = {"unread": "Is unread", "read": "Is read", "starred": "Is starred", "important": "Is important",
-            "snoozed": "Is snoozed", "muted": "Is muted", "needs_reply": "Needs a reply",
-            "waiting": "Waiting on a reply", "draft": "Is a draft", "sent": "Was sent by you"}
-HAS_WORDS = {"attachment": "Has an attachment", "deadline": "Has a deadline", "recording": "Has a recording",
-             "userlabels": "Has one of your labels", "nouserlabels": "Has none of your labels",
-             "link": "Has a link", "pdf": "Has a PDF"}
-IN_WORDS = {"inbox": "In the inbox", "sent": "In Sent", "drafts": "In Drafts", "spam": "In Spam", "junk": "In Spam",
-            "trash": "In Trash", "archive": "Archived", "anywhere": "Anywhere, including Spam and Trash",
-            "all": "In all mail", "snoozed": "Snoozed", "starred": "Starred", "important": "Important",
-            "scheduled": "Scheduled to send"}
-UNITS = {"d": "day", "m": "month", "y": "year"}
+# The words of a condition are msgs in approvals.query.* (one key per condition, and one under
+# approvals.query.not.* for its negation), so the "Matches" line reads in the reader's language.
+FIELD_OPS = ("from", "to", "cc", "bcc", "deliveredto", "list")
+IS_VALUES = ("unread", "read", "starred", "important", "snoozed", "muted", "needs_reply", "waiting", "draft", "sent")
+HAS_VALUES = ("attachment", "deadline", "recording", "userlabels", "nouserlabels", "link", "pdf")
+IN_VALUES = ("inbox", "sent", "drafts", "spam", "trash", "archive", "anywhere", "all", "snoozed", "starred",
+             "important", "scheduled")
+IN_ALIASES = {"junk": "spam"}
+
+
+def _qm(key: str, neg: bool = False, **params: Any) -> dict[str, Any]:
+    return M(f"approvals.query.{'not.' if neg else ''}{key}", **params)
+
+
+def _joined(parts: list[dict[str, Any]], key: str) -> dict[str, Any]:
+    """Msgs joined pairwise ("a or b or c", "a; b; c"), as nested msgs a translation can reorder."""
+    out = parts[-1]
+    for x in reversed(parts[:-1]):
+        out = M(f"approvals.query.{key}", a=x, b=out)
+    return out
 
 
 def _tree(toks: list[str], i: int, closer: str | None) -> tuple[Any, int]:
@@ -299,9 +306,9 @@ def _fmt_date(v: str) -> str:
         return v
 
 
-def _rel(v: str) -> str:
+def _rel(v: str) -> Any:
     m = re.fullmatch(r"(\d+)([dmy])", v.lower())
-    return f"{m.group(1)} {plural(UNITS[m.group(2)], int(m.group(1)))}" if m else v
+    return M(f"approvals.query.age.{m.group(2)}", count=int(m.group(1))) if m else v
 
 
 def _values_text(vals: list[str], quote: bool = False) -> str:
@@ -315,76 +322,69 @@ def _cond(op: str | None, vals: list[str], labels: Labels | None, neg: bool = Fa
     """One readable condition for a field with one or more values (any of)."""
     many = len(vals) > 1
     c: dict[str, Any] = {"field": op or "text", "neg": neg, "values": vals}
+    any_ = "_any" if many else ""
     if op is None:
-        txt = ("Contains any of: " if many else "Contains ") + _values_text(vals, quote=True)
-    elif op in FIELD_WORDS:
+        m = _qm("contains" + any_, neg, values=_values_text(vals, quote=True))
+    elif op in FIELD_OPS:
         shown = ["me" if v.lower() == "me" else v for v in vals]
-        txt = FIELD_WORDS[op] + (" any of: " if many else " ") + _values_text(shown)
+        m = _qm(f"field{any_}.{op}", neg, values=_values_text(shown))
     elif op == "subject":
-        txt = "Subject contains " + ("any of: " if many else "") + _values_text(vals, quote=True)
+        m = _qm("subject" + any_, neg, values=_values_text(vals, quote=True))
     elif op == "label":
         refs = [labels.ref(v) for v in vals] if labels else [{"name": v, "color": None} for v in vals]
         c["labels"] = refs
-        txt = ("Has any of the labels: " if many else "Has the label ") + _values_text([r["name"] for r in refs])
-    elif op == "in":
-        txt = " or ".join(IN_WORDS.get(v.lower(), f"In {v}") for v in vals)
-    elif op == "is":
-        txt = " or ".join(IS_WORDS.get(v.lower(), f"Is {v.replace('_', ' ')}") for v in vals)
-    elif op == "has":
-        txt = " or ".join(HAS_WORDS.get(v.lower(), f"Has {v.replace('_', ' ')}") for v in vals)
+        m = _qm("label" + any_, neg, values=_values_text([r["name"] for r in refs]))
+    elif op in ("in", "is", "has"):
+        known = {"in": IN_VALUES, "is": IS_VALUES, "has": HAS_VALUES}[op]
+        parts = []
+        for v in vals:
+            k = IN_ALIASES.get(v.lower(), v.lower()) if op == "in" else v.lower()
+            parts.append(_qm(f"{op}.{k}", neg) if k in known else _qm(f"{op}_other", neg, value=v.replace("_", " ") if op != "in" else v))
+        m = _joined(parts, "and" if neg else "or")
     elif op == "filename":
-        txt = "Has an attachment named " + _values_text(vals, quote=True)
+        m = _qm("filename", neg, values=_values_text(vals, quote=True))
     elif op in ("after", "before"):
-        txt = f"{op.capitalize()} " + " or ".join(_fmt_date(v) for v in vals)
+        m = _qm(op, neg, values=" / ".join(_fmt_date(v) for v in vals))
     elif op in ("older_than", "newer_than"):
-        txt = ("Older than " if op == "older_than" else "Newer than ") + " or ".join(_rel(v) for v in vals)
+        m = _qm(op, neg, value=_joined([x if i18n.is_msg(x) else M("approvals.query.word", value=x) for x in map(_rel, vals)], "or"))
     elif op in ("larger", "smaller"):
-        txt = ("Larger than " if op == "larger" else "Smaller than ") + " or ".join(
-            re.sub(r"(?i)(\d+)\s*([km])b?$", lambda m: f"{m.group(1)} {m.group(2).upper()}B", v) for v in vals)
+        m = _qm(op, neg, values=" / ".join(
+            re.sub(r"(?i)(\d+)\s*([km])b?$", lambda mm: f"{mm.group(1)} {mm.group(2).upper()}B", v) for v in vals))
     elif op == "category":
-        txt = "In the " + " or ".join(v.capitalize() for v in vals) + (" categories" if many else " category")
+        m = _qm("category" + any_, neg, values=", ".join(v.capitalize() for v in vals))
     elif op == "recording":
-        txt = "Linked to a recording about " + _values_text(vals, quote=True)
+        m = _qm("recording", neg, values=_values_text(vals, quote=True))
     elif op == "due":
-        txt = "Due " + " or ".join(vals)
+        m = _qm("due", neg, values=" / ".join(vals))
     else:
-        txt = f"{op}: " + _values_text(vals)
-    if neg:
-        txt = _negate(txt)
-    c["text"] = txt
+        m = _qm("other", neg, op=op, values=_values_text(vals))
+    c["msg"] = m
+    c["text"] = en(m)
     return c
 
 
-def _negate(txt: str) -> str:
-    """"Has the label X" → "Does not have the label X", "From x" → "Not from x"."""
-    for a, b in (("Has ", "Does not have "), ("Is ", "Is not "), ("Contains ", "Does not contain "),
-                 ("Subject contains ", "Subject does not contain "), ("In ", "Not in "),
-                 ("Needs a reply", "Does not need a reply")):
-        if txt.startswith(a):
-            return b + txt[len(a):]
-    return "Not " + txt[0].lower() + txt[1:]
-
-
-def _describe(node: Any, labels: Labels | None) -> dict[str, Any]:
+def _describe(node: Any, labels: Labels | None, neg_all: bool = False) -> dict[str, Any]:
     kind = node[0]
     if kind == "term":
         neg, op, v = _split_term(node[1])
-        if op in FIELD_WORDS and "," in v:  # from:a@x.example,b@y.com
+        neg = neg != neg_all
+        if op in FIELD_OPS and "," in v:  # from:a@x.example,b@y.com
             return _cond(op, [x for x in v.split(",") if x], labels, neg)
         return _cond(op, [v], labels, neg)
     if kind == "or":
         parts = [_split_term(x[1]) if x[0] == "term" else None for x in node[1]]
         if all(p is not None and not p[0] for p in parts) and len({p[1] for p in parts}) == 1:
-            return _cond(parts[0][1], [p[2] for p in parts], labels)
+            return _cond(parts[0][1], [p[2] for p in parts], labels, neg_all)
         subs = [_describe(x, labels) for x in node[1]]
-        return {"field": "any", "neg": False, "values": [s["text"] for s in subs],
-                "text": "Any of: " + "; ".join(s["text"] for s in subs)}
+        lst = _joined([s["msg"] for s in subs], "sep")
+        m = M(f"approvals.query.{'not.' if neg_all else ''}any", list=lst)
+        return {"field": "any", "neg": neg_all, "values": [s["text"] for s in subs], "msg": m, "text": en(m)}
     if kind == "not":
-        inner = _describe(node[1], labels)
-        return {**inner, "neg": True, "text": _negate(inner["text"])}
+        return _describe(node[1], labels, not neg_all)
     subs = [_describe(x, labels) for x in node[1]]
-    return {"field": "all", "neg": False, "values": [s["text"] for s in subs],
-            "text": "All of: " + "; ".join(s["text"] for s in subs)}
+    lst = _joined([s["msg"] for s in subs], "sep")
+    m = M(f"approvals.query.{'not.' if neg_all else ''}all", list=lst)
+    return {"field": "all", "neg": neg_all, "values": [s["text"] for s in subs], "msg": m, "text": en(m)}
 
 
 def describe_query(q: str, labels: Labels | None = None) -> dict[str, Any]:
@@ -408,8 +408,8 @@ def describe_query(q: str, labels: Labels | None = None) -> dict[str, Any]:
                 continue
         conds.append(_describe(n, labels))
     if words:
-        conds.insert(0, {"field": "text", "neg": False, "values": words,
-                         "text": ("Contains " if len(words) == 1 else "Contains all of: ") + _values_text(words, True)})
+        m = M("approvals.query.contains" if len(words) == 1 else "approvals.query.contains_all", values=_values_text(words, True))
+        conds.insert(0, {"field": "text", "neg": False, "values": words, "msg": m, "text": en(m)})
     return {"t": "query", "text": "; ".join(c["text"] for c in conds) or raw, "raw": raw, "conditions": conds}
 
 
@@ -962,14 +962,27 @@ def _memory(preview: dict[str, Any]) -> dict[str, Any]:
     return display("memory", preview.get("title_msg") or preview.get("title") or M("approvals.memory.title"), fields, danger=bool(preview.get("danger")))
 
 
+# The labels of "Label: value" lines that a card translates (approvals.field.*).
+_LINE_LABELS = {"Title": "title", "Item": "item", "Labels": "labels", "Add labels": "add_labels",
+                "Remove labels": "remove_labels", "Note": "note", "List": "list", "Task": "task",
+                "Reminders": "reminders", "New text": "new_text", "Extra line": "extra_line",
+                "Section": "section", "New section": "new_section", "New name": "new_name", "Label": "label",
+                "Colour": "colour", "Version": "version", "Template": "template"}
+
+
 def _generic(preview: dict[str, Any], icon: str = "action", title: str | None = None) -> dict[str, Any]:
-    """Title and lines as written by the caller: "Key: value" lines become fields, others plain rows."""
+    """Title and lines as written by the caller: "Key: value" lines become fields, others plain rows.
+    A line with a msg in `line_msgs` is shown in the reader's language, and so is a known label."""
     fields = []
-    for ln in preview.get("lines") or []:
+    msgs = preview.get("line_msgs") or []
+    for i, ln in enumerate(preview.get("lines") or []):
         s = str(ln)
+        m = msgs[i] if i < len(msgs) and i18n.is_msg(msgs[i]) else None
         k, sep, v = s.partition(": ")
-        if sep and 0 < len(k) <= 24 and len(k.split()) <= 3 and v:
-            fields.append(field(k[0].upper() + k[1:], v_text(v)))
+        if m is not None:
+            fields.append(field("", v_text(m)))
+        elif sep and 0 < len(k) <= 24 and len(k.split()) <= 3 and v:
+            fields.append(field(F(_LINE_LABELS[k]) if k in _LINE_LABELS else k[0].upper() + k[1:], v_text(v)))
         else:
             fields.append(field("", v_text(s)))
     return display(icon, title or preview.get("title_msg") or preview.get("title") or M("approvals.generic.title"), fields,

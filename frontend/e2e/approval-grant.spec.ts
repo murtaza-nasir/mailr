@@ -30,7 +30,7 @@ test('Allow for 12 hours says it also approves the other waiting request, then o
   expect(seeded.email).toBeTruthy()
   const [first, second] = await labelRequests(page.request, ['E2E Grant A', 'E2E Grant B'])
   await page.goto('/mail/inbox')
-  await page.getByRole('button', { name: /Waiting for you: \d+ approvals?/ }).click()
+  await page.getByRole('button', { name: /Waiting: \d+ approvals?/ }).click()
   const drawer = page.getByRole('region', { name: 'Approvals' })
   const card = drawer.locator(`[data-approval-id="${first}"]`)
   // The grants sit in the card's grants menu, whose button shows how many others they cover.

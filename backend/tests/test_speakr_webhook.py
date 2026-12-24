@@ -282,3 +282,36 @@ async def test_speakr_webhook_body_reaches_the_receiver_byte_for_byte(client, us
     finally:
         monkeypatch.delenv("MAILR_PUBLIC_IDS")
         get_settings.cache_clear()
+
+
+async def test_a_webhook_during_a_running_pass_runs_it_once_more(client, user, speakr, app, monkeypatch):
+    """A pass already running may have read the changes before the news: the job runs one more
+    pass when it ends, and no second pass starts beside it."""
+    from httpx import ASGITransport, AsyncClient
+
+    from mailr.core.jobs import JobContext
+    from mailr.integrations.speakr import sync as ssync
+
+    speakr.add(1, "Weekly sync")
+    conn = await connect(client, speakr)
+    path = await _enable(client, conn["id"])
+    async with sessionmaker()() as db:
+        job = (await db.execute(select(Job).where(Job.dedupe_key == f"speakr.sync:{conn['id']}",
+                                                  Job.status == "queued"))).scalar_one()
+        job.status = "running"
+        await db.commit()
+        jid = job.id
+    passes = []
+
+    async def one_pass(cid):
+        passes.append(cid)
+        if len(passes) == 1:  # the news arrives while the first pass runs
+            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as anon:
+                assert (await _post(anon, path, _payload())).status_code == 200
+        return {}
+
+    monkeypatch.setattr(ssync, "sync_connector", one_pass)
+    await ssync.sync_job({"connector_id": conn["id"]}, JobContext(jid, "speakr.sync", user.id, 1))
+    assert passes == [conn["id"], conn["id"]]
+    async with sessionmaker()() as db:
+        assert "again" not in (await db.get(Job, jid)).payload

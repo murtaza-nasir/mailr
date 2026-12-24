@@ -153,9 +153,9 @@ export function RowSkeleton({ count = 8, delay = 0 }: { count?: number; delay?: 
     const t = setTimeout(() => setShown(true), delay)
     return () => clearTimeout(t)
   }, [delay])
-  if (!shown) return <div aria-busy="true" aria-label={tr('mail.conversationRow.loadingConversations')} />
+  if (!shown) return <div role="status" aria-busy="true" aria-label={tr('mail.conversationRow.loadingConversations')} />
   return (
-    <div aria-busy="true" aria-label={tr('mail.conversationRow.loadingConversations')}>
+    <div role="status" aria-busy="true" aria-label={tr('mail.conversationRow.loadingConversations')}>
       {Array.from({ length: count }).map((_, i) => (
         <div key={i} className="row-skeleton">
           <span className="skeleton" style={{ width: 18, height: 18 }} />

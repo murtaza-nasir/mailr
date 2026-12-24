@@ -192,12 +192,13 @@ async def test_the_reader_shows_why_images_are_paused(monkeypatch):
     assert "images_paused" not in out
 
 
-# ---------------------------------------------------------------- no local DNS
+# ---------------------------------------------------------------- local DNS as a check only
 
 
-async def test_egress_fetches_never_resolve_the_senders_host(monkeypatch):
+async def test_egress_fetches_go_to_the_proxy_when_the_name_is_unknown_here(monkeypatch):
     """socket.getaddrinfo fails for every name: the fetch through the proxy still works, the
-    redirect to a second unique host included, and no name from the mail was looked up."""
+    redirect to a second unique host included; each name was looked up (as a check) and never
+    connected to."""
     monkeypatch.setattr(imageproxy, "ALLOW_HTTP", True)
     asked: list[str] = []
     real = socket.getaddrinfo
@@ -225,7 +226,7 @@ async def test_egress_fetches_never_resolve_the_senders_host(monkeypatch):
         assert proxy.seen[-1] == "CONNECT u5k3.tracker.example:443"
     finally:
         proxy.close()
-    assert asked == []
+    assert asked == ["r1x9.tracker.example", "c7q2.cdn.example", "u5k3.tracker.example"]
 
 
 async def test_bimi_record_goes_through_the_egress_as_dns_over_https(monkeypatch):
@@ -245,8 +246,7 @@ async def test_bimi_record_goes_through_the_egress_as_dns_over_https(monkeypatch
         proxy.close()
 
 
-# Through the egress proxy the host is never resolved here, so egress.check_url_offline decides on
-# the URL alone: local names, numeric and IP-literal hosts in every form, other ports, credentials and
+# Before the local lookup, egress.check_url_offline decides on the URL alone: local names, numeric and IP-literal hosts in every form, other ports, credentials and
 # plain http are refused, ordinary public names pass, and no lookup or connection happens either way.
 OFFLINE_REFUSED = [
     # local and internal names
@@ -426,3 +426,33 @@ def test_scheduler_tick_paces_the_check(monkeypatch):
         assert runs == [1, 1]
 
     asyncio.run(go())
+
+
+# ---------------------------------------------------------------- names that resolve to local addresses
+
+
+@pytest.mark.parametrize("answer", ["127.0.0.1", "10.0.0.5", "::1", "169.254.169.254"])
+async def test_egress_refuses_a_name_that_resolves_to_a_local_address(monkeypatch, answer):
+    """Through the proxy the name is still looked up here, as a check only: a name such as
+    localtest.me (127.0.0.1) would otherwise reach the egress container's own loopback."""
+    def getaddrinfo(host, *a, **k):
+        fam = socket.AF_INET6 if ":" in answer else socket.AF_INET
+        return [(fam, socket.SOCK_STREAM, 6, "", (answer, 443))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    with pytest.raises(netguard.UnsafeTarget):
+        await egress.check_url("https://localtest.me/a.png", "http://egress:8888")
+
+
+async def test_egress_passes_a_public_answer_and_a_failed_lookup(monkeypatch):
+    answers = {"img.sender.example": "93.184.215.14"}
+
+    def getaddrinfo(host, *a, **k):
+        if host not in answers:
+            raise socket.gaierror("not known here")
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", (answers[host], 443))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
+    await egress.check_url("https://img.sender.example/a.png", "http://egress:8888")
+    # A name the server cannot resolve is left to the proxy.
+    await egress.check_url("https://only-the-vpn-knows.example/a.png", "http://egress:8888")

@@ -104,7 +104,7 @@ test('web.palette: Go to a date, switch views, hide a calendar, search events (e
   await page.goto('/mail/inbox')
   let input = await palette(page)
   await input.fill('Go to 12 Dec')
-  await expect(page.getByRole('option', { name: /^Go to .*12 Dec/ })).toBeVisible()
+  await expect(page.getByRole('option', { name: /^Go to .*Dec 12/ })).toBeVisible()
   await input.press('Enter')
   await expect(page).toHaveURL(/\/calendar\/(day|week)\/\d{4}-12-12/)
 
@@ -157,7 +157,7 @@ test('web.list: mail search shows the top events and tasks above the mail (event
 test('web.settings: Calendar & Tasks preferences save to the account (invite.auto_add, calendar.default_reminders)', async ({ page }) => {
   await page.goto('/settings/you/region')
   await page.getByLabel('Week starts on').selectOption('1')
-  await page.goto('/settings/calendar')
+  await page.goto('/settings/calendar/preferences')
   await page.getByLabel('Working hours start').fill('08:30')
   await page.getByLabel('Working hours start').blur()
   await page.getByRole('radio', { name: /Add to my calendar at once/ }).click()

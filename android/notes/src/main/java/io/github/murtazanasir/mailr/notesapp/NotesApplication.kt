@@ -31,6 +31,7 @@ import io.github.murtazanasir.mailr.notesapp.widget.Widgets
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
@@ -93,6 +94,7 @@ class NotesGraph(
 
     /** Send what waits, read what changed, then plan reminders and refresh widgets and shortcuts. */
     fun syncNow() = scope.launch {
+        if (!cacheAdopted()) return@launch
         catching { notes.repo.drain() }
         catching { notes.repo.pull() }
         catching { reminders.sync() }
@@ -137,15 +139,30 @@ class NotesGraph(
         ownerPrefs.edit().putString(OWNER, now).apply()
     }
 
+    /**
+     * The phone's notes and queue belong to the signed-in account (adoptCache ran for it). Until
+     * then nothing is sent: a write queued by the previous account would go out under the new one.
+     */
+    fun cacheAdopted(): Boolean {
+        val s = sessions.session.value ?: return false
+        return ownerPrefs.getString(OWNER, null) == accountKey(sessions.server, s.email)
+    }
+
     /** The server said the session is gone (401): back to sign-in; the cache waits for the same account. */
     fun sessionExpired() {
         sessions.clear()
     }
 
-    /** Sign-out: the device session ends on the server and the account's notes leave this phone (repo.clear). */
+    /**
+     * Sign-out: the device session ends on the server and the account's notes leave this phone (repo.clear).
+     * Settings starts it in this graph's [scope]: the screen leaves as soon as the session is gone, and the
+     * clean-up then still runs to the end. It cannot be cancelled once it starts.
+     */
     suspend fun signOut() {
         catching { auth.signOut() }
-        withContext(Dispatchers.IO) {
+        // A queued drain must not run for the next account.
+        catching { androidx.work.WorkManager.getInstance(context).cancelUniqueWork("notes-queue") }
+        withContext(NonCancellable + Dispatchers.IO) {
             catching { notes.repo.clear() }
             prefs.forgetAccount()
             catching { reminders.clear() }
@@ -171,7 +188,7 @@ class NotesApplication : Application(), Configuration.Provider, NotesHost, Sessi
         private set
 
     override val notesModule: NotesModule?
-        get() = if (::graph.isInitialized && graph.sessions.session.value != null) graph.notes else null
+        get() = if (::graph.isInitialized && graph.cacheAdopted()) graph.notes else null
 
     override val sessionStore: SessionStore get() = graph.sessions
 

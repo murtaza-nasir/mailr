@@ -70,7 +70,8 @@ async def test_automatic_region_answers_in_the_browser_zone(client, user, raw, f
         evs = _events(r.text)
         assert not [e for e in evs if e["type"] == "error"], evs
         msgs = fake_llm.requests[-1]["body"]["messages"]
-        system = msgs[0]["content"]
+        # The clock goes with the question (after the tool definitions; agent/loop.py _with_clock).
+        system = msgs[0]["content"] + next(m["content"] for m in msgs if m["role"] == "user")
         assert "in America/Chicago" in system and "in UTC" not in system
         tool = next(m for m in msgs if m["role"] == "tool")
         body = json.loads(tool["content"]) if tool["content"].startswith("{") else tool["content"]

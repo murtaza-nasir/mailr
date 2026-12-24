@@ -58,7 +58,7 @@ test('a series asks for the scope; "This event" moves one occurrence', async ({ 
   const from = await blockTop(page, 'Team sync')
   const h = await hourH(page)
   await drag(page, from, { x: from.x, y: from.y + h * 2 })
-  const scope = page.getByRole('dialog', { name: 'Move recurring event' })
+  const scope = page.getByRole('dialog', { name: 'Move repeating event' })
   await expect(scope).toBeVisible()
   await expect(scope.getByRole('radio', { name: 'This event' })).toBeChecked()
   await scope.getByTestId('scope-ok').click()
@@ -66,6 +66,24 @@ test('a series asks for the scope; "This event" moves one occurrence', async ({ 
     const all = (await agenda(page.request, dayOf(0), dayOf(14))).filter((x) => x.summary === 'Team sync').map((x) => hhmm(x.start))
     return all.slice(0, 2).join(',')
   }).toBe('11:00,09:00')
+})
+
+test('"This and following events" on a series of 8 keeps 8: the later part moves, the series does not become endless', async ({ page, seeded }) => {
+  await seedWeek(page.request, seeded)
+  // Team sync: Mondays at 9:00, 8 times. The third one moves two hours later, with the rest.
+  await openIn(page, 'classic', `/calendar/week/${dayOf(14)}`)
+  await slotPoint(page, dayOf(14), 9)
+  const from = await blockTop(page, 'Team sync')
+  const h = await hourH(page)
+  await drag(page, from, { x: from.x, y: from.y + h * 2 })
+  const scope = page.getByRole('dialog', { name: 'Move repeating event' })
+  await expect(scope).toBeVisible()
+  await scope.getByRole('radio', { name: 'This and following events' }).check()
+  await scope.getByTestId('scope-ok').click()
+  await expect.poll(async () => {
+    const all = (await agenda(page.request, dayOf(-7), dayOf(120))).filter((x) => x.summary === 'Team sync').map((x) => hhmm(x.start))
+    return all.join(',')
+  }).toBe(['09:00', '09:00', ...Array(6).fill('11:00')].join(','))
 })
 
 test('keyboard drag: arrows to an event, Shift+↓ twice, Enter', async ({ page, seeded }) => {

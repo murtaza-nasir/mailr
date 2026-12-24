@@ -92,11 +92,13 @@ async def get_conversation(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
         "url": url_for(conv.id),
         "messages": [{
             "message_id": m.id, "url": url_for(conv.id, m.id), "date": (m.date or m.received_at).isoformat() if (m.date or m.received_at) else None,
-            "from": "me" if m.own_words else f"{m.from_name} <{m.from_email}>".strip(),
+            # Display names and file names are written by the sender: marked untrusted like the
+            # body, as the context builder does.
+            "from": "me" if m.own_words else _u(f"{m.from_name} <{m.from_email}>".strip()),
             **({"shared_from_another_app": True} if m.origin else {}),
-            "to": [a["email"] for a in m.to or []], "cc": [a["email"] for a in m.cc or []],
+            "to": _u([a["email"] for a in m.to or []]), "cc": _u([a["email"] for a in m.cc or []]),
             "draft": m.draft, "unread": not m.seen,
-            "attachments": [a.get("filename") for a in m.attachments or [] if not a.get("inline")],
+            "attachments": _u([a.get("filename") for a in m.attachments or [] if not a.get("inline")]),
             "body": _u((m.body_text or m.snippet)[:6000]),
             **({"forwards_an_email": True} if _forwards_an_email(m) else {}),
         } for m in msgs],
@@ -195,7 +197,7 @@ async def get_message_body(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 
 @tool("search_semantic",
-      "Find conversations by meaning rather than exact words (\"the thread where we discussed the "
+      "Find conversations by meaning, not exact words (\"the thread where we discussed the "
       "budget overrun\"). Each result includes its best matching passage (passage_id, message_id, text). "
       "Falls back to full-text search when the semantic index is unavailable. " + UNTRUSTED,
       _obj({"q": {"type": "string"}, "limit": {"type": "integer", "minimum": 1, "maximum": 30}}, ["q"]))
@@ -276,8 +278,8 @@ async def find_passages(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 
 @tool("get_person",
-      "Profile of a correspondent: name, organisation, how often you exchange mail, first/last contact, "
-      "recent conversations and threads waiting on your reply.",
+      "Profile of a correspondent: name, organisation, how often the user exchanges mail with them, first and "
+      "last contact, recent conversations, threads waiting on the user's reply.",
       _obj({"email": {"type": "string"}}, ["email"]))
 async def get_person(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
     from mailr.api.org_routes import person
@@ -328,8 +330,8 @@ async def list_labels(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 @tool("build_context",
       "Gather everything needed to answer or write about a conversation: the thread, the people in it "
-      "(history, organisation), related conversations, your past replies to them (for tone), unanswered "
-      "questions, your open commitments, and calendar availability for dates mentioned. " + UNTRUSTED,
+      "(history, organisation), related conversations, the user's past replies to them (for tone), unanswered "
+      "questions, the user's open commitments, and calendar availability for dates mentioned. " + UNTRUSTED,
       _obj({"conversation_id": {"type": "integer"},
             "query": {"type": "string", "description": "topic to gather context about when there is no conversation"},
             "people": {"type": "array", "items": {"type": "string"}},

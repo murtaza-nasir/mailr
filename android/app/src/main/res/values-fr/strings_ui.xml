@@ -74,7 +74,7 @@
     <string name="ui_live_gone">Ce %1$s a été supprimé ailleurs.</string>
     <string name="ui_live_yours">Le vôtre</string>
     <string name="ui_live_empty">(vide)</string>
-    <string name="ui_setup_link_signed_in">Vous êtes déjà connecté, le lien de configuration n\'a donc pas été utilisé. Pour utiliser un autre serveur, déconnectez-vous d\'abord.</string>
+    <string name="ui_setup_link_signed_in">Déjà connecté. Pour utiliser le lien de configuration, déconnectez-vous d’abord.</string>
     <string name="ui_menu_organize">Organiser</string>
     <string name="ui_menu_more">Plus</string>
 </resources>

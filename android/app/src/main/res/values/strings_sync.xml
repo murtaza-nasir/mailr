@@ -1,24 +1,23 @@
 <resources>
     <string name="sync_action_archive">Archive</string>
-    <string name="sync_action_mark_read">Mark read</string>
+    <string name="sync_action_mark_read">Mark as read</string>
     <string name="sync_action_reply">Reply</string>
     <string name="sync_reply_empty">Reply is empty.</string>
     <string name="sync_reply_nothing">Nothing to reply to.</string>
     <string name="sync_reply_not_sent">Reply not sent</string>
-    <string name="sync_reply_timeout">No answer from the server in time. Check Sent before replying again.</string>
     <string name="sync_assistant_done">Done</string>
     <string name="sync_no_reply_from">No reply from %1$s</string>
     <string name="sync_no_reply_yet">No reply yet</string>
     <string name="sync_no_subject">(no subject)</string>
     <string name="sync_new_message">New message</string>
     <string name="sync_agent_wants">%1$s requests approval to %2$s</string>
-    <string name="sync_an_agent">An agent</string>
-    <string name="sync_waiting_ok">Waiting for your OK</string>
-    <string name="sync_agent_waiting_ok">An agent request is waiting for your approval</string>
-    <string name="sync_allow_once">Allow once</string>
+    <string name="sync_waiting_ok">Waiting for approval</string>
+    <string name="sync_allow_once">Approve</string>
     <string name="sync_deny">Deny</string>
     <string name="sync_message_not_sent">Message not sent</string>
-    <string name="sync_account_reenter">Enter the password again on the web: Settings → Mail → Mail accounts.</string>
+    <string name="sync_account_reenter">Enter the password again on the web: Settings → Mail → Accounts.</string>
+    <string name="sync_signed_out">Signed out</string>
+    <string name="sync_signed_out_body">Sign in again to get mail.</string>
     <string name="sync_account_password">Mail account password required</string>
     <string name="sync_new_mail">New mail</string>
     <string name="sync_push_test">Test notification · push works</string>
@@ -57,12 +56,12 @@
         <item quantity="other">Delete forever %d conversations</item>
     </plurals>
     <plurals name="sync_queued_read">
-        <item quantity="one">Mark read: %d conversation</item>
-        <item quantity="other">Mark read: %d conversations</item>
+        <item quantity="one">Mark as read: %d conversation</item>
+        <item quantity="other">Mark as read: %d conversations</item>
     </plurals>
     <plurals name="sync_queued_unread">
-        <item quantity="one">Mark unread: %d conversation</item>
-        <item quantity="other">Mark unread: %d conversations</item>
+        <item quantity="one">Mark as unread: %d conversation</item>
+        <item quantity="other">Mark as unread: %d conversations</item>
     </plurals>
     <plurals name="sync_queued_star">
         <item quantity="one">Star %d conversation</item>
@@ -73,12 +72,12 @@
         <item quantity="other">Unstar %d conversations</item>
     </plurals>
     <plurals name="sync_queued_important">
-        <item quantity="one">Mark important: %d conversation</item>
-        <item quantity="other">Mark important: %d conversations</item>
+        <item quantity="one">Mark as important: %d conversation</item>
+        <item quantity="other">Mark as important: %d conversations</item>
     </plurals>
     <plurals name="sync_queued_not_important">
-        <item quantity="one">Mark not important: %d conversation</item>
-        <item quantity="other">Mark not important: %d conversations</item>
+        <item quantity="one">Mark as not important: %d conversation</item>
+        <item quantity="other">Mark as not important: %d conversations</item>
     </plurals>
     <plurals name="sync_queued_snooze">
         <item quantity="one">Snooze %d conversation</item>

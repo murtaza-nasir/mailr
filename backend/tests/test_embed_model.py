@@ -1,5 +1,5 @@
 """Each message vector records its embedding model, and vector queries compare only
-vectors of the current model. `mailr embed-model-backfill` records the current model on vectors
+vectors of the current model. `mailr maintenance embed-model-backfill` records the current model on vectors
 stored before the column existed."""
 
 from embedfake import embedding_endpoint, vector

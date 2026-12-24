@@ -106,7 +106,7 @@ export function movedFrom(e: CalEvent, p: CalPrefs): string | null {
   if (!e.is_override || !e.recurrence_id || e.allDay) return null
   const orig = new Date(e.recurrence_id)
   if (Number.isNaN(orig.getTime()) || orig.getTime() === e.startAt.getTime()) return null
-  const day = formatInstant(orig, dateLocale('en-GB'), { weekday: 'short' }, p.zone)
+  const day = formatInstant(orig, dateLocale(), { weekday: 'short' }, p.zone)
   return tr('calendar.eventInfo.movedFrom', { day, time: formatTime(orig, p, { compact: true }) })
 }
 

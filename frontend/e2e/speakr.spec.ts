@@ -120,7 +120,7 @@ test('speakr.connect and speakr.sync: the wizard tests and connects, the card sy
 
   const c = page.getByTestId('speakr-card')
   await expect(c).toContainText('312 recordings')
-  await expect(c).toContainText('local only')
+  await expect(c).toContainText('Local only')
   await expect(c).not.toContainText('spk_secret_token_value')
   await c.getByRole('button', { name: 'Sync now' }).click()
   await expect.poll(() => sent.some((x) => x.path === '/api/v1/connectors/77/sync')).toBe(true)
@@ -128,7 +128,7 @@ test('speakr.connect and speakr.sync: the wizard tests and connects, the card sy
   await c.getByLabel('Keep recordings away from hosted models').click()
   await expect.poll(() => sent.find((x) => x.method === 'PATCH')?.body).toEqual({ data_class: 'normal' })
   await expect(c.getByLabel('Keep recordings away from hosted models')).not.toBeChecked()
-  await expect(c).not.toContainText('local only')
+  await expect(c).not.toContainText('Local only')
   // Speakr is not a mail account.
   await expect(page.locator('section').filter({ hasText: 'Mail accounts' }).getByText('Speakr (dana)')).toHaveCount(0)
 })
@@ -523,6 +523,6 @@ test('Last time on an upcoming event and its reminder (event.last_recording)', a
     title: 'Lab meeting', detail: '', start, fire_at: start, fired_at: new Date().toISOString(), missed: false, state: 'fired', actions: ['snooze', 'dismiss'] }] } }))
   await page.goto('/mail/inbox')
   await page.getByTestId('waiting-bell').click()
-  await page.getByRole('dialog', { name: 'Waiting for you' }).getByTestId('reminder-row').first().click()
+  await page.getByRole('dialog', { name: 'Waiting' }).getByTestId('reminder-row').first().click()
   await expect(page.getByTestId('reminder-sheet').getByTestId('last-time')).toContainText('Pilot results are in')
 })

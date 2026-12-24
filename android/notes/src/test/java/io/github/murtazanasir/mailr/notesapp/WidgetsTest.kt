@@ -111,7 +111,7 @@ class WidgetsTest {
             onNode(hasContentDescription("Add eggs to Shopping")).assertExists()
             onNode(hasText("1 more").and(hasClickAction())).assertExists()
             // Offline, the foot says what waits.
-            onNode(hasText("2 checked · 1 pending change")).assertExists()
+            onNode(hasText("2 checked · 1 change waiting")).assertExists()
             onNode(hasContentDescription("Check 2 milk")).assertExists()
             // checkitem.voice_add: the microphone opens voice add for this list.
             onNode(hasContentDescription("Dictate items for Shopping").and(hasClickAction())).assertExists()
@@ -131,6 +131,10 @@ class WidgetsTest {
         repo.drain()
         val model = WidgetModels.checklist(repo, shop.id, null) as WidgetModel.ChecklistModel
         assertEquals(listOf("coffee", "eggs"), model.usualItems.map { it.text })
+        // A redraw reads the kept suggestions: no request to the server.
+        val asked = fake.log.count { it.path.endsWith("/usual") }
+        WidgetModels.checklist(repo, shop.id, null)
+        assertEquals(asked, fake.log.count { it.path.endsWith("/usual") })
         fake.offline = true
         assertEquals(listOf("coffee", "eggs"),
             (WidgetModels.checklist(repo, shop.id, null) as WidgetModel.ChecklistModel).usualItems.map { it.text })

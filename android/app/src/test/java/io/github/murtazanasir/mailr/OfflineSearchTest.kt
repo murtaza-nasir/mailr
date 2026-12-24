@@ -73,4 +73,20 @@ class OfflineSearchTest {
         assertFalse(OfflineSearch.search(all, "booking").isEmpty())
         assertTrue(OfflineSearch.search(all, "nothing-like-this").isEmpty())
     }
+
+    /** A list not loaded for two weeks is dropped from the phone; one loaded lately stays. */
+    @Test fun listsNotLoadedForTwoWeeksAreDropped() = runTest {
+        val now = System.currentTimeMillis()
+        val old = MailView(q = "from:dana")
+        val recent = MailView()
+        fun rows(v: MailView) = Fixtures.conversations.take(2).mapIndexed { i, c ->
+            ListItemEntity(v.key, c.id, i.toLong(), MailrJson.encodeToString(ConversationSummary.serializer(), c))
+        }
+        db.lists().replacePage(old.key, rows(old), RemoteKeyEntity(old.key, null, 2, now - 15L * 24 * 60 * 60 * 1000))
+        db.lists().replacePage(recent.key, rows(recent), RemoteKeyEntity(recent.key, null, 2, now - 60_000))
+        repo.trimLists(now)
+        assertTrue(db.lists().first(old.key, 50).isEmpty())
+        assertEquals(null, db.lists().key(old.key))
+        assertEquals(2, db.lists().first(recent.key, 50).size)
+    }
 }

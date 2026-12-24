@@ -95,6 +95,27 @@ def test_plan_occurrence_delete_whole_delete_cancel_and_private_changes():
     assert organizer.plan(None, _cal(_vevent(organizer="alice@acme.example")), {ME}) == []
 
 
+def test_one_moved_occurrence_names_its_times_and_its_cancel_outranks_it():
+    """Moving one occurrence sends an update that names that occurrence, its new time and the old
+    one (not the series' first date); cancelling it later goes out above the override's SEQUENCE."""
+    rule = "RRULE:FREQ=WEEKLY;COUNT=4\r\n"
+    old = _cal(_vevent(extra=rule))
+    moved = _vevent(start="20261013T100000Z", end="20261013T110000Z", seq=1,
+                    extra="RECURRENCE-ID:20261012T090000Z\r\n").replace("\r\nRRULE", "\r\nX-NONE")
+    new = _cal(_vevent(extra=rule) + moved)
+    [m] = organizer.plan(old, new, {ME})
+    assert (m.kind, m.recurrence_id) == ("update", "2026-10-12T09:00:00+00:00")
+    body = organizer.body_text(m, "Me", UTC)
+    assert "changed one occurrence" in body
+    assert "13 Oct" in body and "Was:" in body and "12 Oct" in body and "5 Oct" not in body
+    gone = _cal(_vevent(extra=rule) + moved.replace("SEQUENCE:1", "SEQUENCE:1\r\nSTATUS:CANCELLED"))
+    [c] = organizer.plan(new, gone, {ME})
+    assert c.method == "CANCEL" and "SEQUENCE:2" in c.ics
+    # An occurrence never edited: one above the series.
+    [x] = organizer.plan(old, _cal(_vevent(extra=rule + "EXDATE:20261019T090000Z\r\n")), {ME})
+    assert "SEQUENCE:1" in x.ics
+
+
 def test_stamp_sets_organizer_me_and_schedule_agent_on_auto_scheduling_servers():
     raw = _parse(_cal("BEGIN:VEVENT\r\nUID:n\r\nDTSTAMP:20260920T100000Z\r\nDTSTART:20261005T090000Z\r\n"
                       f"SUMMARY:x\r\nATTENDEE:mailto:{DANA}\r\nEND:VEVENT\r\n"))
@@ -396,3 +417,34 @@ async def test_unverified_update_and_cancel_wait_for_the_user(client, user):
     assert r.status_code == 200 and r.json()["applied"] and r.json()["confirmed"], r.text
     assert (await _stored(user, uid)).start_at == datetime(2026, 10, 5, 13, tzinfo=UTC)
     assert (await client.post(f"/api/v1/messages/{mid}/itip/apply")).status_code == 409  # nothing pending now
+
+
+async def test_failed_options_is_cached_for_a_day(monkeypatch):
+    """A server whose OPTIONS fails is treated as a plain server and not asked again on every
+    write; after a day it is asked again."""
+    import time as _time
+    from contextlib import asynccontextmanager
+    from types import SimpleNamespace
+
+    from mailr.calendar import sync
+
+    calls = []
+
+    @asynccontextmanager
+    async def failing(conn, user):
+        calls.append(1)
+        raise OSError("refused")
+        yield  # pragma: no cover
+
+    class _Db:
+        async def get(self, model, key):
+            return None
+
+    monkeypatch.setattr(sync, "dav_client", failing)
+    conn = SimpleNamespace(id=1, user_id=1, state={})
+    assert await organizer.auto_schedule(_Db(), conn) is False
+    assert await organizer.auto_schedule(_Db(), conn) is False
+    assert len(calls) == 1
+    conn.state["caldav"]["auto_schedule_failed_at"] = _time.time() - 2 * 86400
+    assert await organizer.auto_schedule(_Db(), conn) is False
+    assert len(calls) == 2

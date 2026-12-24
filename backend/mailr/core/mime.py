@@ -38,10 +38,19 @@ def norm_subject(s: str) -> str:
     return _WS.sub(" ", s).strip().lower()
 
 
+# The sizes of the columns these go into (models.Message): a longer value would stop the
+# email from being stored at all.
+MAX_MSGID = 998
+MAX_FROM_EMAIL = 320
+MAX_FROM_NAME = 300
+
+
 def parse_msgids(value: str | None) -> list[str]:
+    """The message ids in a header, without ids too long to store (an over-long Message-ID gets
+    a made-up one at ingest; an over-long In-Reply-To or References entry is dropped)."""
     if not value:
         return []
-    return _MSGID.findall(value)
+    return [x for x in _MSGID.findall(value) if len(x) <= MAX_MSGID]
 
 
 MAX_ADDRESSES = 1000  # per header; more is abuse, and getaddresses is super-linear
@@ -723,8 +732,8 @@ def _parse(raw: bytes, depth: int = 0) -> Parsed:
         in_reply_to=(parse_msgids(hdr("In-Reply-To")) or [None])[0],
         references=parse_msgids(hdr("References"))[-50:],
         subject=_WS.sub(" ", textsafe.clean(hdr("Subject"))).strip(),
-        from_email=frm.email,
-        from_name=frm.name,
+        from_email=frm.email[:MAX_FROM_EMAIL],
+        from_name=frm.name[:MAX_FROM_NAME],
         to=_addr_list(msg, "To"),
         cc=_addr_list(msg, "Cc"),
         bcc=_addr_list(msg, "Bcc"),
@@ -796,7 +805,8 @@ def _parse_minimal(raw: bytes) -> Parsed:
         message_id=(parse_msgids(one("Message-ID")) or [None])[0],
         in_reply_to=(parse_msgids(one("In-Reply-To")) or [None])[0],
         references=parse_msgids(one("References"))[-50:],
-        subject=textsafe.clean(one("Subject")), from_email=frm.email, from_name=frm.name,
+        subject=textsafe.clean(one("Subject")), from_email=frm.email[:MAX_FROM_EMAIL],
+        from_name=frm.name[:MAX_FROM_NAME],
         to=addrs("To"), cc=addrs("Cc"), bcc=addrs("Bcc"), reply_to=addrs("Reply-To"), delivered_to=delivery.envelope_recipients(msg),
         list_id=None, list_unsubscribe=None, date=date, text=body, html=None,
         snippet=make_snippet(body), body_text=body, attachments=[],
@@ -807,30 +817,47 @@ def _parse_minimal(raw: bytes) -> Parsed:
 
 def get_part(raw: bytes, index: int) -> tuple[bytes, str, str]:
     """Return (payload, content_type, filename) for the walk() index recorded in attachments."""
-    if too_deep(raw):
+    got = get_parts(raw, [index])
+    if index not in got:
         raise KeyError(index)
+    return got[index]
+
+
+def get_parts(raw: bytes, indexes) -> dict[int, tuple[bytes, str, str]]:
+    """(payload, content_type, filename) for each of these walk() indexes, from one parse of the
+    message; an index the message does not have is left out."""
+    want = set(indexes)
+    if not want or too_deep(raw):
+        return {}
     msg = email.message_from_bytes(raw, policy=email.policy.default)
+    out: dict[int, tuple[bytes, str, str]] = {}
     for idx, part in enumerate(msg.walk()):
-        if idx == index:
-            if is_attached_email(part):
-                # An attached email downloads as an .eml file of its own.
-                try:
-                    data = attached_email_bytes(part)
-                except Exception:  # noqa: BLE001
-                    data = b""
-                subject = ""
-                try:
-                    head = email.parser.BytesHeaderParser(policy=email.policy.default).parsebytes(data[:200_000])
-                    subject = _WS.sub(" ", textsafe.clean(str(head.get("Subject") or ""))).strip()
-                except Exception:  # noqa: BLE001, S110
-                    pass
-                return data, "message/rfc822", email_filename(part, subject)
-            return (
-                part.get_payload(decode=True) or b"",
-                part.get_content_type(),
-                safe_filename(part.get_filename()) or "attachment",
-            )
-    raise KeyError(index)
+        if idx in want:
+            out[idx] = _part_content(part)
+            if len(out) == len(want):
+                break
+    return out
+
+
+def _part_content(part) -> tuple[bytes, str, str]:
+    if is_attached_email(part):
+        # An attached email downloads as an .eml file of its own.
+        try:
+            data = attached_email_bytes(part)
+        except Exception:  # noqa: BLE001
+            data = b""
+        subject = ""
+        try:
+            head = email.parser.BytesHeaderParser(policy=email.policy.default).parsebytes(data[:200_000])
+            subject = _WS.sub(" ", textsafe.clean(str(head.get("Subject") or ""))).strip()
+        except Exception:  # noqa: BLE001, S110
+            pass
+        return data, "message/rfc822", email_filename(part, subject)
+    return (
+        part.get_payload(decode=True) or b"",
+        part.get_content_type(),
+        safe_filename(part.get_filename()) or "attachment",
+    )
 
 
 def inline_images(raw: bytes) -> dict[str, tuple[bytes, str]]:

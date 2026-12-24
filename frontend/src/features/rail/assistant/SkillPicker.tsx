@@ -7,7 +7,7 @@
 
 import { useQuery } from '@tanstack/react-query'
 import { Sparkles, SquareSlash } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
 import { api } from '../../../api/client'
 import { t } from '../../../i18n'
 import { matchCommands, useCommands } from './commands'
@@ -52,6 +52,7 @@ export function useSkillPicker(value: string, setValue: (v: string) => void, ref
   const [caret, setCaret] = useState(0)
   const [active, setActive] = useState(0)
   const [dismissedAt, setDismissedAt] = useState<number | null>(null)
+  const listId = useId()
   const tok = tokenAt(value, caret)
   const leading = tok !== null && withCommands && value.slice(0, tok.start).trim() === '' && !value.startsWith('//', tok.start)
   const matches = useMemo((): PickItem[] => {
@@ -126,10 +127,11 @@ export function useSkillPicker(value: string, setValue: (v: string) => void, ref
   )
 
   const popover = open ? (
-    <ul className="skill-pop" role="listbox" aria-label={leading ? t('rail.assistant.commands.label') : t('common.skills')} ref={listRef}>
+    <ul className="skill-pop" role="listbox" id={listId} aria-label={leading ? t('rail.assistant.commands.label') : t('common.skills')} ref={listRef}>
       {matches.map((s, i) => (
         <li
           key={`${s.kind}:${s.name}`}
+          id={`${listId}-${i}`}
           role="option"
           aria-selected={i === active}
           className={i === active ? 'active' : ''}
@@ -150,5 +152,12 @@ export function useSkillPicker(value: string, setValue: (v: string) => void, ref
     </ul>
   ) : null
 
-  return { onKeyDown, sync, popover, open }
+  // For the text box: screen readers hear the list open and the option the arrow keys reach.
+  const inputProps = {
+    'aria-autocomplete': 'list' as const,
+    'aria-expanded': open,
+    'aria-controls': open ? listId : undefined,
+    'aria-activedescendant': open && matches.length ? `${listId}-${active}` : undefined,
+  }
+  return { onKeyDown, sync, popover, open, inputProps }
 }

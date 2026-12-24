@@ -4,7 +4,7 @@ Time"); an event added from an Outlook invite was stored and served with that na
 browser's date formatter threw. Covered here: parsing (Exchange, Google, Apple, unknown), the
 writer's output (IANA TZID + VTIMEZONE, UID and SEQUENCE kept), iTIP summaries, the API contract
 (a sweep of the routes over an old record stored with a raw name), the migration and the repair
-command `mailr calendar-fix-zones`."""
+command `mailr maintenance calendar-fix-zones`."""
 
 import importlib.util
 import pathlib
@@ -102,6 +102,10 @@ def test_iana_helper():
     assert tzmod.iana("Central Standard Time") == "America/Chicago"
     assert tzmod.iana("America/Chicago") == "America/Chicago"
     assert tzmod.iana("/mozilla.org/20050126_1/Europe/London") == "Europe/London"
+    # A prefixed id whose zone is one word.
+    assert tzmod.iana("/mozilla.org/20070129_1/Japan") == "Japan"
+    assert tzmod.iana("/softwarestudio.org/Olson_20011030_5/UTC") == "UTC"
+    assert tzmod.iana("/Singapore") == "Singapore"
     assert tzmod.iana("Etc/UTC") == tzmod.iana("Z") == "UTC"
     assert tzmod.iana("Customized Time Zone") is None and tzmod.iana("") is None and tzmod.iana(None) is None
     assert tzmod.iana("UTC-05:00") is None

@@ -20,7 +20,7 @@ function fold(line: string): string {
 const stamp = (iso: string) => iso.replace(/[-:]/g, '').replace(/\+00:00$/, 'Z').replace(/\.\d+/, '')
 
 export function toIcs(events: ApiEvent[], name: string): string {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', t('calendar.ics.prodidMailrCalendarExportEn'), fold(`X-WR-CALNAME:${esc(name)}`)]
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//mailr//calendar export//EN', fold(`X-WR-CALNAME:${esc(name)}`)] // i18n-ignore: an iCalendar field
   const now = stamp(utcIsoformat(new Date()))
   for (const e of events) {
     lines.push('BEGIN:VEVENT', fold(`UID:${e.uid}`), `DTSTAMP:${now}`)

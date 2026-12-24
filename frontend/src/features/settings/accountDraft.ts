@@ -1,5 +1,5 @@
 // The body of POST /connectors/test and POST /connectors for a mail account, shared by the
-// add-account wizard (Settings → Mail → Mail accounts) and the setup guide's Connect your email step.
+// add-account wizard (Settings → Mail → Accounts) and the setup guide's Email accounts step.
 
 import type { ConnectorMode, ServerSettings, TestResult } from '../../api/types'
 

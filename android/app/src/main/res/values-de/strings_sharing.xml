@@ -4,7 +4,7 @@
     <string name="sharing_getting_ready">Vorbereiten…</string>
     <string name="sharing_send_to_yourself">An dich selbst senden</string>
     <string name="sharing_sent_to_yourself">An dich selbst gesendet</string>
-    <string name="sharing_will_send_online">Wird gesendet, sobald du wieder online bist</string>
+    <string name="sharing_will_send_online">Wartet, bis du online bist</string>
     <string name="sharing_not_sent">Nicht gesendet</string>
     <string name="sharing_couldnt_send">Konnte nicht an dich selbst gesendet werden</string>
     <string name="sharing_sign_in_first">Melde dich zuerst bei Mailr an</string>
@@ -53,7 +53,7 @@
     <string name="sharing_undoing">Rückgängig…</string>
     <string name="sharing_too_late_undo">Zu spät zum Rückgängigmachen</string>
     <string name="sharing_sign_in_to_send">Melde dich bei Mailr an, um dies zu senden.</string>
-    <string name="sharing_your_share">Dein Anteil</string>
+    <string name="sharing_your_share">Geteiltes Element</string>
     <string name="sharing_no_space">Nicht genügend freier Speicherplatz.</string>
     <string name="sharing_cant_read_file">%1$s konnte nicht gelesen werden</string>
     <plurals name="sharing_images_n">

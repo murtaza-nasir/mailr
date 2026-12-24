@@ -61,12 +61,9 @@ log = logging.getLogger("mailr.outbound")
 
 LOCAL = "local"
 HOSTED = "hosted"
-LOCALITIES = (LOCAL, HOSTED)
 
 KINDS = ("chat", "classify", "embed", "transcribe", "websearch", "reader", "speakr_models", "error_tracker",
          "avatar", "account")
-# The household rule and the person's switch apply to these (intel/locality.py).
-MODEL_KINDS = frozenset({"chat", "classify", "embed", "transcribe", "speakr_models"})
 # The data policy applies to these. `account` is a person's own account at a service (the Speakr
 # API): the data there is theirs already, and what may be written to it is decided by its caller.
 POLICY_KINDS = frozenset(set(KINDS) - {"account"})
@@ -235,12 +232,6 @@ async def refresh_classes(force: bool = False) -> None:
         _LOCAL_TABLES.clear()
         _LOCAL_TABLES.update(tables)
         _classes_at = time.monotonic()
-
-
-def forget_classes() -> None:
-    """Read the sets again when the next scope opens (tests, an account switched to local-only)."""
-    global _classes_at
-    _classes_at = 0.0
 
 
 def row_local_only(obj: Any) -> bool:

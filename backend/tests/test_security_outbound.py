@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import httpcore
 import httpx
 import pytest
+from helpers.dead_code_moved import check_url_sync
 
 from mailr.core import netguard
 
@@ -531,6 +532,6 @@ def test_the_stacks_egress_container_is_a_valid_egress_proxy_but_not_a_user_targ
 
     assert imageproxy.check_egress("http://mailr:pw@egress:8888") == "http://mailr:pw@egress:8888"
     with pytest.raises(netguard.UnsafeTarget, match="infrastructure"):
-        netguard.check_url_sync("http://egress:8888/", private_ok=True)
+        check_url_sync("http://egress:8888/", private_ok=True)
     with pytest.raises(ValueError):
         imageproxy.check_egress("http://169.254.169.254:80")

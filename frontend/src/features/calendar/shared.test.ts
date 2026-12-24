@@ -29,7 +29,7 @@ describe('calendars people share', () => {
   it('names the owner, and says view only when the sharee cannot write', () => {
     expect(sharedLabel({ shared: { kind: 'user', owner: 'Rosa', level: 'edit', access: 'write' }, read_only: false })).toBe('Shared by Rosa')
     expect(sharedLabel({ shared: { kind: 'user', owner: 'Rosa', level: 'view', access: 'read' }, read_only: true })).toBe('Shared by Rosa · view only')
-    expect(ownerNote({ shared: { kind: 'user', owner: 'Rosa', level: 'view', access: 'read' } })).toBe('Only Rosa can rename or delete it. You can hide it.')
+    expect(ownerNote({ shared: { kind: 'user', owner: 'Rosa', level: 'view', access: 'read' } })).toBe('Only Rosa can rename or delete this calendar, but you can hide it.')
     expect(ownerNote({ shared: { kind: 'group', group: 'Family', access: 'read' } })).toMatch(/administrator/)
   })
 

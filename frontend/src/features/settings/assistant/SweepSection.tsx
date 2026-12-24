@@ -1,4 +1,4 @@
-// Settings → Ambrose → Sweep (backend agent/review.py): your standing rules for every bulk review
+// Settings → Ambrose → Routines → Sweep rules (backend agent/review.py): your standing rules for every bulk review
 // (the setting sweep_rules; /sweep, review_mail and routines), the built-in meaning of each move that
 // the rules adjust, and the moves you chose on review cards, remembered per sender (GET/DELETE
 // /agent/review-choices) with Remove and Clear all.

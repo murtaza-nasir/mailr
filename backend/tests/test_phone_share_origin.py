@@ -1,6 +1,6 @@
 """Shares from the phone ("Send to self", X-Mailr-Origin: android-share): filed as the user's own mail (sent_by_me: Sent, `from:me`, filters such as "Notes to
 self → Later"), while the assistant reads their text as untrusted (Message.origin, own_words).
-Also `mailr share-origin-backfill`, which repairs shares stored in between."""
+Also `mailr maintenance share-origin-backfill`, which repairs shares stored in between."""
 
 from __future__ import annotations
 

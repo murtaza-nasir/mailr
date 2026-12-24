@@ -18,7 +18,7 @@ import { calApi } from './data'
 import { gridInstant } from './geometry'
 import type { ApiTask } from './types'
 import { TableDateChip } from './tableDates'
-import { t as tr, appLocale } from '../../i18n'
+import { t as tr, dateLocale } from '../../i18n'
 import { clockOpts, formatInstant } from '../../lib/dates'
 import { ItemBoundary } from '../../components/bits'
 
@@ -81,7 +81,7 @@ function TaskChipInner({ t, style, timed }: { t: ApiTask; style?: CSSProperties;
     try {
       const out = await api.patch<ApiTask>(`/tasks/${encodeURIComponent(t.uid)}`, { ...changes, ...(t.etag ? { etag: t.etag } : {}) })
       refresh()
-      const when = due.length === 10 ? due : formatInstant(new Date(due), appLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockOpts() }, cal.prefs.zone)
+      const when = due.length === 10 ? due : formatInstant(new Date(due), dateLocale(), { weekday: 'short', hour: 'numeric', minute: '2-digit', ...clockOpts() }, cal.prefs.zone)
       toast({
         message: tr('calendar.taskChip.due', { when }), actionLabel: tr('common.undo'), duration: 7000,
         onAction: () => void api.patch(`/tasks/${encodeURIComponent(t.uid)}`, { ...undoBody(before, changes), ...(out.etag ? { etag: out.etag } : {}) })

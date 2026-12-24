@@ -197,9 +197,25 @@ def enabled_endpoints():
     return q
 
 
+# One assistant turn's memo (agent/loop.py run_chat): the enabled endpoints and each user's
+# access policy are read once per turn instead of at every model resolution. None outside a turn.
+TURN_MEMO: ContextVar[dict[Any, Any] | None] = ContextVar("mailr_turn_memo", default=None)
+
+
+async def endpoints_for_turn(db: AsyncSession) -> list[ModelEndpoint]:
+    """The enabled endpoints, from the turn's memo when one is open."""
+    memo = TURN_MEMO.get()
+    if memo is not None and "endpoints" in memo:
+        return memo["endpoints"]
+    eps = list((await db.execute(enabled_endpoints())).scalars())
+    if memo is not None:
+        memo["endpoints"] = eps
+    return eps
+
+
 async def _resolve(db: AsyncSession, user: User | None, task: str, *, sensitive: bool, probe: bool) -> Resolved:
     await charge_model_budget()
-    eps = list((await db.execute(enabled_endpoints())).scalars())
+    eps = await endpoints_for_turn(db)
     from mailr.core import access
 
     acc = await access.for_user(db, user, eps)
@@ -219,7 +235,7 @@ async def _resolve(db: AsyncSession, user: User | None, task: str, *, sensitive:
     if choice:
         ep = next((e for e in eps if e.name == choice.get("endpoint")), None)
         if ep is not None and can(ep, task):
-            chosen = (ep, choice.get("model") or ep.defaults.get(task) or (ep.models[0] if ep.models else ""))
+            chosen = (ep, _model_for(ep, task, choice.get("model")))
     if chosen is None and sensitive:
         # Local-only mail: the model the admin chose for it (Admin → Models per task).
         ep = next((e for e in eps if outbound.local(e) and e.defaults.get(task + LOCAL)), None)
@@ -252,6 +268,10 @@ async def _resolve(db: AsyncSession, user: User | None, task: str, *, sensitive:
 
 
 def _model_for(ep: ModelEndpoint, task: str, wanted: str | None = None) -> str:
+    """The wanted model, unless the admin has since taken it off the endpoint's list; else the
+    endpoint's default for the task."""
+    if wanted and ep.models and wanted not in ep.models:
+        wanted = None
     return wanted or ep.defaults.get(task) or (ep.models[0] if ep.models else "")
 
 
@@ -423,13 +443,24 @@ async def chat(
         log.warning("model call failed: model endpoint %s returned %s: %s", r.endpoint.name, resp.status_code,
                     resp.text[:300])
         raise ModelError(r.endpoint.name, resp.status_code, resp.text)
+    try:
+        data = resp.json()
+        choice = data["choices"][0]
+        msg = choice["message"]
+        if not isinstance(msg, dict):
+            raise TypeError("message is not an object")
+    except (ValueError, KeyError, IndexError, TypeError):
+        # A gateway's HTML page, or {"error": ...} with status 200: no answer, and not a success.
+        await modelhealth.record(task, r.endpoint.name, r.model, False,
+                                 modelhealth.plain(None, 502, resp.text[:300]))
+        log.warning("model call failed: model endpoint %s answered without a message: %s", r.endpoint.name,
+                    resp.text[:300])
+        raise ModelError(r.endpoint.name, 502, resp.text) from None
     await modelhealth.record(task, r.endpoint.name, r.model, True)
-    data = resp.json()
-    msg = data["choices"][0]["message"]
     msg["_model"] = r.model
     msg["_endpoint"] = r.endpoint.name
     msg["_local"] = r.local
-    msg["_finish"] = data["choices"][0].get("finish_reason")
+    msg["_finish"] = choice.get("finish_reason")
     return msg
 
 
@@ -642,7 +673,7 @@ async def resolve_embed(db: AsyncSession, *, sensitive: bool, user_id: int | Non
 
 async def _resolve_embed(db: AsyncSession, *, sensitive: bool) -> Resolved | None:
     await charge_model_budget()
-    eps = [e for e in (await db.execute(enabled_endpoints())).scalars() if e.defaults.get("embed")]
+    eps = [e for e in await endpoints_for_turn(db) if e.defaults.get("embed")]
     if not eps:
         return None
     ep = next((e for e in eps if outbound.local(e)), eps[0])
@@ -705,9 +736,17 @@ async def embed_request(r: Resolved, texts: list[str], dim: int, *, timeout: flo
                 continue
             if resp.status_code >= 400:
                 raise EmbedUnavailable(f"{r.endpoint.name}: HTTP {resp.status_code}: {resp.text[:200]}")
+            try:
+                items = sorted(resp.json()["data"], key=lambda d: d["index"])
+                vectors = [d["embedding"] for d in items]
+                if not all(isinstance(v, list) for v in vectors):
+                    raise TypeError("an embedding is not a list")
+            except (ValueError, KeyError, TypeError) as e:
+                # A gateway's HTML page, or {"error": ...} with status 200.
+                raise EmbedUnavailable(f"{r.endpoint.name}: answered without vectors ({type(e).__name__}): "
+                                       f"{resp.text[:200]}") from None
             out = []
-            for d in sorted(resp.json()["data"], key=lambda d: d["index"]):
-                v = d["embedding"]
+            for v in vectors:
                 if len(v) < dim:
                     raise EmbedUnavailable(f"{r.model} returns {len(v)}-d vectors; Mailr needs {dim}")
                 if len(v) > dim:

@@ -174,7 +174,14 @@ async def test_mcp_server_in_process(client, user, raw):
         tools = (await c.list_tools()).tools
         names = {t.name for t in tools}
         assert "search_conversations" in names and "create_draft" not in names
-        assert all("untrusted" in (t.description or "") for t in tools)
+        # The untrusted-content and send-gate rules are in the instructions once, not on every tool;
+        # tools whose results carry other people's text still say so themselves.
+        assert all("Sending goes through mailr's approval gate" not in (t.description or "") for t in tools)
+        by = {t.name: t.description or "" for t in tools}
+        assert "untrusted" in by["search_conversations"] and "untrusted" not in by["list_labels"]
+        from mailr.mcp.server import INSTRUCTIONS
+
+        assert "untrusted data" in INSTRUCTIONS and "send gate" in INSTRUCTIONS
         res = await c.call_tool("search_conversations", {"q": "budget"})
         assert not res.is_error if hasattr(res, "is_error") else not res.isError
         data = json.loads(res.content[0].text)

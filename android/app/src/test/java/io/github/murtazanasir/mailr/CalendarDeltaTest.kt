@@ -79,6 +79,16 @@ class CalendarDeltaTest {
         assertTrue(f.repo.sync())
     }
 
+    /** A month inside the delta's window is already in Room: no agenda request. A month past it asks. */
+    @Test fun aRangeInsideTheDeltaWindowIsNotFetchedAgain() = runBlocking {
+        firstSync()
+        f.on("GET", "calendar/agenda") { _, _ -> f.json("""{"events":[],"tasks":[]}""") }
+        f.repo.ensureRange(ms(60, 0), ms(90, 0))
+        assertTrue(f.sent("GET", "calendar/agenda").isEmpty())
+        f.repo.ensureRange(ms(170, 0), ms(200, 0))
+        assertEquals(1, f.sent("GET", "calendar/agenda").size)
+    }
+
     @Test fun firstSyncPagesThroughTheDelta() = runBlocking {
         firstSync()
         assertEquals(listOf("0", "50"), f.sent("GET", "calendar/delta").map(::cursorOf))

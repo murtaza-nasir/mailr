@@ -17,6 +17,7 @@ import io.github.murtazanasir.mailr.data.api.Person
 import io.github.murtazanasir.mailr.data.api.userMessage
 import io.github.murtazanasir.mailr.data.api.templates
 import io.github.murtazanasir.mailr.data.api.expandTemplate
+import io.github.murtazanasir.mailr.data.api.helpMeWrite
 import io.github.murtazanasir.mailr.data.api.MailrJson
 import io.github.murtazanasir.mailr.data.live.LivePort
 import io.github.murtazanasir.mailr.data.live.LiveSession
@@ -26,6 +27,7 @@ import io.github.murtazanasir.mailr.data.live.OpenEditors
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +104,10 @@ data class ComposeState(
     val suggestions: List<Person> = emptyList(),
     val suggestFor: Field? = null,
     val title: String = AppText.get(R.string.compose_title_compose),
+    /** Help me write is waiting for the assistant. */
+    val helpWriting: Boolean = false,
+    /** The body and subject before the assistant's text, for Undo (null: nothing to undo). */
+    val helpUndo: Pair<List<BodyBlock>, String>? = null,
 ) {
     val hasContent: Boolean get() = to.isNotEmpty() || cc.isNotEmpty() || subject.isNotBlank() || ComposeBody.hasContent(blocks) || attachments.isNotEmpty()
 
@@ -588,16 +594,64 @@ class ComposeViewModel(
                 _state.update { it.copy(error = AppText.get(R.string.compose_template_failed, e.userMessage())) }
                 return@launch
             }
-            val text = templateText(x.bodyHtml)
+            insertText(templateText(x.bodyHtml), x.subject)
+        }
+    }
+
+    /** [text] at the cursor, on lines of its own (a template's text, free times). */
+    private fun insertText(text: String, subject: String? = null) = edit { s ->
+        val at = cursor
+        val block = (s.blocks.firstOrNull { it.key == at?.first } ?: s.blocks.firstOrNull { it is BodyBlock.Text }) as? BodyBlock.Text
+        val blocks = if (block == null) ComposeBody.ofText(text) + s.blocks
+            else ComposeBody.setText(s.blocks, block.key, insertAt(block.text, if (at?.first == block.key) at.second else null, text))
+        s.copy(blocks = blocks, subject = if (s.subject.isBlank() && !subject.isNullOrBlank()) subject else s.subject)
+    }
+
+    /** ACT event.insert_times @android.editor: free slots for Insert free times (online only). */
+    suspend fun findTime(req: io.github.murtazanasir.mailr.data.api.FindTimeRequest) = g.calendar.findTime(req)
+
+    /** A free time from Find a time, as a line at the cursor ("Tue 6 Oct, 3:00 PM – 3:30 PM"). */
+    fun insertTime(start: java.time.LocalDateTime, end: java.time.LocalDateTime) =
+        insertText(freeTimeLine(start, end, java.util.Locale.getDefault()))
+
+    /**
+     * ACT draft.help_write @android.editor: Help me write. With text in the body the assistant edits it
+     * by [instructions]; else it drafts the message. The body becomes its text; Undo puts back what was there.
+     */
+    fun helpWrite(instructions: String) {
+        val s0 = _state.value
+        if (s0.helpWriting) return
+        _state.update { it.copy(helpWriting = true, error = null) }
+        viewModelScope.launch {
+            val mode = when { s0.forwardOf != null -> "forward"; s0.inReplyTo != null -> "reply"; else -> "new" }
+            val out = try {
+                g.api.helpMeWrite(mode, s0.forwardOf ?: s0.inReplyTo, instructions.trim(), s0.subject, s0.to.map { it.email },
+                    s0.cc.map { it.email }, s0.body, s0.identityId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(helpWriting = false, error = AppText.get(R.string.compose_help_failed, e.userMessage())) }
+                return@launch
+            }
+            val p = out["payload"] as? JsonObject
+            val html = (p?.get("html") as? JsonPrimitive)?.contentOrNull
+            val text = html?.let(::templateText) ?: (p?.get("text") as? JsonPrimitive)?.contentOrNull.orEmpty()
+            val subject = (p?.get("subject") as? JsonPrimitive)?.contentOrNull
+            if (text.isBlank()) { _state.update { it.copy(helpWriting = false) }; return@launch }
             edit { s ->
-                val at = cursor
-                val block = (s.blocks.firstOrNull { it.key == at?.first } ?: s.blocks.firstOrNull { it is BodyBlock.Text }) as? BodyBlock.Text
-                val blocks = if (block == null) ComposeBody.ofText(text) + s.blocks
-                    else ComposeBody.setText(s.blocks, block.key, insertAt(block.text, if (at?.first == block.key) at.second else null, text))
-                s.copy(blocks = blocks, subject = if (s.subject.isBlank() && x.subject.isNotBlank()) x.subject else s.subject)
+                val firstText = s.blocks.firstOrNull { it is BodyBlock.Text }
+                val blocks = if (firstText == null) ComposeBody.ofText(text) + s.blocks else ComposeBody.setText(s.blocks, firstText.key, text)
+                s.copy(blocks = blocks, subject = if (!subject.isNullOrBlank() && (s.subject.isBlank() || mode == "new")) subject else s.subject,
+                    helpWriting = false, helpUndo = s.blocks to s.subject)
             }
         }
     }
+
+    /** Undo after Help me write: the body and subject as they were. */
+    fun undoHelp() = edit { s -> s.helpUndo?.let { (b, sub) -> s.copy(blocks = b, subject = sub, helpUndo = null) } ?: s }
+
+    /** The assistant's text stays: Undo goes. */
+    fun keepHelp() = _state.update { it.copy(helpUndo = null) }
 
     fun toggleCc() = _state.update { it.copy(showCc = !it.showCc) }
     fun toggleQuoted() = _state.update { it.copy(showQuoted = !it.showQuoted) }

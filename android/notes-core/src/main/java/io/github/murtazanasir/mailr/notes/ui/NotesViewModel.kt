@@ -17,6 +17,7 @@ import io.github.murtazanasir.mailr.notes.data.OpState
 import io.github.murtazanasir.mailr.notes.data.Section
 import io.github.murtazanasir.mailr.notes.data.notesMessage
 import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -94,7 +95,8 @@ data class GridState(
 )
 
 /** A snackbar line with an optional Undo (shown for 7 s). */
-data class NotesMessage(val text: String, val undo: (suspend () -> Unit)? = null)
+/** A snackbar: [undo] runs from its button, labelled [action] (Undo when null). */
+data class NotesMessage(val text: String, val undo: (suspend () -> Unit)? = null, val action: String? = null)
 
 class NotesViewModel(val repo: NotesRepository, private val clock: () -> Long = AppClock::millis) : ViewModel() {
     val view = MutableStateFlow<NotesView>(NotesView.All)
@@ -139,7 +141,7 @@ class NotesViewModel(val repo: NotesRepository, private val clock: () -> Long = 
             .thenByDescending { it.updated })
         GridState(sorted, labels.map { l -> l.copy(count = cards.count { c -> !deleted(c) && l.name in c.labels }) },
             b.ops.size, b.ops.filter { it.state != OpState.QUEUED }, offline, synced, loaded = true)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, GridState())
+    }.flowOn(kotlinx.coroutines.Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, GridState())
 
     private fun deleted(c: Card) = when (c) {
         is Card.NoteCard -> c.note.deletedAt != null
@@ -226,10 +228,26 @@ class NotesViewModel(val repo: NotesRepository, private val clock: () -> Long = 
         }
     }
 
+    /** The link picker's search and what it found (null: no answer yet for the current text). */
+    val linkQuery = MutableStateFlow("")
+    val linkHits = MutableStateFlow<List<io.github.murtazanasir.mailr.notes.data.LinkTarget>?>(null)
+
+    /** ACT note.link @android.notes @android.notesapp: the link picker's one search over mail, events and tasks. */
+    fun searchLinks(q: String) {
+        linkQuery.value = q
+        linkHits.value = null
+        if (q.isBlank()) return
+        viewModelScope.launch {
+            kotlinx.coroutines.delay(300)
+            if (linkQuery.value != q) return@launch
+            val found = catching { repo.api.linkTargets(q.trim()) }.getOrDefault(emptyList())
+            if (linkQuery.value == q) linkHits.value = found
+        }
+    }
+
     /** Trash is read from the server when it is opened (the phone keeps what it saw deleted). */
     private suspend fun loadTrash() {
-        // The sync lists Trash by id; the cards come from GET /notes?view=trash. Nothing is stored here:
-        // a note deleted on another device shows after the next sync marks it.
+        // A pull: the sync marks what was deleted, here or on another device, and Trash lists those cards.
         catching { repo.pull() }
     }
 
@@ -250,6 +268,39 @@ class NotesViewModel(val repo: NotesRepository, private val clock: () -> Long = 
 
     fun say(text: String, undo: (suspend () -> Unit)? = null) {
         _messages.tryEmit(NotesMessage(text, undo))
+    }
+
+    /** A snackbar whose button is [action] (not Undo). */
+    fun offer(text: String, action: String, run: suspend () -> Unit) {
+        _messages.tryEmit(NotesMessage(text, run, action))
+    }
+
+    /**
+     * ACT checkitem.add @android.notes @android.notesapp, ACT note.add_items @android.notes @android.notesapp:
+     * the add line's text, one line or several, through the grammar. It runs in the ViewModel, so
+     * leaving the list right after Enter still adds it. The adds are one step of the editor's Undo;
+     * a line already on the list (another unit) is offered with "Add anyway".
+     */
+    fun addLine(noteId: String, text: String, sectionId: String?) {
+        viewModelScope.launch {
+            try {
+                val r = repo.addItems(noteId, text, sectionId = sectionId) ?: return@launch
+                val dup = r.duplicates.firstOrNull()?.replaceFirstChar { it.titlecase() }
+                if (r.added + r.merged.size + r.rechecked.size == 0) {
+                    if (dup != null) offer(AppText.get(R.string.notes_already_on_list, dup), AppText.get(R.string.notes_add_anyway)) {
+                        actIn(noteId) { repo.addItems(noteId, text, sectionId = sectionId, force = true)?.handle }
+                    }
+                    return@launch
+                }
+                // A step of the editor's Undo; Redo adds the same line again.
+                val hist = history(noteId)
+                val step = hist.recordOp(r.handle.label, r.handle) { repo.addItems(noteId, text, sectionId = sectionId)?.handle }
+                val label = if (dup != null) AppText.get(R.string.notes_added_but_already_on_list, r.handle.label, dup) else r.handle.label
+                say(label) { hist.undoStep(step) { say(it) } }
+            } catch (e: CancellationException) { throw e } catch (e: Exception) {
+                say(e.notesMessage())
+            }
+        }
     }
 
     /** Run a repository action; its undo handle becomes the snackbar's Undo. */

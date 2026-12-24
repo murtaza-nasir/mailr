@@ -67,7 +67,7 @@ async def get_calendar_defaults(ctx: ToolCtx, args: dict[str, Any]) -> ToolResul
     if not await cal.has_any_calendar(ctx.db, ctx.p.user_id, p=ctx.p):
         return ToolResult({"connected": False})
     try:
-        cals = [c for c in await cal.calendars(ctx.db, ctx.p.user_id, p=ctx.p) if "error" not in c]
+        cals = [c for c in await cal.collections(ctx.db, ctx.p.user_id, p=ctx.p) if "error" not in c]
     except Exception as e:  # noqa: BLE001
         raise ToolError(f"calendar unavailable: {e}"[:200]) from None
     cals, hidden, sens = await _split_local(ctx, cals)
@@ -101,8 +101,6 @@ _WHEN_ARGS = {
     "from": {"type": "string", "description": "YYYY-MM-DD (the whole day) or YYYY-MM-DDTHH:MM, in the user's zone"},
     "to": {"type": "string", "description": "YYYY-MM-DD (that day included) or YYYY-MM-DDTHH:MM, in the user's zone"},
 }
-_TIMES_NOTE = ("Times in results are in the user's zone with their UTC offset, and `when` says the weekday "
-               "(\"Sun 4 Oct 2026, 23:00–23:30 CDT\"): use them as given, do not convert them.")
 
 
 async def _occurrence_needed(ctx: ToolCtx, uid: str, occ: str | None, scope: str | None) -> None:
@@ -133,7 +131,7 @@ async def _tool_range(ctx: ToolCtx, args: dict[str, Any], default_days: int = 8)
 @tool("search_events",
       "List or search calendar events in a range: `when` (\"tomorrow\", \"next week\", a weekday) or `from`/`to` "
       "(default: today and the next 7 days). `text` takes words and the operators of search_calendar. Each item "
-      "has `cite`. " + _TIMES_NOTE,
+      "has `cite`.",
       _obj({**_WHEN_ARGS, "text": {"type": "string"},
             "calendar": {"type": "string", "description": "a calendar's name or id; default all"}}))
 async def search_events(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
@@ -174,7 +172,7 @@ async def search_events(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 @tool("list_calendar", "List calendar events in a range: `when` (\"tomorrow\", \"tonight\", \"next week\", a "
       "weekday) or `from`/`to` (default: today and the next 7 days). `calendars` limits to some calendars, `q` "
-      "filters like search_calendar. Items carry `occurrence` and `cite`. " + _TIMES_NOTE,
+      "filters like search_calendar. Items carry `occurrence` and `cite`.",
       _obj({**_WHEN_ARGS, "q": {"type": "string"},
             "calendars": {"type": "array", "items": {"type": "string"}}}))
 async def list_calendar(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
@@ -216,8 +214,7 @@ async def get_event(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 @tool("search_calendar",
       "Search events and tasks: words plus operators with: cal: list: tag: (or @tag) after: before: (ISO, "
       "today, tomorrow, a weekday) due:<date is:recurring is:invite is:done is:overdue has:guests has:video "
-      "has:email has:reminder loc: pri:high; '-' negates. An event item is its next occurrence. Items have `cite`. "
-      + _TIMES_NOTE,
+      "has:email has:reminder loc: pri:high; '-' negates. An event item is its next occurrence. Items have `cite`.",
       _obj({"q": {"type": "string"}, "kind": {"type": "string", "enum": ["event", "task", "all"]}, **_WHEN_ARGS,
             "calendars": {"type": "array", "items": {"type": "string"}},
             "limit": {"type": "integer", "minimum": 1, "maximum": 100}}))

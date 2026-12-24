@@ -3,7 +3,6 @@
 <resources>
     <string name="more_approval_needed_desc">Требуется подтверждение: %1$s</string>
     <string name="more_approval_outcome_desc">%1$s: %2$s</string>
-    <string name="more_an_agent">Агент</string>
     <string name="more_ask_about_approval">Спросить %1$s об этом подтверждении</string>
     <string name="more_ask_ambrose">Спросить %1$s</string>
     <string name="more_hide_details">Скрыть детали</string>
@@ -13,7 +12,7 @@
     <string name="more_deny">Отклонить</string>
     <string name="more_allow_menu">Другие варианты разрешения</string>
     <string name="more_always_allow">Разрешать всегда</string>
-    <string name="more_allow_once">Разрешить один раз</string>
+    <string name="more_allow_once">Подтвердить</string>
     <plurals name="more_allow_menu_also">
         <item quantity="one">Другие способы разрешить, также подтверждение %d другого ожидающего запроса</item>
         <item quantity="few">Другие способы разрешить, также подтверждение %d других ожидающих запросов</item>
@@ -21,6 +20,6 @@
         <item quantity="other">Другие способы разрешить, также подтверждение %d других ожидающих запросов</item>
     </plurals>
     <string name="more_card_menu">Другие действия</string>
-    <string name="more_why_asks">Почему это требуется</string>
+    <string name="more_why_asks">Причина запроса подтверждения</string>
     <string name="more_why_hide">Скрыть причину</string>
 </resources>

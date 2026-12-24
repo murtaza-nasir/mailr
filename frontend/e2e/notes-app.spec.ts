@@ -428,7 +428,7 @@ test('keys: g n, c and l, j and k, f, z; ? lists the Notes keys', async ({ page 
   await page.keyboard.press('n')
   await expect(page.getByTestId('notes-app')).toBeVisible()
   await page.keyboard.press('?')
-  await expect(page.getByRole('dialog', { name: 'Notes shortcuts' })).toContainText('Make it a list / make it text')
+  await expect(page.getByRole('dialog', { name: 'Notes shortcuts' })).toContainText('Convert to list / convert to text')
   await page.keyboard.press('Escape')
   // j moves among the cards the page shows: wait for them to load.
   await expect(page.locator('.nt-card').filter({ hasText: 'E2E Key two' })).toBeVisible()
@@ -500,8 +500,8 @@ test('a note from an email links back to it; links show as chips', async ({ page
   await page.locator('[data-mail-list] [role="row"]').filter({ hasText: 'E2E Read me' }).first().click()
   await page.getByRole('article').last().getByRole('button', { name: 'More', exact: true }).click()
   // ACT note.from_email @web.reader
-  await page.getByRole('menuitem', { name: 'Save to a note' }).click()
-  await page.locator('.toast').getByRole('button', { name: 'Open' }).click()
+  await page.getByRole('menuitem', { name: 'Create from email' }).hover()
+  await page.getByRole('menuitem', { name: 'Note', exact: true }).click()
   await expect(editor(page)).toBeVisible()
   await expect(editor(page).locator('.nt-link-chip')).toHaveCount(1)
   const n = (await list(page.request)).find((x) => x.title.includes('E2E Read me'))!
@@ -569,16 +569,17 @@ for (const theme of THEMES) {
   })
 }
 
-test('a note the server refuses keeps its text in the capture card', async ({ page }) => {
+test('a paste over the note limit is cut at the limit and said so', async ({ page }) => {
   // A pasted text over the 20,000-character limit closed the card and lost the text (Dec 2026).
   await open(page)
   await page.getByRole('button', { name: 'Take a note…' }).click()
   await page.getByRole('textbox', { name: 'Title' }).fill('E2E Long paste')
   const text = 'A long pasted paragraph. '.repeat(900)
   await page.getByRole('textbox', { name: 'Note' }).fill(text)
+  await expect(page.locator('.toast').filter({ hasText: /20,000 characters/ }).first()).toBeVisible()
+  expect((await page.getByRole('textbox', { name: 'Note' }).inputValue()).length).toBe(20000)
   await page.getByRole('heading', { name: 'Notes', exact: true }).click()
-  await expect(page.locator('.toast').filter({ hasText: /20000 characters/ }).first()).toBeVisible()
-  await expect(page.getByRole('textbox', { name: 'Title' })).toHaveValue('E2E Long paste')
-  expect((await page.getByRole('textbox', { name: 'Note' }).inputValue()).length).toBe(text.length)
-  expect((await list(page.request)).some((n) => n.title === 'E2E Long paste')).toBe(false)
+  await expect.poll(async () => (await list(page.request)).some((n) => n.title === 'E2E Long paste')).toBe(true)
+  const made = (await list(page.request)).find((n) => n.title === 'E2E Long paste')!
+  expect((await get(page.request, made.id)).body).toBe(text.slice(0, 20000).trimEnd())
 })

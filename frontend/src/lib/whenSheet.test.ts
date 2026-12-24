@@ -3,12 +3,12 @@
 // ACT task.reschedule, ACT event.snooze, ACT event.reschedule, ACT event.remind_before.
 ;(globalThis as unknown as { process: { env: Record<string, string> } }).process.env.TZ = 'America/Chicago'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import durationText from '../../../spec/cases/duration-cases.yaml?raw'
 import durationAndroid from '../../../android/app/src/test/resources/interaction/duration-cases.yaml?raw'
 import { readFlowYaml } from './flowYaml'
 import {
-  customResult, defaultBase, nearest, UNITS, hasBaseToggle, overdueText, relative, rememberBase, rememberedBase, resultLine, sheetGroups, verbHint,
+  customResult, defaultBase, nearest, UNITS, hasBaseToggle, overdueText, relative, rememberBase, rememberedBase, remindLine, resultLine, sheetGroups, unitLabel, verbHint,
   type SheetSpec,
 } from './whenSheet'
 
@@ -95,11 +95,18 @@ describe('custom: From now | From due time', () => {
   afterEach(() => localStorage.clear())
 
   it('counts from now or from the due', () => {
-    const s: SheetSpec = { verb: 'reschedule', kind: 'task', now: t(10, 1, 16, 7), anchor: t(10, 1, 12) }
-    expect(customResult(s, 'due', 8, 'days').at).toEqual(t(10, 9, 12))
-    expect(customResult(s, 'now', 8, 'days').at).toEqual(t(10, 9, 16, 7))
-    expect(customResult(s, 'now', 3, 'hours').at).toEqual(t(10, 1, 19, 7))
-    expect(resultLine(customResult(s, 'due', 8, 'days').at, s.now)).toMatch(/^→ Fri, Oct 9, 12:00 PM · in 8 days$|^→ Fri 9 Oct, 12:00 PM · in 8 days$/)
+    // A US browser: English dates follow its region (month first, 12-hour clock).
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('navigator', { language: 'en-US', languages: ['en-US'] })
+    try {
+      const s: SheetSpec = { verb: 'reschedule', kind: 'task', now: t(10, 1, 16, 7), anchor: t(10, 1, 12) }
+      expect(customResult(s, 'due', 8, 'days').at).toEqual(t(10, 9, 12))
+      expect(customResult(s, 'now', 8, 'days').at).toEqual(t(10, 9, 16, 7))
+      expect(customResult(s, 'now', 3, 'hours').at).toEqual(t(10, 1, 19, 7))
+      expect(resultLine(customResult(s, 'due', 8, 'days').at, s.now)).toMatch(/^→ Fri, Oct 9, 12:00 PM · in 8 days$|^→ Fri 9 Oct, 12:00 PM · in 8 days$/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('defaults: From now for a snooze, From due time for a reschedule; no toggle for event snooze or remind', () => {
@@ -154,7 +161,7 @@ describe('custom: From now | From due time', () => {
   it('says what the verb changes', () => {
     const s: SheetSpec = { verb: 'snooze', kind: 'task', now: t(10, 1, 16), anchor: t(10, 1, 12) }
     expect(verbHint(s, 'today 12:00 PM')).toBe('Only the reminder moves. The task stays due today 12:00 PM.')
-    expect(verbHint({ ...s, verb: 'reschedule' }, null)).toBe('The due moves. Its reminders follow.')
+    expect(verbHint({ ...s, verb: 'reschedule' }, null)).toBe('The due date and its reminders move.')
   })
 })
 
@@ -191,5 +198,16 @@ describe('the repeated autumn hour (1 Nov 2026, America/Chicago)', () => {
 
   it('"in 10 min" reads 10 minutes', () => {
     expect(relative(new Date('2026-11-01T07:22:00Z'), now)).toBe('in 10 min')
+  })
+})
+
+
+describe('the reminder result line', () => {
+  it('is one sentence from parts, with no English word left in it and no arrow', () => {
+    const now = t(10, 1, 12)
+    expect(remindLine(t(10, 1, 14, 30), now, () => '2:30 PM')).toBe('Reminder: Today, 2:30 PM · in 2 h 30 min')
+    expect(remindLine(t(10, 9, 9), now, () => '9:00 AM')).not.toMatch(/ on |→|←/)
+    expect(unitLabel('hours', true)).toBe('hours before')
+    expect(unitLabel('days')).toBe('days')
   })
 })

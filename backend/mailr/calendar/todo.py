@@ -42,6 +42,20 @@ from mailr.models import CalCollection, CalObject, EventLink, User
 
 log = logging.getLogger("mailr.calendar")
 
+
+TASK_SORTS = ("manual", "due", "date", "priority", "created", "title", "completed")
+
+
+def _reason(e: Exception) -> str:
+    """A failed item's detail: mailr's own refusal as written, a calendar server's as its status
+    only (its text holds the server's URL; logged)."""
+    from mailr.calendar import dav
+
+    if isinstance(e, ValueError | LookupError) and not isinstance(e, dav.DavError):
+        return str(e)[:300]
+    log.warning("task change failed: %s", str(e)[:500])
+    return dav.public_reason(e)
+
 STEP = 1 << 16  # spacing of X-APPLE-SORT-ORDER values after a renumber
 INLINE_RENUMBER = 40  # siblings renumbered inside the request; more go to the job
 # Tasks retagged inside the request; more go to the job. Each retag holds the task's lock across a
@@ -920,7 +934,7 @@ async def bulk(db: AsyncSession, user: User, p: Any, uids: list[str], op: str, a
             failed.append({"uid": uid, "error": "not_found", "detail": str(e).strip("'")})
         except Exception as e:  # noqa: BLE001
             await sp.rollback()
-            failed.append({"uid": uid, "error": "failed", "detail": str(e)[:300]})
+            failed.append({"uid": uid, "error": "failed", "detail": _reason(e)})
     return {"op": op, "ok": ok, "failed": failed, "items": items}
 
 
@@ -986,7 +1000,7 @@ async def retag_all(db: AsyncSession, user: User, p: Any, name: str, new_name: s
             ok += 1
         except Exception as e:  # noqa: BLE001
             await (db.rollback() if sp is None else sp.rollback())
-            failed.append({"uid": uid, "detail": str(e)[:200]})
+            failed.append({"uid": uid, "detail": _reason(e)})
     # Read again after the CalDAV round trips (a job's copy of the user is from its start), and
     # change only this tag's entry (core/usersettings.py).
     from mailr.core import usersettings
@@ -1007,7 +1021,11 @@ async def retag_job(payload: dict[str, Any], ctx) -> None:
     async with session_scope() as db:
         user = await db.get(User, int(payload["user_id"]))
         if user is not None:
-            await retag_all(db, user, None, str(payload["name"]), payload.get("new_name"), commit_each=True)
+            from mailr.core import permissions
+
+            # As the token that asked (its connector limits), else the user's own rights.
+            p = await permissions.requester(db, user, payload)
+            await retag_all(db, user, p, str(payload["name"]), payload.get("new_name"), commit_each=True)
 
 
 def fold_tags(rows: list[tuple[str, int, int]]) -> dict[str, tuple[str, int]]:
@@ -1235,8 +1253,8 @@ async def list_tasks(db: AsyncSession, user: User, p: Any, *, smart: str | None 
         where.append(cond)
         where += conditions(qr, now=w.now, user_tz=zone, collections=cols, p=p)
     sort = sort or (DEFAULT_SORT.get(smart) if smart else ("completed" if status == "completed" else "due"))
-    if sort not in ("manual", "due", "date", "priority", "created", "title", "completed"):
-        raise ValueError("sort must be manual, due, priority, created or title")
+    if sort not in TASK_SORTS:
+        raise ical.Invalid("calendar.task_sort", sorts=", ".join(TASK_SORTS))
     keys = sort_keys(sort)
     if cursor:
         where.append(keyset_after(keys, decode_cursor(cursor, keys)))

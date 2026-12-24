@@ -4,5 +4,5 @@
     <string name="auth_handover_not_notes">Somente o app Notas pode usar este login.</string>
     <string name="auth_handover_invalid">Solicitação de login inválida.</string>
     <string name="auth_handover_signed_out">O app Mailr não está conectado.</string>
-    <string name="auth_handover_unreachable">Não foi possível acessar seu servidor. %1$s</string>
+    <string name="auth_handover_unreachable">Não foi possível acessar o servidor. %1$s</string>
 </resources>

@@ -13,7 +13,8 @@ Fetching (`fetch`):
   target is checked again; no cookies, no referrer, a generic User-Agent;
 - optionally through an egress HTTP proxy (instance setting `image_proxy_egress`, for example a
   VPN container's proxy), so senders see the VPN's address and not the server's. Through the
-  proxy the image's host name is never resolved locally, and with MAILR_REQUIRE_EGRESS nothing
+  proxy the image's host name is looked up locally only as a check (a local or private answer
+  refuses the image; mailr never connects to it), and with MAILR_REQUIRE_EGRESS nothing
   is fetched without a usable proxy (core/egress.py, which builds every client and checks every
   hop here);
 - limits: MAX_BYTES per image, MAX_IMAGES and MAX_MESSAGE_BYTES per message, TIMEOUT per
@@ -292,6 +293,11 @@ def dimensions(data: bytes, ctype: str) -> tuple[int | None, int | None]:
                 if data[i] != 0xFF:
                     i += 1
                     continue
+                # Any number of 0xFF fill bytes may come before a marker.
+                while i + 1 < len(data) and data[i + 1] == 0xFF:
+                    i += 1
+                if i + 9 >= len(data):
+                    break
                 marker = data[i + 1]
                 if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
                     i += 2

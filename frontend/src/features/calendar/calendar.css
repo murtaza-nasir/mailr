@@ -1710,7 +1710,7 @@ body.cal-no-drop * {
 .popover.cal-pop {
   padding: 0;
   max-width: min(460px, calc(100vw - 16px));
-  max-height: min(640px, calc(100vh - 24px));
+  max-height: min(640px, calc(100dvh - 24px));
   background: var(--surface);
   border: 1px solid var(--divider);
   border-radius: var(--radius-lg);
@@ -2289,7 +2289,7 @@ body.cal-no-drop * {
 }
 .cal-card {
   width: min(480px, 100%);
-  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
   overflow-y: auto;
   background: var(--surface);
   border-radius: var(--radius-xl);
@@ -2381,7 +2381,7 @@ body.cal-no-drop * {
   display: flex;
   flex-direction: column;
   width: min(760px, 100%);
-  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   background: var(--surface);
   color: var(--text);
   border-radius: var(--radius-xl);
@@ -2392,7 +2392,7 @@ body.cal-no-drop * {
 .cal-editor.m-sheet {
   width: 100%;
   max-width: 760px;
-  height: calc(100vh - 24px);
+  height: calc(100dvh - 24px);
   max-height: none;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   animation: cal-sheet-in 220ms var(--ease);
@@ -2938,10 +2938,6 @@ body.cal-no-drop * {
   padding: 10px 20px 14px;
   border-top: 1px solid var(--divider);
 }
-.cal-editor-foot .btn.text.danger {
-  background: none;
-  color: var(--danger);
-}
 .cal-spacer {
   flex: 1;
 }
@@ -3162,7 +3158,8 @@ body.cal-no-drop * {
   margin: 0;
 }
 .cal-app.narrow .cal-title {
-  flex: 1;
+  flex: 1 1 auto;
+  min-width: 7ch;
   padding: 4px;
 }
 .cal-head .cal-viewchip {
@@ -3282,7 +3279,7 @@ body.cal-no-drop * {
 }
 @media (max-width: 720px) {
   .cal-editor.m-sheet {
-    height: calc(100vh - 8px);
+    height: calc(100dvh - 8px);
   }
   .cal-editor-head {
     padding-block: 10px 4px;

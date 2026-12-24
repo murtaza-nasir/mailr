@@ -323,7 +323,7 @@ class ChatsTest {
         val cb = ChatsCallbacks({}, {}, {}, {}, {})
         compose.setContent { Surface(Modifier.fillMaxSize()) { ChatListScreen(ui, "Ambrose", null, cb) } }
         compose.onNodeWithText("No chats yet").assertIsDisplayed()
-        compose.onNodeWithText("Your chats with Ambrose show here.").assertIsDisplayed()
+        compose.onNodeWithText("Chats with Ambrose are listed here.").assertIsDisplayed()
         ui = ChatsUi(loading = false, problem = ChatsProblem.OFFLINE)
         compose.onNodeWithText("You're offline").assertIsDisplayed()
         compose.onNodeWithText("Retry").assertIsDisplayed()

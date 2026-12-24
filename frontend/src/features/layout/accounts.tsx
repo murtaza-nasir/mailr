@@ -10,14 +10,15 @@
 // group showing its own account's mail.
 // Each account has a colour: a dot in its group and, in the unified list, on the rows of its mail.
 
-import { ChevronDown, ChevronRight, Clock, EllipsisVertical, File, FolderPlus, Inbox, OctagonAlert, Send, Trash2, X } from 'lucide-react'
-import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, Clock, EllipsisVertical, File, FolderPlus, Inbox, Lightbulb, OctagonAlert, Send, Trash2, X } from 'lucide-react'
+import { Fragment, useMemo, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 import { useLabelList, useMe, useUpdateSettings } from '../../api/hooks'
 import type { ConversationSummary, Label, MailAccount } from '../../api/types'
 import { MenuItem, Popover, useAnchor } from '../../components/Popover'
 import { accountLabelView, accountView, type AccountViewBase } from '../../lib/views'
-import { t } from '../../i18n'
+import { t, appLocale } from '../../i18n'
+import { useExpanded } from '../../lib/useExpanded'
 import { useSidebarCounts, type ViewCount } from './sidebarCounts'
 import type { NavEntry } from './mailboxes'
 
@@ -165,10 +166,10 @@ export function useAccountGroups(): AccountGroup[] {
 const NO_VIEWS: Record<string, ViewCount> = {}
 
 /** Where the hint's link goes: the setting's row in Settings → Mail → Inbox. */
-export const ACCOUNT_FOLDERS_SETTING = '/settings/mail/inbox#account-folders'
+export const ACCOUNT_FOLDERS_SETTING = '/settings/mail/labels#account-folders'
 
 /**
- * A one-line hint in the navigation, where the account groups would be: with two or more mail
+ * A one-line tip at the foot of the navigation: with two or more mail
  * accounts, "Show each account separately" is offered until the user dismisses it or changes the
  * setting (settings.account_folders_hint_dismissed; Settings → Mail → Inbox sets it too). It is no
  * navigation entry: a link to the setting and a ✕. Not in Focus (it has no navigation column).
@@ -181,6 +182,7 @@ export function AccountFoldersHint({ className = '', onNavigate }: { className?:
   const dismiss = () => upd.mutate({ account_folders_hint_dismissed: true })
   return (
     <div className={`acct-hint${className ? ` ${className}` : ''}`} data-testid="acct-folders-hint">
+      <Lightbulb size={14} aria-hidden />
       <Link to={ACCOUNT_FOLDERS_SETTING} className="acct-hint-link" data-tip={t('layout.accounts.hintTip')} onClick={onNavigate}>
         {t('settings.inboxTab.showEachAccountSeparately')}
       </Link>
@@ -221,7 +223,7 @@ export function AccountGroupToggle({ g, open, onToggle, className = 'nav-item na
       {/* The dot sits in the icon's place and the address right after it, at the start (RTL too). */}
       <span className="acct-lead"><AccountDot account={g.account} label={false} /></span>
       <bdi className="name">{g.account.address}</bdi>
-      {!open && g.unread > 0 && <span className="count">{g.unread}</span>}
+      {!open && g.unread > 0 && <span className="count">{g.unread.toLocaleString(appLocale())}</span>}
     </button>
   )
 }
@@ -239,7 +241,7 @@ export function AccountGroupNav({ g, storage, row, folders, onNewFolder, toggleC
   toggleStyle?: CSSProperties
   initial?: boolean
 }) {
-  const [open, toggle] = useStoredOpen(`${storage}.${g.account.id}`, initial)
+  const [open, toggle] = useExpanded(`${storage}.${g.account.id}`, initial)
   return (
     <div className="acct-group" role="group" aria-label={g.account.address} data-account={g.account.id}>
       <div className="acct-group-head">
@@ -252,21 +254,3 @@ export function AccountGroupNav({ g, storage, row, folders, onNewFolder, toggleC
   )
 }
 
-function useStoredOpen(key: string, initial: boolean): [boolean, () => void] {
-  const [v, setV] = useState(() => {
-    try {
-      const s = localStorage.getItem(key)
-      return s === null ? initial : s === '1'
-    } catch {
-      return initial
-    }
-  })
-  return [v, () => {
-    setV(!v)
-    try {
-      localStorage.setItem(key, v ? '0' : '1')
-    } catch {
-      /* private mode */
-    }
-  }]
-}

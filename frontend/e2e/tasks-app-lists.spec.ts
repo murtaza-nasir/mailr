@@ -45,7 +45,7 @@ async function open(page: Page, path = '/tasks/all') {
 
 async function listMenu(page: Page, name: string) {
   await nav(page, `list-${name}`).hover()
-  await page.getByRole('button', { name: `Actions for list ${name}` }).click()
+  await page.getByRole('button', { name: `Actions for task list ${name}` }).click()
 }
 
 test('lists: create, rename, colour, reorder, default and delete', async ({ page, seeded }) => {
@@ -64,7 +64,7 @@ test('lists: create, rename, colour, reorder, default and delete', async ({ page
   // ACT list.rename
   await listMenu(page, 'E2E Groceries')
   await item(page, 'Rename').click()
-  const ren = page.getByRole('dialog', { name: 'Rename list' })
+  const ren = page.getByRole('dialog', { name: 'Rename task list' })
   await ren.getByRole('textbox', { name: 'Name' }).fill('E2E Shopping')
   await ren.getByRole('button', { name: 'Rename' }).click()
   await expect.poll(async () => !!(await coll(page.request, 'E2E Shopping'))).toBe(true)
@@ -99,8 +99,8 @@ test('lists: create, rename, colour, reorder, default and delete', async ({ page
 
   // ACT list.delete: an empty list asks once.
   await listMenu(page, 'E2E Shopping')
-  await item(page, 'Delete list…').click()
-  await page.getByRole('dialog', { name: 'Delete “E2E Shopping”?' }).getByRole('button', { name: 'Delete list' }).click()
+  await item(page, 'Delete task list…').click()
+  await page.getByRole('dialog', { name: 'Delete “E2E Shopping”?' }).getByRole('button', { name: 'Delete task list' }).click()
   await expect.poll(async () => !!(await coll(page.request, 'E2E Shopping'))).toBe(false)
   await expect(nav(page, 'list-E2E Shopping')).toHaveCount(0)
 })
@@ -137,7 +137,10 @@ test('tags: rename, colour and delete from the left column', async ({ page, seed
   // ACT tag.delete
   await tagMenu('beta')
   await item(page, 'Delete tag').click()
-  await page.getByRole('dialog', { name: 'Delete the tag @beta?' }).getByRole('button', { name: 'Delete tag' }).click()
+  const del = page.getByRole('dialog', { name: 'Delete the tag @beta?' })
+  // A delete question starts on Cancel, as every confirm dialog does: Enter never deletes by accident.
+  await expect(del.getByRole('button', { name: 'Cancel' })).toBeFocused()
+  await del.getByRole('button', { name: 'Delete tag' }).click()
   await expect.poll(async () => (await one(page.request, 'E2E Tagged one'))?.categories ?? []).toEqual([])
   await expect.poll(async () => (await one(page.request, 'E2E Tagged two'))?.categories).toEqual(['keep'])
 })
@@ -190,7 +193,7 @@ test('bulk tags and priority, Delete completed, and Skip on a repeating task', a
   expect(p.ok()).toBeTruthy()
   await open(page, '/tasks/completed')
   await expect(row(page, 'E2E Done long ago')).toBeVisible()
-  await page.getByRole('button', { name: 'More list actions' }).click()
+  await page.getByRole('button', { name: 'More task list actions' }).click()
   await item(page, 'Delete completed…').click()
   await page.getByRole('dialog', { name: /^Delete \d+ completed task/ }).getByRole('button', { name: 'Delete' }).click()
   await expect.poll(async () => !!(await one(page.request, 'E2E Done long ago'))).toBe(false)

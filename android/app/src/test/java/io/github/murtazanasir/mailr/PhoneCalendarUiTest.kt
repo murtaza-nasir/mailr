@@ -116,14 +116,14 @@ class PhoneCalendarUiTest {
         }
         compose.onNodeWithTag("phonecal-7").assertTextContains("Show and send busy times", substring = true)
         compose.onNodeWithTag("phonecal-9").assertTextContains("Show and send details", substring = true)
-        compose.onNodeWithText("“Show and send details”, each event's title and place are sent as well", substring = true).assertExists()
+        compose.onNodeWithText("“Show and send details”: each event's title and place are sent as well", substring = true).assertExists()
         compose.onRoot().captureRoboImage("screenshots/phonecal-light-settings.png")
         // Four choices, in order; the details one says what it sends.
         compose.onNodeWithTag("phonecal-7").performClick()
         listOf("off", "show", "send", "details").forEach { compose.onNodeWithTag("phonecal-7-$it").assertExists() }
         assertEquals(listOf(PhoneCalMode.OFF, PhoneCalMode.SHOW, PhoneCalMode.SEND, PhoneCalMode.DETAILS), PhoneCalMode.entries)
         compose.onNodeWithTag("phonecal-7-details")
-            .assertTextContains("Titles and places are sent to your Mailr server; guests and descriptions are not.", substring = true)
+            .assertTextContains("Titles and places are sent to the Mailr server; guests and descriptions are not.", substring = true)
         compose.onNodeWithTag("phonecal-7-details").performClick()
         compose.onNodeWithTag("phonecal-9").performClick()
         compose.onNodeWithTag("phonecal-9-send").performClick()

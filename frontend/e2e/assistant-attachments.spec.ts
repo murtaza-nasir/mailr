@@ -49,7 +49,7 @@ test('attach with the paperclip and a paste, send, and see them in the chat', as
   await expect(panel.getByRole('status', { name: 'Uploading' })).toHaveCount(0)
   // A file the server cannot read is refused before upload.
   await panel.getByTestId('chat-attach-input').setInputFiles([{ name: 'tool.exe', mimeType: 'application/x-msdownload', buffer: Buffer.from('MZ') }])
-  await expect(page.getByText('tool.exe cannot be read')).toBeVisible()
+  await expect(page.getByText("tool.exe can't be read", { exact: false })).toBeVisible()
   await expect(chips).toHaveCount(2)
   // A pasted screenshot is attached too.
   const box = panel.locator('.chat-input textarea')
@@ -101,6 +101,25 @@ test('attach with the paperclip and a paste, send, and see them in the chat', as
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0)
   const dl = await page.request.get(`/api/v1/agent/attachments/${ids[1]}`)
   expect(await dl.text()).toBe('Buy milk on Friday.')
+})
+
+test('two quick pastes stop at five files', async ({ page }) => {
+  await openAmbrose(page)
+  const panel = page.locator('.side-panel')
+  const box = panel.locator('.chat-input textarea')
+  await box.focus()
+  // Two pastes of three files each, in one task: the second must see the first's three.
+  await box.evaluate((el, b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    for (const round of [1, 2]) {
+      const dt = new DataTransfer()
+      for (const n of [1, 2, 3]) dt.items.add(new File([bytes], `shot-${round}-${n}.png`, { type: 'image/png' }))
+      el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }))
+    }
+  }, PNG.toString('base64'))
+  await expect(page.getByText('at most 5', { exact: false }).first()).toBeVisible()
+  await expect(panel.getByRole('status', { name: 'Uploading' })).toHaveCount(0)
+  await expect(panel.getByTestId('chat-pending-file')).toHaveCount(5)
 })
 
 test('Settings → Ambrose → Models: the images switch', async ({ page }) => {

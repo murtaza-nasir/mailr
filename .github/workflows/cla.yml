@@ -1,34 +1,58 @@
 name: "CLA Reminder"
+
+# Posts the CLA terms once on every open pull request of a contributor. It runs
+# on a schedule: GitHub blocks pull_request_target on public repositories by
+# default, and a pull_request run of a fork may not comment. No code of a pull
+# request is checked out or run.
 on:
-  pull_request_target:
-    types: [opened]
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
 
 permissions:
   pull-requests: write
 
+concurrency:
+  group: cla-reminder
+
 jobs:
   cla-reminder:
+    if: github.repository == 'murtaza-nasir/mailr'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: "Post CLA Reminder"
+      - name: "Post the CLA reminder"
         uses: actions/github-script@v8
         with:
           script: |
-            const prNumber = context.payload.pull_request?.number;
-            if (!prNumber) return;
-            const body = `Thank you for your contribution!
-
-            By submitting this pull request, you agree to the terms of the [Contributor License Agreement (CLA)](https://github.com/${context.repo.owner}/${context.repo.repo}/blob/main/CLA.md).
-
-            **Key points:**
-            - You keep the copyright of your contribution.
-            - You grant permission to use it under Mailr's dual-licence model (AGPLv3 and commercial).
-            - Your contribution can then be included in both the open-source and the commercial versions of Mailr.
-
-            If you have questions about the CLA, please ask here.`.replace(/^ {12}/gm, '');
-            await github.rest.issues.createComment({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: prNumber,
-              body,
-            });
+            const { owner, repo } = context.repo;
+            const terms = 'you agree to the terms of the [Contributor License Agreement (CLA)]';
+            const body = [
+              'Thank you for your contribution!',
+              '',
+              `By submitting this pull request, ${terms}(https://github.com/${owner}/${repo}/blob/main/CLA.md).`,
+              '',
+              '**Key points:**',
+              '- You keep the copyright of your contribution.',
+              "- You grant permission to use it under Mailr's dual-licence model (AGPLv3 and commercial).",
+              '- Your contribution can then be included in both the open-source and the commercial versions of Mailr.',
+              '',
+              'If you have questions about the CLA, please ask here.',
+            ].join('\n');
+            const pulls = await github.paginate(github.rest.pulls.list, { owner, repo, state: 'open', per_page: 100 });
+            let failed = 0;
+            for (const pull of pulls) {
+              // Bots (Dependabot) and the owner do not need the reminder.
+              if (pull.user?.type === 'Bot' || pull.user?.login === owner) continue;
+              try {
+                const comments = await github.paginate(github.rest.issues.listComments,
+                  { owner, repo, issue_number: pull.number, per_page: 100 });
+                if (comments.some(c => c.user?.login === 'github-actions[bot]' && c.body?.includes(terms))) continue;
+                await github.rest.issues.createComment({ owner, repo, issue_number: pull.number, body });
+                core.info(`Reminder posted on #${pull.number}`);
+              } catch (error) {
+                failed += 1;
+                core.error(`#${pull.number}: ${error.message}`);
+              }
+            }
+            if (failed) core.setFailed(`${failed} pull request(s) without a reminder`);

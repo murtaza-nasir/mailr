@@ -163,7 +163,7 @@ class SpeakrRecordingsTest {
             MaterialTheme {
                 io.github.murtazanasir.mailr.ui.settings.SettingsScreen(prefs, "Me", "me@example.com", "https://mail.example.org", emptyList(),
                     io.github.murtazanasir.mailr.ui.settings.SettingsCallbacks(back = {}, update = { fn -> prefs = fn(prefs) }, revoke = {}, signOut = {}, openWeb = {}),
-                    speakrConnected = connected)
+                    speakrConnected = connected, group = io.github.murtazanasir.mailr.ui.settings.SettingsGroup.MAIL)
             }
         }
         compose.onNodeWithText("Recordings (Speakr)").assertDoesNotExist()
@@ -275,7 +275,7 @@ class SpeakrRecordingsTest {
         assertEquals("summary", body["mode"]!!.jsonPrimitive.content)
         // The suggested event link goes with it.
         assertEquals("ev-1", body["event_uid"]!!.jsonPrimitive.content)
-        assertEquals("Follow-up drafted. Nothing is sent until you send it.", said.last())
+        assertEquals("Follow-up drafted. Not sent yet.", said.last())
         assertTrue(f.requests.none { it.first.path.orEmpty().contains("/send") })
     }
 

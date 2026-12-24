@@ -1,4 +1,5 @@
 import { BookOpen, Bot, CircleHelp, CloudUpload, Download, ExternalLink, LogOut, Menu, Settings, Keyboard, Monitor, UserRound } from 'lucide-react'
+import { clearUserStorage } from '../../lib/userStorage'
 import { drain, usePending } from '../../lib/offlineQueue'
 import { forgetDeviceData } from '../../lib/serviceWorker'
 import { unsubscribePush } from '../reminders/notify'
@@ -21,6 +22,8 @@ import { useStandalone } from '../pwa/InstallGuide'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useThemeMeta } from '../../themes/useUITheme'
 import { t } from '../../i18n'
+import { PHONE_QUERY, matches } from '../../lib/breakpoints'
+import { TopBarCompose } from '../compose/ComposeFab'
 
 export function TopBar() {
   const nav = useNavigate()
@@ -35,7 +38,7 @@ export function TopBar() {
         aria-label={t('layout.topBar.mainMenu')}
         data-tip={t('layout.topBar.mainMenu')}
         onClick={() => {
-          if (window.matchMedia('(max-width: 900px)').matches) setMobileNav(!useUI.getState().mobileNavOpen)
+          if (matches(PHONE_QUERY)) setMobileNav(!useUI.getState().mobileNavOpen)
           else toggleSidebar()
         }}
       >
@@ -49,6 +52,7 @@ export function TopBar() {
       </a>
       <SearchBar />
       <div className="topbar-right">
+        <TopBarCompose />
         <AmbroseButton />
         <WaitingBell />
         <HelpButton className="icon-btn hide-mobile" />
@@ -137,9 +141,9 @@ export function AccountButton({ placement = 'bottom-end' }: { placement?: Placem
   const nav = useNavigate()
   const qc = useQueryClient()
   const account = useAnchor()
-  // Your picture: your default sending address's own, else your account picture (Settings → Mail → Mail accounts).
+  // Your picture: your default sending address's own, else your account picture (Settings → Mail → Accounts → Mail accounts).
   const myPic = ownPictureUrl(me)
-  const phone = useMediaQuery('(max-width: 900px)')
+  const phone = useMediaQuery(PHONE_QUERY)
   const pending = usePending((s) => s.ops.length)
   const standalone = useStandalone()
   const recordings = useAppNav().find((a) => a.app === 'recordings')
@@ -162,7 +166,7 @@ export function AccountButton({ placement = 'bottom-end' }: { placement?: Placem
       qc.clear()
       // UI state that belongs to this user must not greet the next one on this browser.
       try {
-        for (const k of ['mailr.panel', 'mailr.inbox.tab']) localStorage.removeItem(k)
+        clearUserStorage(localStorage)
         sessionStorage.clear()
       } catch {
         /* ignore */
@@ -261,7 +265,7 @@ export function QuickSettings({ onAll }: { onAll: () => void }) {
       </div>
       <LazyThemePicker compact />
       <div className="field-label" style={{ margin: '8px 0 4px' }}>
-        {t('layout.topBar.textAndSpacing')}
+        {t('layout.topBar.density')}
       </div>
       {radio('density', 'comfortable', t('common.roomy'))}
       {radio('density', 'default', t('common.standard'))}

@@ -80,7 +80,7 @@ class ChatFollowTest {
         // The turn stops and waits on the card: the card's buttons are in view.
         s.value = state(para(40), steps = true, approval = true, busy = false)
         compose.waitForIdle()
-        assertTrue("the approval card is in view", inView("Allow once"))
+        assertTrue("the approval card is in view", inView("Approve"))
         compose.onNodeWithTag("chat-jump").assertDoesNotExist()
     }
 
@@ -113,7 +113,7 @@ class ChatFollowTest {
         compose.onNodeWithTag("chat-jump").assertExists()
         compose.onNodeWithTag("chat-jump").performClick()
         compose.waitForIdle()
-        assertTrue("jump shows the card", inView("Allow once"))
+        assertTrue("jump shows the card", inView("Approve"))
         compose.onNodeWithTag("chat-jump").assertDoesNotExist()
     }
 

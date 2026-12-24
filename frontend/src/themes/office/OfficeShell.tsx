@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import { Logo } from '../../components/bits'
 import { WaitingBell } from '../../features/waiting/WaitingBell'
 import { ComposeDock } from '../../features/compose/ComposeDock'
-import { ComposeFab } from '../../features/compose/ComposeFab'
+import { ComposeFab, TopBarCompose } from '../../features/compose/ComposeFab'
 import { AccountButton, HelpButton, QuickSettingsButton } from '../../features/layout/TopBar'
 import { AmbroseButton } from '../../features/layout/AmbroseButton'
 import { AccountFolders, CreateLabelDialogWithParent, LabelList, NavRow, useExpanded } from '../../features/layout/Sidebar'
@@ -26,6 +26,8 @@ import type { MailAccount } from '../../api/types'
 import { OfficeReader } from './OfficeReader'
 import { AppRibbon, Ribbon } from './Ribbon'
 import { t } from '../../i18n'
+import { PHONE_QUERY } from '../../lib/breakpoints'
+import { useSidebarCollapsed } from '../../features/layout/sidebarState'
 
 const appName = (a: AppNavEntry) => a.title
 
@@ -35,10 +37,10 @@ const appName = (a: AppNavEntry) => a.title
  */
 export function OfficeShell({ children }: ShellProps) {
   const route = useMailRoute()
-  const mobile = useMediaQuery('(max-width: 900px)')
+  const mobile = useMediaQuery(PHONE_QUERY)
   const panel = useUI((s) => s.panel)
   const setPanel = useUI((s) => s.setPanel)
-  const collapsed = useUI((s) => s.sidebarCollapsed)
+  const collapsed = useSidebarCollapsed()
   const mobileOpen = useUI((s) => s.mobileNavOpen)
   const windows = useCompose((s) => s.windows)
   const labels = useMailboxes().labels
@@ -72,6 +74,7 @@ export function OfficeShell({ children }: ShellProps) {
         </a>
         <SearchBar />
         <div className="o-title-right">
+          <TopBarCompose />
           <AmbroseButton />
           <WaitingBell />
           <HelpButton className="icon-btn hide-mobile" />
@@ -190,7 +193,6 @@ function FolderPane() {
             {categories.map((e) => row(e))}
           </Section>
         </Section>
-        <AccountFoldersHint className="o-acct-hint" onNavigate={close} />
         {/* One node per account, as in Outlook, while "Show each account separately" is on. */}
         {accountGroups.map((g) => (
           <Section key={g.account.id} id={`acct.${g.account.id}`} title={g.account.address} lead={<AccountDot account={g.account} label={false} />}
@@ -211,6 +213,7 @@ function FolderPane() {
         >
           <LabelList labels={labels} current={current} onNavigate={close} onCreateChild={(p) => newLabel(p)} />
         </Section>
+        <AccountFoldersHint className="o-acct-hint" onNavigate={close} />
       </nav>
       <CreateLabelDialogWithParent parent={creating} account={creatingIn} onClose={() => setCreating(null)} />
     </>

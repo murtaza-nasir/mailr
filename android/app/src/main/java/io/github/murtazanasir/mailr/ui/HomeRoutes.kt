@@ -44,7 +44,8 @@ import io.github.murtazanasir.mailr.i18n.LocaleFormats
  *  notification choices. [scope] is the home screen's, so a change keeps going after Back. */
 @Composable
 internal fun SettingsRoute(g: AppGraph, nav: NavHostController, scope: CoroutineScope,
-                           assistantName: String = io.github.murtazanasir.mailr.data.api.AssistantGate.DEFAULT_NAME, show: (UiMessage) -> Unit) {
+                           assistantName: String = io.github.murtazanasir.mailr.data.api.AssistantGate.DEFAULT_NAME,
+                           group: io.github.murtazanasir.mailr.ui.settings.SettingsGroup? = null, show: (UiMessage) -> Unit) {
     val ctx = LocalContext.current
         val vm: SettingsViewModel = viewModel { SettingsViewModel(g) }
         val prefs by g.settings.prefs.collectAsStateWithLifecycle(io.github.murtazanasir.mailr.data.settings.Prefs())
@@ -103,7 +104,7 @@ internal fun SettingsRoute(g: AppGraph, nav: NavHostController, scope: Coroutine
             // ACT reminder.repeat @android.notification: saved on the server for the phone and the web; the phone keeps a copy for offline.
             setRemindAgain = { v -> scope.launch {
                 catching { g.calendar.setRemindAgain(v) }
-                    .onFailure { show(UiMessage(ctx.getString(R.string.ui_shell_remind_again_failed))) }
+                    .onFailure { show(UiMessage(ctx.getString(R.string.ui_shell_change_failed))) }
                 g.reminders.resync()
             } },
             push = io.github.murtazanasir.mailr.ui.settings.PushUi(pushInfo, pushTesting, pushTestResult, pushServer, live = prefs.liveConnection),
@@ -151,7 +152,7 @@ internal fun SettingsRoute(g: AppGraph, nav: NavHostController, scope: Coroutine
             openSweep = { nav.navigate(Routes.SWEEP) { launchSingleTop = true } },
             accounts = mailAccounts,
             openAccounts = { openUrl(ctx, g.sessions.server + "/settings/mail/accounts") },
-        ), speakrConnected = speakrConnected)
+        ), speakrConnected = speakrConnected, group = group)
         // The same dialog as Tasks ⋮ → Swipe actions; both read and write TaskUiPrefs.
         if (editSwipes) io.github.murtazanasir.mailr.ui.tasks.SwipeSettingsDialog(swipes.first, swipes.second, { editSwipes = false }) { r, l ->
             editSwipes = false

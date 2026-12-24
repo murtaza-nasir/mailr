@@ -77,7 +77,7 @@ def test_a_msg_renders_nested_params_and_falls_back(german):
     assert i18n.render(many, "de") == "3 Unterhaltungen archiviert"
     assert i18n.render(i18n.msg("no.such.key"), "de", fallback="Stored text") == "Stored text"
     assert i18n.render(None, "de", fallback="Stored text") == "Stored text"
-    assert i18n.render_params({"what": i18n.msg("activity.what.a_note")}) == {"what": "a note"}
+    assert i18n.render(i18n.msg("activity.what.a_note")) == "a note"
 
 
 def test_every_mail_note_and_table_phrase_has_its_key():

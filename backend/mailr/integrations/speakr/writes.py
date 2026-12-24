@@ -56,8 +56,8 @@ from mailr.models import Connector, SpeakrRecording
 
 MEDIA_EXT = (".mp3", ".m4a", ".wav", ".ogg", ".oga", ".opus", ".flac", ".aac", ".amr", ".wma", ".weba", ".webm",
              ".mp4", ".m4v", ".mov", ".mkv", ".avi", ".3gp", ".3gpp")
-WRITE_OFF = "Edits to Speakr are off for this account. Turn them on in Settings → Mail → Mail accounts → Speakr."
-SHARE_OFF = "Share links are off for this account. Turn them on in Settings → Mail → Mail accounts → Speakr."
+WRITE_OFF = "Edits to Speakr are off for this account. Turn them on in Settings → Mail → Accounts → Speakr."
+SHARE_OFF = "Share links are off for this account. Turn them on in Settings → Mail → Accounts → Speakr."
 
 
 SHARED_READ_ONLY = "This recording was shared with you without edit rights in Speakr."
@@ -155,7 +155,7 @@ async def connector_for_upload(db: AsyncSession, p: Any, cid: int | None) -> Con
     if cid is not None:
         conns = [c for c in conns if c.id == int(cid)]
     if not conns:
-        raise LookupError("no Speakr account is connected (Settings → Mail → Mail accounts → Speakr)")
+        raise LookupError("no Speakr account is connected (Settings → Mail → Accounts → Speakr)")
     return conns[0]
 
 

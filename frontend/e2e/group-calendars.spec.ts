@@ -54,7 +54,7 @@ accessTest('an admin adds a read-only group calendar with an editor (settings.gr
   await mockAdmin(page, posts, puts)
   await page.goto('/settings/admin/calendars')
   const panel = page.getByTestId('group-calendars')
-  await expect(panel.getByRole('heading', { name: 'Group calendars' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Group calendars' })).toBeVisible()
   await expect(panel.getByTestId('group-calendars-none')).toHaveText('No group calendars yet.')
 
   // Who gets a mailr calendar.
@@ -119,7 +119,7 @@ test('group calendars sit under Shared with their group, and only hiding is offe
   await expect(page.getByRole('checkbox', { name: 'Show School' })).toBeChecked()
   await page.getByRole('button', { name: 'Options for School' }).click()
   const menu = page.locator('.cal-cal-pop')
-  await expect(menu).toContainText('Only an administrator can rename or delete it')
+  await expect(menu).toContainText('Only an administrator can rename or delete this calendar')
   await expect(menu.getByRole('menuitem', { name: 'Delete…' })).toHaveCount(0)
   await expect(menu.getByRole('menuitem', { name: 'Rename…' })).toHaveCount(0)
 })
@@ -236,7 +236,7 @@ test('a member sees a free/busy-only group calendar as busy blocks (calendar.gro
   await busy.click()
   const detail = page.getByTestId('cal-detail')
   await expect(detail.getByRole('heading', { name: 'Busy' })).toBeVisible()
-  await expect(detail.getByTestId('shared-busy-note')).toHaveText('The family group calendar shares only its busy times with you. Its editors see the titles and details.')
+  await expect(detail.getByTestId('shared-busy-note')).toHaveText('The family group calendar is shared as busy times only. Its editors see titles and details.')
   await expect(detail.getByRole('button', { name: /^Edit/ })).toHaveCount(0)
   await expect(detail.getByRole('button', { name: /^Delete/ })).toHaveCount(0)
 })

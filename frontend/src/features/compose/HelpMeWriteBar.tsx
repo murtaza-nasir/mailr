@@ -28,8 +28,7 @@ export function HelpMeWriteBar({ text, setText, inputRef, picker, busy, hasBody,
         rows={1}
         value={text}
         placeholder={hasBody ? t('compose.helpMeWriteBar.whatShouldChangeEG') : isReply ? t('compose.helpMeWriteBar.describeYourReplyEG') : t('compose.helpMeWriteBar.describeTheEmailYouWant')}
-        aria-autocomplete="list"
-        aria-expanded={picker.open}
+        {...picker.inputProps}
         onSelect={picker.sync}
         onChange={(e) => {
           setText(e.target.value)
@@ -64,7 +63,7 @@ export function HelpMeWriteBar({ text, setText, inputRef, picker, busy, hasBody,
         data-form-type="other"
       />
       <button type="button" className="btn filled sm" disabled={!text.trim() || busy} onClick={onRun}>
-        {busy ? <Loader2 style={{ animation: 'spin 0.9s linear infinite' }} /> : t('common.create')}
+        {busy ? <Loader2 style={{ animation: 'spin 0.9s linear infinite' }} /> : (hasBody ? t('compose.helpMeWriteBar.rewrite') : t('compose.helpMeWriteBar.write'))}
       </button>
       <button type="button" className="icon-btn sm" aria-label={t('compose.helpMeWriteBar.closeHelpMeWrite')} onClick={onClose}>
         <X size={18} />

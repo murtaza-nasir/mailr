@@ -1,5 +1,5 @@
-// ACT mail.read @web.list, ACT mail.unread @web.list, ACT mail.star @web.list (Flag), ACT mail.delete @web.list, ACT mail.untrash @web.list (Restore)
-import { Flag, MailOpen, Mail, Paperclip, Trash2, ArchiveRestore, Pin } from 'lucide-react'
+// ACT mail.read @web.list, ACT mail.unread @web.list, ACT mail.star @web.list (Star), ACT mail.delete @web.list, ACT mail.untrash @web.list (Restore)
+import { Star, MailOpen, Mail, Paperclip, Trash2, ArchiveRestore, Pin } from 'lucide-react'
 import { memo, type MouseEvent } from 'react'
 import { appNavigate } from '../../lib/appNav'
 import type { ConversationSummary } from '../../api/types'
@@ -78,7 +78,7 @@ function OfficeRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, go
             <RowAccounts c={c} />
             <RowMuted c={c} />
             {c.has_attachments && <Paperclip aria-label={t('common.hasAttachment')} />}
-            {c.starred && <Flag className="o-flag" aria-label={t('themes.office.officeRow.flagged')} />}
+            {c.starred && <Star className="o-flag" aria-label={t('common.starred')} />}
           </span>
           <span className="o-hover" onClick={stop} onDoubleClick={stop}>
             {inTrash ? (
@@ -93,8 +93,8 @@ function OfficeRowImpl({ c, labelsById, selected, focused, tabStop, rowIndex, go
             <button type="button" className="icon-btn xs" aria-label={unread ? t('common.markAsRead') : t('common.markAsUnread')} data-tip={unread ? t('common.markAsRead') : t('common.markAsUnread')} onClick={() => onAction(c, unread ? 'read' : 'unread')}>
               {unread ? <MailOpen /> : <Mail />}
             </button>
-            <button type="button" className={`icon-btn xs${c.starred ? ' o-flag-on' : ''}`} aria-label={c.starred ? t('themes.office.officeRow.unflag') : t('common.flag')} data-tip={c.starred ? t('themes.office.officeRow.unflag') : t('common.flag')} onClick={() => onAction(c, c.starred ? 'unstar' : 'star')}>
-              <Flag />
+            <button type="button" className={`icon-btn xs${c.starred ? ' o-flag-on' : ''}`} aria-label={c.starred ? t('common.unstar') : t('common.star')} data-tip={c.starred ? t('common.unstar') : t('common.star')} onClick={() => onAction(c, c.starred ? 'unstar' : 'star')}>
+              <Star />
             </button>
             {!draftOnly && (
               <button type="button" className="icon-btn xs" aria-label={t('themes.office.officeRow.openInNewTab')} data-tip={t('themes.office.officeRow.openInNewTab')} onClick={() => openInTab(c, view)}>

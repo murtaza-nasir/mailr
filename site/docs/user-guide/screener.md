@@ -10,8 +10,8 @@ The Screener is off by default.
 
 ## Turn the Screener on
 
-Open **Settings → Mail → Spam & Screener** and switch on **Screen first-time senders** (`screener`). A
-**Screener** entry then appears under the Inbox in the navigation, with the number of senders
+Open **Settings → Mail → Junk & Screener** and switch on **Screen first-time senders** (`screener`). A
+**Screener** entry is then shown under the Inbox in the navigation, with the number of senders
 waiting.
 
 The accounts that are screened are set under **Accounts** (`screener_accounts`):
@@ -27,7 +27,7 @@ Tick an account to screen it, or untick it to stop.
 
 <!-- covers: screener.configure -->
 
-![Settings → Mail → Spam & Screener: on or off, accounts and decisions](../assets/shots/mail-screener-settings.png)
+![Settings → Mail → Junk & Screener: on or off, accounts and decisions](../assets/shots/mail-screener-settings.png)
 
 ## Screened senders
 
@@ -41,14 +41,14 @@ A sender is screened when there is no sign that you know them. These senders are
 - calendar invitations from a domain you already have mail with.
 
 The Screener is applied after your provider's spam filter, your blocked senders and Mailr's spam
-checks. Mail sent to Spam by those checks stays in Spam. Mail archived or deleted by a filter is not held
+checks. Mail sent to Spam by those checks is kept in Spam. Mail archived or deleted by a filter is not held
 either.
 
 Mail waiting in the Screener:
 
 - is not in the Inbox and not in the Inbox count;
 - has no notifications;
-- is still found by search and listed in All Mail.
+- is still found by search and listed in All mail.
 
 ## Review the senders
 
@@ -56,24 +56,24 @@ Open **Mail → Screener**. Each card shows:
 
 - the sender's name and address;
 - who your decision covers: **This address only**, or **Everyone at** a company's domain;
-- an authentication hint. **Verified** means it was confirmed on the receiving server that the mail
-  came from the sender's domain. **Failed authentication** means it may not be from there. **Not
-  verified** means there was no result for that domain;
-- how many messages wait, from which account, and when the sender first wrote;
-- the subject and preview of the latest message. Click it to read the conversation.
+- an authentication hint. **Verified** means that the mail was confirmed on the receiving server as
+  coming from the sender's domain. **Failed authentication** means that the mail may not be from
+  there. **Not verified** means there was no result for that domain;
+- how many messages are waiting, from which account, and when the sender first wrote;
+- the subject and preview of the latest message. Click the preview to read the conversation.
 
 Then decide:
 
-- **Allow**: the mail waiting is moved to your Inbox, and later mail arrives in the Inbox. Your
-  filters still apply to it.
+- **Allow**: the mail waiting is moved to the Inbox, and later mail is delivered to the Inbox.
+  Filters still apply to that mail.
 - **Block**: the mail waiting and later mail are sent to Spam, and the sender's address is added to
-  your blocked senders. With **Block and delete**, it is sent to Trash instead.
-- **Label**: the mail waiting and later mail stay out of the Inbox under a label. **Feed** is a
+  the blocked senders. With **Block and delete**, that mail is sent to Trash instead.
+- **Label**: the mail waiting and later mail are kept out of the Inbox under a label. **Feed** is a
   label for newsletters and updates to read later; it is created the first time.
 
 <!-- covers: screener.review screener.allow screener.block screener.label -->
 
-When you write to a sender who is waiting, they are allowed.
+When you write to a sender who is waiting, they are allowed. So are senders whose waiting mail you move to the Inbox yourself.
 
 ![The Screener on a phone, in the Cards style](../assets/shots/mail-screener-phone.png)
 
@@ -86,23 +86,23 @@ the domain, so each decision covers one address only.
 
 ## Change a decision
 
-Every sender you allowed, blocked or labelled is listed under **Settings → Mail → Spam & Screener → Decisions**.
-Use **Screen again** to undo a decision: that sender's next message waits in the Screener again. Mail
-that already moved stays where it is. A block to Spam is lifted from your blocked senders.
+Every sender you allowed, blocked or labelled is listed under **Settings → Mail → Junk & Screener → Decisions**.
+Use **Screen again** to undo a decision: that sender's next message is held in the Screener again. Mail
+that was already moved is left where it is. A block to Spam is also removed from the blocked senders, for every address at a domain that the block covered.
 
 <!-- covers: screener.forget -->
 
 ## Turn the Screener off
 
-Switch off **Screen first-time senders**. The mail waiting is moved to your Inbox, and new senders
-arrive there as before. Your decisions stay: blocked senders still go to Spam, and labelled senders
-still go to their label.
+Switch off **Screen first-time senders**. The mail waiting is moved to the Inbox, and mail from new
+senders is delivered there as before. Decisions are kept: mail from blocked senders is still sent to
+Spam, and mail from labelled senders is still filed under its label.
 
 ## Routines and Ambrose
 
-- When a routine has a digest, the digest ends with how many senders wait in the Screener and a
-  **review** link. See [Standing orders and briefs](standing-orders.md#routines).
-- The assistant (Ambrose) and connected agents can list the senders waiting (`list_screened_senders`). An
-  agent can ask to allow, block or label a sender (`screener_decide`), but such a request always
-  requires approval, even when everything else is allowed by a rule, so that a stranger cannot use an
-  email to ask an agent to let them in. See [Approvals](approvals.md).
+- When a routine has a digest, the last item of the digest is the number of senders waiting in the
+  Screener, with a **review** link. See [Routines and briefs](standing-orders.md).
+- The senders waiting can be listed by the assistant (Ambrose) and by connected agents
+  (`list_screened_senders`). A request from an agent to allow, block or label a sender
+  (`screener_decide`) always requires approval, even when everything else is allowed by a rule, so
+  that a stranger cannot get in by writing instructions to an agent in an email. See [Approvals](approvals.md).

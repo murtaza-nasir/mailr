@@ -4,5 +4,5 @@
     <string name="auth_handover_not_notes">Этот вход доступен только для приложения «Заметки».</string>
     <string name="auth_handover_invalid">Недопустимый запрос на вход.</string>
     <string name="auth_handover_signed_out">Приложение Mailr не авторизовано.</string>
-    <string name="auth_handover_unreachable">Не удалось связаться с вашим сервером. %1$s</string>
+    <string name="auth_handover_unreachable">Не удалось связаться с сервером. %1$s</string>
 </resources>

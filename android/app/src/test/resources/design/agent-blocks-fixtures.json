@@ -45,6 +45,12 @@
           "wellsfargo.com",
           "discover.com"
          ],
+         "msg": {
+          "key": "approvals.query.field_any.from",
+          "params": {
+           "values": "paypal.com, amex.com, chase.com, … (6)"
+          }
+         },
          "text": "From any of: paypal.com, amex.com, chase.com, … (6)"
         }
        ]
@@ -191,6 +197,12 @@
          "values": [
           "order shipped"
          ],
+         "msg": {
+          "key": "approvals.query.subject",
+          "params": {
+           "values": "“order shipped”"
+          }
+         },
          "text": "Subject contains “order shipped”"
         },
         {
@@ -205,6 +217,12 @@
            "color": "@vivid/orange/2"
           }
          ],
+         "msg": {
+          "key": "approvals.query.not.label",
+          "params": {
+           "values": "Receipts"
+          }
+         },
          "text": "Does not have the label Receipts"
         },
         {
@@ -213,6 +231,10 @@
          "values": [
           "attachment"
          ],
+         "msg": {
+          "key": "approvals.query.has.attachment",
+          "params": {}
+         },
          "text": "Has an attachment"
         },
         {
@@ -221,6 +243,17 @@
          "values": [
           "7d"
          ],
+         "msg": {
+          "key": "approvals.query.newer_than",
+          "params": {
+           "value": {
+            "key": "approvals.query.age.d",
+            "params": {
+             "count": 7
+            }
+           }
+          }
+         },
          "text": "Newer than 7 days"
         }
        ]
@@ -362,7 +395,7 @@
    "display": {
     "v": 1,
     "icon": "order",
-    "title": "Create a standing order: Auto-categorize by content",
+    "title": "Create a routine: Auto-categorize by content",
     "summary": "Sorts each new email into one of 2 options.",
     "danger": false,
     "reason": null,
@@ -470,7 +503,7 @@
       }
      }
     ],
-    "text": "Create a standing order: Auto-categorize by content\nSorts each new email into one of 2 options.\nWhen: Each new email\nPick one: Based on the content of this email, which category does it best fit?\nOptions: Shopping: Add label Shopping; Travel: Add label Travel; Also Star",
+    "text": "Create a routine: Auto-categorize by content\nSorts each new email into one of 2 options.\nWhen: Each new email\nPick one: Based on the content of this email, which category does it best fit?\nOptions: Shopping: Add label Shopping; Travel: Add label Travel; Also Star",
     "title_msg": {
      "key": "approvals.order.title_named.create",
      "params": {
@@ -499,7 +532,7 @@
     },
     {
      "state": "executed",
-     "text": "Approved · created the standing order",
+     "text": "Approved · created the routine",
      "msg": {
       "key": "approvals.outcome.executed",
       "params": {
@@ -538,7 +571,7 @@
     }
    ],
    "expect": [
-    "Create a standing order: Auto-categorize by content",
+    "Create a routine: Auto-categorize by content",
     "Sorts each new email into one of 2 options.",
     "When",
     "Each new email",
@@ -555,7 +588,7 @@
    "display": {
     "v": 1,
     "icon": "order",
-    "title": "Create a standing order: Remote jobs",
+    "title": "Create a routine: Remote jobs",
     "summary": null,
     "danger": false,
     "reason": null,
@@ -592,6 +625,12 @@
          "values": [
           "jobs.example"
          ],
+         "msg": {
+          "key": "approvals.query.field.from",
+          "params": {
+           "values": "jobs.example"
+          }
+         },
          "text": "From jobs.example"
         }
        ]
@@ -656,7 +695,7 @@
       }
      }
     ],
-    "text": "Create a standing order: Remote jobs\nWhen: Each new email\nMail: From jobs.example\nOnly if: Is this a job-alert email listing job openings?\nThen: Notify me\nErrand: Use the /jobs skill: list the analyst jobs that allow remote work.\nResult goes to: a card on the email, a notification",
+    "text": "Create a routine: Remote jobs\nWhen: Each new email\nMail: From jobs.example\nOnly if: Is this a job-alert email listing job openings?\nThen: Notify me\nErrand: Use the /jobs skill: list the analyst jobs that allow remote work.\nResult goes to: a card on the email, a notification",
     "title_msg": {
      "key": "approvals.order.title_named.create",
      "params": {
@@ -675,7 +714,7 @@
     },
     {
      "state": "executed",
-     "text": "Approved · created the standing order",
+     "text": "Approved · created the routine",
      "msg": {
       "key": "approvals.outcome.executed",
       "params": {
@@ -714,7 +753,7 @@
     }
    ],
    "expect": [
-    "Create a standing order: Remote jobs",
+    "Create a routine: Remote jobs",
     "When",
     "Each new email",
     "Mail",
@@ -2386,7 +2425,7 @@
    "args": {
     "q": "from:paypal.com newer_than:30d"
    },
-   "label": "Searching your mail for “from:paypal.com newer_than:30d”",
+   "label": "Searching mail for “from:paypal.com newer_than:30d”",
    "label_msg": {
     "key": "approvals.step.search_mail",
     "params": {
@@ -2400,7 +2439,7 @@
    "args": {
     "view": "inbox"
    },
-   "label": "Looking through your inbox",
+   "label": "Looking through the Inbox",
    "label_msg": {
     "key": "approvals.step.view.inbox",
     "params": {}
@@ -2456,7 +2495,7 @@
     "action": "create",
     "name": "Remote jobs"
    },
-   "label": "Creating standing order “Remote jobs”",
+   "label": "Creating routine “Remote jobs”",
    "label_msg": {
     "key": "approvals.step.order_named.create",
     "params": {
@@ -2495,7 +2534,7 @@
   {
    "name": "list_labels",
    "args": {},
-   "label": "Checking your labels",
+   "label": "Checking labels",
    "label_msg": {
     "key": "approvals.step.fixed.list_labels",
     "params": {}

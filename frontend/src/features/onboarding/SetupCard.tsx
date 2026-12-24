@@ -8,8 +8,8 @@ import { Link } from 'react-router'
 import { api } from '../../api/client'
 import { qk, useMe } from '../../api/hooks'
 import { toastError } from '../../stores/ui'
-import { qkOnboarding } from './api'
-import { STEP_ORDER, type Mark, type StepId } from './steps'
+import { qkOnboarding, useOnboarding } from './api'
+import { STEP_ORDER, visibleSteps, type Mark, type StepId } from './steps'
 import './onboarding.css'
 import { t } from '../../i18n'
 
@@ -19,26 +19,26 @@ interface StoredState {
   steps?: Partial<Record<StepId, Mark>>
 }
 
-/** Steps done so far: the ones marked in the guide, plus what the account already has. The guide
- *  was open (Welcome), and a mail account is connected (Connect your email), whether or not the
- *  guide marked them (a fully set-up account read "0 of 8 steps done"). The last
- *  page, done, is not counted. */
-export function progress(st: StoredState | undefined, hasIdentities = false): { done: number; total: number } {
-  const done = new Set(Object.keys(st?.steps ?? {}).filter((k) => k !== 'done'))
+/** Steps done so far, out of the steps the guide shows (`steps`, from visibleSteps: About you is
+ *  left out when the assistant is off): the ones marked in the guide, plus Welcome once
+ *  the guide was open. The last page, done, is not counted. The card only shows while no mail
+ *  account is connected, so Email accounts counts only when the guide marked it. */
+export function progress(st: StoredState | undefined, steps: readonly StepId[] = STEP_ORDER): { done: number; total: number } {
+  const shown: readonly StepId[] = steps.filter((k) => k !== 'done')
+  const done = new Set(Object.keys(st?.steps ?? {}).filter((k) => shown.includes(k as StepId)))
   if (st?.status === 'active' || st?.status === 'done') done.add('welcome')
-  if (hasIdentities) done.add('accounts')
-  return { done: done.size, total: STEP_ORDER.length - 1 }
+  return { done: done.size, total: shown.length }
 }
 
 /** Whether to show the card, from the progress in /me settings and whether mail accounts exist.
  *  Only a missing mail account keeps it: every other step has a working default (the look, the
  *  inbox style, notifications) or is optional (phone, calendars, About you), and Settings → You →
  *  Setup guide reopens the guide for them. With every step done there is nothing to continue. */
-export function setupCardMode(st: StoredState | undefined, hasIdentities: boolean): 'continue' | 'start' | null {
+export function setupCardMode(st: StoredState | undefined, hasIdentities: boolean, steps: readonly StepId[] = STEP_ORDER): 'continue' | 'start' | null {
   if (hasIdentities) return null
   const status = st?.status
   if (status === 'active') {
-    const { done, total } = progress(st, hasIdentities)
+    const { done, total } = progress(st, steps)
     return done >= total ? null : 'continue'
   }
   if (status === 'pending') return 'start'
@@ -56,9 +56,12 @@ export function SetupCard() {
   const qc = useQueryClient()
   const st = me.settings.onboarding as StoredState | undefined
   const has = me.identities.length > 0
-  const mode = setupCardMode(st, has)
+  // The steps the guide shows (GET /onboarding): without them, every step.
+  const ob = useOnboarding(!has)
+  const steps = ob.data ? visibleSteps(ob.data) : STEP_ORDER
+  const mode = setupCardMode(st, has, steps)
   if (!mode) return null
-  const { done, total } = progress(st, has)
+  const { done, total } = progress(st, steps)
   const dismiss = () => {
     api
       .put('/onboarding', { status: 'dismissed' })
@@ -89,7 +92,7 @@ export function SetupCard() {
       <Link className="btn filled" to={st?.step && mode === 'continue' ? `/setup/${st.step}` : '/setup'}>
         {mode === 'continue' ? t('onboarding.setupCard.continueSetup') : t('common.start')} <ArrowRight />
       </Link>
-      <button type="button" className="icon-btn" aria-label={t('onboarding.setupCard.hideTheSetupReminder')} data-tip={t('onboarding.setupCard.hideSettingsYouSetupGuide')} onClick={dismiss}>
+      <button type="button" className="icon-btn" aria-label={t('onboarding.setupCard.hideTheSetupReminder')} data-tip={t('common.hide')} onClick={dismiss}>
         <X />
       </button>
     </div>

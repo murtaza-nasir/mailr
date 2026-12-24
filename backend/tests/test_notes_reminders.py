@@ -98,7 +98,7 @@ async def test_note_remind_sets_plans_and_undoes(client, user):
     plan = await rows(user.id)
     assert plan[key].fire_at == at and plan[key].title == "Call the plumber" and plan[key].detail == "Note reminder"
     undo = r.json()["undo"]
-    assert undo["method"] == "PUT" and undo["body"] == {"at": []}
+    assert undo["method"] == "PUT" and undo["body"] == {"at": [], "restore": True}
     r = await client.request(undo["method"], API + undo["path"], json=undo["body"])
     assert r.status_code == 200 and r.json()["reminders"] == []
     assert await rows(user.id) == {}
@@ -233,3 +233,26 @@ async def test_note_reminder_title_follows_the_note_and_purge_drops_the_plan(cli
     async with sessionmaker()() as db:
         assert (await db.execute(select(ReminderState).where(ReminderState.key == key))).first() is None
         assert await db.get(User, user.id) is not None
+
+
+async def test_undo_of_removing_a_passed_reminder_puts_it_back_as_fired(client, user, captured, monkeypatch):
+    """A reminder that has rung is removed; the undo brings it back without a 422 and without
+    ringing again."""
+    from mailr.notes import reminders
+
+    n = await note(client)
+    at = soon(5)
+    await client.put(f"{API}/notes/{n['id']}/reminders", json={"at": [at.isoformat()]})
+    key = f"n|{n['id']}|abs|{at.isoformat()}"
+    await fire((await rows(user.id))[key])
+    later = datetime.now(UTC) + timedelta(hours=3)  # the time has passed by more than the grace
+    monkeypatch.setattr(reminders, "datetime", type("D", (datetime,), {"now": staticmethod(lambda tz=None: later)}))
+    r = await client.put(f"{API}/notes/{n['id']}/reminders", json={"at": []})
+    undo = r.json()["undo"]
+    r = await client.request(undo["method"], API + undo["path"], json=undo["body"])
+    assert r.status_code == 200, r.text
+    assert [x["state"] for x in r.json()["reminders"]] == ["fired"]
+    assert (await rows(user.id))[key].fired_at is not None
+    # Without the undo flag a passed time is still refused, with a catalogue code.
+    r = await client.put(f"{API}/notes/{n['id']}/reminders", json={"at": [(later - timedelta(hours=1)).isoformat()]})
+    assert r.status_code == 422 and r.json()["code"] == "notes.reminder_passed"

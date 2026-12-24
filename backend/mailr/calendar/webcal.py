@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urljoin, urlsplit
@@ -161,6 +162,16 @@ async def parse_off_loop(body: bytes) -> tuple[str, list[tuple[str, Any]]]:
         raise ValueError("The calendar file took too long to read.") from None
 
 
+# Stamps many feeds set to the time of each download (Google's public calendars among them): an
+# event whose stamp alone moved is the same event, and is not written again.
+_STAMPS = re.compile(r"^(?:DTSTAMP|LAST-MODIFIED)[;:][^\r\n]*(?:\r?\n[ \t][^\r\n]*)*\r?\n", re.M | re.I)
+
+
+def content_etag(ics: str) -> str:
+    """The stored etag of a feed's event: a hash of its text without DTSTAMP and LAST-MODIFIED."""
+    return hashlib.sha256(_STAMPS.sub("", ics).encode()).hexdigest()[:32]
+
+
 async def _store(db: AsyncSession, coll: CalCollection, resources: list[tuple[str, Any]]) -> dict[str, int]:
     """Write the file's events to the collection: new and changed ones upserted, gone ones tombstoned.
     In bulk (mirror.upsert_many), with one change record for each kind of change: a file of
@@ -176,7 +187,7 @@ async def _store(db: AsyncSession, coll: CalCollection, resources: list[tuple[st
     for uid, ics in resources:
         if not isinstance(ics, str):
             ics = ical.serialize(ics)
-        items.append((norm_href(f"{coll.href}/{safe_name(uid)}.ics"), hashlib.sha256(ics.encode()).hexdigest()[:32], ics))
+        items.append((norm_href(f"{coll.href}/{safe_name(uid)}.ics"), content_etag(ics), ics))
     seen = {h for h, _, _ in items}
     changed = await mirror.upsert_many(db, coll, items, user_tz=user_tz, me=me)
     gone = [i for h, i in existing.items() if h not in seen]
@@ -273,8 +284,12 @@ async def refresh(conn_id: int) -> dict[str, Any]:
     except Exception as e:  # noqa: BLE001
         result, error = {}, f"The calendar link could not be reached ({type(e).__name__})."
     async with session_scope() as db:
-        conn = await db.get(Connector, conn_id)
+        # Locked, and read again: a Remove while the file was on its way tombstoned the calendar,
+        # and writing the events now would bring them back, live, in a deleted calendar.
+        conn = (await db.execute(select(Connector).where(Connector.id == conn_id).with_for_update())).scalar_one_or_none()
         coll = await db.get(CalCollection, coll_id)
+        if conn is None or not conn.enabled or coll is None or coll.deleted_at is not None:
+            return {"skipped": True}
         counts: dict[str, int] = {}
         if "resources" in result:
             counts = await _store(db, coll, result["resources"])
@@ -319,6 +334,9 @@ async def due_refreshes() -> None:
 
 async def remove(db: AsyncSession, conn: Connector) -> None:
     from mailr.calendar import mirror
+
+    # The refresh's write takes the same lock: the two never interleave.
+    await db.execute(select(Connector.id).where(Connector.id == conn.id).with_for_update())
 
     for coll in (await db.execute(select(CalCollection).where(CalCollection.connector_id == conn.id,
                                                               CalCollection.deleted_at.is_(None)))).scalars().all():

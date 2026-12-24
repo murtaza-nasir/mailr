@@ -46,7 +46,7 @@ function ConditionRow({ c }: { c: Condition }) {
   const long = c.values.length > 3 && c.field !== 'any' && c.field !== 'all' && c.field !== 'label'
   return (
     <li className={c.neg ? 'neg' : undefined}>
-      <span>{c.text}</span>
+      <span>{msgText(c.msg, c.text)}</span>
       {c.labels && c.labels.length > 0 && c.field === 'label' && <Chips items={c.labels} />}
       {long && (
         <>
@@ -204,11 +204,12 @@ export function ApprovalDisplay({ d, fields = d.fields, reason = true }: { d: Di
   )
 }
 
-/** One field on the facts line: "Due Mon 30 Nov, 09:00", the label quieter than the value. */
+/** One field on the facts line: "Due: Mon 30 Nov, 09:00", the label quieter than the value and
+ *  ended by a colon, so "When: each new email" never reads as one phrase. */
 export function Fact({ f }: { f: DisplayField }) {
   return (
     <span className="ap-fact">
-      {f.label && <span className="ap-fact-label">{msgText(f.label_msg, f.label)}</span>}
+      {f.label && <span className="ap-fact-label">{t('rail.assistant.approvalDisplay.factLabel', { label: msgText(f.label_msg, f.label) })}</span>}
       {f.label && ' '}
       <Value v={f.value} />
     </span>

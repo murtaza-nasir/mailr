@@ -94,7 +94,7 @@ test('Classic: a folder made in an account shows there, takes mail of another ac
   await expect(folder(home, `acct:${a.home}:label:${id}`)).toHaveCount(0)
   await expect(page).toHaveTitle(new RegExp(`Receipts · ${a.work_address.replace(/\./g, '\\.')}`))
   // The unified Labels list holds the same label, with Work's dot.
-  const unified = page.locator('.nav > a.nav-item[data-drop-view="label:' + id + '"]')
+  const unified = page.locator('.nav > .nav-row > a.nav-item[data-drop-view="label:' + id + '"]')
   await expect(unified.getByRole('img', { name: `Account: ${a.work_address}` })).toBeVisible()
   await shots(page, 'classic-folder-empty')
 
@@ -131,7 +131,7 @@ test('Classic: a folder made in an account shows there, takes mail of another ac
 
   // Nest a folder inside it from the account's tree, then rename the parent from the group.
   await workReceipts.hover()
-  await workReceipts.getByRole('button', { name: 'Options for Receipts' }).click()
+  await workReceipts.locator('xpath=..').getByRole('button', { name: 'Options for Receipts' }).click()
   await page.getByRole('menuitem', { name: 'New folder inside' }).click()
   const dialog = page.getByRole('dialog', { name: `New folder in ${a.work_address}` })
   await dialog.getByRole('textbox').first().fill('2026')
@@ -139,9 +139,9 @@ test('Classic: a folder made in an account shows there, takes mail of another ac
   await expect(work.locator('a.nav-item[data-tip="Receipts/2026"]')).toBeVisible()
   await apiSettled(page)
   await workReceipts.hover()
-  await workReceipts.getByRole('button', { name: 'Options for Receipts' }).click()
-  await page.getByRole('menuitem', { name: 'Edit' }).click()
-  const edit = page.getByRole('dialog', { name: 'Edit label' })
+  await workReceipts.locator('xpath=..').getByRole('button', { name: 'Options for Receipts' }).click()
+  await page.getByRole('menuitem', { name: 'Rename' }).click()
+  const edit = page.getByRole('dialog', { name: 'Rename label' })
   await edit.getByRole('textbox').fill('Bills')
   await edit.getByRole('button', { name: 'Save' }).click()
   await expect(workReceipts).toHaveAttribute('data-tip', 'Bills')

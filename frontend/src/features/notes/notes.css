@@ -145,7 +145,7 @@
   background: var(--input-bg);
   color: var(--text-2);
 }
-.nt-search:focus-within { background: var(--input-bg-focus); box-shadow: var(--focus-ring); }
+.nt-search:focus-within { background: var(--input-bg-focus); box-shadow: 0 0 0 2px var(--focus-ring); }
 .nt-search input { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font: inherit; outline: none; }
 .nt-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 16px var(--nt-pad) 48px; }
 .nt-banner {
@@ -232,7 +232,7 @@
 .nt-card[class*='nt-c-'] { border-color: transparent; }
 .nt-card:hover { box-shadow: var(--shadow-1); }
 .nt-card.focused { box-shadow: 0 0 0 2px var(--primary); }
-.nt-card:focus-visible { box-shadow: var(--focus-ring); }
+.nt-card:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .nt-card.selected { box-shadow: 0 0 0 2px var(--text); }
 .nt-card.is-open { opacity: 0.4; }
 .nt-detail-pane .nt-card.is-open,
@@ -489,7 +489,7 @@ body:has(.nt-overlay) .side-panel { position: relative; z-index: 59; }
   border-bottom: 1px solid color-mix(in srgb, var(--text) 10%, transparent);
   outline: none;
 }
-.nt-section-head:focus-visible { box-shadow: var(--focus-ring); }
+.nt-section-head:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .nt-section-head.drop { background: color-mix(in srgb, var(--primary) 14%, transparent); }
 .nt-section-toggle { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; padding: 2px 0; }
 .nt-section-name { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }

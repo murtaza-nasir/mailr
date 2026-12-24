@@ -1,4 +1,4 @@
-// "Review after signing out" (Settings → You → Password & devices): what Sign out everywhere, a
+// "Review after signing out" (Settings → You → Sign-in): what Sign out everywhere, a
 // password change or an administrator's reset took back because it was set up while the ended
 // sessions were signed in (backend core/recovery.py). Shown until dismissed
 // (DELETE /me/recovery-review); the list is the server-owned setting `recovery_review`.
@@ -51,7 +51,7 @@ export function RecoveryReview() {
         {review.forwarded_notes_reset && (
           <li>
             {t('settings.recoveryReview.forwardedNotes', { name: t('settings.assistant.ordersSection.builtinForwardsName') })}{' '}
-            <Link to="/settings/ambrose/orders">{t('settings.groups.standingOrdersRoutines')}</Link>
+            <Link to="/settings/ambrose/routines#orders">{t('settings.groups.standingOrdersRoutines')}</Link>
           </li>
         )}
         {rules.length > 0 && (
@@ -63,13 +63,13 @@ export function RecoveryReview() {
         {trusted.length > 0 && (
           <li>
             {t('settings.recoveryReview.trusted', { addresses: trusted.map((a) => a.email).join(', ') })}{' '}
-            <Link to="/settings/ambrose/forwards">{t('settings.assistant.trustedSection.title')}</Link>
+            <Link to="/settings/ambrose/mail-help#trusted-addresses">{t('settings.assistant.trustedSection.title')}</Link>
           </li>
         )}
         {forwards.length > 0 && (
           <li>
             {t('settings.recoveryReview.forwards', { addresses: forwards.map((a) => a.email).join(', ') })}{' '}
-            <Link to="/settings/mail/filters">{t('settings.groups.filtersAndBlockedAddresses')}</Link>
+            <Link to="/settings/mail/filters">{t('settings.filtersTab.filters')}</Link>
           </li>
         )}
       </ul>

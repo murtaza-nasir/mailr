@@ -18,8 +18,9 @@ The kinds:
 - `ics`: an .ics file into one calendar, each UID as the file wrote it (calendar/routes_collections
   .split_resources). An event already in the calendars is left alone. No invitation mail is sent.
   Undo deletes the events the import made.
-- `vcf`: a .vcf file into People. A card's email addresses key its person. A new person is made;
-  a person who exists keeps what they have, and only empty fields are filled. Cards without an
+- `vcf`: a .vcf file into People. People are kept by address: each email address of a card is a
+  person with the card's name, organisation, phones and the rest. A new person is made; a person
+  who exists keeps what they have, and only empty fields are filled. Cards without an
   email address are left out (People are found by address). Undo removes the people the import
   made and empties the fields it filled.
 
@@ -32,6 +33,7 @@ from __future__ import annotations
 import html
 import io
 import json
+import logging
 import re
 import zipfile
 from dataclasses import dataclass, field
@@ -44,8 +46,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr import i18n
 from mailr.calendar.describe import calendar_name
+from mailr.core.jobs import handler
 from mailr.i18n import ApiError
 from mailr.models import ImportBatch, Person, User
+
+log = logging.getLogger(__name__)
 
 KINDS = ("keep", "ics", "vcf")
 MAX_FILES = 20
@@ -361,7 +366,7 @@ async def plan(db: AsyncSession, user: User, p: Any, kind: str, files: list[Sour
                            "other_files": skipped}, sample, resources, target)
     if kind == "vcf":
         cards, extra = read_vcf(files)
-        emails = {c["emails"][0]["email"] for c in cards}
+        emails = {e["email"] for c in cards for e in c["emails"]}
         known = set((await db.execute(select(Person.email).where(
             Person.user_id == user.id, Person.email.in_(list(emails))))).scalars()) if emails else set()
         return Plan(kind, {"people": len(emails - known), "existing": len(emails & known),
@@ -392,14 +397,15 @@ async def _ics_target(db: AsyncSession, user: User, p: Any, calendar: str | None
 
 
 async def run(db: AsyncSession, user: User, p: Any, pl: Plan, source: str) -> ImportBatch:
-    """Write what the plan read, and record the batch. The caller commits."""
+    """Write what the plan read, and record the batch. The caller commits (an .ics import also
+    commits as it goes: _run_ics)."""
     batch = ImportBatch(user_id=user.id, kind=pl.kind, source=source[:300], counts={}, undo={})
     db.add(batch)
     await db.flush()
     if pl.kind == "keep":
         counts, undo = await _run_keep(db, user, pl.data, batch.id)
     elif pl.kind == "ics":
-        counts, undo = await _run_ics(db, user, p, pl)
+        counts, undo = await _run_ics(db, user, p, pl, batch)
     else:
         counts, undo = await _run_vcf(db, user, pl.data, batch.id)
     batch.counts = {**counts, **{k: v for k, v in pl.counts.items() if k not in counts}}
@@ -441,15 +447,85 @@ async def _run_keep(db: AsyncSession, user: User, notes: list[KeepNote], batch_i
              "shortened": shortened}, {"notes": made, "labels": new_labels})
 
 
-async def _run_ics(db: AsyncSession, user: User, p: Any, pl: Plan) -> tuple[dict, dict]:
+ICS_COMMIT_EVERY = 25
+
+
+ICS_INLINE = 50  # more events than this are imported by a job, with progress in the dialog
+
+
+async def start_ics_job(db: AsyncSession, user: User, pl: Plan, source: str, blobs: list[str]) -> ImportBatch:
+    """A large .ics import: the batch is recorded first (so Undo knows it from the start), the
+    events are written by the `import.ics` job, and the dialog follows its counts
+    (`running`, `done` of `total`)."""
+    from mailr.core.jobs import enqueue
+
+    batch = ImportBatch(user_id=user.id, kind="ics", source=source[:300],
+                        counts={**pl.counts, "events": 0, "existing": 0, "failed": 0, "running": True,
+                                "done": 0, "total": len(pl.data)},
+                        undo={"uids": [], "calendar": pl.target})
+    db.add(batch)
+    await db.flush()
+    await enqueue(db, "import.ics", {"batch_id": batch.id, "blobs": list(blobs)}, user_id=user.id,
+                  dedupe_key=f"import.ics:{batch.id}", max_attempts=1)
+    return batch
+
+
+@handler("import.ics")
+async def ics_job(payload: dict[str, Any], ctx) -> None:
+    """Write a large .ics import (start_ics_job). A failure part way keeps what was written in the
+    batch, so Undo still takes it back."""
+    from mailr.api.mail_write import read_upload
+    from mailr.core.events import notify
+    from mailr.core.sendgate import _SystemPrincipal
+    from mailr.db import session_scope
+
+    async with session_scope() as db:
+        batch = await db.get(ImportBatch, int(payload["batch_id"]))
+        if batch is None or not (batch.counts or {}).get("running"):
+            return
+        user = await db.get(User, batch.user_id)
+        if user is None:
+            return
+        bid, uid = batch.id, user.id
+        p = _SystemPrincipal(user)
+        target = (batch.undo or {}).get("calendar") or {}
+        try:
+            files = []
+            for b in payload.get("blobs") or []:
+                data, _, name = read_upload(user.id, b)
+                files.append(SourceFile(name, data))
+            pl = await plan(db, user, p, "ics", files, str(target.get("id") or "") or None)
+            counts, undo = await _run_ics(db, user, p, pl, batch)
+            batch.counts = {**{k: v for k, v in (batch.counts or {}).items() if k not in ("running", "partial")},
+                            **counts, "done": len(pl.data)}
+            batch.undo = undo
+        except Exception:
+            log.exception("calendar import %s failed", bid)
+            await db.rollback()
+            again = await db.get(ImportBatch, bid)
+            if again is not None:
+                again.counts = {**{k: v for k, v in (again.counts or {}).items() if k != "running"}, "stopped": True}
+        await notify(db, uid, {"type": "import", "id": bid})
+        await db.commit()
+
+
+async def _run_ics(db: AsyncSession, user: User, p: Any, pl: Plan, batch: ImportBatch) -> tuple[dict, dict]:
     # ACT event.import_ics: the same writes as POST /calendar/import, recorded for Undo.
+    # Each event goes to the DAV server as it is written, so the batch and its Undo list are
+    # committed every ICS_COMMIT_EVERY events: if the request dies part way (a proxy timeout, a
+    # restart), Undo still takes back what reached the server.
     from mailr.calendar import expand as cexpand
     from mailr.calendar import writer
     from mailr.models import CalCollection
 
     coll = await db.get(CalCollection, pl.target["id"])
     made, skipped, failed = [], 0, 0
-    for uid, cal_ in pl.data:
+    for i, (uid, cal_) in enumerate(pl.data, 1):
+        if i % ICS_COMMIT_EVERY == 0:
+            batch.counts = {**(batch.counts or {}), "events": len(made), "existing": skipped, "failed": failed,
+                            "partial": True, "done": i - 1}
+            batch.undo = {"uids": list(made), "calendar": pl.target}
+            await db.commit()
         if cexpand.rule_problem(cal_):
             failed += 1
             continue
@@ -476,8 +552,7 @@ async def _run_vcf(db: AsyncSession, user: User, cards: list[dict[str, Any]], ba
     made: list[str] = []
     filled: dict[str, list[str]] = {}
     seen: set[str] = set()
-    for c in cards:
-        email = c["emails"][0]["email"]
+    for c, email in [(card, e["email"]) for card in cards for e in card["emails"]]:
         if email in seen:
             continue
         seen.add(email)
@@ -524,6 +599,8 @@ async def undo(db: AsyncSession, user: User, p: Any, batch: ImportBatch) -> dict
     """Take an import back. The caller commits."""
     if batch.undone_at is not None:
         raise ApiError(409, "import.already_undone")
+    if (batch.counts or {}).get("running"):
+        raise ApiError(409, "import.still_running")
     u = batch.undo or {}
     out: dict[str, int] = {}
     if batch.kind == "keep":
@@ -542,7 +619,7 @@ async def undo(db: AsyncSession, user: User, p: Any, batch: ImportBatch) -> dict
         for name in u.get("labels") or []:
             used = (await db.execute(select(NoteViewerState.item_id).join(Note, Note.id == NoteViewerState.item_id).where(
                 NoteViewerState.user_id == user.id, NoteViewerState.item_kind == "note",
-                NoteViewerState.labels.any(name), Note.deleted_at.is_(None)).limit(1))).first()
+                NoteViewerState.labels.contains([name]), Note.deleted_at.is_(None)).limit(1))).first()
             if used:
                 continue
             lb = (await db.execute(select(NoteLabel).where(NoteLabel.user_id == user.id, NoteLabel.name == name))
@@ -604,6 +681,7 @@ async def undo(db: AsyncSession, user: User, p: Any, batch: ImportBatch) -> dict
 
 def batch_out(b: ImportBatch) -> dict[str, Any]:
     return {"id": b.id, "kind": b.kind, "source": b.source, "counts": b.counts or {},
+            "running": bool((b.counts or {}).get("running")),
             "created_at": b.created_at.isoformat() if b.created_at else None,
             "undone_at": b.undone_at.isoformat() if b.undone_at else None,
             "calendar": (b.undo or {}).get("calendar")}

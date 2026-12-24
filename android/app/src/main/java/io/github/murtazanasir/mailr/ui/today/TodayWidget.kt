@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
 import androidx.glance.GlanceId
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
@@ -75,8 +77,16 @@ class TodayWidget : GlanceAppWidget() {
     override val sizeMode: SizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val model = TodayWidgets.model(context)
-        provideContent { TodayWidgetContent(model) }
+        val firstVersion = TodayWidgets.version.value
+        val first = TodayWidgets.model(context)
+        provideContent {
+            // A tick or a change while this session still runs: the model is read again here.
+            val version by TodayWidgets.version.collectAsState()
+            val model by androidx.compose.runtime.produceState(first, version) {
+                if (version != firstVersion) value = TodayWidgets.model(context)
+            }
+            TodayWidgetContent(model)
+        }
     }
 }
 
@@ -97,7 +107,11 @@ object TodayWidgets {
     fun graph(context: Context): AppGraph? = (context.applicationContext as? MailrApp)?.graph
 
     /** Every Today widget drawn again (after a calendar or task change on the phone). */
+    /** Moves on every refresh: a running widget session reads its model again. */
+    val version = kotlinx.coroutines.flow.MutableStateFlow(0L)
+
     suspend fun refresh(context: Context) {
+        version.value = version.value + 1
         try {
             TodayWidget().updateAll(context)
         } catch (e: CancellationException) {
@@ -116,7 +130,7 @@ object TodayWidgets {
         val from = day.atStartOfDay(now.zone).toInstant().toEpochMilli()
         val to = day.plusDays(1).atStartOfDay(now.zone).toInstant().toEpochMilli()
         val hidden = g.calendar.collections.value.filterNot { it.visible }.map { it.url }.toSet()
-        val events = catching { g.calendar.eventsNow(from, to) }.getOrDefault(emptyList()).filter { it.calendar !in hidden }
+        val events = catching { g.calendar.eventsShown(from, to) }.getOrDefault(emptyList()).filter { it.calendar !in hidden }
         val tasks = catching { g.calendar.tasksNow() }.getOrDefault(emptyList()).filter { it.list !in hidden }
         return TodayModel.build(events, tasks, now, h24, TodayUndo.get())
     }
@@ -154,6 +168,7 @@ class CompleteTaskAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val g = TodayWidgets.graph(context) ?: return
         TodayWidgets.complete(g, parameters[KEY_TASK] ?: return)
+        TodayWidgets.version.value = TodayWidgets.version.value + 1
         TodayWidget().update(context, glanceId)
         // The Undo chip goes when its 7 s are up.
         g.scope.launch { delay(TodayUndo.UNDO_MS + 300); TodayWidgets.refresh(context) }
@@ -164,6 +179,7 @@ class UndoCompleteAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
         val g = TodayWidgets.graph(context) ?: return
         TodayWidgets.undo(g)
+        TodayWidgets.version.value = TodayWidgets.version.value + 1
         TodayWidget().update(context, glanceId)
     }
 }

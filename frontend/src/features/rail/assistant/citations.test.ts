@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { viewOfLocation, citationRoute, citeNumber, citeWhen, shortDate, sourceRows, streamingText, usedCitations, type Citation } from './citations'
 import sourceCasesText from '../../../../../spec/cases/source-cases.yaml?raw'
 import sourceCasesAndroid from '../../../../../android/app/src/test/resources/interaction/source-cases.yaml?raw'
@@ -71,15 +71,22 @@ describe('event and task citations', () => {
     expect(citationRoute(c(2, { kind: 'task', uid: 't 1', conversation_id: null }))).toBe('/tasks/task/t%201')
   })
   it('say when', () => {
-    expect(citeWhen({ kind: 'task', due: null })).toBe('No due date')
-    expect(citeWhen({ kind: 'task', due: '2026-10-02' })).toMatch(/^Due /)
-    expect(citeWhen({ kind: 'event', starts_at: '2026-10-02', all_day: true })).toMatch(/2/)
-    expect(citeWhen({ kind: 'event', starts_at: 'nope' })).toBe('')
-    // An event at 23:00 on Sunday in Chicago (04:00Z Monday) is Sunday 11:00 PM in the user's zone.
-    const sun = citeWhen({ kind: 'event', starts_at: '2026-10-05T04:00:00+00:00' }, 'America/Chicago')
-    expect(sun).toMatch(/Sun/)
-    expect(sun).toMatch(/11:00/)
-    expect(sun).toMatch(/PM/)
+    // A US browser: English dates follow its region (month first, 12-hour clock).
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('navigator', { language: 'en-US', languages: ['en-US'] })
+    try {
+      expect(citeWhen({ kind: 'task', due: null })).toBe('No due date')
+      expect(citeWhen({ kind: 'task', due: '2026-10-02' })).toMatch(/^Due /)
+      expect(citeWhen({ kind: 'event', starts_at: '2026-10-02', all_day: true })).toMatch(/2/)
+      expect(citeWhen({ kind: 'event', starts_at: 'nope' })).toBe('')
+      // An event at 23:00 on Sunday in Chicago (04:00Z Monday) is Sunday 11:00 PM in the user's zone.
+      const sun = citeWhen({ kind: 'event', starts_at: '2026-10-05T04:00:00+00:00' }, 'America/Chicago')
+      expect(sun).toMatch(/Sun/)
+      expect(sun).toMatch(/11:00/)
+      expect(sun).toMatch(/PM/)
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
 

@@ -2,7 +2,8 @@
 (`mail.primary_action`).
 
 Found once per message during triage:
-1. schema.org markup (JSON-LD `potentialAction` / an action object) when the sender provides it;
+1. schema.org markup (JSON-LD `potentialAction` / an action object) when the sender provides it,
+   its address is proven (DMARC or DKIM pass) and the link is on the sender's own domain;
 2. otherwise the links whose text is a known action phrase (a strict allowlist);
 3. when several different actions remain, the decision model chooses (its "choice" question);
    without one, the first by a fixed priority wins.
@@ -136,13 +137,26 @@ _FACTS = [
 
 # A one-time code: "Your verification code is: 480204", "480204 is your Google code", "Code: K7Q-4PZ".
 _CODE_AFTER = re.compile(
-    r"(?i)\b(?:verification|security|confirmation|login|sign[- ]in|one[- ]time|access|authentication|2fa|otp)?\s*"
-    r"(?:code|passcode|pass code|pin|otp)\b[^\n0-9A-Za-z]{0,6}(?:is|was)?[^\n0-9A-Za-z]{0,4}"
+    r"(?i)\b(?P<q>verification|security|confirmation|login|sign[- ]in|one[- ]time|access|authentication|2fa|otp)?\s*"
+    r"(?P<kw>code|passcode|pass code|pin|otp)\b[^\n0-9A-Za-z]{0,6}(?:is|was)?[^\n0-9A-Za-z]{0,4}"
     r"\b((?=[A-Z0-9-]*\d)[0-9]{4,8}|(?=[A-Z0-9-]*\d)(?=[A-Z0-9-]*[A-Z])[A-Z0-9]{3,4}-?[A-Z0-9]{3,4})\b")
 _CODE_BEFORE = re.compile(r"(?i)\b([0-9]{4,8})\b\s+is\s+your\s+(?:[\w®.-]+\s+){0,4}?(?:code|passcode|pin|otp)\b")
-_CODE_STRONG = re.compile(r"(?i)\b(verif\w*|security code|one[- ]time|2fa|two[- ]factor|sign[- ]?in|log[- ]?in|"
+_CODE_STRONG = re.compile(r"(?i)\b(verif\w*|security code|one[- ]time|2fa|two[- ]factor|sign(?:ing)?[- ]?in|log(?:ging)?[- ]?in|"
                           r"authenticat\w*|passcode|otp)\b")
+# Words before a bare "code" that make it something else: a zip code, a course or a coupon.
+_NOT_A_SIGN_IN = re.compile(r"(?i)\b(zip|postal|post|course|class|tax|promo|promotional|discount|coupon|voucher|gift|"
+                            r"order|tracking|product|reference|booking|door|area|country|dress|sort|qr|bar)\s*$")
 _CODE_CONTEXT = re.compile(r"(?i)\b(code|passcode|pin|otp|verif\w*|one[- ]time|2fa|two[- ]factor|sign[- ]?in|log[- ]?in)\b")
+
+
+def _plain_code(head: str, subject: str, m: re.Match[str]) -> bool:
+    """A bare "code" or "PIN" is a sign-in code only beside sign-in words (in the subject or close
+    by), and never a zip, course, tax or coupon code."""
+    if m.group("q") or m.group("kw").lower() not in ("code", "pin"):
+        return True
+    if _NOT_A_SIGN_IN.search(head[:m.start("kw")]):
+        return False
+    return bool(_CODE_STRONG.search(subject or "") or _CODE_STRONG.search(head[max(0, m.start() - 80):m.end() + 80]))
 
 
 def verification_code(subject: str, text: str) -> str | None:
@@ -155,10 +169,12 @@ def verification_code(subject: str, text: str) -> str | None:
     head = f"{subject or ''}\n{make_snippet(text or '', 3000)}"
     if not _CODE_CONTEXT.search(head):
         return None
-    m = _CODE_AFTER.search(head) or _CODE_BEFORE.search(head)
-    if not m:
-        return None
-    code = m.group(1)
+    code = next((m.group(3) for m in _CODE_AFTER.finditer(head) if _plain_code(head, subject, m)), None)
+    if code is None:
+        m = _CODE_BEFORE.search(head)
+        if not m:
+            return None
+        code = m.group(1)
     if re.fullmatch(r"(19|20)\d\d", code):
         return None
     # Letters in it ("SAVE20") look like a promo code unless the mail is plainly about signing in.
@@ -175,13 +191,29 @@ def key_fact(text: str) -> str | None:
     return None
 
 
-async def extract(db, user, m, raw: bytes | None, *, sensitive: bool, allow_model: bool) -> dict[str, Any] | None:
-    """The message's primary action (or None)."""
+def _markup_trusted(m, url: str) -> bool:
+    """Markup sets the chip's label and link, so it counts only from a sender whose address is
+    proven (DMARC or DKIM pass for the From domain) and for a link on that same domain."""
+    from urllib.parse import urlsplit
+
+    from mailr.core import authres
+    from mailr.core.unsubscribe import registrable_domain
+
+    dom = (m.from_email or "").rsplit("@", 1)[-1].lower() if "@" in (m.from_email or "") else ""
+    if not dom or not authres.verified_for(m.auth_results or {}, dom):
+        return False
+    host = (urlsplit(url).hostname or "").lower()
+    return bool(host) and registrable_domain(host) == registrable_domain(dom)
+
+
+async def extract(db, user, m, raw: bytes | None, *, sensitive: bool, allow_model: bool,
+                  spam: bool = False) -> dict[str, Any] | None:
+    """The message's primary action (or None). `spam`: scored as likely spam, which gets none."""
     from sqlalchemy import select
 
     from mailr.models import Label
 
-    if m.sent_by_me or m.draft or (m.category or None) not in ELIGIBLE_CATEGORIES:
+    if spam or m.sent_by_me or m.draft or (m.category or None) not in ELIGIBLE_CATEGORIES:
         return None
     junk = (await db.execute(select(Label.id).where(Label.user_id == m.user_id, Label.role == "junk"))).scalar()
     if junk is not None and junk in (m.label_ids or []):
@@ -191,6 +223,8 @@ async def extract(db, user, m, raw: bytes | None, *, sensitive: bool, allow_mode
     if code:
         return {"kind": "code", "label": "Copy code", "code": code, "source": "rules", "fact": None}
     markup, cands = candidates(_html(raw))
+    if markup and not _markup_trusted(m, markup["url"]):
+        markup = None
     fact = key_fact(f"{m.subject or ''}\n{m.body_text or ''}")
     if markup:
         return {**markup, "fact": fact}

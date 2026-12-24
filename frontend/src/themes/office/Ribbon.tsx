@@ -1,5 +1,5 @@
 import { useAssistantName } from '../../features/rail/assistant/useAssistantName'
-import { Bot, Flag, LayoutTemplate, Monitor, Moon, PanelLeft, Sun } from 'lucide-react'
+import { Bot, LayoutTemplate, Monitor, Moon, PanelLeft, Sun } from 'lucide-react'
 import { useRef, useState, type ReactNode } from 'react'
 import { useSettings, useUpdateSettings } from '../../api/hooks'
 import { OverflowMore, type OverflowCommand } from '../../components/OverflowMore'
@@ -11,10 +11,15 @@ import { groupCommands, type AppCommand, type AppCommands } from '../../features
 import { useMailCommands, type MailCommand } from '../../features/mail/commands'
 import { useTaskCommands } from '../../features/tasks/commands'
 import { useNoteCommands } from '../../features/notes/commands'
+import { useTableCommands } from '../../features/tables/commands'
+import { useAppRoute } from '../../hooks/useAppRoute'
+import { parseTablePath } from '../../lib/routes'
+import { useLocation } from 'react-router'
 import { useUI } from '../../stores/ui'
 import { LazyThemePicker, preloadThemePicker } from '../LazyThemePicker'
 import { useOfficeTabs } from './tabs'
 import { t } from '../../i18n'
+import { useSidebarCollapsed } from '../../features/layout/sidebarState'
 
 /** The Home tab's groups. When the ribbon runs out of room (useToolbarFit), groups drop their labels
  *  in `fold` order, then Ask and Compose; past that, groups leave for More in `hide` order. Delete
@@ -29,16 +34,9 @@ const ASK_FOLD = 5
 const COMPOSE_FOLD = 6
 const ASK_HIDE = 9
 
-/** This theme names a star a flag. */
-function ribbonLabel(cmd: MailCommand): string {
-  if (cmd.id !== 'star') return cmd.label
-  return cmd.label === t('common.star') ? t('common.flag') : t('themes.office.ribbon.unflag')
-}
-
 function RibbonButton({ cmd, iconOnly }: { cmd: MailCommand; iconOnly?: boolean }) {
-  const flag = cmd.id === 'star'
-  const label = ribbonLabel(cmd)
-  const shortLabel = flag ? label : (cmd.short ?? cmd.label)
+  const label = cmd.label
+  const shortLabel = cmd.id === 'star' ? label : (cmd.short ?? cmd.label)
   return (
     <button
       type="button"
@@ -49,7 +47,7 @@ function RibbonButton({ cmd, iconOnly }: { cmd: MailCommand; iconOnly?: boolean 
       data-tip={`${label}${cmd.shortcut ? ` (${cmd.shortcut})` : ''}`}
       aria-label={label}
     >
-      {flag ? <Flag /> : cmd.icon}
+      {cmd.icon}
       <span className="lbl">{shortLabel}</span>
     </button>
   )
@@ -101,12 +99,12 @@ export function Ribbon() {
   const groups = GROUPS.map((g) => ({ ...g, cmds: g.commands.map(byId).filter((c): c is MailCommand => !!c) }))
   // What left the bar, in the bar's order.
   const gone: OverflowCommand[] = tab !== 'home' ? [] : [
-    ...groups.filter((g) => g.hide && level >= g.hide).flatMap((g) => g.cmds.map((c) => ({ ...c, label: ribbonLabel(c), icon: c.id === 'star' ? <Flag /> : c.icon }))),
+    ...groups.filter((g) => g.hide && level >= g.hide).flatMap((g) => g.cmds.map((c) => ({ ...c }))),
     ...(level >= ASK_HIDE ? [{ id: 'ask', label: t('themes.office.ribbon.ask', { name: askName }), icon: <Bot />, enabled: true, shortcut: 'Shift+A', run: (a?: HTMLElement | null) => openAsk(currentAskTarget(), a ?? null) }] : []),
   ]
 
   return (
-    <div className="ribbon no-print">
+    <section className="ribbon no-print" aria-label={t('themes.office.ribbon.ribbon')}>
       <div className="rb-tabs" role="tablist" aria-label={t('themes.office.ribbon.ribbon')}>
         <button type="button" role="tab" aria-selected={tab === 'home'} className="rb-tab" onClick={() => setTab('home')}>
           {t('themes.office.ribbon.home')}
@@ -139,7 +137,7 @@ export function Ribbon() {
         )}
       </div>
       {menus}
-    </div>
+    </section>
   )
 }
 
@@ -149,7 +147,7 @@ function ViewOptions() {
   const upd = useUpdateSettings()
   const layout = useAnchor()
   const toggleSidebar = useUI((s) => s.toggleSidebar)
-  const collapsed = useUI((s) => s.sidebarCollapsed)
+  const collapsed = useSidebarCollapsed()
   return (
     <>
       {/* Out of room: Layout, Colour and Folder pane drop their labels in turn (density has no icons). */}
@@ -229,8 +227,21 @@ function CalendarRibbon() {
   return <AppRibbonFrame app="calendar" title={t('common.calendar')} set={useCalendarCommands()} />
 }
 
+/** Notes, or in Notes → Tables and on one table the table verbs. */
 function NotesRibbon() {
+  const route = useAppRoute()
+  const { pathname } = useLocation()
+  if (parseTablePath(pathname)) return <TablesRibbon grid={false} />
+  if (route.notes?.view === 'tables') return <TablesRibbon grid />
+  return <NoteCardsRibbon />
+}
+
+function NoteCardsRibbon() {
   return <AppRibbonFrame app="notes" title={t('common.notes')} set={useNoteCommands()} />
+}
+
+function TablesRibbon({ grid }: { grid: boolean }) {
+  return <AppRibbonFrame app="tables" title={t('tables.commands.tables')} set={useTableCommands({ grid })} />
 }
 
 function TasksRibbon() {
@@ -251,7 +262,7 @@ function AppRibbonFrame({ app, title, set }: { app: string; title: string; set: 
   const hide = (i: number) => (i === 0 ? undefined : createFold + (n - i))
   const gone: OverflowCommand[] = tab !== 'home' ? [] : groups.flatMap((g, i) => (hide(i) !== undefined && level >= hide(i)! ? g.commands : []))
   return (
-    <div className="ribbon no-print" data-ribbon={app}>
+    <section className="ribbon no-print" data-ribbon={app} aria-label={t('themes.office.ribbon.ribbon')}>
       <div className="rb-tabs" role="tablist" aria-label={t('themes.office.ribbon.ribbon')}>
         <button type="button" role="tab" aria-selected={tab === 'home'} className="rb-tab" onClick={() => setTab('home')}>
           {title}
@@ -278,6 +289,6 @@ function AppRibbonFrame({ app, title, set }: { app: string; title: string; set: 
         )}
       </div>
       {set.menus}
-    </div>
+    </section>
   )
 }

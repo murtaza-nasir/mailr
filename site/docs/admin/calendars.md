@@ -2,21 +2,21 @@
 
 With built-in calendars, each user has a calendar and a task list on Mailr's own server, with no
 account to connect. They are stored on the bundled mail server (Stalwart), next to each user's mail,
-and appear as **Mailr calendar** under **Settings → Calendar & tasks**, and in the Calendar and Tasks apps on
+and are shown as **Mailr calendar** under **Settings → Calendar & tasks → Accounts**, and in the Calendar and Tasks apps on
 the web and on Android.
 
 Built-in calendars are off by default. Calendars that users connected themselves (Nextcloud, Fastmail, iCloud, a self-hosted CalDAV
-server) keep working either way.
+server) can still be used either way.
 
 ![The Calendars section of the Admin settings](../assets/shots/admin-calendars.png)
 
-## Turn them on
+## Turn on built-in calendars { #turn-them-on }
 
-Open **Settings → Admin → Calendars** and tick **Give users a Mailr calendar**. Then choose who
+Open **Settings → Admin → Calendars & sharing → Built-in calendars** and tick **Give users a Mailr calendar**. Then choose who
 gets one:
 
 - **Everyone**, the default.
-- **Members of chosen groups**. Only admins and the members of groups whose access policy has
+- **Members of chosen groups**. Only administrators and the members of groups whose access policy has
   **Members get a Mailr calendar** turned on get one. The switch is set per group in
   [Settings → Admin → Access policies](access.md).
 
@@ -24,16 +24,16 @@ With **Everyone**:
 
 - Every existing user gets a Mailr calendar within a minute or two.
 - New users get one when their account is made.
-- At first, each user's Mailr calendar holds a calendar named **Calendar** and a task list named
-  **Tasks**. They become the user's default calendar and default task list, unless the user
-  already uses another calendar for events or tasks. In that case the other calendar stays the
+- At first, each user's Mailr calendar contains a calendar named **Calendar** and a task list named
+  **Tasks**. They are set as the user's default calendar and default task list, unless the user
+  already uses another calendar for events or tasks. In that case the other calendar is kept as the
   default for that kind. **Calendar** is used for events only and is not listed among the task
-  lists. A **Calendar** that already holds tasks from an earlier setup stays a task list too.
+  lists. A **Calendar** that already contains tasks from an earlier setup is also kept as a task list.
 
 The settings are the instance settings `calendars.builtin` and `calendars.builtin_who`. The API is
 `GET /admin/calendars`, with both settings and the number of users with a Mailr calendar in its answer, and
 `PUT /admin/calendars` with `{"builtin": true}` or `{"builtin": false}`, and optionally
-`"who": "everyone"` or `"who": "groups"`. Both are for admins only.
+`"who": "everyone"` or `"who": "groups"`. Both are for administrators only.
 <!-- covers: settings.builtin_calendars -->
 
 ### Members who leave the groups
@@ -48,20 +48,20 @@ a minute or two of joining.
 
 - A user cannot remove the Mailr calendar or change its address or sign-in. Sign-in to it
   is done with Mailr's own service account, so users have no password to manage.
-- A user can hide it under **Settings → Calendar & tasks**, with the switch on its card, and show
+- A user can hide it under **Settings → Calendar & tasks → Accounts**, with the switch on its card, and show
   it again the same way. Its events and tasks are kept while it is hidden.
 - Users can rename, recolour and add calendars and task lists inside it, as with any other
   calendar.
 
 ## Group calendars
 
-A group calendar belongs to a group. Every member sees it in Calendar under **Shared**, with the
-group's name. Groups come from the sign-in provider, or are assigned under
+Each group calendar is assigned to one group. Every member sees it in Calendar under **Shared**, with the
+group's name. Groups are taken from the identity provider, or are assigned under
 **Settings → Admin → Users** to accounts without a provider (see [Access](access.md)).
 
 ![Sharing between users and group calendars in the Calendars section of the Admin settings](../assets/shots/admin-group-calendars.png)
 
-To add one, open **Settings → Admin → Calendars**, choose a group under **Group calendars** and
+To add one, open **Settings → Admin → Calendars & sharing**, choose a group under **Group calendars** and
 click **New group calendar**. Give it a name and a colour, and choose what members may do:
 
 - **Can edit.** Every member can add and change events. A shared team or family calendar is the usual example.
@@ -70,12 +70,12 @@ click **New group calendar**. Give it a name and a colour, and choose what membe
   from the group's members.
 - **Free/busy only.** Members see when the calendar is busy, as **Busy** entries without titles,
   places, guests or descriptions. Only the ticked editors see and change the events. A work rota or
-  an on-call calendar is the usual example. This level needs Stalwart 1.0 or later as the mail
-  server. On Stalwart 0.16 it is not offered, and a request for it through the API is refused.
+  an on-call calendar is the usual example. Stalwart 1.0 or later is required as the mail
+  server for this level. On Stalwart 0.16 it is not offered, and a request for it through the API is refused.
 
-A group calendar holds events. **Can view** and **Free/busy only** can be switched in the edit
-dialog. After a switch to **Free/busy only**, each member's copy keeps no title, place or other
-detail after their next sync; after a switch back, the events return at that sync. **Can edit** is
+A group calendar contains events. **Can view** and **Free/busy only** can be switched in the edit
+dialog. After a switch to **Free/busy only**, no title, place or other detail is kept in each member's
+copy after their next sync; after a switch back, the events are restored at that sync. **Can edit** is
 set when the calendar is made. To change it, download the calendar, make a new one with the other
 setting and import the file into it.
 
@@ -84,13 +84,13 @@ calendar, its editors.
 Members see the change at their next sync. With **Delete**, the calendar and everything in it are removed
 for every member; in the dialog you can first download the whole calendar as an .ics file.
 
-Visible to an admin: each group calendar's name, colour, access, editors and number of items. A
-user's own calendars and their events are not visible to an admin.
+Visible to an administrator: each group calendar's name, colour, access, editors and number of items. A
+user's own calendars and their events are not visible to an administrator.
 
 Members can:
 
 - Hide a group calendar, like any calendar, and show it again.
-- Give it a colour of their own. The admin's colour stays for everyone else.
+- Give it a colour of their own. The administrator's colour is kept for everyone else.
 - Add and change events, in a **Can edit** calendar or as an editor. Elsewhere the write is refused,
   with a note that the calendar is read-only for them. The same rule applies to the assistant, Ambrose.
 
@@ -101,12 +101,12 @@ In a **Free/busy only** calendar:
   ahead. The busy times are read from the mail server as the member, at each sync of their
   calendars. The entries count when the member looks for a free time, and Ambrose reads them as
   **Busy (Rota)**, for example. Members cannot change them.
-- The calendar does not appear on members' phones: the mail server lists it for the editors only.
+- The calendar is not shown on members' phones: it is listed by the mail server for the editors only.
 - The busy times are not passed on in household free/busy ("Share my free/busy with my groups").
 - A member with their own grant on the calendar, set in the mail server's own administration,
-  gets everything any of their grants allows, so they see the details. The calendar's whole
-  access list is written again whenever you change the calendar, so such a grant lasts only until
-  then.
+  is given everything that is allowed in any of their grants, so they see the details. The
+  calendar's whole access list is written again whenever you change the calendar, so such a grant
+  is kept only until then.
 
 Members cannot rename or delete a group calendar.
 
@@ -114,11 +114,11 @@ Membership is taken from the groups. Someone who joins the group sees its calend
 two. Someone who leaves it, or whose account is disabled, loses them in the same time. Their own
 calendars are not touched.
 
-The API, for admins only:
+The API, for administrators only:
 
 - `GET /admin/calendars/groups`: every group known to Mailr, with its members and its calendars.
-- `GET /admin/calendars/groups` also lists in `access` the access levels this mail server
-  supports: `write` and `read`, and `freebusy` on Stalwart 1.0 or later.
+- `GET /admin/calendars/groups` also returns, in `access`, the access levels available on this
+  mail server: `write` and `read`, and `freebusy` on Stalwart 1.0 or later.
 - `POST /admin/calendars/groups` with `group`, `name`, `color` (`#RRGGBB`), `access` (`write`,
   `read` or `freebusy`) and `editors` (user ids, for `read` and `freebusy`).
 - `PATCH /admin/calendars/groups/{cid}` with `name`, `color`, `editors` or `access` (`read` or
@@ -131,44 +131,44 @@ The API, for admins only:
 
 Sharing between users is set by one setting, for calendars, notes, lists and tables alike. Notes
 and tables are shared from the Notes app ([Share a note](../user-guide/notes.md#share-a-note)); the
-setting is in **Settings → Admin → Calendars** even while built-in calendars are off.
+setting is in **Settings → Admin → Calendars & sharing** even while built-in calendars are off.
 
 Users can share their own Mailr calendars with other people on this server, from the **Share…**
-item in Calendar or the share button in **Settings → Calendar & tasks**. They pick people from
+item in Calendar or the share button in **Settings → Calendar & tasks → Accounts**. They pick people from
 Mailr's own list of users, never from the mail server's directory. Each person gets one of these
 levels: **Free/busy only** (busy times without titles or details), **View**, **Edit**, or **Edit
-and share** (edit, and share it further). **Free/busy only** needs Stalwart 1.0 or later as the mail
-server: on Stalwart 0.16 the other person would see nothing, so the level is not offered there, and
+and share** (edit, and share it further). Stalwart 1.0 or later is required as the mail server for
+**Free/busy only**: on Stalwart 0.16 the other person would see nothing, so the level is not offered there, and
 a request for it through the API is refused.
 
-Under **Settings → Admin → Calendars → Sharing between users: calendars, notes and tables**, choose
+Under **Settings → Admin → Calendars & sharing → Sharing**, choose
 who users can share with:
 
 - **With anyone on this server**, the default. Every active user (for calendars: who has a Mailr
   calendar).
 - **Only with people in the same group**. People who share at least one group with the person
-  sharing. Groups come from the sign-in provider or from **Settings → Admin → Users**.
+  sharing. Groups are taken from the identity provider or from **Settings → Admin → Users**.
 - **Nobody**. Users can still stop shares they made before.
 
-A narrower choice applies to new shares and to level changes. Shares that already exist stay
-until the owner or someone with **Edit and share** stops them.
+A narrower choice applies to new shares and to level changes. Shares that already exist are kept
+until they are stopped by the owner or by someone with **Edit and share**.
 
-- A disabled user is never offered. Their existing shares stay, without effect while the account
+- A disabled user is never offered. Their existing shares are kept, without effect while the account
   is disabled, and take effect again when you enable it.
 - When you delete a user, they are removed from every calendar shared with them. Calendars they owned are
   removed from everyone else's list.
 - With **Free/busy only**, the busy times are read from the mail server as the other person, at
   each sync of their calendars. One **Busy** entry is stored for each busy time, from about two
-  months back to a year ahead, and nothing else. After a move back to Stalwart 0.16 such shares
-  show no busy times until the owner chooses another level.
-- A grant can also name a group of the mail server, for example one set in the mail server's own
-  administration. What a person may do then follows the mail server's rule, and the same rule
-  applies in Mailr:
-    - Stalwart 1.0 and later: everything any of the person's grants allows (their own and their
-      groups').
+  months back to a year ahead, and nothing else. After a move back to Stalwart 0.16, no busy times
+  are shown for such shares until the owner chooses another level.
+- A group of the mail server can also be named in a grant, for example a group set in the mail
+  server's own administration. The mail server's rule then applies to what a person may do, and
+  the same rule applies in Mailr:
+    - Stalwart 1.0 and later: everything that is allowed in any of the person's grants (their own
+      and their groups').
     - Stalwart 0.16: the same for viewing and for sharing further, but for changing events the
-      first grant in the calendar's list that names the person or one of their groups. People are
-      listed before groups, so a person's own level decides.
+      first grant in the calendar's list for the person or one of their groups. People are
+      listed before groups, so a person's own level is the one used.
 
   The Share dialog and the calendar list show where more access comes from, for example
   **can edit (through Family)**.
@@ -188,7 +188,7 @@ The [Group calendars](#group-calendars) screenshot shows this choice above the g
 
 Users who keep their calendars on another CalDAV server (Davis, Nextcloud, Radicale, a hosted
 one) can copy them into their Mailr calendar. They connect that account first, then click **Copy
-into my Mailr calendar…** on its card in **Settings → Calendar & tasks** (see the
+into my Mailr calendar…** on its card in **Settings → Calendar & tasks → Accounts** (see the
 [user guide](../user-guide/calendar-sharing.md#move-your-calendars-into-the-mailr-calendar)). You can do
 the same for a user from the command line:
 
@@ -205,26 +205,27 @@ listed. Options:
 - With `--collections Work,Chores`, only these calendars, task lists or address books are copied (names or
   the last part of their address).
 - With `--overwrite`, the other server's version of items that differ is taken. Without it, the version in
-  the Mailr calendar stays and the item is reported as a conflict.
+  the Mailr calendar is kept and the item is reported as a conflict.
 - With `--make-default` and `--hide-copied`, the switch-over is done afterwards, like the user's own choices (below).
 
 ### Items copied
 
 - Every calendar, task list and journal the user owns on that account, and every address book.
-  A collection whose name matches one of the user's Mailr calendars is copied into it. Others become
+  A collection whose name matches one of the user's Mailr calendars is copied into it. Others are copied as
   new collections with the same name, colour and kinds of item. The same targets are reused in a
   later run.
 - Each item as it is: its UID, its name on the server when that name is plain, repeating series
   with their changed dates and time zones, reminders, guests, attachment links, subtasks. Address
   books are read as vCard 4.0, the form kept on the mail server.
-- Nothing is deleted on either side. The user's account on the other server stays connected and
+- Nothing is deleted on either side. The user's account on the other server is kept connected and
   unchanged.
 
 The report has, per collection, how many items were copied, how many were already there, how
 many differ (conflicts) and how many failed, with the reason. An item larger than 512 KiB
-(attachments included) does not fit into the Mailr calendar. It fails and is named in the report.
+(attachments included) is too large for the Mailr calendar. The copy of such an item fails, and
+the item is named in the report.
 
-"Already there" means the same item. Differences made by servers on their own do not count:
+"Already there" means the same item. Differences that are added by servers automatically do not count:
 `DTSTAMP`, `PRODID`, `VERSION`, `SCHEDULE-*` parameters, line folding, the order of lines and of
 the parts of a repeat rule, quoting, and a contact photo written the vCard 3 or the vCard 4 way.
 <!-- covers: calendar.migrate -->
@@ -233,7 +234,7 @@ the parts of a repeat rule, quoting, and a contact photo written the vCard 3 or 
 
 Items are read and written in pages of 100, with at most three writes at a time for each user.
 The user sees a progress bar. The copy can be run again from where it stopped: whatever is
-already in the Mailr calendar is skipped. A copy that stops in the worker is retried. Only one copy of
+already in the Mailr calendar is skipped. A copy that is interrupted in the worker is retried. Only one copy of
 an account is run at a time.
 
 When a listing from the other server is cut short, it is completed from Mailr's own copy of that account,
@@ -257,10 +258,10 @@ The report lists what cannot be carried over in a copy, with what to do:
 After a copy the user sees each event twice, once from each account. To avoid the duplicates, the user can
 choose one or both of these. Both are off by default, and both apply to Mailr only:
 
-- the copies become the default calendar and the default task list;
+- the copies are set as the default calendar and the default task list;
 - the old account's copied calendars are hidden in Calendar.
 
-The old account stays connected until the user disconnects it.
+The old account is kept connected until the user disconnects it.
 <!-- covers: calendar.migrate_cutover -->
 
 The API, for the signed-in user (not for API tokens):
@@ -275,32 +276,32 @@ The API, for the signed-in user (not for API tokens):
 ## Invitations on connected calendar servers
 
 Invitations, updates, cancellations and replies from Mailr are sent through the user's own mail
-account. Some CalDAV servers (Davis, Nextcloud and other SabreDAV servers) are set up to send
-scheduling mail of their own, which would duplicate that mail. On such a server, each copy written
+account. On some CalDAV servers (Davis, Nextcloud and other SabreDAV servers), scheduling mail is also
+sent by the server itself, and that mail would be a duplicate. On such a server, each copy written
 from Mailr is marked with `SCHEDULE-AGENT=CLIENT` (RFC 6638): on the organiser of an event that
 someone else organises, and on each guest of an event that the user organises. No scheduling mail
 is then sent from the server for these events. Without the mark, a write to a server that has no
 mail settings fails as a whole (HTTP 500 from Davis), and the event is not saved.
 
-Events written by phone and desktop apps are not affected by the marks. For invitations made in
-those apps to be sent, the calendar server needs its own mail settings (for Davis, `MAILER_DSN`
-and `INVITE_FROM_ADDRESS`). With `INVITE_FROM_ADDRESS` empty, no invitation mail is sent from Davis.
+Events written in phone and desktop apps are not affected by the marks. For invitations made in
+those apps to be sent, own mail settings are required on the calendar server (for Davis,
+`MAILER_DSN` and `INVITE_FROM_ADDRESS`). With `INVITE_FROM_ADDRESS` empty, no invitation mail is sent from Davis.
 
 ## Phones and desktop apps
 
 Users can connect the calendar and contacts apps of their iPhone, iPad, Mac, Android phone (with
 DAVx5) or Thunderbird directly to their Mailr calendars, task lists and contacts. Each device has
-its own app password, which a user makes under **Settings → Calendar & tasks → Phones and other
-apps** (see [Your Mailr calendar on iPhone, Mac, Android and Thunderbird](../user-guide/phone-calendar.md)).
+its own app password, which a user makes under **Settings → You → Devices & apps → App
+passwords** (see [Your Mailr calendar on iPhone, Mac, Android and Thunderbird](../user-guide/phone-calendar.md)).
 
-Phone access is off by default and works only while built-in calendars are on. Turning it on requires
-three steps: a host name, the DAV gateway, and a forward on the reverse proxy.
+Phone access is off by default and can be used only while built-in calendars are on. Three steps
+are required to turn it on: a host name, the DAV gateway, and a forward on the reverse proxy.
 
-![Phones and desktop apps in the Calendars section of the Admin settings](../assets/shots/admin-phone-access.png)
+![Phone access in the Admin settings](../assets/shots/admin-phone-access.png)
 
 ### Invitations made on a phone are not sent
 
-The mail server's own scheduling stays off. When a user adds guests to an event in a phone or
+The mail server's own scheduling is kept off. When a user adds guests to an event in a phone or
 desktop calendar app, the event is saved, and nobody is invited. No warning is shown in the apps,
 because invitation handling is still announced to them. Mailr's own invitations are not
 affected: for events with guests made in Mailr (web or Android), invitations are still sent through the
@@ -323,31 +324,32 @@ is not recorded on the mail server, so the list has the date it was made.
 
 Every app password is paused while phone access is off, while the user is disabled, and while
 the user has no Mailr calendar (built-in calendars off, or they are outside the group choice). A
-paused password stops working at once and works again, unchanged, when all three hold again.
+paused password is blocked at once and is accepted again, unchanged, when all three conditions are
+met again.
 
 When you disable a user, their mail server password is also replaced until you enable them again, so their
-IMAP apps stop working too. When you delete a user, their app passwords are removed first.
+IMAP apps can no longer be used either. When you delete a user, their app passwords are removed first.
 
 <!-- covers: settings.phone_access -->
 
 ### 1. Choose a host name
 
 Give the calendar server a host name of its own, for example `dav.example.com`, with a DNS record
-and a certificate on your reverse proxy. It works under Mailr's own host name as well (below),
+and a certificate on your reverse proxy. It can also be used under Mailr's own host name (below),
 but a separate name is better:
 
 - Nothing sent by the mail server is run in Mailr's web origin, and Mailr's sign-in cookies are never
   sent to the mail server.
-- It can be switched off, limited by address or rate-limited on its own, and its logs stay apart.
+- It can be switched off, limited by address or rate-limited on its own, and its logs are kept apart.
 - The calendar paths cannot collide with Mailr's own pages.
 
-The calendar paths must sit at the root of the host (`/dav/…`, `/.well-known/caldav`,
+The calendar paths must be at the root of the host (`/dav/…`, `/.well-known/caldav`,
 `/.well-known/carddav`): the links from the mail server are absolute, so a path prefix such as
-`/calendars/dav/` cannot work.
+`/calendars/dav/` cannot be used.
 
 ### 2. Start the DAV gateway
 
-Calendar requests to the bundled mail server go to its internal HTTP port, the same port as
+Calendar requests to the bundled mail server are sent to its internal HTTP port, the same port as
 its mail API and its admin interface. That port is never published. The DAV gateway is a
 small nginx container through which only the paths required by calendar and contacts apps are published. Add the `phones`
 profile in `.env` and start it:
@@ -375,8 +377,8 @@ Request handling at the gateway:
 | every other path (`/jmap`, `/api`, `/auth`, `/admin`, `/.well-known/oauth-*`, …) | 404 |
 | a body over 10 MB | 413 |
 
-Apps are also offered password sign-in only (OAuth sign-in on the mail server has its
-paths blocked), cookies are stripped, and the device's address is passed on (below). The gateway's configuration
+Apps are also offered password sign-in only (the paths of OAuth sign-in on the mail
+server are blocked), cookies are stripped, and the device's address is passed on (below). The gateway's configuration
 is `deploy/dav-gateway/default.conf.template`.
 
 ### 3. Forward the host on your reverse proxy
@@ -434,7 +436,7 @@ dav.example.com {
 }
 ```
 
-With Caddy, `X-Forwarded-For` is set to the client's address and a value the client sent is dropped, unless you
+With Caddy, `X-Forwarded-For` is set to the client's address and a value sent by the client is dropped, unless you
 configure `trusted_proxies`.
 
 **Without the gateway.** If your reverse proxy is inside Mailr's Docker network and
@@ -444,19 +446,18 @@ addresses from which forwarded addresses are accepted. Never forward the whole p
 
 ### 4. Turn on phone access and check it
 
-Open **Settings → Admin → Calendars**. Under **Phones and desktop apps**, enter the public address
+Open **Settings → Admin → Phones & apps**. Under **Phone access**, enter the public address
 (`https://dav.example.com`, host only) and click **Save**, then tick **Let phones and desktop
 apps connect**.
 
-Click **Check public address**. The address is sent the requests a phone and an attacker would
-send, without a password: are the two `/.well-known` addresses redirected, is a password required at
-`/dav/`, are `ACL`, the schedule outbox and file storage refused before they reach the mail
-server, and is there no answer from the mail server's other paths. Each answer is shown on its own line.
+Click **Check public address**. The requests that a phone and an attacker would send are sent to the address, without a password:
+are the two `/.well-known` addresses redirected, is a password required at `/dav/`, are `ACL`, the
+schedule outbox and file storage refused before they are passed to the mail server, and is there no answer from the mail server's other paths. Each answer is shown on its own line.
 
 The address is fetched the same way as remote content from mail: through the
 VPN egress proxy when you set one up, never directly while `MAILR_REQUIRE_EGRESS` is on, and only
 to a public address. When the fetch is not allowed under those rules (no working egress proxy, or the name
-points to an address inside the local network on this server), the check is not run. The reason is
+resolves to an address inside the local network on this server), the check is not run. The reason is
 shown instead, with `curl` commands and the expected answers. Run them from outside your network, for
 example from a phone with Wi-Fi off.
 
@@ -465,42 +466,43 @@ example from a phone with Wi-Fi off.
 ### Real client addresses
 
 An address is locked out of the mail server after repeated failed sign-ins. Behind a proxy, every phone
-would seem to come from the proxy, and one attacker could lock out everyone. With phone access on,
-the mail server is set to take the client's address from `X-Forwarded-For`; with phone access off,
+connection would appear to be from the proxy, and one attacker could lock out everyone. With phone
+access on, the mail server is set up so that the client's address is taken from `X-Forwarded-For`; with phone access off,
 this setting is turned back off.
 
-That header is trusted from anyone who reaches the mail server. So the mail server's HTTP port may
+That header is trusted from anyone who can reach the mail server. So the mail server's HTTP port may
 be reached from outside only through the gateway, and the header is set at the gateway. The
 device's address is taken from your reverse proxy's `X-Forwarded-For`, and only from the address in
 `MAILR_DAV_TRUSTED_PROXY`. Set that variable correctly: when it is wrong, your proxy's address is
-passed on for every phone, and a lock-out affects everyone. The gateway is not on the mail
+passed on for every phone, and a lock-out applies to everyone. The gateway is not on the mail
 server's list of addresses that are never locked out.
 
 ### Group calendars and address books on phones
 
 Members of a group see the group's calendars on their devices too, with the same rights as in
-Mailr. On the mail server, every group would also get an empty calendar and address book of its own,
+Mailr. On the mail server, every group would also be given an empty calendar and address book of its own,
 writable by every member. They are kept out of the way: each group has a calendar named **Not used**,
-which holds free/busy data only, so it is left out of calendar apps, and while phone access is on, no
-address books are made on the mail server on its own (each user's **Contacts** book comes from Mailr).
+which contains free/busy data only, so it is left out of calendar apps, and while phone access is on,
+no address books are created by the mail server on its own (each user's **Contacts** book is supplied
+from Mailr).
 
 ### Turn phone access off
 
 Untick **Let phones and desktop apps connect**. Every app password is paused at once. Then stop
 the gateway (`docker compose stop dav-gateway`, and remove `phones` from `COMPOSE_PROFILES`) and
-remove the proxy host. Users' passwords work again if you turn phone access back on.
+remove the proxy host. Users' passwords can be used again if you turn phone access back on.
 
 The settings are the instance settings `calendars.phone_access` and `calendars.phone_url`.
 Both are in the answer of `GET /admin/calendars`, and `"phone_access"` and `"phone_url"` can be sent
 to `PUT /admin/calendars` next to `"builtin"`. The check is run with `POST /admin/calendars/phone-check`. Users' app
 passwords: `GET /me/dav`, `POST /me/dav/app-passwords` with `{"name": "…"}`, and
-`DELETE /me/dav/app-passwords/{pid}`, for the signed-in user only (API tokens cannot use them).
+`DELETE /me/dav/app-passwords/{pid}`, for the signed-in user only (they cannot be used with API tokens).
 
-## Turn them off
+## Turn off built-in calendars { #turn-them-off }
 
 Untick **Give users a Mailr calendar**. The Mailr calendars are removed from every user's
 settings, Calendar and Tasks, and they are no longer synced. Nothing is deleted: the events and tasks
-stay on the mail server. When you turn the setting on again, every user gets the same calendar
+are kept on the mail server. When you turn the setting on again, every user gets the same calendar
 back with everything in it.
 
 ## Backups
@@ -520,11 +522,11 @@ To put an export back, run `mailr calendars restore`. After restoring the Stalwa
 
 ## Ownership, invitations and devices
 
-- Each user's calendar belongs to their mail server account. Someone who can read a calendar
+- Each user's calendar is stored in their mail server account. Someone who can read a calendar
   shared with them sees the owner's display name, never their address in Mailr or their user
   number.
 - No invitations or reminder emails are ever sent by the mail server on its own; invitations
   are sent from Mailr through its usual approval step.
 - Phones and desktop calendar apps can be connected to the Mailr calendar once
-  [phone access](#phones-and-desktop-apps) is on. In the Mailr Android app it appears like any other
+  [phone access](#phones-and-desktop-apps) is on. In the Mailr Android app it is shown like any other
   calendar either way.

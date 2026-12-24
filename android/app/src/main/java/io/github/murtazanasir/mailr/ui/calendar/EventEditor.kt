@@ -191,6 +191,24 @@ class EventEditorState(
     private var initial = snapshot()
 
     /** Live editing: what is in the fields now is what the server has ([dirty] compares with it). */
+    /**
+     * The typed fields as strings, kept by the screen (rememberSaveable) so a recreated activity or
+     * a process the system ended reopens the editor with them.
+     */
+    fun fields(): ArrayList<String> = arrayListOf(title, location, notes, allDay.toString(), startDate.toString(),
+        startTime.toString(), endDate.toString(), endTime.toString())
+
+    /** Puts back what [fields] kept; a value that does not parse is left as the editor opened it. */
+    fun restore(f: List<String>) {
+        if (f.size < 8) return
+        title = f[0]; location = f[1]; notes = f[2]
+        if (f[3].toBoolean() != allDay) allDay = f[3].toBoolean()
+        catching { LocalDate.parse(f[4]) }.getOrNull()?.let { startDate = it }
+        catching { java.time.LocalTime.parse(f[5]) }.getOrNull()?.let { startTime = it }
+        catching { LocalDate.parse(f[6]) }.getOrNull()?.let { endDate = it }
+        catching { java.time.LocalTime.parse(f[7]) }.getOrNull()?.let { endTime = it }
+    }
+
     fun markClean() {
         initial = snapshot()
         initialGuests = guests.toList()
@@ -641,28 +659,4 @@ fun PlainField(value: String, onChange: (String) -> Unit, placeholder: String, s
             unfocusedIndicatorColor = Color.Transparent),
         // Line the text up with the other fields (TextField pads its content by 16 dp).
         modifier = Modifier.fillMaxWidth().offset(x = (-16).dp))
-}
-
-/** "This event / This and following / All events". */
-@Composable
-fun ScopeDialog(title: String, allowThis: Boolean = true, onDismiss: () -> Unit, onPick: (String) -> Unit) {
-    val options = listOfNotNull("this" to stringResource(R.string.cal_scope_this_event).takeIf { allowThis }, "following" to stringResource(R.string.cal_scope_following),
-        "all" to stringResource(R.string.cal_scope_all_events))
-        .filter { it.second != null }
-    var sel by remember { mutableStateOf(options.first().first) }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                options.forEach { (id, label) ->
-                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(sel == id, role = Role.RadioButton) { sel = id },
-                        verticalAlignment = Alignment.CenterVertically) {
-                        RadioButton(sel == id, null)
-                        Spacer(Modifier.width(12.dp))
-                        Text(label!!)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onPick(sel) }) { Text(stringResource(R.string.cal_ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cal_cancel)) } })
 }

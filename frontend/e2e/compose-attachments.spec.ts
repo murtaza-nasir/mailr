@@ -125,13 +125,44 @@ for (const theme of themes({ release: ['classic', 'office'] })) {
   })
 }
 
-test('a file over 25 MB is refused with a message and never listed', async ({ page }) => {
+// The limit is the server's (GET /auth/session features.max_attachment_bytes): 1 MB here.
+async function smallLimit(page: Page) {
+  await page.route('**/api/v1/auth/session', async (route) => {
+    const res = await route.fetch()
+    const body = await res.json()
+    await route.fulfill({ response: res, json: { ...body, features: { ...body.features, max_attachment_bytes: 1024 * 1024 } } })
+  })
+}
+
+test('a file over the server limit is refused with a message and never listed', async ({ page }) => {
+  await smallLimit(page)
   const win = await compose(page, 'classic', 'E2E too big')
   const chooser = page.waitForEvent('filechooser')
   await win.getByRole('button', { name: 'Attach files' }).click()
-  await (await chooser).setFiles({ name: 'huge.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(25 * 1024 * 1024 + 1) })
-  await expect(page.locator('.toast').filter({ hasText: '"huge.bin" is larger than 25 MB and can\'t be attached.' })).toBeVisible()
+  await (await chooser).setFiles({ name: 'huge.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(1024 * 1024 + 1) })
+  await expect(page.locator('.toast').filter({ hasText: '“huge.bin” is larger than 1 MB and can\'t be attached.' })).toBeVisible()
   await expect(win.locator('.compose-att')).toHaveCount(0)
+})
+
+test('files that add up to more than the limit ask before sending', async ({ page }) => {
+  await smallLimit(page)
+  const win = await compose(page, 'classic', 'E2E two big')
+  const chooser = page.waitForEvent('filechooser')
+  await win.getByRole('button', { name: 'Attach files' }).click()
+  await (await chooser).setFiles([
+    { name: 'a.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(700 * 1024) },
+    { name: 'b.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(700 * 1024) },
+  ])
+  await expect(win.locator('.compose-att')).toHaveCount(2)
+  await expect(win.locator('.compose-att progress, .compose-att [role=progressbar]')).toHaveCount(0)
+  // The uploads are done once the draft that names them is saved (the bar can be absent before
+  // an upload starts showing progress).
+  await expect(win.getByText('Draft saved')).toBeVisible()
+  await win.getByRole('button', { name: 'Send', exact: true }).click()
+  const ask = page.getByRole('dialog', { name: 'Send large attachments?' })
+  await expect(ask).toContainText('1.4 MB')
+  await ask.getByRole('button', { name: 'Cancel' }).click()
+  await expect(ask).toHaveCount(0)
 })
 
 test('the text mentions an attachment but none is attached: Send asks first', async ({ page }) => {
@@ -141,7 +172,7 @@ test('the text mentions an attachment but none is attached: Send asks first', as
   await win.getByRole('button', { name: 'Send', exact: true }).click()
   const ask = page.getByRole('dialog', { name: 'Send without an attachment?' })
   await expect(ask).toBeVisible()
-  await expect(ask).toContainText('You mention an attachment, but nothing is attached.')
+  await expect(ask).toContainText('The text mentions an attachment, but nothing is attached.')
 
   // Cancel keeps the window, nothing is queued; attaching a file then sends without asking.
   await ask.getByRole('button', { name: 'Cancel' }).click()

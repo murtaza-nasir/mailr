@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from mailr import i18n
 from mailr.api.schemas import conversation_out, identity_out
 from mailr.core import live, permissions
 from mailr.core import rules as rulesmod
@@ -91,11 +92,13 @@ async def _validate_rule(db: AsyncSession, user_id: int, body: RuleIn) -> None:
     await _check_labels(db, user_id, body.actions)
     fwd = (body.actions or {}).get("forward_to")
     if fwd:
+        from mailr.core import forwarding
+
         addr = str(fwd).strip().lower()
-        ok = (await db.execute(select(ForwardAddress.id).where(
-            ForwardAddress.user_id == user_id, ForwardAddress.email == addr,
-            ForwardAddress.verified_at.is_not(None)))).first()
-        if not ok:
+        if not forwarding.ADDRESS.fullmatch(addr):
+            raise ApiError(400, "common.invalid_email")
+        # A verified forwarding address, unless the admin turned verification off (core/forwarding.py).
+        if not await forwarding.may_forward_to(db, user_id, addr):
             raise ApiError(400, "forwarding.not_verified", address=addr)
         body.actions["forward_to"] = addr
 
@@ -250,8 +253,18 @@ async def list_forwarding(p: Principal = Depends(scope("read")), db: AsyncSessio
     return [_forward_out(f) for f in rows]
 
 
+@router.get("/forwarding/policy", tags=["rules"])
+async def forwarding_policy(p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
+    """Whether filters forward only to verified addresses (an admin setting)."""
+    from mailr.core import forwarding
+
+    return {"verification_required": await forwarding.verification_required(db)}
+
+
+# Code mails written before 0.40.68 are found by this subject; later ones by payload._system.
 FORWARD_SUBJECT = "Mailr forwarding confirmation code:"
 FORWARD_CODES_PER_HOUR = 3
+FORWARD_MAX_ATTEMPTS = 5
 
 
 @router.post("/forwarding", tags=["rules"])
@@ -274,26 +287,33 @@ async def add_forwarding(body: ForwardIn, p: Principal = Depends(current), db: A
 
     # At most FORWARD_CODES_PER_HOUR codes per address and hour (also across remove + add again),
     # and a new code keeps the wrong-attempt count: guessing stays bounded.
+    f = (await db.execute(select(ForwardAddress).where(ForwardAddress.user_id == p.user_id,
+                                                       ForwardAddress.email == addr))).scalar_one_or_none()
+    if f is not None and f.verified_at is not None:
+        # Adding it again must not unverify it: forwarding would stop until a new code is typed.
+        raise ApiError(409, "forwarding.already_verified")
+    if f is not None and (f.attempts or 0) >= FORWARD_MAX_ATTEMPTS:
+        # The confirm step refuses every code now: a new one would be dead on arrival.
+        raise ApiError(429, "forwarding.too_many_wrong")
     recent = (await db.execute(select(func.count()).select_from(Outbox).where(
         Outbox.user_id == p.user_id, Outbox.recipients.contains([addr]),
-        Outbox.payload["subject"].astext.ilike(f"{FORWARD_SUBJECT}%"),
+        or_(Outbox.payload["subject"].astext.ilike(f"{FORWARD_SUBJECT}%"),
+            Outbox.payload["_system"]["forward_code"].astext == "true"),
         Outbox.created_at > datetime.now(UTC) - timedelta(hours=1)))).scalar_one()
     if recent >= FORWARD_CODES_PER_HOUR:
         raise ApiError(429, "forwarding.too_many_codes")
     code = f"{pysecrets.randbelow(10**6):06d}"
-    f = (await db.execute(select(ForwardAddress).where(ForwardAddress.user_id == p.user_id,
-                                                       ForwardAddress.email == addr))).scalar_one_or_none()
     if f is None:
         f = ForwardAddress(user_id=p.user_id, email=addr, attempts=0)
         db.add(f)
     f.code_hash, f.verified_at = hashlib.sha256(code.encode()).hexdigest(), None
     await db.flush()
+    lang = i18n.user_language(p.user)
     await SendGate(db, p).submit({
         "to": [{"email": addr, "name": ""}],
-        "subject": f"{FORWARD_SUBJECT} {code}",
-        "text": (f"{p.user.name or p.user.email} asked Mailr to forward mail to {addr}.\n\n"
-                 f"Confirmation code: {code}\n\nIf you did not expect this, ignore this message; "
-                 "nothing is forwarded until the code is entered.")})
+        "subject": i18n.t("forwarding.mail.subject", lang, code=code),
+        "text": i18n.t("forwarding.mail.body", lang, who=p.user.name or p.user.email, address=addr, code=code)},
+        system={"forward_code": True})
     await audit(db, p, "forwarding.add", addr, always=True)
     await db.commit()
     return _forward_out(f)
@@ -311,7 +331,7 @@ async def verify_forwarding(body: ForwardVerifyIn, p: Principal = Depends(curren
                                                        ForwardAddress.email == body.email.strip().lower()))).scalar_one_or_none()
     if f is None:
         raise ApiError(404, "forwarding.unknown_address")
-    if f.attempts >= 5:
+    if f.attempts >= FORWARD_MAX_ATTEMPTS:
         raise ApiError(429, "forwarding.too_many_wrong")
     f.attempts += 1
     if not hmac.compare_digest(f.code_hash, hashlib.sha256(body.code.strip().encode()).hexdigest()):
@@ -444,8 +464,11 @@ async def import_gmail_filters(file: UploadFile = File(...), p: Principal = Depe
     by_name = {lb.name.lower(): lb.id for lb in labels}
     store = await user_store(db, p.user)
     created = 0
+    from mailr.core import forwarding
+
     verified = set((await db.execute(select(ForwardAddress.email).where(
         ForwardAddress.user_id == p.user_id, ForwardAddress.verified_at.is_not(None)))).scalars())
+    need_verified = await forwarding.verification_required(db)
     needs_verification: set[str] = set()
     for entry in root.findall("atom:entry", _GMAIL_NS):
         props = {el.get("name"): el.get("value") for el in entry.findall("apps:property", _GMAIL_NS)}
@@ -459,8 +482,8 @@ async def import_gmail_filters(file: UploadFile = File(...), p: Principal = Depe
             continue
         name = ""
         fwd = actions.get("forward_to")
-        if fwd and fwd not in verified:
-            # Forwarding needs a verified address (Settings → Mail → Filters & blocking → Forwarding addresses);
+        if fwd and need_verified and fwd not in verified:
+            # Forwarding needs a verified address (Settings → Mail → Filters → Forwarding addresses);
             # the filter is imported without it and the address is reported back.
             actions = {k: v for k, v in actions.items() if k != "forward_to"}
             needs_verification.add(fwd)

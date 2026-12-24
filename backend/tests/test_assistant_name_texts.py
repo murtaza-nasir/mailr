@@ -29,19 +29,19 @@ async def test_errors_name_the_users_assistant(client, user):
         assert r.status_code == 403
         body = r.json()
         assert body["code"] == "tables.tokens_use_tools" and body["params"] == {"name": "Jeeves"}
-        assert body["detail"] == "API tokens can only reach tables through Jeeves's tools"
+        assert body["detail"] == "API tokens can only reach tables through Jeeves's tools."
         # Another language fills the same name from the params.
         assert "Jeeves" in i18n.t("errors.tables.tokens_use_tools", "de", **body["params"])
 
         r = await a.get("/api/v1/assistant/trusted-addresses")
         assert r.status_code == 403
-        assert r.json()["detail"] == "only you can change trusted addresses, in Settings → Jeeves"
+        assert r.json()["detail"] == "Only you can change trusted addresses, in Settings → Jeeves → Mail help."
 
 
 async def test_errors_keep_ambrose_by_default(client, user):
     async with await _token_client(client) as a:
         r = await a.get("/api/v1/tables")
-    assert r.json()["detail"] == "API tokens can only reach tables through Ambrose's tools"
+    assert r.json()["detail"] == "API tokens can only reach tables through Ambrose's tools."
 
 
 async def test_forward_card_summary_names_the_assistant(client, user):
@@ -52,12 +52,12 @@ async def test_forward_card_summary_names_the_assistant(client, user):
     async with session_scope() as db:
         d = await present.build_display("agent.forwarded_instructions", {}, pv, present.Labels([]), None,
                                         db=db, user_id=user.id)
-    assert d["summary"].startswith("You forwarded this from a trusted address. Jeeves carries out")
+    assert d["summary"].startswith("You forwarded this from a trusted address. Jeeves acts on the request")
     assert d["summary_msg"] == {"key": "approvals.forward.summary", "params": {"name": "Jeeves"}}
     assert "Jeeves" in i18n.render(d["summary_msg"], "fr")
     # Without a user (fixtures): the default name.
     d = await present.build_display("agent.forwarded_instructions", {}, pv, present.Labels([]), None)
-    assert "Ambrose carries out" in d["summary"]
+    assert "Ambrose acts on the request" in d["summary"]
 
 
 async def test_model_task_labels_use_the_name(client, user):

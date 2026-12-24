@@ -384,6 +384,7 @@ fun LabelEditor(vm: NotesViewModel) {
  * Later today, Tomorrow, Next week; × removes one. Each is the key `n|<id>|abs|<instant>` on the shared
  * reminder contract, so it rings on the web and on the phone, and handled anywhere is gone everywhere.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun RemindDialog(vm: NotesViewModel, note: io.github.murtazanasir.mailr.notes.data.Note, onDismiss: () -> Unit) {
     val zone = ZoneId.systemDefault()
@@ -394,20 +395,40 @@ fun RemindDialog(vm: NotesViewModel, note: io.github.murtazanasir.mailr.notes.da
     val nextWeek = now.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY)).withHour(9).withMinute(0)
         .withSecond(0).withNano(0)
     val current = note.reminders.mapNotNull { r -> catching { OffsetDateTime.parse(r.at).toInstant() }.getOrNull() }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val notices = rememberNotificationAsk(onAnswer = { granted -> if (granted) onDismiss() })
+    // "Pick a date and time": 1 = the date, 2 = the time; tomorrow at 9 to start with.
+    var picking by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
     fun set(list: List<java.time.Instant>) {
-        onDismiss()
         vm.act { vm.repo.setReminders(note.id, list) }
+        // The first reminder asks for notifications (Android 13 and later), so it can show. The dialog
+        // stays open until the answer; after a No it shows that reminders cannot ring, with Turn on.
+        if (list.size > current.size && notices.askFirstTime(ctx)) return
+        onDismiss()
     }
-    AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.notes_remind_me)) },
+    // While a picker is open the sheet steps aside: one dialog at a time.
+    if (picking == 0) AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.notes_remind_me)) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.notes_close)) } },
         text = {
             Column(Modifier.testTag("remind-sheet")) {
+                if (!notices.allowed) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().testTag("remind-notifications-off")) {
+                        Text(stringResource(R.string.notes_reminders_notifications_off), Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { notices.turnOn(ctx) }) { Text(stringResource(R.string.notes_reminders_turn_on)) }
+                    }
+                    HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                }
                 listOf(stringResource(R.string.notes_later_today) to later, stringResource(R.string.notes_tomorrow) to tomorrow, stringResource(R.string.notes_next_week) to nextWeek).forEach { (label, at) ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .clickable { set(current + at.toInstant()) }) {
                         Text(label, Modifier.weight(1f))
                         Text(at.format(LocaleFormats.date("EEEhmma", "EEE h:mm a")), style = MaterialTheme.typography.bodySmall)
                     }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .testTag("remind-pick").clickable { picking = 1 }) {
+                    Text(stringResource(R.string.notes_pick_date_time), Modifier.weight(1f))
                 }
                 if (current.isNotEmpty()) {
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -422,6 +443,89 @@ fun RemindDialog(vm: NotesViewModel, note: io.github.murtazanasir.mailr.notes.da
                 }
             }
         })
+    if (picking != 0) {
+        val date = androidx.compose.material3.rememberDatePickerState(
+            initialSelectedDateMillis = tomorrow.toLocalDate().atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli())
+        val time = androidx.compose.material3.rememberTimePickerState(9, 0)
+        if (picking == 1) {
+            io.github.murtazanasir.mailr.look.DatePickerDialog(onDismissRequest = { picking = 0 },
+                confirmButton = { TextButton(onClick = { picking = 2 }, enabled = date.selectedDateMillis != null,
+                    modifier = Modifier.testTag("remind-pick-next")) { Text(stringResource(R.string.notes_next)) } },
+                dismissButton = { TextButton(onClick = { picking = 0 }) { Text(stringResource(R.string.notes_cancel)) } }) {
+                io.github.murtazanasir.mailr.look.DatePicker(date)
+            }
+        } else {
+            AlertDialog(onDismissRequest = { picking = 0 }, title = { Text(stringResource(R.string.notes_pick_time)) },
+                text = { androidx.compose.foundation.layout.Box { io.github.murtazanasir.mailr.look.TimePicker(time) } },
+                confirmButton = {
+                    TextButton(onClick = {
+                        val at = pickedReminder(date.selectedDateMillis!!, time.hour, time.minute, zone)
+                        picking = 0
+                        if (at.toEpochMilli() > vm.now()) set(current + at)
+                    }, modifier = Modifier.testTag("remind-pick-done")) { Text(stringResource(R.string.notes_done)) }
+                },
+                dismissButton = { TextButton(onClick = { picking = 0 }) { Text(stringResource(R.string.notes_cancel)) } })
+        }
+    }
+}
+
+/** Whether this app may show notifications, and asking for them (POST_NOTIFICATIONS, Android 13 and later). */
+internal class NotificationAsk {
+    var allowed by mutableStateOf(true)
+    /** Shows Android's question (set by [rememberNotificationAsk]). */
+    internal var launch: () -> Unit = {}
+
+    /** Ask the first time only, while notifications are off. True when the question is on screen. */
+    fun askFirstTime(ctx: android.content.Context): Boolean {
+        if (allowed || android.os.Build.VERSION.SDK_INT < 33) return false
+        val prefs = ctx.getSharedPreferences(PREFS, android.content.Context.MODE_PRIVATE)
+        if (prefs.getBoolean(ASKED, false)) return false
+        prefs.edit().putBoolean(ASKED, true).apply()
+        launch()
+        return true
+    }
+
+    /** Turn on: the question once; after that, the app's notification settings (Android asks only twice). */
+    fun turnOn(ctx: android.content.Context) {
+        if (askFirstTime(ctx)) return
+        catching {
+            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+
+    companion object {
+        private const val PREFS = "notes_ui"
+        private const val ASKED = "asked_notifications"
+
+        fun on(ctx: android.content.Context): Boolean = io.github.murtazanasir.mailr.util.Notify.allowed(ctx) &&
+            androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    }
+}
+
+/** A [NotificationAsk] read again whenever the screen resumes (the user may come back from Settings). */
+@Composable
+internal fun rememberNotificationAsk(onAnswer: (Boolean) -> Unit): NotificationAsk {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val answer by androidx.compose.runtime.rememberUpdatedState(onAnswer)
+    val ask = remember { NotificationAsk() }
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        ask.allowed = NotificationAsk.on(ctx)
+        answer(granted)
+    }
+    ask.launch = { launcher.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        ask.allowed = NotificationAsk.on(ctx)
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) ask.allowed = NotificationAsk.on(ctx)
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    return ask
 }
 
 /** "Tue 7 Oct, 9:00 AM" for a reminder time. */
@@ -471,4 +575,10 @@ fun TemplatesDialog(vm: NotesViewModel, onDismiss: () -> Unit) {
                 }
             }
         })
+}
+
+/** The moment a picked day (the date picker's UTC midnight) and time stand for in [zone]. */
+fun pickedReminder(dayUtcMillis: Long, hour: Int, minute: Int, zone: ZoneId): java.time.Instant {
+    val d = java.time.Instant.ofEpochMilli(dayUtcMillis).atZone(ZoneId.of("UTC")).toLocalDate()
+    return java.time.ZonedDateTime.of(d, java.time.LocalTime.of(hour, minute), zone).toInstant()
 }

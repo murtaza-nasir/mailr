@@ -109,7 +109,7 @@ class AskCaptureTest {
         assertEquals(VoiceSource.SERVER, VoicePolicy.fallback(VoiceSource.ON_DEVICE, onDevice = true, server = true))
         assertNull(VoicePolicy.fallback(VoiceSource.ON_DEVICE, onDevice = true, server = false))
         for (d in listOf(true, false)) for (s in listOf(true, false)) for (o in DictationOrder.entries)
-            assertTrue(VoicePolicy.describe(d, s, o).contains("go to a local speech server only"))
+            assertTrue(VoicePolicy.describe(d, s, o).contains("go only to a local speech server"))
     }
 
     private fun model(scope: CoroutineScope, engines: Map<VoiceSource, FakeEngine>, source: VoiceSource = VoiceSource.ON_DEVICE,

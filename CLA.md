@@ -82,6 +82,6 @@ TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT WILL YOU BE LIABL
 
 ## Accepting this Agreement
 
-**By submitting a pull request to the Mailr repository, You agree to the terms of this Agreement.** No separate signature is needed. The Agreement covers that pull request and every later Contribution You Submit to Us. A reminder of these terms is posted on each new pull request.
+**By submitting a pull request to the Mailr repository, You agree to the terms of this Agreement.** No separate signature is needed. The Agreement covers that pull request and every later Contribution You Submit to Us. A reminder of these terms is posted on every open pull request.
 
 By accepting this Agreement, You grant the Mailr authors the rights described above. These rights allow Mailr to be offered under both the AGPLv3 and a commercial licence, and Your Contribution remains part of the project.

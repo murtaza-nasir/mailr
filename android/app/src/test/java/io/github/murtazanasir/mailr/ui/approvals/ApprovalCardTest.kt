@@ -68,13 +68,13 @@ class ApprovalCardTest {
 
     @Test fun theReasonIsOneLineWithTheWholeTextBehindInfo() {
         card(CardSamples.tasks[0])
-        assertTrue(shows("Asks first: written through an API token"))
+        assertTrue(shows("Held for approval: written through an API token"))
         assertFalse(shows(CardSamples.TAINTED))
-        compose.onNodeWithContentDescription("Why it asks").performClick()
+        compose.onNodeWithContentDescription("Reason for approval").performClick()
         compose.waitForIdle()
         compose.onNodeWithTag("approval-why-text", useUnmergedTree = true).assertExists()
         assertTrue(shows(CardSamples.TAINTED))
-        compose.onNodeWithContentDescription("Hide why it asks").performClick()
+        compose.onNodeWithContentDescription("Hide reason").performClick()
         compose.waitForIdle()
         assertFalse(shows(CardSamples.TAINTED))
     }
@@ -119,12 +119,12 @@ class ApprovalCardTest {
     @Test fun theHeadFromTheServer() {
         val a = MailrJson.decodeFromString(Approval.serializer(), """{"id":5,"subject":"token:3","action":"tasks.create",
             "head":{"kind":"task_new","kind_label":"New task","kind_label_msg":{"key":"approvals.kind.task_new","params":{}},
-            "name":"Dry run","reason_short":"Asks first: written through an API token",
+            "name":"Dry run","reason_short":"Held for approval: written through an API token",
             "reason_short_msg":{"key":"approvals.reason_short.token_text","params":{}}}}""")
         assertEquals("task_new", a.kind)
         assertEquals("New task", a.typeLabel)
         assertEquals("Dry run", a.heading)
-        assertEquals("Asks first: written through an API token", a.shortReason)
+        assertEquals("Held for approval: written through an API token", a.shortReason)
         // An older server: the action, the card's title, no label.
         val old = MailrJson.decodeFromString(Approval.serializer(), """{"id":6,"subject":"token:3","action":"labels.write","preview":{"title":"Create label “Travel”"}}""")
         assertEquals("labels.write", old.kind)

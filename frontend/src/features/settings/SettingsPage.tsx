@@ -1,6 +1,6 @@
 // Settings: groups, the pages of a group, and a page's sections, all from the one map in
 // groups.ts. Addresses are /settings/<group>/<page>#<section>. Old addresses
-// (/settings/general, /settings/assistant?section=models, /settings/agents#approvals …) redirect
+// (/settings/general, /settings/assistant?section=models, /settings/ambrose/skills …) redirect
 // to their new place (groups.ts legacyTarget), so links in docs, notifications and the palette
 // keep working. Every page saves at once, with Undo (save.ts).
 
@@ -12,19 +12,14 @@ import { ErrorBoundary, Switch } from '../../components/bits'
 import { ScrollTabs } from '../../components/ScrollTabs'
 import { scrollBehavior } from '../../lib/motion'
 import { qkA, type MemoryList } from './assistant/types'
-import { findSection, groupById, legacyTarget, SETTINGS_GROUPS, type SettingsGroup, type SettingsPageDef } from './groups'
+import { findSection, groupById, legacyTarget, SETTINGS_GROUPS } from './groups'
 import { useSaveSettings } from './save'
 import { SECTION_COMPONENTS } from './sections'
 import { useVisibility } from './useVisibility'
 import { useAssistantName } from '../rail/assistant/useAssistantName'
-import { filtersTitle, pageVisible, reachable, type SettingsVisibility } from './visibility'
+import { pageVisible, reachable } from './visibility'
 import '../../styles/assistant-settings.css'
 import { t as tr, tx } from '../../i18n'
-
-/** The page title a user sees (the Filters page is "Blocked addresses" in simple mode). */
-function pageTitle(v: SettingsVisibility, g: SettingsGroup, p: SettingsPageDef): string {
-  return g.id === 'mail' && p.id === 'filters' ? filtersTitle(v) : p.title
-}
 
 export default function SettingsPage() {
   const { tab, page: pageParam } = useParams()
@@ -52,7 +47,10 @@ export default function SettingsPage() {
   const groups = SETTINGS_GROUPS.filter((g) => v.tabs[g.id] || g.id === tab)
   const group = groupById(tab ?? '') ?? groups[0]
   if (!reachable(v, group.id)) return <Navigate to="/settings/you" replace />
-  // A page the strip leaves out still opens from a link (an approval link opens Agents & API).
+  // Filters is an advanced page; a simple-mode link to it (it held the blocked addresses) goes to
+  // the blocked addresses, now under Junk & Screener.
+  if (group.id === 'mail' && pageParam === 'filters' && !v.filters && !new URLSearchParams(location.search).has('new')) return <Navigate to="/settings/mail/spam#blocked" replace />
+  // A page the strip leaves out still opens from a link (the Lab page for a member without it).
   const pages = group.pages.filter((p) => pageVisible(v, group.id, p.id) || p.id === pageParam)
   const page = pages.find((p) => p.id === pageParam) ?? pages[0]
   if (!page) return <Navigate to="/settings/you" replace />
@@ -95,7 +93,7 @@ export default function SettingsPage() {
           <ScrollTabs className="as-nav" kind="nav" label={tr('settings.settingsPage.pages', { named: group.title })} revealKey={page.id}>
             {pages.map((p) => (
               <NavLink key={p.id} to={`/settings/${group.id}/${p.id}`} className="chip" aria-current={p.id === page.id ? 'page' : undefined}>
-                {pageTitle(v, group, p)}
+                {p.title}
                 {group.id === 'ambrose' && p.id === 'memory' && <SuggestedBadge enabled={v.parts.memory} />}
               </NavLink>
             ))}

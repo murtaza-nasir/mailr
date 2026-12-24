@@ -277,14 +277,6 @@ def release(entries: Iterable[tuple[str, str, str]]) -> dict[str, int]:
     return out
 
 
-def release_noted() -> dict[str, int]:
-    entries = noted()
-    out = release(entries) if entries else {}
-    with _lock:
-        _noted.clear()
-    return out
-
-
 def release_ledger(path: str) -> dict[str, int]:
     out = release(read_ledger(path))
     try:

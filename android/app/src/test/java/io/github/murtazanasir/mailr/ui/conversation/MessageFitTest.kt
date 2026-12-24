@@ -37,6 +37,13 @@ class MessageFitTest {
         File("build/fit/fixed600-unfitted.html").writeText(wrap(fixed600, false, true))
     }
 
+    /** The body text follows Android's font size: 150 % at font scale 1.5, 100 % at the default. */
+    @Test fun theBodyFollowsTheFontSize() {
+        assertEquals(100, bodyTextZoom(1f))
+        assertEquals(150, bodyTextZoom(1.5f))
+        assertEquals(200, bodyTextZoom(2f))
+    }
+
     @Test fun aBodyThatFitsKeepsZoomOne() {
         assertNull(fitZoom(380, 380))
         assertNull(fitZoom(380, 382))   // rounding slack

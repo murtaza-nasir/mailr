@@ -23,6 +23,7 @@ import recurring_ical_events
 from sqlalchemy import delete, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from mailr import i18n
 from mailr.calendar import ical
 
 log = logging.getLogger("mailr.calendar")
@@ -248,9 +249,9 @@ def rule_problem(cal: Any, user_tz: tzinfo = UTC) -> str | None:
             try:
                 ical.check_rrule(r.to_ical().decode() if hasattr(r, "to_ical") else str(r))
             except Exception as e:  # noqa: BLE001
-                return f"the repeat rule is not supported ({e})"
+                return i18n.text("calendar_inbound.rule_unsupported", error=str(e))
     if costly(cal, user_tz=user_tz):
-        return "the repeat rule repeats too often to show"
+        return i18n.text("calendar_inbound.rule_too_often")
     return None
 
 

@@ -1,4 +1,4 @@
-// A signed-in device in words (Settings → You → Password & devices): "Firefox on Linux", "Mailr
+// A signed-in device in words (Settings → You → Devices & apps): "Firefox on Linux", "Mailr
 // app on Android", "Script or API client", from the session's User-Agent. The raw string stays in
 // the tooltip.
 

@@ -68,3 +68,32 @@ test('a responsive mail keeps zoom 1', async ({ page }) => {
   expect(p.zoom).toBe(1)
   expect(p.scroll).toBeLessThanOrEqual(p.view + 2)
 })
+
+// A newsletter with one long unbroken string in a table cell: the string wraps inside the cell
+// and the table fits the screen. A 1000 px block: the zoom stops at one half (text stays
+// readable), and the rest of the page scrolls sideways.
+const LONG_STRING = `<table width="600"><tr><td style="font:16px Arial"><h1>Weekly news</h1><p>${'x'.repeat(400)}</p><p>Last line END</p></td></tr></table>`
+const WIDE_1000 = `<div style="width:1000px;font:16px Arial"><h1>Weekly news</h1><p>Wide text END</p></div>`
+
+test('a long unbroken string wraps inside its cell instead of shrinking the mail', async ({ page }) => {
+  const frame = await openWith(page, LONG_STRING)
+  await page.waitForTimeout(300)
+  const p = await frame.evaluate(probe)
+  expect(p.zoom, JSON.stringify(p)).toBe(1)
+  expect(p.scroll).toBeLessThanOrEqual(p.view + 2)
+})
+
+test('a very wide mail zooms to one half at most and scrolls sideways', async ({ page }) => {
+  const frame = await openWith(page, WIDE_1000)
+  await expect.poll(async () => (await frame.evaluate(probe)).zoom).toBeLessThan(1)
+  const p = await frame.evaluate(probe)
+  expect(p.zoom, JSON.stringify(p)).toBeGreaterThanOrEqual(0.5)
+  const sideways = await frame.evaluate((f: HTMLIFrameElement) => {
+    const root = f.contentDocument!.documentElement
+    root.scrollLeft = 10_000
+    const x = root.scrollLeft
+    root.scrollLeft = 0
+    return x
+  })
+  expect(sideways).toBeGreaterThan(0)
+})

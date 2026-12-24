@@ -61,10 +61,25 @@ async def run_import(body: ImportIn, p: Principal = Depends(current), db: AsyncS
     _user_only(p)
     files, source = _files(p, body.blobs)
     pl = await imports.plan(db, p.user, p, body.kind, files, body.calendar)
-    batch = await imports.run(db, p.user, p, pl, source)
+    if body.kind == "ics" and len(pl.data) > imports.ICS_INLINE:
+        # Each event is a write to the calendar server: a large file runs as a job, and the dialog
+        # shows its progress (GET /imports/{id}).
+        batch = await imports.start_ics_job(db, p.user, pl, source, body.blobs)
+    else:
+        batch = await imports.run(db, p.user, p, pl, source)
     await audit(db, p, f"import.{body.kind}", source, None, batch.counts)
     await db.commit()
     return imports.batch_out(batch)
+
+
+@router.get("/imports/{bid}")
+async def get_import(bid: int, p: Principal = Depends(current), db: AsyncSession = Depends(get_db)):
+    """One import, for the dialog that follows a running one (`running`, `counts.done` of `counts.total`)."""
+    _user_only(p)
+    b = await db.get(ImportBatch, bid)
+    if b is None or b.user_id != p.user_id:
+        raise ApiError(404, "import.not_found")
+    return imports.batch_out(b)
 
 
 @router.get("/imports")

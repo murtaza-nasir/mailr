@@ -54,7 +54,7 @@ async function mockProviders(page: Page, seed: Prov[] = []) {
     }
     const m = /^\/providers\/(\d+)(\/test)?$/.exec(path)
     const p = m ? store.find((x) => x.id === Number(m[1])) : undefined
-    if (!p) return route.fulfill({ status: 404, json: { detail: 'provider not found' } })
+    if (!p) return route.fulfill({ status: 404, json: { detail: 'Provider not found' } })
     if (m![2]) return route.fulfill({ json: { ok: true, via: 'egress', ms: 99, results } })
     if (method === 'PATCH') {
       const b = req.postDataJSON()
@@ -109,7 +109,7 @@ test('an admin adds, tests, switches off and deletes a web search provider', asy
   // Edit: the saved key is kept unless a new one is typed.
   await table.getByRole('button', { name: 'edit' }).click()
   const edit = page.getByRole('dialog', { name: 'Edit web search provider' })
-  await expect(edit.getByText('(empty keeps the saved key)')).toBeVisible()
+  await expect(edit.getByText('(leave empty to keep the saved key)')).toBeVisible()
   await edit.getByRole('button', { name: 'Save' }).click()
   await expect(edit).toBeHidden()
   expect(bodies.at(-1)).not.toHaveProperty('api_key')
@@ -168,7 +168,7 @@ test('an admin adds a browserless page reader after the built-in one', async ({ 
   await expect(dialog).toBeHidden()
   expect(bodies.at(-1)).toMatchObject({ purpose: 'reader', kind: 'browserless', network: 'local', timeout_s: 30, api_key: 'bl-token' })
   await expect(table).toContainText('Browser')
-  await expect(table).toContainText('self-hosted')
+  await expect(table).toContainText('Self-hosted')
   await expect(section).not.toContainText('bl-token')
   // The web search table does not list readers.
   const search = page.locator('section.set-section').filter({ has: page.getByRole('heading', { name: 'Web search', exact: true }) })
@@ -187,13 +187,13 @@ test('a browserless reader can load pages directly from this network', async ({ 
   await dialog.getByLabel(/^Base URL/).fill('http://browserless.e2e.example:3000')
   const route = dialog.getByTestId('reader-route')
   await route.getByRole('radio', { name: /^Directly from this network/ }).check()
-  await expect(route).toContainText('Sites see your home address; nothing else changes.')
+  await expect(route).toContainText("so sites see this network's address")
   await dialog.getByRole('button', { name: 'Test' }).click()
   await expect(dialog.getByTestId('reader-test')).toContainText('“r/selfhosted”, 9120 characters, directly from this network')
   await dialog.getByRole('button', { name: 'Save' }).click()
   await expect(dialog).toBeHidden()
   expect(bodies.at(-1)).toMatchObject({ purpose: 'reader', kind: 'browserless', network: 'local', use_egress: false })
-  await expect(table.getByTestId('reader-direct')).toHaveText('direct')
+  await expect(table.getByTestId('reader-direct')).toHaveText('Direct')
   await expect(table).toContainText("By the browser, directly from your network's address")
   // Back to the egress proxy: the badge goes.
   await table.getByRole('button', { name: 'Edit' }).click()
@@ -228,5 +228,5 @@ test('the server\'s own reader: route and order only, with the browser\'s own er
   await expect(edit).toBeHidden()
   expect(bodies.at(-1)).toMatchObject({ use_egress: false, kind: 'browserless' })
   expect(bodies.at(-1)).not.toHaveProperty('api_key')
-  await expect(row.getByTestId('reader-direct')).toHaveText('direct')
+  await expect(row.getByTestId('reader-direct')).toHaveText('Direct')
 })

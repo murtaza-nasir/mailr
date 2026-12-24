@@ -192,7 +192,7 @@ class Dictation(private val engine: SpeechEngine) {
         const val ERROR_LANGUAGE_NOT_SUPPORTED = 12
         const val ERROR_LANGUAGE_UNAVAILABLE = 13
         /** The recognizer finished with no words (the server answers {"text": "", "dropped": "no speech"}). */
-        val NO_SPEECH: String get() = AppText.get(R.string.voice_no_speech)
+        val NO_SPEECH: String get() = AppText.get(R.string.voice_err_no_match)
         /** The recognizer cannot be used for this request: the capture falls back to the other source. */
         val UNUSABLE = setOf(ERROR_CLIENT, ERROR_NETWORK, 1, 4, ERROR_LANGUAGE_NOT_SUPPORTED, ERROR_LANGUAGE_UNAVAILABLE, 10, 11)
 

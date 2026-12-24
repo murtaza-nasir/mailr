@@ -222,7 +222,7 @@ async def preview_order(body: PreviewIn, p: Principal = Depends(scope("rules")),
 
         try:
             out = await rec_orders.preview(db, p, body.recordings or {}, (body.question or "").strip(),
-                                           body.threshold or 0.7, max(1, min(body.limit, 25)))
+                                           (0.7 if body.threshold is None else body.threshold), max(1, min(body.limit, 25)))
         except (LookupError, ValueError) as e:
             raise HTTPException(400, str(e)) from None
         await db.rollback()
@@ -243,7 +243,7 @@ async def preview_order(body: PreviewIn, p: Principal = Depends(scope("rules")),
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     order = AssistantOrder(user_id=p.user_id, query="", question=(body.question or "").strip(), choices=choices,
-                           threshold=body.threshold or 0.7, actions={}, errand="",
+                           threshold=(0.7 if body.threshold is None else body.threshold), actions={}, errand="",
                            from_trusted=bool(body.from_trusted), from_me=bool(body.from_me), builtin="")
     labels = await ord_._labels(db, p.user_id)
     items = []

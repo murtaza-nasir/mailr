@@ -8,7 +8,7 @@ import { History } from 'lucide-react'
 import { useLastTime, useSpeakrStatus } from './api'
 import { useRecordingSheet } from './store'
 import './speakr.css'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 
 // ACT event.last_recording @web.panel @web.sheet @web.calendar
@@ -26,7 +26,7 @@ export function LastTime({ uid, occurrence, onOpen }: { uid: string; occurrence?
         onClick={() => { onOpen?.(); useRecordingSheet.getState().show(r.connector_id, r.recording_id) }}>
         {r.title || t('common.recording')}
       </button>
-      {when && <span className="muted">{new Date(when).toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}</span>}
+      {when && <span className="muted">{new Date(when).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' })}</span>}
       {r.summary_line && <span className="rec-last-line">{r.summary_line}</span>}
     </div>
   )
@@ -42,7 +42,7 @@ export function NextMeetingLastTime({ uid, occurrence, title, start }: { uid: st
       <div className="cp-next-head">
         <span className="muted">{t('speakr.lastTime.next')}</span>
         <b>{title || t('common.noTitle')}</b>
-        <span className="muted">{start.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}</span>
+        <span className="muted">{start.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}</span>
       </div>
       <LastTime uid={uid} occurrence={occurrence} />
     </div>

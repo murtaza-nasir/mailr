@@ -12,7 +12,7 @@ import type { APIRequestContext, Page } from '@playwright/test'
 import { connectCalendar, expect, test } from './fixtures'
 
 const SHOTS = process.env.E2E_SHOTS ?? path.join(os.tmpdir(), 'mailr-create-from-shots')
-const ITEMS = ['Task', 'Event', 'Meeting with these people', 'Note', 'Checklist', 'Link to a note or table…']
+const ITEMS = ['Task', 'Event', 'Meeting with these people', 'Note', 'List', 'Link to a note or table…']
 
 const row = (page: Page, subject: string) => page.locator('[data-mail-list] [role="row"]').filter({ hasText: subject }).first()
 const rowMenu = (page: Page) => page.getByRole('menu', { name: 'Conversation actions' })
@@ -73,8 +73,8 @@ test('the row menu: Checklist and Note make linked notes; Link to a note or tabl
   expect(r.ok(), await r.text()).toBeTruthy()
   await page.goto('/mail/inbox')
   await expect(row(page, 'E2E Read me')).toBeVisible()
-  await fromRow(page, 'E2E Read me', 'Checklist')
-  const t = page.locator('.toast').filter({ hasText: 'Checklist created' })
+  await fromRow(page, 'E2E Read me', 'List')
+  const t = page.locator('.toast').filter({ hasText: 'List created' })
   await expect(t.getByRole('button', { name: 'Open' })).toBeVisible()
   await expect(t.getByRole('button', { name: 'Undo' })).toBeVisible()
   await expect.poll(async () => (await linkedNotes(page.request, cid)).map((n) => n.kind)).toEqual(['checklist'])
@@ -172,4 +172,19 @@ test('a note: Create from note makes a linked task, opens the event editor, and 
   await page.getByRole('menu', { name: 'Create from note' }).getByRole('menuitem', { name: 'Email', exact: true }).click()
   await expect(page.getByPlaceholder('Subject')).toHaveValue('E2E Plumber')
   await expect(page.locator('.ProseMirror').last()).toContainText('Call about the leak under the sink')
+})
+
+test("a message's ⋮ has the same Create from email names, and its Note opens at once", async ({ page, seeded }) => {
+  const cid = seeded.conversations['E2E Read me']
+  await page.goto(`/mail/inbox/${cid}`)
+  const message = page.getByRole('article').last()
+  await message.getByRole('button', { name: 'More', exact: true }).click()
+  const t = page.getByRole('menuitem', { name: 'Create from email' })
+  const b = (await t.boundingBox())!
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 })
+  // The message's own choices: no meeting or link step here.
+  await expect(sub(page).getByRole('menuitem')).toHaveText(['Event', 'Task', 'Note', 'List'])
+  await sub(page).getByRole('menuitem', { name: 'Note', exact: true }).click()
+  await expect(page).toHaveURL(/\/notes\//)
+  await expect.poll(async () => (await linkedNotes(page.request, cid)).length).toBeGreaterThan(0)
 })

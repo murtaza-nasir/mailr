@@ -21,7 +21,7 @@ from sqlalchemy import desc, func, or_, select, text, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core.visibility import visible_message_filter
-from mailr.models import Conversation, Identity, Message, MessageEmbedding, Person
+from mailr.models import Conversation, Message, MessageEmbedding, Person
 
 log = logging.getLogger("mailr.agent.context")
 
@@ -401,9 +401,11 @@ async def build(db: AsyncSession, p, *, conversation_id: int | None = None, quer
     `allow_local_calendar`: include events and tasks of local-only accounts (see _calendar)."""
     budget = budget_tokens * CHARS_PER_TOKEN
     bundle: dict[str, Any] = {"notice": UNTRUSTED_NOTICE, "generated_at": datetime.now(UTC).isoformat()}
-    idents = (await db.execute(select(Identity).where(Identity.user_id == p.user_id).order_by(Identity.id))).scalars()
+    from mailr.agent.tools import visible_identities
+
     bundle["me"] = {"name": p.user.name, "identities": [{"id": i.id, "email": i.email, "name": i.name,
-                                                         "default": i.is_default} for i in idents]}
+                                                         "default": i.is_default}
+                                                        for i, _c in await visible_identities(db, p)]}
     thread: list[Message] = []
     emails: list[str] = [e.lower() for e in people or []]
     if conversation_id is not None:

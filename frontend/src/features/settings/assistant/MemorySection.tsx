@@ -53,7 +53,7 @@ export function LearningLine() {
   if (!s.enabled) text = tr('memory.page.learningOff')
   else if (!last) text = tr('memory.page.neverLearned')
   else if (last.error) text = tr('memory.page.lastFailed', { when: when(last.at), reason: learnError(last.error) })
-  else if (last.full) text = tr('memory.page.learningPaused', { when: when(last.at) })
+  else if (last.full) text = tr('memory.page.learningPaused', { when: when(last.at), count: last.waiting ?? 15 })
   else text = tr('memory.page.lastLearned', { when: when(last.at), count: last.suggested })
   return <p className={`muted as-learning${last?.error ? ' failed' : ''}`} data-testid="learning-status">{text}</p>
 }

@@ -21,9 +21,9 @@
     <string name="memory_review_open_all">在“记忆”页面查看</string>
     <string name="memory_review_other">其他</string>
     <string name="memory_review_retire">停用</string>
-    <string name="memory_review_keep_note">保留该笔记</string>
-    <string name="memory_review_retires">Ambrose 建议不再使用此已保存的记忆。</string>
-    <string name="memory_review_retires_why">Ambrose 建议不再使用此已保存的记忆：%1$s</string>
+    <string name="memory_review_keep_note">保留记忆</string>
+    <string name="memory_review_retires">%1$s 建议不再使用这条已保存的记忆。</string>
+    <string name="memory_review_retires_why">%1$s 建议不再使用这条已保存的记忆：%2$s</string>
     <plurals name="memory_review_merges">
         <item quantity="other">保留此项将替换 %d 条已保存的记忆：</item>
     </plurals>
@@ -32,13 +32,15 @@
     <string name="memory_tidy_queued">已开始整理。任何需要合并或停用的内容将显示在“待审阅”下。</string>
     <string name="memory_review_merge">合并</string>
     <plurals name="memory_merged_from">
-        <item quantity="other">合并自 %d 条笔记</item>
+        <item quantity="other">合并自 %d 条记忆</item>
     </plurals>
-    <string name="memory_updates_saved">保留此更改将更新您已保存的笔记：“%1$s”</string>
-    <string name="memory_learning_paused">已检查 %1$s。有 15 条建议等待审核，因此未添加任何新内容。请审核这些建议以恢复学习。</string>
+    <string name="memory_updates_saved">保留此项将修改已保存的记忆：“%1$s”</string>
+    <plurals name="memory_learning_paused">
+        <item quantity="other">已检查 %1$s。有 %2$d 条建议等待审核，因此未添加任何新内容。请审核这些建议以恢复学习。</item>
+    </plurals>
     <string name="memory_learning_off">从邮件中学习已关闭。</string>
     <string name="memory_never_learned">尚未从邮件中学习。</string>
-    <string name="memory_error_model_failed">模型未响应。一小时后重试。</string>
+    <string name="memory_error_model_failed">模型无响应。将在一小时后重试。</string>
     <string name="memory_error_cut_off">回答被截断。一小时后重试。</string>
     <string name="memory_error_unreadable">无法读取回答。一小时后重试。</string>
     <string name="memory_error_gave_up">该邮件在尝试三次后被跳过。</string>
@@ -48,7 +50,7 @@
     <string name="memory_filter_all">全部</string>
     <string name="memory_kind_fact">事实</string>
     <string name="memory_kind_preference">偏好</string>
-    <string name="memory_kind_routine">例行任务</string>
+    <string name="memory_kind_routine">习惯</string>
     <string name="memory_kind_commitment">承诺</string>
     <string name="memory_kind_fact_example">在 Northwind 工作</string>
     <string name="memory_kind_preference_example">偏好简短回复</string>
@@ -73,7 +75,7 @@
     </plurals>
     <string name="memory_sure">%1$d%% 置信度</string>
     <string name="memory_about_you">关于您</string>
-    <string name="memory_about_you_empty">关于您的笔记将显示在此处。</string>
+    <string name="memory_about_you_empty">关于您的记忆将显示在此处。</string>
     <string name="memory_people">人物</string>
     <string name="memory_topics">主题</string>
     <string name="memory_open_card">打开卡片</string>
@@ -125,7 +127,7 @@
     <string name="memory_settings_sub">%1$s 对您及您通信对象的记忆。</string>
     <string name="person_card_title">联系人</string>
     <string name="person_knows">%1$s 的记忆</string>
-    <string name="person_knows_nothing">关于他们的笔记将显示在此处。</string>
+    <string name="person_knows_nothing">关于此人的记忆将显示在此处。</string>
     <string name="person_no_mail">无邮件</string>
     <string name="person_vip">VIP</string>
     <string name="person_mail">邮件</string>
@@ -145,6 +147,6 @@
     <string name="person_close">关闭</string>
     <string name="person_card_chip">名片：%1$s</string>
     <string name="memory_open_chat">打开来源聊天</string>
-    <string name="memory_chat_still_answering">%1$s 仍在回答。请稍后再试。</string>
+    <string name="memory_chat_still_answering">%1$s 仍在回答。请在回答完成后重试。</string>
     <string name="memory_chat_open_failed">无法打开聊天。请检查连接。</string>
 </resources>

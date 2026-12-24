@@ -39,7 +39,7 @@ test('the banner offers the right steps for this phone, and a dismissal sticks',
 
 test('Android: the browser install prompt becomes an Install button', async ({ page }, info) => {
   test.skip(isIPhone(info.project.name), 'iOS has no install prompt')
-  await page.goto('/settings/you/security')
+  await page.goto('/settings/you/devices')
   const row = page.locator('#install-app')
   await expect(row).toContainText('Install app')
   // The browser says mailr may be installed (Chrome fires this once the manifest qualifies).
@@ -54,12 +54,12 @@ test('Android: the browser install prompt becomes an Install button', async ({ p
   })
   await row.getByRole('button', { name: 'Install Mailr' }).click()
   await expect.poll(() => page.evaluate(() => (window as unknown as { __prompted: number }).__prompted)).toBe(1)
-  await expect(page.getByText('Mailr is being added to your device.')).toBeVisible()
+  await expect(page.getByText('Adding Mailr to this device…')).toBeVisible()
 })
 
 test('iPhone: Settings → General → Install app shows the Home Screen steps', async ({ page }, info) => {
   test.skip(!isIPhone(info.project.name), 'iOS steps')
-  await page.goto('/settings/you/security')
+  await page.goto('/settings/you/devices')
   const row = page.locator('#install-app')
   await expect(row.locator('[data-install="ios"]')).toBeVisible()
   await expect(row).toContainText('Add to Home Screen')
@@ -77,6 +77,6 @@ test('nothing to install in the installed app', async ({ page }) => {
   await expect(page.getByRole('menuitem', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('menuitem', { name: 'Install app' })).toHaveCount(0)
   await page.keyboard.press('Escape')
-  await page.goto('/settings/you/security')
+  await page.goto('/settings/you/devices')
   await expect(page.locator('#install-app [data-install="installed"]')).toBeVisible()
 })

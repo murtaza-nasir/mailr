@@ -1,6 +1,6 @@
 # Quick add
 
-With quick add, one line of plain English becomes an event or a task. It is available in the calendar's
+With quick add, an event or a task is created from one line of plain English. Quick add is available in the calendar's
 quick create, the quick-add bar of the Tasks app, the Calendar and Tasks panels beside the page, the command
 palette ("New event: …", "New task: …") and the Android app. The line is read in the same way
 in the web app and on the phone.
@@ -9,7 +9,7 @@ in the web app and on the phone.
 
 ## Reading rules
 
-- A word is taken only when it matches a rule exactly. Everything else stays in the title.
+- A word is taken only when the word matches a rule exactly. Everything else is kept in the title.
 - Each word taken is highlighted and shown as a chip under the line, so the result is
   visible before saving.
 - Click a highlighted word, or × on its chip, to keep it as plain text. Or press Backspace right
@@ -30,9 +30,9 @@ in the web app and on the phone.
 
 - A date alone means an all-day event. A time alone means today, or tomorrow when the time has
   passed.
-- Without a length, the event has your default length (`calendar_default_duration`).
+- Without a length, the event has the default length (`calendar_default_duration`).
 - With `with Dana`, Dana is suggested as a guest. Nobody is invited until you click the guest's chip to
-  confirm it.
+  confirm the guest.
 - With `#Work`, the calendar is picked by name. The start of a name is enough.
 - Use `at` or `@` followed by a capitalised name, such as `at Café Luna`, to set the place.
 
@@ -42,7 +42,7 @@ in the web app and on the phone.
 |---|---|
 | `Call Dana fri 3pm !! @phone` | Due Friday at 15:00, Medium priority, tagged phone. |
 | `Pay rent every month on the 1st #Errands` | Due on the 1st of each month, in the Errands list. |
-| `Water the plants every! 3 days` | Repeats three days after each time you complete it. |
+| `Water the plants every! 3 days` | Repeating, due three days after each time you complete the task. |
 | `Renew the studio insurance by fri` | Due Friday, no time. |
 | `Prepare the Q4 deck start mon due thu` | Starts Monday, due Thursday. |
 | `Buy milk tom` | Due tomorrow. |
@@ -52,12 +52,12 @@ in the web app and on the phone.
 - Use `#Groceries` to pick a list. When no list has that name, a new list by that name is offered.
 - With `every!`, the next date is counted from when you complete the task.
 
-## Words that stay in the title
+## Words kept in the title
 
-Ordinary words are left alone. These lines stay as titles:
+Ordinary words are left alone. These lines are kept as titles:
 
-- "Weekly review" (a repeat word only counts at the end of the line);
-- "Read Sunday papers" (a bare weekday only counts at the end);
+- "Weekly review" (a repeat word is read only at the end of the line);
+- "Read Sunday papers" (a bare weekday is read only at the end);
 - "Meet May" (a month is read only with a day number);
 - "Shopping for gifts" (`for` is read only with a length after it);
 - "Call Tom" (only lower-case `tom` means tomorrow).

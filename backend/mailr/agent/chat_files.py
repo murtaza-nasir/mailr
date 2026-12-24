@@ -126,7 +126,7 @@ async def unsent(db: AsyncSession, user_id: int, ids: list[str]) -> list[ChatAtt
     if not ids:
         return []
     if len(ids) > MAX_PER_MESSAGE:
-        raise ApiError(400, "assistant.too_many_attachments", max=MAX_PER_MESSAGE)
+        raise ApiError(400, "assistant.too_many_attachments", count=MAX_PER_MESSAGE)
     rows = {a.id: a for a in (await db.execute(select(ChatAttachment).where(
         ChatAttachment.id.in_(ids), ChatAttachment.user_id == user_id,
         ChatAttachment.message_id.is_(None)))).scalars()}

@@ -43,6 +43,8 @@ cases:
   - {"id": "golden-rent", "mode": "task", "in": "Pay rent every month on the 1st !! #Bills", "expect": {"title": "Pay rent", "tokens": ["repeat:every month on the 1st", "priority:!!", "collection:#Bills"], "due": "2026-11-01", "due_all_day": true, "rrule": "FREQ=MONTHLY;BYMONTHDAY=1", "repeat_from": "due", "priority": 5, "list_or_calendar": {"id": "l-bills", "name": "Bills", "create": false}}}
   - {"id": "golden-water", "mode": "task", "in": "Water plants every! 3 days", "expect": {"title": "Water plants", "tokens": ["repeat:every! 3 days"], "due": "2026-10-04", "due_all_day": true, "rrule": "FREQ=DAILY;INTERVAL=3", "repeat_from": "completion"}}
   - {"id": "golden-quoted", "mode": "task", "in": "Read \"The next week\" report fri", "expect": {"title": "Read \"The next week\" report", "tokens": ["date:fri"], "due": "2026-10-02", "due_all_day": true}}
+  # A bare weekday next to a time is a date even when other words follow ("1400" stays in the title).
+  - {"id": "golden-weekday-time-mid", "mode": "task", "in": "Call Dana fri 3pm 1400", "expect": {"title": "Call Dana 1400", "tokens": ["date:fri", "time:3pm"], "due": "2026-10-02T15:00", "due_all_day": false}}
   - {"id": "golden-may", "mode": "task", "in": "may need to call", "expect": {"title": "may need to call", "due": null, "rrule": null}}
 
 # ---- times (event)

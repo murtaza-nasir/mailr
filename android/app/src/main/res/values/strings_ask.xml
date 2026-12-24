@@ -5,7 +5,7 @@
     <string name="askui_close">Close</string>
     <string name="askui_title">Ask %1$s</string>
     <string name="askui_voice_on_device">Voice processed on this phone</string>
-    <string name="askui_voice_server">Voice sent to your speech server</string>
+    <string name="askui_voice_server">Voice sent to the speech server</string>
     <string name="askui_voice_none">No dictation available. Type instead.</string>
     <string name="askui_remove_about">Remove %1$s from the question</string>
     <string name="askui_hint_approval">Ask a question, e.g. why does this need approval?</string>

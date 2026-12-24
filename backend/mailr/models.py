@@ -151,7 +151,7 @@ class Identity(Base):
 
     __tablename__ = "identities"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     connector_id: Mapped[int | None] = mapped_column(ForeignKey("connectors.id", ondelete="SET NULL"))
     email: Mapped[str] = mapped_column(String(320))
     name: Mapped[str] = mapped_column(String(200), default="")
@@ -169,7 +169,7 @@ class Label(Base):
 
     __tablename__ = "labels"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     jmap_id: Mapped[str | None] = mapped_column(String(64))
     name: Mapped[str] = mapped_column(String(255))  # full path with '/' for nesting
     role: Mapped[str | None] = mapped_column(String(20))  # inbox|sent|drafts|junk|trash|archive
@@ -257,7 +257,7 @@ class MessageEmbedding(Base):
     embedding: Mapped[Any] = mapped_column(Vector(EMBED_DIM), nullable=False)
     # The embedding model key (intel/llm.embed_model_key) of `embedding`, as on passages.
     # Vector queries compare only vectors of the current model. NULL: a vector stored before
-    # mailr recorded the model (`mailr embed-model-backfill` fills those).
+    # mailr recorded the model (`mailr maintenance embed-model-backfill` fills those).
     embed_model: Mapped[str | None] = mapped_column(String(200))
     # user_id only: an UPDATE of embed_model alone (the model backfill) can then be a HOT update,
     # which leaves the HNSW index alone.
@@ -265,6 +265,8 @@ class MessageEmbedding(Base):
 
 
 class Message(Base):
+    # The table has fillfactor 90 (migration a3013e5f8b21): room on each page for a new version of a
+    # row, so most read, flag and label changes are HOT updates that skip the table's indexes.
     __tablename__ = "messages"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
@@ -1002,7 +1004,7 @@ class PermissionRule(Base):
 
     __tablename__ = "permission_rules"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     subject: Mapped[str] = mapped_column(String(80))  # token:<id> | session:<id> | assistant | *
     action: Mapped[str] = mapped_column(String(40))  # dotted class, may end in .* or be *
     effect: Mapped[str] = mapped_column(String(10))  # allow | ask | deny
@@ -1010,6 +1012,9 @@ class PermissionRule(Base):
     source: Mapped[str] = mapped_column(String(20), default="user")  # user | grant | migrated
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _now()
+    # Set on every change of the row: account recovery takes back rules made OR changed in its
+    # window (core/recovery.py).
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), onupdate=func.now())
     __table_args__ = (Index("ix_perm_user_subject", "user_id", "subject"),)
 
 
@@ -1043,7 +1048,7 @@ class ForwardAddress(Base):
 
     __tablename__ = "forward_addresses"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     email: Mapped[str] = mapped_column(String(320))
     code_hash: Mapped[str] = mapped_column(String(64), default="")
     attempts: Mapped[int] = mapped_column(Integer, default=0)
@@ -1060,7 +1065,7 @@ class TrustedAddress(Base):
 
     __tablename__ = "trusted_addresses"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     email: Mapped[str] = mapped_column(String(320))
     code_hash: Mapped[str] = mapped_column(String(64), default="")
     code_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -1197,7 +1202,6 @@ class MessagePassage(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(Integer)
     message_id: Mapped[int] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"))
-    conversation_id: Mapped[int | None] = mapped_column(BigInteger)
     idx: Mapped[int] = mapped_column(Integer, default=0)
     start: Mapped[int] = mapped_column(Integer, default=0)
     end: Mapped[int] = mapped_column(Integer, default=0)
@@ -1226,7 +1230,7 @@ class ChatSession(Base):
 
     __tablename__ = "chat_sessions"
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     token_id: Mapped[int | None] = mapped_column(Integer)
     title: Mapped[str] = mapped_column(String(300), default="")
     # The user renamed the chat (PATCH /agent/sessions/{id}): later turns keep this title.
@@ -1316,7 +1320,7 @@ class Skill(Base):
     # Fetch server-side defaults (timestamps, tsv) on insert/update: async code cannot lazy-load them.
     __mapper_args__ = {"eager_defaults": True}
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     name: Mapped[str] = mapped_column(String(48))  # slug: a-z 0-9 - _
     title: Mapped[str] = mapped_column(String(200), default="")
     description: Mapped[str] = mapped_column(Text, default="")  # when to use it
@@ -1379,7 +1383,7 @@ class Memory(Base):
     # Fetch server-side defaults (timestamps, tsv) on insert/update: async code cannot lazy-load them.
     __mapper_args__ = {"eager_defaults": True}
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     entity_id: Mapped[int | None] = mapped_column(ForeignKey("kb_entities.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(20), default="fact")
     text: Mapped[str] = mapped_column(Text)
@@ -1465,7 +1469,7 @@ class AssistantRun(Base):
     __table_args__ = (UniqueConstraint("order_id", "slot", name="uq_assistant_runs_order_slot"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    order_id: Mapped[int | None] = mapped_column(ForeignKey("assistant_orders.id", ondelete="SET NULL"), index=True)
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("assistant_orders.id", ondelete="SET NULL"))
     trigger: Mapped[str] = mapped_column(String(20), default="message")  # message | schedule | manual | test
     slot: Mapped[str | None] = mapped_column(String(64))
     message_id: Mapped[int | None] = mapped_column(BigInteger)
@@ -1519,7 +1523,7 @@ class ReviewSenderChoice(Base):
     __tablename__ = "review_sender_choices"
     __table_args__ = (UniqueConstraint("user_id", "sender", name="uq_review_sender_choices_user_sender"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     sender: Mapped[str] = mapped_column(String(320))  # the lower-case address
     action: Mapped[str] = mapped_column(String(16))
     label_id: Mapped[int | None] = mapped_column(ForeignKey("labels.id", ondelete="CASCADE"))
@@ -1538,7 +1542,7 @@ class ReminderState(Base):
     __table_args__ = (UniqueConstraint("user_id", "key", name="uq_reminder_states_user_key"),
                       Index("ix_reminder_states_user_updated", "user_id", "updated_at"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     key: Mapped[str] = mapped_column(String(400))
     kind: Mapped[str] = mapped_column(String(1))  # e | t
     uid: Mapped[str] = mapped_column(String(300))
@@ -1586,7 +1590,7 @@ class CalCollection(Base):
     __table_args__ = (UniqueConstraint("connector_id", "href", name="uq_cal_collections_connector_href"),
                       Index("ix_cal_collections_user_rev", "user_id", "rev"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     connector_id: Mapped[int] = mapped_column(ForeignKey("connectors.id", ondelete="CASCADE"))
     href: Mapped[str] = mapped_column(Text)
     displayname: Mapped[str] = mapped_column(Text, default="")
@@ -1853,8 +1857,8 @@ class SpeakrParticipantAlias(Base):
     name stands on its own; target empty)."""
 
     __tablename__ = "speakr_participant_aliases"
-    __table_args__ = (UniqueConstraint("connector_id", "name", "state", "target", name="uq_speakr_participant_aliases"),
-                      Index("ix_speakr_participant_aliases_conn", "connector_id", "name"))
+    # The unique constraint's index also serves lookups by (connector_id, name).
+    __table_args__ = (UniqueConstraint("connector_id", "name", "state", "target", name="uq_speakr_participant_aliases"),)
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     connector_id: Mapped[int] = mapped_column(ForeignKey("connectors.id", ondelete="CASCADE"))

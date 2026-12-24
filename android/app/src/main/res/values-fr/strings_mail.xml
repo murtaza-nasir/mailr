@@ -21,7 +21,7 @@
     <string name="mail_favorites_empty">Appuyez longuement sur un dossier ou un libellé pour l\'ajouter ici.</string>
     <string name="mail_screener">Screener</string>
     <string name="mail_outbox">Boîte d\'envoi</string>
-    <string name="mail_approvals">En attente de votre validation</string>
+    <string name="mail_approvals">À traiter</string>
     <string name="mail_labels">Libellés</string>
     <string name="mail_settings">Paramètres</string>
     <string name="mail_favorites_options">Options des Favoris</string>
@@ -112,8 +112,8 @@
     <string name="mail_try_again">Réessayer</string>
     <string name="mail_screener_no_senders">Aucun nouvel expéditeur</string>
     <string name="mail_screener_off">Screener est désactivé</string>
-    <string name="mail_screener_no_senders_body">Les e-mails des expéditeurs inconnus attendent ici votre décision.</string>
-    <string name="mail_screener_off_body">Activez-le dans l\'application web : Paramètres → E-mail → Spam et Screener.</string>
+    <string name="mail_screener_no_senders_body">Les e-mails des nouveaux expéditeurs sont retenus ici jusqu\'à ce qu\'ils soient autorisés ou bloqués.</string>
+    <string name="mail_screener_off_body">Activez le Screener dans l\'application web : Paramètres → E-mail → Courrier indésirable et Screener.</string>
     <string name="mail_screener_read">Lu</string>
     <string name="mail_screener_allow">Autoriser</string>
     <string name="mail_screener_block">Bloquer</string>
@@ -227,8 +227,8 @@
         <item quantity="other">%d conversations déplacées</item>
     </plurals>
     <plurals name="mail_done_inbox">
-        <item quantity="one">%d conversation déplacée vers la Boîte de réception</item>
-        <item quantity="other">%d conversations déplacées vers la Boîte de réception</item>
+        <item quantity="one">%d conversation déplacée dans la boîte de réception</item>
+        <item quantity="other">%d conversations déplacées dans la boîte de réception</item>
     </plurals>
     <plurals name="mail_done_untrash">
         <item quantity="one">%d conversations restaurées</item>
@@ -242,7 +242,7 @@
         <item quantity="one">%d conversation mise à jour</item>
         <item quantity="other">%d conversations mises à jour</item>
     </plurals>
-    <string name="mail_will_sync_online"> (en attente de connexion)</string>
+    <string name="mail_will_sync_online">\" · en attente de synchronisation\"</string>
     <string name="mail_couldnt_sync">Échec de la synchronisation : %1$s</string>
     <string name="mail_favorites_added">Ajouté aux Favoris.</string>
     <string name="mail_favorites_removed">Retiré des Favoris.</string>

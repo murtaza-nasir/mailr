@@ -47,7 +47,7 @@ from mailr.core.compose import (
     check_header_inputs,
     envelope_recipients,
 )
-from mailr.core.events import notify
+from mailr.core.events import notify, record_change
 from mailr.core.jobs import Retry, enqueue, handler
 from mailr.core.jobs import wake as jobs_wake
 from mailr.db import get_existing
@@ -65,6 +65,32 @@ UNCERTAIN_ERROR = ("Sending was interrupted after the message was handed to the 
                    "sent; check your provider's Sent folder before retrying.")
 # Labels a send may put on its own sent copy (payload "label_ids").
 MAX_SEND_LABELS = 20
+
+
+# A send in these states goes out with the content it was given (the Outbox row's payload), not
+# with the draft as it is then: until it is cancelled the draft cannot change, and it is listed in
+# the Outbox or Scheduled, not in Drafts.
+PENDING_SEND = ("queued", "awaiting_approval", "sending")
+
+
+def pending_send_drafts(user_id: int):
+    """The draft ids (as Outbox.draft_jmap_id strings) of the user's pending sends."""
+    return select(Outbox.draft_jmap_id).where(Outbox.user_id == user_id, Outbox.status.in_(PENDING_SEND),
+                                              Outbox.draft_jmap_id.is_not(None))
+
+
+async def draft_listing_changed(db: AsyncSession, ob: Outbox) -> None:
+    """The send's draft enters or leaves Drafts (PENDING_SEND): its conversation is a change, so
+    lists and sidebar numbers are read again."""
+    if ob.draft_jmap_id and ob.conversation_id:
+        await record_change(db, ob.user_id, "conversation", ob.conversation_id)
+
+
+async def pending_send(db: AsyncSession, user_id: int, draft_id: int) -> Outbox | None:
+    """The send waiting to go out with this draft's content, if any."""
+    return (await db.execute(select(Outbox).where(
+        Outbox.user_id == user_id, Outbox.draft_jmap_id == str(draft_id), Outbox.status.in_(PENDING_SEND))
+        .order_by(Outbox.id.desc()).limit(1))).scalar_one_or_none()
 
 
 async def own_label_ids(db: AsyncSession, user_id: int, raw: Any) -> list[int]:
@@ -218,8 +244,9 @@ class SendGate:
                 Outbox.user_id == p.user_id, Outbox.idem_key == idem_key))).scalar_one_or_none()
             if prior is not None:
                 return prior
-        # "_system" is server-only (e.g. auto_reply for the away message): never from the caller.
-        payload = {k: v for k, v in payload.items() if k != "_system"}
+        # "_system" (e.g. auto_reply for the away message) and "_parent" are server-only: never
+        # from the caller.
+        payload = {k: v for k, v in payload.items() if k not in ("_system", "_parent")}
         # Labels for the sent copy: only the user's own (own_label_ids); none is no key at all.
         labels = await own_label_ids(self.db, p.user_id, payload.pop("label_ids", None))
         if labels:
@@ -262,6 +289,18 @@ class SendGate:
 
             parent = await load_message(self.db, p, int(payload["in_reply_to_message_id"]))
             parent_conv = parent.conversation_id
+        elif payload.get("forward_of_message_id"):
+            from mailr.api.mail_read import load_message
+
+            try:
+                parent = await load_message(self.db, p, int(payload["forward_of_message_id"]))
+            except HTTPException:
+                parent = None  # the forward's content is in the payload already
+        if parent is not None:
+            # The headers that place the send in its conversation, kept now: the parent may be
+            # deleted for good before a scheduled or held send goes out (drafts.build_for_payload).
+            payload = {**payload, "_parent": {"message_id": parent.message_id_hdr or "",
+                                              "references": list(parent.references or [])[-50:]}}
         if draft_id:
             from mailr.core.drafts import load_draft
 
@@ -275,6 +314,20 @@ class SendGate:
                 draft_id = None
             else:
                 parent_conv = parent_conv or d.conversation_id
+
+        if actor.kind != "user" and draft_id:
+            # The same draft asked to be sent again (a retried tool call, a replayed MCP request):
+            # the request already waiting or queued is the answer, never a second send.
+            prior = (await self.db.execute(select(Outbox).where(
+                Outbox.user_id == p.user_id, Outbox.draft_jmap_id == str(draft_id),
+                Outbox.status.in_(("awaiting_approval", "queued"))).order_by(Outbox.id))).scalars().first()
+            if prior is not None:
+                if prior.status == "awaiting_approval":
+                    self.pending = (await self.db.execute(select(PendingAction).where(
+                        PendingAction.user_id == p.user_id, PendingAction.action == "mail.send",
+                        PendingAction.status == "pending",
+                        PendingAction.payload["outbox_id"].astext == str(prior.id)))).scalars().first()
+                return prior
 
         now = datetime.now(UTC)
         settings = get_settings()
@@ -291,8 +344,7 @@ class SendGate:
         await self.db.flush()
 
         if actor.kind == "user":
-            undo = int((p.user.settings or {}).get("undo_send_seconds", settings.user_undo_send_seconds))
-            ob.send_at = send_at or now + timedelta(seconds=max(0, min(undo, 30)))
+            ob.send_at = send_at or now + timedelta(seconds=undo_seconds(p.user))
             ob.status = "queued"
         else:
             ctx = await send_context(self.db, p.user_id, payload, rcpts, ident, parent)
@@ -316,6 +368,7 @@ class SendGate:
             # The user sends a draft Ambrose (or a token) asked to send: that request is withdrawn,
             # so the draft never goes out twice.
             await self._withdraw_for_draft(int(draft_id), keep=ob.id)
+        await draft_listing_changed(self.db, ob)
         title = None
         if ob.status == "awaiting_approval":
             subj = (payload.get("subject") or "(no subject)")[:80]
@@ -341,15 +394,19 @@ class SendGate:
 
     async def retry(self, oid: int) -> Outbox:
         """A failed send goes back in the queue, to leave now (Outbox → Retry). So does an uncertain
-        one, once the user has decided it did not leave."""
+        one, once the user has decided it did not leave (an API token may retry only a failed one)."""
         ob = await self.db.get(Outbox, oid)
         if not ob or ob.user_id != self.p.user_id:
             raise ApiError(404, "common.not_found")
         if self.p.token is not None and ob.token_id != self.p.token.id:
             raise HTTPException(403, "not this token's message")
+        # An uncertain send may have reached its recipients: only the user decides it did not.
+        retryable = ("failed",) if self.p.is_token else ("failed", "uncertain")
+        if self.p.is_token and ob.status == "uncertain":
+            raise HTTPException(403, "this message may have been sent; only the user can send it again")  # i18n: internal
         now = datetime.now(UTC)
         done = (await self.db.execute(
-            update(Outbox).where(Outbox.id == oid, Outbox.status.in_(("failed", "uncertain")))
+            update(Outbox).where(Outbox.id == oid, Outbox.status.in_(retryable))
             .values(status="queued", send_at=now, error="").returning(Outbox.id))).first()
         if not done:
             await self.db.refresh(ob)
@@ -383,6 +440,7 @@ class SendGate:
             .returning(PendingAction.id))).scalars().all()
         await permissions.announce_left(self.db, ob.user_id, list(withdrawn), "withdrawn")
         await self.db.refresh(ob)
+        await draft_listing_changed(self.db, ob)
         await notify(self.db, ob.user_id, {"type": "outbox", "id": ob.id, "status": "cancelled"})
         return ob
 
@@ -436,13 +494,28 @@ class SendGate:
         return ob
 
 
-async def release(db: AsyncSession, ob: Outbox) -> bool:
-    """awaiting_approval → queued, exactly once."""
+def undo_seconds(user: User | None) -> int:
+    """The user's undo window for a send (Settings: Undo send), 0 to 30 seconds."""
+    settings = get_settings()
+    try:
+        undo = int(((user.settings if user else None) or {}).get("undo_send_seconds", settings.user_undo_send_seconds))
+    except (TypeError, ValueError):
+        undo = settings.user_undo_send_seconds
+    return max(0, min(undo, 30))
+
+
+async def release(db: AsyncSession, ob: Outbox, *, undo: int = 0) -> bool:
+    """awaiting_approval → queued, exactly once. A send scheduled for later keeps its time; one
+    whose time has passed goes after `undo` seconds (the approver's undo window)."""
+    now = datetime.now(UTC)
+    soonest = now + timedelta(seconds=undo)
     done = (await db.execute(
         update(Outbox).where(Outbox.id == ob.id, Outbox.status == "awaiting_approval")
-        .values(status="queued", send_at=datetime.now(UTC)).returning(Outbox.id))).first()
+        .values(status="queued", send_at=func.greatest(func.coalesce(Outbox.send_at, soonest), soonest))
+        .returning(Outbox.id, Outbox.send_at))).first()
     if done:
-        await enqueue(db, "outbox.send", {"outbox_id": ob.id}, user_id=ob.user_id, dedupe_key=f"outbox:{ob.id}")
+        await enqueue(db, "outbox.send", {"outbox_id": ob.id}, user_id=ob.user_id, dedupe_key=f"outbox:{ob.id}",
+                      run_at=done.send_at)
     await db.refresh(ob)
     return bool(done)
 
@@ -452,9 +525,10 @@ async def _execute_send(db: AsyncSession, user: User, payload: dict[str, Any]) -
     ob = await db.get(Outbox, int(payload["outbox_id"]))
     if ob is None or ob.user_id != user.id:
         raise HTTPException(404, "message no longer exists")
-    if not await release(db, ob):
+    # An approval is a Send: it gets the same undo window as the user's own.
+    if not await release(db, ob, undo=undo_seconds(user)):
         raise ApiError(409, "outbox.message_state", status=ob.status)
-    return {"outbox_id": ob.id, "status": "queued"}
+    return {"outbox_id": ob.id, "status": "queued", "send_at": ob.send_at.isoformat() if ob.send_at else None}
 
 
 @permissions.on_denied("mail.send")
@@ -586,9 +660,12 @@ async def send_job(payload: dict[str, Any], ctx) -> None:
                               dedupe_key=f"outbox.verify_sent:{ob.id}:{ob.attempts}")
                 await notify(db, uid, {"type": "outbox", "id": ob.id, "status": ob.status, "error": ob.error,
                                        "subject": ((ob.payload or {}).get("subject") or "")[:120]})
+                await draft_listing_changed(db, ob)
                 log.warning("send %s uncertain: %s", oid, e)
                 return
-            permanent = getattr(e, "permanent", False) or type(e).__name__ in ("SendPermanentError", "HTTPException")
+            # An HTTPException (ApiError too: an expired upload) does not change on a retry.
+            permanent = getattr(e, "permanent", False) or type(e).__name__ == "SendPermanentError" \
+                or isinstance(e, HTTPException)
             ob.error = f"{type(e).__name__}: {getattr(e, 'detail', None) or e}"[:2000]
             ob.status = "queued" if ob.attempts < 4 and not permanent else "failed"
             if ob.status == "queued":
@@ -597,6 +674,7 @@ async def send_job(payload: dict[str, Any], ctx) -> None:
                               dedupe_key=f"outbox:{ob.id}:{ob.attempts}")
             else:
                 await enqueue(db, "push.send_failed", {"outbox_id": ob.id}, user_id=uid)
+                await draft_listing_changed(db, ob)
             await notify(db, uid, {"type": "outbox", "id": ob.id, "status": ob.status, "error": ob.error,
                                    "subject": ((ob.payload or {}).get("subject") or "")[:120],
                                    "title": (f"Couldn't send “{(ob.payload or {}).get('subject') or '(no subject)'}”: "
@@ -776,10 +854,17 @@ async def sweep_stuck() -> int:
             # existed fall back to send_at.
             update(Outbox).where(Outbox.status == "sending",
                                  func.coalesce(Outbox.claimed_at, Outbox.send_at) < datetime.now(UTC) - STUCK_SENDING)
-            .values(status="failed", error="Sending was interrupted. The message may have been sent; "
-                                           "check your provider's Sent folder before retrying.")
-            .returning(Outbox.id, Outbox.user_id))).all()
-        for oid, uid in rows:
-            await notify(db, uid, {"type": "outbox", "id": oid, "status": "failed",
-                                   "title": "A message may not have been sent; check Sent before retrying."})
+            .values(status="uncertain", error=UNCERTAIN_ERROR)
+            .returning(Outbox.id, Outbox.user_id, Outbox.attempts, Outbox.payload))).all()
+        for oid, uid, attempts, payload in rows:
+            # As send_job does for an interrupted send: the Sent check settles it as sent when the
+            # provider kept a copy, otherwise the user decides.
+            reply_to = (payload or {}).get("in_reply_to_message_id")
+            parent_id = (reply_to if isinstance(reply_to, int)
+                         else int(reply_to) if isinstance(reply_to, str) and reply_to.isdigit() else None)
+            await enqueue(db, "outbox.verify_sent", {"outbox_id": oid, "parent_id": parent_id},
+                          user_id=uid, run_at=datetime.now(UTC) + timedelta(seconds=VERIFY_DELAYS[0]),
+                          dedupe_key=f"outbox.verify_sent:{oid}:{attempts}")
+            await notify(db, uid, {"type": "outbox", "id": oid, "status": "uncertain", "error": UNCERTAIN_ERROR,
+                                   "subject": ((payload or {}).get("subject") or "")[:120]})
         return len(rows)

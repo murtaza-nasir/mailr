@@ -22,28 +22,10 @@ import { useAppNav, useMailboxes, useMailRoute, type NavEntry } from './mailboxe
 import { AccountDot, AccountFoldersHint, AccountGroupNav, useAccountGroups, useMailAccounts, type AccountGroup } from './accounts'
 import { PinMenuItems, useAccountPins, useFolderDrag, useFolderRowPins, usePinDropZone, type PinPlace } from './folderPins'
 import { t as tr, appLocale } from '../../i18n'
+import { useExpanded } from '../../lib/useExpanded'
+import { useSidebarCollapsed } from './sidebarState'
 
-export function useExpanded(key: string, initial: boolean): [boolean, () => void] {
-  const [v, setV] = useState(() => {
-    try {
-      const s = localStorage.getItem(key)
-      return s === null ? initial : s === '1'
-    } catch {
-      return initial
-    }
-  })
-  return [
-    v,
-    () => {
-      setV(!v)
-      try {
-        localStorage.setItem(key, v ? '0' : '1')
-      } catch {
-        /* ignore */
-      }
-    },
-  ]
-}
+export { useExpanded }
 
 /** Pages with their own navigation, where Classic's sidebar is only the apps (Sidebar). */
 export function appsOnlyPath(pathname: string): boolean {
@@ -53,7 +35,7 @@ export function appsOnlyPath(pathname: string): boolean {
 export function Sidebar() {
   const { labels, primary, secondary, categories } = useMailboxes()
   const accountGroups = useAccountGroups()
-  const collapsed = useUI((s) => s.sidebarCollapsed)
+  const collapsed = useSidebarCollapsed()
   const mobileOpen = useUI((s) => s.mobileNavOpen)
   const setMobileNav = useUI((s) => s.setMobileNav)
   const openCompose = useCompose((s) => s.open)
@@ -179,8 +161,6 @@ export function Sidebar() {
               ))}
             </div>
           )}
-          {/* With two or more accounts and the groups off: one line offering them, until dismissed. */}
-          {!collapsed && <AccountFoldersHint onNavigate={close} />}
           <button type="button" className="nav-item" onClick={toggleMore} aria-expanded={more} {...moreExpand}>
             {more ? <ChevronUp /> : <ChevronDown />}
             <span className="name">{more ? tr('common.less') : tr('common.more')}</span>
@@ -236,6 +216,9 @@ export function Sidebar() {
             </button>
           </div>
           <LabelList labels={labels} current={current} onNavigate={close} onCreateChild={(parent) => newLabel(parent)} />
+          {/* With two or more accounts and the groups off: a tip at the foot of the navigation
+              offering them, until dismissed. */}
+          {!collapsed && <AccountFoldersHint onNavigate={close} />}
         </div>
       </nav>
       )}
@@ -301,18 +284,20 @@ export function NavRow({ e, active, onNavigate, indent = 0, favorite = false, fa
 export function LabelList({ labels, current, onNavigate, onCreateChild, account, depth: base = 0, pinOrder }: { labels: Label[]; current: string; onNavigate: () => void; onCreateChild: (parent: string) => void; account?: AccountGroup; depth?: number; pinOrder?: readonly number[] }) {
   const tree = useMemo(() => labelTree(labels), [labels])
   const { byId, multi } = useMailAccounts()
-  const storeKey = account ? `mailr.nav.collapsedLabels.acct.${account.account.id}` : 'mailr.nav.collapsedLabels'
-  const [collapsedSet, setCollapsed] = useState<Set<string>>(() => {
+  // Folded labels by id, so a rename or a move keeps them folded (the name-keyed list went stale).
+  const storeKey = account ? `mailr.nav.collapsedLabels.ids.acct.${account.account.id}` : 'mailr.nav.collapsedLabels.ids'
+  const [collapsedSet, setCollapsed] = useState<Set<number>>(() => {
     try {
-      return new Set(JSON.parse(localStorage.getItem(storeKey) ?? '[]') as string[])
+      return new Set((JSON.parse(localStorage.getItem(storeKey) ?? '[]') as unknown[]).filter((x): x is number => typeof x === 'number'))
     } catch {
       return new Set()
     }
   })
-  const toggle = (name: string) => {
+  const idByName = useMemo(() => new Map(labels.map((l) => [l.name, l.id])), [labels])
+  const toggle = (id: number) => {
     const next = new Set(collapsedSet)
-    if (next.has(name)) next.delete(name)
-    else next.add(name)
+    if (next.has(id)) next.delete(id)
+    else next.add(id)
     setCollapsed(next)
     try {
       localStorage.setItem(storeKey, JSON.stringify([...next]))
@@ -324,7 +309,10 @@ export function LabelList({ labels, current, onNavigate, onCreateChild, account,
   const unreadOf = (l: Label) => (account ? account.views[viewOf(l)]?.unread ?? 0 : l.unread)
   const hiddenByAncestor = (name: string) => {
     const parts = name.split('/')
-    for (let i = 1; i < parts.length; i++) if (collapsedSet.has(parts.slice(0, i).join('/'))) return true
+    for (let i = 1; i < parts.length; i++) {
+      const id = idByName.get(parts.slice(0, i).join('/'))
+      if (id != null && collapsedSet.has(id)) return true
+    }
     return false
   }
   // A home folder shows in its account even while it holds none of the account's mail; the
@@ -342,7 +330,7 @@ export function LabelList({ labels, current, onNavigate, onCreateChild, account,
         const home = !account && multi && label.home_account_id ? byId.get(label.home_account_id) : undefined
         return (
           <LabelRow key={label.id} label={label} view={viewOf(label)} unread={unreadOf(label)} home={home} inAccount={!!account}
-            depth={base + depth} hasChildren={hasChildren} collapsed={collapsedSet.has(label.name)} onToggle={() => toggle(label.name)}
+            depth={base + depth} hasChildren={hasChildren} collapsed={collapsedSet.has(label.id)} onToggle={() => toggle(label.id)}
             active={current === viewOf(label)} onNavigate={onNavigate} onCreateChild={onCreateChild}
             place={account ? { accountId: account.account.id, address: account.account.address, pinned: false, order: pinOrder ?? [] } : undefined}
             fullName={!!account && depth === 0 && label.name.includes('/')} />
@@ -433,8 +421,12 @@ function LabelRow({ label, view, unread, home, inAccount, depth, hasChildren, co
   // A collapsed label opens when a conversation drag rests on it, so its sublabels can take the drop.
   const expand = useDragExpand(!hasChildren || !collapsed, onToggle)
   const pins = useFolderRowPins(label.id, place)
+  const nav = useNavigate()
   return (
     <>
+      {/* The caret and the options button sit beside the link, not inside it: a button inside a
+          link is invalid, and the caret is a real button with aria-expanded for keyboards. */}
+      <div className="nav-row" style={{ '--depth': depth } as CSSProperties}>
       <NavLink
         to={mailPath(view)}
         className={`nav-item${active ? ' active' : ''}${unread > 0 ? ' unread' : ''}${drop.over ? ' drop-over' : ''}${pins.className}`}
@@ -458,39 +450,33 @@ function LabelRow({ label, view, unread, home, inAccount, depth, hasChildren, co
         {...pins.props}
         {...(expand.onDragEnter ? { onDragEnter: expand.onDragEnter, onDragLeave: expand.onDragLeave } : {})}
       >
-        {hasChildren && (
-          <span
-            className="caret"
-            role="button"
-            aria-label={collapsed ? tr('layout.sidebar.expand') : tr('layout.sidebar.collapse')}
-            onClick={(e) => {
-              e.preventDefault()
-              e.stopPropagation()
-              onToggle()
-            }}
-          >
-            {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-          </span>
-        )}
         <span className="label-dot">
           <span style={dotStyle(label.color)} />
         </span>
         <span className="name">{fullName ? label.name : labelLeaf(label.name)}</span>
         {home && <AccountDot account={home} className="label-home" />}
         {unread > 0 && <span className="count hide-on-hover">{unread.toLocaleString(appLocale())}</span>}
+      </NavLink>
+      {hasChildren && (
         <button
           type="button"
-          className="icon-btn xs more-btn"
-          aria-label={tr('layout.sidebar.optionsFor', { labelName: label.name })}
-          onClick={(e) => {
-            e.preventDefault()
-            e.stopPropagation()
-            menu.toggle(e.currentTarget)
-          }}
+          className="caret"
+          aria-expanded={!collapsed}
+          aria-label={collapsed ? tr('layout.sidebar.expandLabel', { labelName: label.name }) : tr('layout.sidebar.collapseLabel', { labelName: label.name })}
+          onClick={onToggle}
         >
-          <EllipsisVertical size={16} />
+          {collapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
         </button>
-      </NavLink>
+      )}
+      <button
+        type="button"
+        className="icon-btn xs more-btn"
+        aria-label={tr('layout.sidebar.optionsFor', { labelName: label.name })}
+        onClick={(e) => menu.toggle(e.currentTarget)}
+      >
+        <EllipsisVertical size={16} />
+      </button>
+      </div>
       <Popover anchor={menu.anchor} open={menu.open} onClose={menu.close} placement="right-start" minWidth={240}>
         <SubMenu icon={<ListTree />} label={tr('layout.sidebar.inLabelList')} minWidth={200}>
           {(['show', 'unread', 'hide'] as const).map((v) => (
@@ -514,10 +500,10 @@ function LabelRow({ label, view, unread, home, inAccount, depth, hasChildren, co
         </SubMenu>
         <MenuSep />
         <MenuItem icon={<Pencil />} onSelect={() => { menu.close(); setName(label.name); setEditing(true) }}>
-          {tr('common.edit2')}
+          {tr('common.rename')}
         </MenuItem>
         <MenuItem icon={<Trash2 />} onSelect={() => { menu.close(); setConfirmDelete(true) }}>
-          {tr('common.removeLabel')}
+          {tr('layout.sidebar.deleteLabel')}
         </MenuItem>
         <MenuItem icon={<FolderPlus />} onSelect={() => { menu.close(); onCreateChild(label.name) }}>
           {inAccount ? tr('layout.accounts.newFolderInside') : tr('layout.sidebar.addSublabel')}
@@ -530,41 +516,47 @@ function LabelRow({ label, view, unread, home, inAccount, depth, hasChildren, co
       <Dialog
         open={editing}
         onClose={() => setEditing(false)}
-        title={tr('layout.sidebar.editLabel')}
+        title={tr('layout.sidebar.renameLabel')}
         footer={
           <>
             <button type="button" className="btn text" onClick={() => setEditing(false)}>
               {tr('common.cancel')}
             </button>
             <button
-              type="button"
+              type="submit"
+              form={`rename-label-${label.id}`}
               className="btn filled"
               disabled={!name.trim() || name.trim() === label.name}
-              onClick={() => {
-                update.mutate({ id: label.id, name: name.trim() })
-                setEditing(false)
-              }}
             >
               {tr('common.save')}
             </button>
           </>
         }
       >
-        <div className="field">
+        {/* Enter in the field saves, as the Save button does. */}
+        <form id={`rename-label-${label.id}`} className="field" onSubmit={(e) => {
+          e.preventDefault()
+          if (!name.trim() || name.trim() === label.name) return
+          update.mutate({ id: label.id, name: name.trim() })
+          setEditing(false)
+        }}>
           <label htmlFor={`edit-label-${label.id}`}>{tr('layout.sidebar.labelNameUseToNest')}</label>
           <input id={`edit-label-${label.id}`} className="input" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
-        </div>
+        </form>
       </Dialog>
       <ConfirmDialog
         open={confirmDelete}
-        title={tr('common.removeLabel')}
+        title={tr('layout.sidebar.deleteLabel')}
         body={tr('layout.sidebar.deleteTheLabelConversationsKeep', { labelName: label.name })}
         confirmLabel={tr('common.delete2')}
         danger
         onClose={() => setConfirmDelete(false)}
         onConfirm={() => {
           setConfirmDelete(false)
-          remove.mutate(label.id)
+          remove.mutate(label.id, {
+            // The open list was this label: it no longer exists, so the Inbox opens.
+            onSuccess: () => { if (active) nav(mailPath('inbox')) },
+          })
         }}
       />
     </>

@@ -182,7 +182,7 @@ test('a table: share from the table screen and its card, view only for the share
   const r = await page.request.post('/api/v1/tables', { data: { name: 'E2E Trip costs', columns: [{ name: 'Item', type: 'text' }] } })
   expect(r.ok(), await r.text()).toBeTruthy()
   const t = (await r.json()).table as { id: string }
-  await page.goto(`/tables/t/${t.id}`)
+  await page.goto(`/notes/tables/${t.id}`)
   // ACT table.share @web.table, ACT table.unshare @web.table
   await page.getByTestId('table-share').click()
   await dialog(page).getByTestId('share-search').fill(access.family.email)
@@ -202,7 +202,7 @@ test('a table: share from the table screen and its card, view only for the share
   const dana = await person(browser, access.family)
   try {
     const p = dana.page
-    await p.goto(`/tables/t/${t.id}`)
+    await p.goto(`/notes/tables/${t.id}`)
     await expect(p.getByTestId('table-view-only')).toHaveText('View only · shared by E2E Admin')
     // ACT table.leave @web.table
     await p.getByTestId('table-more').click()

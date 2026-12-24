@@ -31,7 +31,7 @@ test('the built-in order: permission, off and on, moved below an order of mine',
 
   // An order of mine, then moved above the built-in one.
   const name = `Invoices ${Date.now()}`
-  await page.getByRole('button', { name: 'New order' }).click()
+  await page.getByRole('button', { name: 'New routine' }).click()
   const dlg = page.getByRole('dialog')
   await dlg.getByLabel('Name').fill(name)
   await dlg.getByPlaceholder('from:billing@example.com').fill('subject:invoice')
@@ -56,7 +56,7 @@ test('the built-in order: permission, off and on, moved below an order of mine',
 
 test('an order on a recipient address that writes warns, and the fix adds the sender condition', async ({ page }) => {
   await page.goto('/settings/ambrose/orders')
-  await page.getByRole('button', { name: 'New order' }).click()
+  await page.getByRole('button', { name: 'New routine' }).click()
   const dlg = page.getByRole('dialog')
   await dlg.getByLabel('Name').fill('Memory alias')
   await dlg.getByPlaceholder('from:billing@example.com').fill('to:memory@example.com')

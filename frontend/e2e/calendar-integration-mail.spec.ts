@@ -70,7 +70,7 @@ test('web.reader: InviteCard shows the conflict and my day around the slot, and 
   // The organizer's address beside the name.
   await expect(card).toContainText('Dana Tester <dana@example.org> · 2 guests')
   await expect(card.getByTestId('invite-conflict')).toHaveText(/You have E2E Team sync at that time/)
-  await expect(card.getByRole('img', { name: 'Your day around this time' })).toBeVisible()
+  await expect(card.getByRole('img', { name: 'Around this time' })).toBeVisible()
   await card.getByRole('button', { name: 'Add a note' }).click()
   await card.getByRole('textbox', { name: 'Note for the organiser' }).fill('Running 5 min late')
   const sent = page.waitForRequest((r) => r.url().includes('/calendar/invite-reply') && r.method() === 'POST')
@@ -130,7 +130,7 @@ test('web.reader: InviteCard states from the ingest job: a reply, a proposal wit
   // A cancel nobody verified: the card never says the organizer cancelled it, and offers no Remove.
   invite = { ...base, method: 'CANCEL', cancelled: true, organizer: { email: 'dana@example.org', name: 'Dana' }, cancel_verified: false, itip: null }
   await page.reload()
-  await expect(card.getByTestId('invite-cancel-unverified')).toContainText('Nobody verified that the organiser sent it')
+  await expect(card.getByTestId('invite-cancel-unverified')).toContainText('The organiser is not verified as the sender.')
   await expect(card.getByRole('button', { name: 'Remove from calendar' })).toHaveCount(0)
   // A verified cancel: the status and "Remove from calendar".
   invite = { ...base, method: 'CANCEL', cancelled: true, organizer: { email: 'dana@example.org', name: 'Dana' }, cancel_verified: true, itip: { applied: true, detail: 'Cancelled by the organiser — calendar updated', method: 'CANCEL' } }
@@ -145,7 +145,7 @@ test('web.reader: InviteCard states from the ingest job: a reply, a proposal wit
   await removed
   // invite.remove_cancelled: never silently; Undo puts the copy back.
   const restored = page.waitForRequest((r) => /\/itip\/restore$/.test(r.url()) && r.method() === 'POST')
-  await page.locator('.toast').filter({ hasText: 'Removed from your calendar' }).getByRole('button', { name: 'Undo' }).click()
+  await page.locator('.toast').filter({ hasText: 'Removed from the calendar.' }).getByRole('button', { name: 'Undo' }).click()
   await restored
 })
 
@@ -159,7 +159,7 @@ test('web.reader: a copy under another UID is "In your calendar", never a confli
   const ids = await ingest(seeded.email, invitationRaw(seeded, { subject: 'Fw: E2E Ops Review', uid, start: s.ical, end: e.ical, verified: true }))
   await openConv(page, ids.conversation_id, 'Fw: E2E Ops Review')
   const card = page.getByTestId('invite-card')
-  await expect(card.getByTestId('invite-in-calendar')).toContainText('In your calendar')
+  await expect(card.getByTestId('invite-in-calendar')).toContainText('In calendar')
   await expect(card.getByTestId('invite-conflict')).toHaveCount(0)
   await expect(card.getByRole('button', { name: 'Add to calendar' })).toHaveCount(0)
   // A match by time and title: the user confirms the organizer, shown with its address.
@@ -210,7 +210,7 @@ test('web.reader: a plain .ics file gets "Add to calendar" (event.import_ics)', 
   await expect(card).toContainText('Symphony Hall')
   await card.getByRole('button', { name: 'Add to calendar' }).click()
   await expect.poll(async () => (await events(page.request)).find((x) => x.summary === 'E2E Concert tickets')?.location).toBe('Symphony Hall')
-  await expect(card).toContainText('Added to your calendar')
+  await expect(card).toContainText('Added to calendar')
 })
 
 test('web.reader: Meeting with these people (Create from email) opens the editor on Find a time, links the event, and offers a reply (mail.schedule_meeting)', async ({ page, seeded }) => {
@@ -235,10 +235,10 @@ test('web.reader: Meeting with these people (Create from email) opens the editor
   await expect.poll(async () => (await events(page.request)).find((x) => x.summary === 'E2E Reply to me')).toBeTruthy()
   const links = await (await page.request.get(`/api/v1/conversations/${c.id}/links`)).json() as { uid: string; kind: string }[]
   expect(links.some((l) => l.kind === 'event')).toBe(true)
-  await page.getByRole('button', { name: 'Reply on the thread' }).click()
+  await page.getByRole('button', { name: 'Reply in the conversation' }).click()
   await expect(page.locator('[data-inline-reply]')).toContainText('I\'ve sent an invitation for E2E Reply to me')
   // The links panel shows the meeting with its time.
-  const linked = page.getByRole('list', { name: 'Linked events and tasks' })
+  const linked = page.getByRole('group', { name: 'Linked events and tasks' })
   await expect(linked).toContainText('E2E Reply to me')
   await expect(linked.locator('.cl-status')).toHaveText(/Today|Tomorrow|\w{3} \d+ \w{3}/)
   await page.screenshot({ path: `${SHOTS}/schedule-reply-links.png` })
@@ -276,7 +276,8 @@ test('web.reader: Create event and Add to tasks open the shared editors and link
   await page.locator('[data-mail-list] [role="row"]').filter({ hasText: 'E2E Task me' }).first().click()
   const message = page.getByRole('article')
   await message.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Add to tasks' }).click()
+  await page.getByRole('menuitem', { name: 'Create from email' }).hover()
+  await page.getByRole('menuitem', { name: 'Task', exact: true }).click()
   const dialog = page.getByRole('dialog', { name: 'Add to tasks' })
   await expect(dialog.getByLabel('Title')).not.toHaveValue('')
   await dialog.getByLabel('Title').fill('E2E Task from mail')
@@ -284,7 +285,8 @@ test('web.reader: Create event and Add to tasks open the shared editors and link
   await expect.poll(async () => (await tasks(page.request)).some((t) => t.summary === 'E2E Task from mail')).toBe(true)
 
   await message.getByRole('button', { name: 'More', exact: true }).click()
-  await page.getByRole('menuitem', { name: 'Create event' }).click()
+  await page.getByRole('menuitem', { name: 'Create from email' }).hover()
+  await page.getByRole('menuitem', { name: 'Event', exact: true }).click()
   const editor = page.getByTestId('cal-editor')
   await expect(editor.getByRole('textbox', { name: 'Title' })).not.toHaveValue('')
   await editor.getByRole('textbox', { name: 'Title' }).fill('E2E Event from mail')
@@ -296,7 +298,7 @@ test('web.reader: Create event and Add to tasks open the shared editors and link
   // The suggestion may fall on the email's own day; the link is what matters here.
   await expect.poll(async () => ((await (await page.request.get(`/api/v1/conversations/${c.id}/links`)).json()) as { summary: string }[]).map((l) => l.summary))
     .toEqual(expect.arrayContaining(['E2E Task from mail', 'E2E Event from mail']))
-  await expect(page.getByRole('list', { name: 'Linked events and tasks' })).toContainText('E2E Event from mail')
+  await expect(page.getByRole('group', { name: 'Linked events and tasks' })).toContainText('E2E Event from mail')
 })
 
 for (const t of ['office', 'cards'] as const) {
@@ -345,4 +347,26 @@ test('web.reader: a change from an unverified sender waits, and "Apply anyway" a
   await card.getByTestId('invite-apply-unverified').click()
   await applied
   await expect(page.locator('.toast').filter({ hasText: 'Calendar updated.' })).toBeVisible()
+})
+
+test('web.reader: the wait for the email\'s suggestion has Cancel, and Escape leaves it', async ({ page, seeded }) => {
+  await connectCalendar(page.request, seeded)
+  // The suggestion never comes back while the test runs.
+  await page.route('**/api/v1/calendar/from-message', () => new Promise(() => undefined))
+  await page.goto('/mail/inbox')
+  await page.locator('[data-mail-list] [role="row"]').filter({ hasText: 'E2E Task me' }).first().click()
+  const message = page.getByRole('article')
+  await message.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Create from email' }).hover()
+  await page.getByRole('menuitem', { name: 'Event', exact: true }).click()
+  const wait = page.locator('.fm-wait')
+  await expect(wait).toBeVisible()
+  await wait.getByRole('button', { name: 'Cancel' }).click()
+  await expect(wait).toHaveCount(0)
+  await message.getByRole('button', { name: 'More', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Create from email' }).hover()
+  await page.getByRole('menuitem', { name: 'Task', exact: true }).click()
+  await expect(wait).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(wait).toHaveCount(0)
 })

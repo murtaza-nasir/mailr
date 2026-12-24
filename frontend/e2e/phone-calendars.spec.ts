@@ -56,7 +56,7 @@ test('a phone calendar shows as busy blocks with the freshness line, and Remove 
   await page.keyboard.press('Escape')
 
   // Settings → Calendar lists it; Remove (confirmed) deletes it from Mailr.
-  await page.goto('/settings/calendar')
+  await page.goto('/settings/you/devices')
   const card = page.getByTestId('phone-calendar').filter({ hasText: 'Work phone calendar' })
   await expect(card).toContainText('Updated from Pixel 9 Pro Fold')
   await expect(card).toContainText('1 busy time')
@@ -104,12 +104,12 @@ test('a phone calendar that sends details shows titles and places, read-only, an
   await expect(detail.getByRole('heading', { name: 'Planning review' })).toBeVisible()
   await expect(detail.getByText('Hall B')).toBeVisible()
   await expect(detail.getByTestId('phone-freshness')).toHaveText(/Updated from Pixel 9 Pro Fold/)
-  await expect(detail.getByText('An event from a calendar on your phone. It changes only on the phone.')).toBeVisible()
+  await expect(detail.getByText('An event from a calendar on your phone, editable only on the phone.')).toBeVisible()
   await expect(detail.getByText('Read-only calendar')).toBeVisible()
   await expect(detail.getByRole('button', { name: /^Edit/ })).toHaveCount(0)
   await page.keyboard.press('Escape')
 
-  await page.goto('/settings/calendar')
+  await page.goto('/settings/you/devices')
   const card = page.getByTestId('phone-calendar').filter({ hasText: 'Team phone calendar' })
   await expect(card.getByTestId('phone-calendar-sends')).toHaveText('Busy times with titles and places')
   await expect(card).toContainText('1 busy time')

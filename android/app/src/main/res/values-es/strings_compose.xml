@@ -14,11 +14,12 @@
     <string name="compose_image_unreadable">No se pudo leer \"%1$s\" como imagen.</string>
     <string name="compose_image_not_inserted">No se pudo insertar \"%1$s\": %2$s</string>
     <string name="compose_template_failed">No se pudo insertar la plantilla: %1$s</string>
+    <string name="compose_help_failed">No se pudo escribir el mensaje: %1$s</string>
     <string name="compose_attach_failed">No se pudo adjuntar un archivo: %1$s</string>
     <string name="compose_need_recipient">Añade al menos un destinatario.</string>
     <string name="compose_wait_images">Las imágenes se están subiendo todavía.</string>
     <string name="compose_wait_attachments">Los archivos adjuntos se están subiendo todavía.</string>
-    <string name="compose_offline_not_sent">No enviado: estás sin conexión. Guardado en este teléfono.</string>
+    <string name="compose_offline_not_sent">No enviado: sin conexión. Guardado en este teléfono.</string>
     <string name="compose_title_draft">Borrador</string>
     <string name="compose_title_forward">Reenviar</string>
     <string name="compose_title_reply_all">Responder a todos</string>
@@ -42,6 +43,13 @@
     <string name="compose_send">Enviar</string>
     <string name="compose_more">Más</string>
     <string name="compose_insert_template">Insertar plantilla…</string>
+    <string name="compose_help_me_write">Ayúdame a escribir…</string>
+    <string name="compose_insert_free_times">Insertar horas libres…</string>
+    <string name="compose_help_hint">¿Qué debe decir el mensaje?</string>
+    <string name="compose_help_write">Escribir</string>
+    <string name="compose_help_from">Texto de %1$s</string>
+    <string name="compose_help_keep">Conservar</string>
+    <string name="compose_close_help">Cerrar Ayúdame a escribir</string>
     <string name="compose_schedule_send">Programar envío</string>
     <string name="compose_discard">Descartar</string>
     <string name="compose_pick_date_time">Elegir fecha y hora</string>

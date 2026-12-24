@@ -11,6 +11,7 @@ import { Link } from 'react-router'
 import { api } from '../../../api/client'
 import { t } from '../../../i18n'
 import { mailPath } from '../../../lib/views'
+import { assistantNameNow } from '../../rail/assistant/useAssistantName'
 import { toast, toastError } from '../../../stores/ui'
 import { conversationOf, invalidateKnowledge, kindExample, kindLabel, MemorySource, useMemoryMutations } from './memoryBits'
 import { qkA, type Memory, type MemoryList } from './types'
@@ -84,7 +85,7 @@ function Changes({ m }: { m: Memory }) {
   if (m.retires) {
     return (
       <div className="as-mem-replaces" data-testid="memory-retires">
-        {m.retires.reason ? t('memory.review.retiresWhy', { reason: m.retires.reason }) : t('memory.review.retires')}
+        {m.retires.reason ? t('memory.review.retiresWhy', { reason: m.retires.reason, name: assistantNameNow() }) : t('memory.review.retires', { name: assistantNameNow() })}
       </div>
     )
   }

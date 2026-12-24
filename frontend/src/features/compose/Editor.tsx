@@ -27,6 +27,9 @@ const TEXT_COLORS = ['#000000', '#444746', '#999999', '#d93025', '#e37400', '#f9
 interface EditorProps {
   html: string
   onChange: (html: string) => void
+  /** Called on every change instead of onChange, without the HTML: the caller reads the body when
+   *  it needs it (compose, where a long forward made each key press serialise the whole body). */
+  onEdit?: () => void
   placeholder?: string
   autoFocus?: boolean
   onReady?: (editor: TiptapEditor) => void
@@ -44,8 +47,9 @@ function splitFiles(files: File[]): { images: File[]; others: File[] } {
   return { images, others: files.filter((f) => !images.includes(f)) }
 }
 
-export function useMailEditor({ html, onChange, placeholder, autoFocus, onSubmit, onPasteFiles, onInsertImages, onKeyDown }: EditorProps) {
+export function useMailEditor({ html, onChange, onEdit, placeholder, autoFocus, onSubmit, onPasteFiles, onInsertImages, onKeyDown }: EditorProps) {
   const onChangeRef = useRef(onChange)
+  const onEditRef = useRef(onEdit)
   const onSubmitRef = useRef(onSubmit)
   const onPasteRef = useRef(onPasteFiles)
   const onImagesRef = useRef(onInsertImages)
@@ -53,6 +57,7 @@ export function useMailEditor({ html, onChange, placeholder, autoFocus, onSubmit
   const editorRef = useRef<TiptapEditor | null>(null)
   useEffect(() => {
     onChangeRef.current = onChange
+    onEditRef.current = onEdit
     onSubmitRef.current = onSubmit
     onPasteRef.current = onPasteFiles
     onImagesRef.current = onInsertImages
@@ -61,7 +66,7 @@ export function useMailEditor({ html, onChange, placeholder, autoFocus, onSubmit
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
-        link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: t('compose.editor.noopenerNoreferrer'), target: '_blank' } },
+        link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: 'noopener noreferrer', target: '_blank' } },  // i18n-ignore: link rel, not prose
         heading: false,
         codeBlock: false,
       }),
@@ -76,7 +81,7 @@ export function useMailEditor({ html, onChange, placeholder, autoFocus, onSubmit
     // mail that is sent, so Arabic or Hebrew reads right to left for the recipient too.
     textDirection: 'auto',
     autofocus: autoFocus ? 'start' : false,
-    onUpdate: ({ editor }) => onChangeRef.current(editor.isEmpty ? '' : editor.getHTML()),
+    onUpdate: ({ editor }) => (onEditRef.current ? onEditRef.current() : onChangeRef.current(editor.isEmpty ? '' : editor.getHTML())),
     editorProps: {
       attributes: { 'aria-label': t('compose.editor.messageBody'), role: 'textbox', 'aria-multiline': 'true' },
       handleKeyDown: (view, event) => {

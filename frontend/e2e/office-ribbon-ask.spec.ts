@@ -28,7 +28,7 @@ for (const dark of [false, true]) {
     await expect(ask(page)).toContainText('Ask')
     await ask(page).click()
     await expect(capture(page).getByTestId('ask-chip')).toContainText('E2E Unread me')
-    await expect(capture(page).getByRole('textbox', { name: 'Your words for Ambrose' })).toBeFocused()
+    await expect(capture(page).getByRole('textbox', { name: 'Message for Ambrose' })).toBeFocused()
     await page.waitForTimeout(250)
     await page.screenshot({ path: `${SHOTS}/office-ribbon-ask-${dark ? 'dark' : 'light'}.png` })
     await page.keyboard.press('Escape')

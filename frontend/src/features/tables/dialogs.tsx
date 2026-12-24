@@ -14,9 +14,9 @@ import {
   type ColumnSpec, type CsvSource,
 } from './actions'
 import { OptionsEditor, TypePicker } from './columns'
-import { TYPE_LABELS, plainText, plural, whoWhen } from './model'
+import { TYPE_LABELS, plainText, countText, whoWhen } from './model'
 import type { CellValue, Change, ColumnType, CsvPreview, SelectOption, Table, ViewSpec } from './types'
-import { t as tr, appLocale } from '../../i18n'
+import { t as tr, dateLocale } from '../../i18n'
 
 // ---------------------------------------------------------------- history
 
@@ -68,7 +68,9 @@ function changeText(table: Table, c: Change): string {
   const pc = table.columns?.find((x) => x.id === table.primary_column)
   const full = (c.op === 'delete' ? c.before : c.after) as { cells?: Record<string, CellValue> } | null
   const name = pc ? plainText(pc, full?.cells?.[pc.id] ?? null) : ''
-  return name ? `${c.summary} ${name}` : c.summary
+  if (!name) return c.summary
+  const key = c.op === 'add' ? 'tables.dialogs.addedRow' : c.op === 'delete' ? 'tables.dialogs.deletedRow' : 'tables.dialogs.restoredRow'
+  return tr(key, { name })
 }
 
 // ---------------------------------------------------------------- restore to a point in time
@@ -83,7 +85,7 @@ export function RestorePointDialog({ table, session, onClose }: { table: Table; 
   })
   const [preview, setPreview] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const body = session ? { seq: session.seq, label: session.label } : { at: new Date(when).toISOString(), label: new Date(when).toLocaleString(appLocale()) }
+  const body = session ? { seq: session.seq, label: session.label } : { at: new Date(when).toISOString(), label: new Date(when).toLocaleString(dateLocale()) }
   const key = JSON.stringify(body)
   useEffect(() => {
     let live = true
@@ -158,7 +160,7 @@ export function DeletedColumnsDialog({ table, onClose }: { table: Table; onClose
       <ul className="tb-pick-list" data-testid="deleted-columns">
         {(d.data ?? []).map((c) => (
           <li key={c.id} className="tb-pop-line">
-            <span>{c.name} <span className="muted nt-small">{TYPE_LABELS[c.type]} · {plural(c.values ?? 0, 'value')}</span></span>
+            <span>{c.name} <span className="muted nt-small">{TYPE_LABELS[c.type]} · {countText(c.values ?? 0, 'value')}</span></span>
             <span className="spacer" />
             {table.level !== 'view' && <button type="button" className="btn text sm" onClick={() => void restoreColumn(qc, table.id, c.id)}>{tr('common.restore')}</button>}
           </li>
@@ -217,7 +219,7 @@ export function ImportDialog({ table, onClose }: { table?: Table; onClose: () =>
   return (
     <Dialog open onClose={onClose} modal wide title={table ? tr('tables.dialogs.importCsvInto', { tableName: table.name }) : tr('tables.dialogs.importACsvFile')} footer={<>
       <button type="button" className="btn text" onClick={onClose}>{tr('common.cancel')}</button>
-      <button type="button" className="btn filled" disabled={!pv || busy} onClick={() => void run()} data-testid="import-run">{tr('tables.dialogs.import', { value: pv ? plural(pv.total, 'row') : '' })}</button>
+      <button type="button" className="btn filled" disabled={!pv || busy} onClick={() => void run()} data-testid="import-run">{tr('tables.dialogs.import', { value: pv ? countText(pv.total, 'row') : '' })}</button>
     </>}>
       {!pv && (
         <div className="tb-import-src">
@@ -272,7 +274,7 @@ export function ImportDialog({ table, onClose }: { table?: Table; onClose: () =>
               <tbody>{pv.rows.map((r, i) => <tr key={i}>{r.map((v, j) => <td key={j}>{v}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          <p className="muted nt-small">{tr('tables.dialogs.valuesThatDoNotConvert', { plural: plural(pv.total, 'row'), encoding: pv.encoding })}</p>
+          <p className="muted nt-small">{tr('tables.dialogs.valuesThatDoNotConvert', { plural: countText(pv.total, 'row'), encoding: pv.encoding })}</p>
         </div>
       )}
     </Dialog>

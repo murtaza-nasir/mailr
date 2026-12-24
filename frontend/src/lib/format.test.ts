@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   formatListDate, formatParticipants, formatRelative, formatSize, initials, parseAddressList,
   formatRange, isValidEmail, labelLeaf, avatarColor, displayName, personName,
@@ -8,6 +8,12 @@ import { setClockSetting } from './dates'
 const now = new Date('2026-09-27T15:00:00')
 
 describe('formatListDate', () => {
+  // A US browser: English dates follow its region (month first, 12-hour clock).
+  beforeEach(() => {
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('navigator', { language: 'en-US', languages: ['en-US'] })
+  })
+  afterEach(() => vi.unstubAllGlobals())
   it('shows time for today', () => {
     expect(formatListDate(new Date('2026-09-27T02:52:00').toISOString(), now)).toBe('2:52 AM')
   })

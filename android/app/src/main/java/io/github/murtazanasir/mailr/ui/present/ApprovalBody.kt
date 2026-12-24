@@ -231,7 +231,7 @@ private fun QueryView(v: DisplayValue) {
         v.conditions.forEach { c ->
             var all by remember { mutableStateOf(false) }
             val long = c.values.size > 3 && c.field !in setOf("any", "all", "label")
-            Text(stringResource(R.string.present_bullet, c.text), style = body)
+            Text(stringResource(R.string.present_bullet, ServerText.text(c.msg, c.text)), style = body)
             if (long) {
                 TextButton(onClick = { all = !all }, modifier = Modifier.padding(start = 4.dp)) {
                     Text(if (all) stringResource(R.string.present_show_fewer) else stringResource(R.string.present_show_all, c.values.size))

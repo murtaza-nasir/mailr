@@ -246,7 +246,7 @@ def test_account_health_states():
     rows = [{"name": "Home", "health": {"state": "ok", "text": "Up to date"}},
             {"name": "Work", "health": {"state": "signin", "text": "Password required"}}]
     assert accounthealth.summary(rows)["text"] == "Work: Password required."
-    assert accounthealth.summary(rows[:1])["text"] == "Your account is syncing."
+    assert accounthealth.summary(rows[:1])["text"] == "The account is syncing."
 
 
 async def test_members_see_their_accounts_health(client, user):

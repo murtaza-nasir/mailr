@@ -14,7 +14,7 @@ import { toast, toastError } from '../../stores/ui'
 import { useRecorder } from '../recordings/recorderStore'
 import { linkRecording, unlinkRecording, type Recording } from './api'
 import { fmtDuration } from './format'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -105,7 +105,7 @@ function Finder({ uid, occurrence, ev, onDone }: { uid: string; occurrence: stri
               <li key={`${r.connector_id}:${r.recording_id}`}>
                 <span className="grow">
                   <b>{r.title || t('common.recording')}</b>
-                  <span className="muted"> · {w ? new Date(w).toLocaleString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() }) : t('speakr.findRecording.noDate')}{r.duration_s ? ` · ${fmtDuration(r.duration_s)}` : ''}</span>
+                  <span className="muted"> · {w ? new Date(w).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() }) : t('speakr.findRecording.noDate')}{r.duration_s ? ` · ${fmtDuration(r.duration_s)}` : ''}</span>
                 </span>
                 <button type="button" className="btn tonal sm" onClick={() => void link(r)}><Link2 size={14} aria-hidden />{' '}{t('common.link')}</button>
               </li>

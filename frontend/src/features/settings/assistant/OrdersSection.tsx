@@ -1,5 +1,5 @@
 import { assistantNameNow } from '../../rail/assistant/useAssistantName'
-// Settings → Ambrose → Standing orders: orders ("when mail like this arrives"), recording orders
+// Settings → Ambrose → Routines → Automatic routines: orders ("when mail like this arrives"), recording orders
 // ("when a new recording arrives", with a Speakr account; integrations/speakr/orders.py) and routines
 // ("every morning…"), plus the activity log of every run.
 
@@ -20,7 +20,7 @@ import { useSpeakrStatus } from '../../speakr/api'
 import { useRecordingSheet } from '../../speakr/store'
 import { Check, Section } from '../common'
 import { orderName, qkA, type AssistantOrder, type AssistantRun, type OrderChoice, type RecordingFilter, type RunRecording } from './types'
-import { t as tr, tx, appLocale } from '../../../i18n'
+import { t as tr, tx, dateLocale } from '../../../i18n'
 import { clockOpts } from '../../../lib/dates'
 import { scheduleWords } from './scheduleWords'
 
@@ -35,7 +35,7 @@ const SCHEDULES: { label: string; cron: string }[] = [
 /** An order's action in words ("Mark as read"), not its key ("mark_read"). */
 export function actionWord(k: string): string {
   const words: Record<string, string> = {
-    archive: tr('common.archive'), mark_read: tr('common.markAsRead'), star: tr('common.star'), important: tr('common.markImportant'),
+    archive: tr('common.archive'), mark_read: tr('common.markAsRead'), star: tr('common.star'), important: tr('common.markAsImportant'),
     notify: tr('settings.assistant.ordersSection.notifyMe'), add_to_calendar: tr('settings.assistant.ordersSection.addToCalendar'),
   }
   return words[k] ?? k.replace(/_/g, ' ')
@@ -288,7 +288,7 @@ function BuiltinForwards({ o, name, onPermission }: { o: AssistantOrder; name: s
       <dl className="as-order-lines">
         <dt>{tr('common.mail2')}</dt>
         <dd>{tr('settings.assistant.ordersSection.builtinForwardsCondition')}{' '}
-          <Link to="/settings/ambrose/forwards">{tr('settings.assistant.ordersSection.yourTrustedAddresses')}</Link></dd>
+          <Link to="/settings/ambrose/mail-help#trusted-addresses">{tr('settings.assistant.ordersSection.yourTrustedAddresses')}</Link></dd>
         <dt>{tr('settings.assistant.ordersSection.then')}</dt>
         <dd>{tr('settings.assistant.ordersSection.builtinForwardsThen', { name })}</dd>
         <dt>{tr('settings.assistant.ordersSection.permission')}</dt>
@@ -359,7 +359,7 @@ function OrderEditor({ draft, onClose, onSaved }: { draft: Draft; onClose: () =>
     }
   }
   return (
-    <Dialog open onClose={onClose} wide title={d.id ? tr('settings.assistant.ordersSection.edit', { value: routine ? 'routine' : recording ? tr('settings.assistant.ordersSection.recordingOrder') : tr('settings.assistant.ordersSection.standingOrder') }) : routine ? tr('settings.assistant.ordersSection.newRoutine') : recording ? tr('settings.assistant.ordersSection.newRecordingOrder') : tr('settings.assistant.ordersSection.newStandingOrder')}
+    <Dialog open onClose={onClose} wide title={d.id ? tr('settings.assistant.ordersSection.edit', { value: routine ? tr('settings.assistant.ordersSection.scheduledRoutine') : recording ? tr('settings.assistant.ordersSection.recordingOrder') : tr('settings.assistant.ordersSection.standingOrder') }) : routine ? tr('settings.assistant.ordersSection.newRoutine') : recording ? tr('settings.assistant.ordersSection.newRecordingOrder') : tr('settings.assistant.ordersSection.newStandingOrder')}
       footer={<>
         <button type="button" className="btn text" onClick={onClose}>{tr('common.cancel')}</button>
         <button type="button" className="btn filled" disabled={busy} onClick={() => void save()}>{tr('common.save')}</button>
@@ -494,7 +494,7 @@ function OrderEditor({ draft, onClose, onSaved }: { draft: Draft; onClose: () =>
           <legend>{kind === 'choice' && !routine ? tr('settings.assistant.ordersSection.whateverIsPickedAlso') : tr('settings.assistant.ordersSection.thenAtOnce')}</legend>
           <div className="as-order-checks">
             <Check checked={!!d.actions.star} onChange={(v) => act('star', v)} label={tr('common.star')} />
-            <Check checked={!!d.actions.important} onChange={(v) => act('important', v)} label={tr('common.markImportant')} />
+            <Check checked={!!d.actions.important} onChange={(v) => act('important', v)} label={tr('common.markAsImportant')} />
             <Check checked={!!d.actions.mark_read} onChange={(v) => act('mark_read', v)} label={tr('common.markAsRead')} />
             <Check checked={!!d.actions.archive} onChange={(v) => act('archive', v)} label={tr('common.archive')} />
             {!routine && <Check checked={!!d.actions.notify} onChange={(v) => act('notify', v)} label={tr('settings.assistant.ordersSection.notifyMe')} />}
@@ -640,7 +640,7 @@ function OrderTest({ draft, auto, orderId, onRan }: {
         {res && (
           <span className="muted">
             {res.searched ? tr('settings.assistant.ordersSection.ofTheNewestMatchesWould', { matched: res.matched, searched: res.searched }) : tr('settings.assistant.ordersSection.nothingInMatchesTheSearch', { value: where === 'inbox' ? tr('settings.assistant.ordersSection.theInbox') : tr('settings.assistant.ordersSection.yourMail') })}
-            {' · '}{tr('settings.assistant.ordersSection.checkedAt', { time: res.at.toLocaleTimeString(appLocale(), { hour: '2-digit', minute: '2-digit', ...clockOpts(), second: '2-digit' }) })}
+            {' · '}{tr('settings.assistant.ordersSection.checkedAt', { time: res.at.toLocaleTimeString(dateLocale(), { hour: '2-digit', minute: '2-digit', ...clockOpts(), second: '2-digit' }) })}
           </span>
         )}
       </div>

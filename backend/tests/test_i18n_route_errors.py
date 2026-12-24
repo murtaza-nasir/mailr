@@ -141,24 +141,24 @@ async def test_a_converted_error_reads_in_the_apps_language(client, pseudo_catal
     r = await client.get("/api/v1/templates/999999999")
     assert r.status_code == 404
     missing = r.json()
-    assert missing == {"detail": "template not found", "code": "templates.template_not_found", "params": {}}
+    assert missing == {"detail": "Template not found", "code": "templates.template_not_found", "params": {}}
 
     r = await client.post("/api/v1/templates", json={"name": "A", "shortcut": "sig"})
     assert r.status_code == 201, r.text
     r = await client.post("/api/v1/templates", json={"name": "B", "shortcut": "sig"})
     assert r.status_code == 409
     taken = r.json()
-    assert taken["detail"] == "another template already uses ;sig"
+    assert taken["detail"] == "Another template already uses ;sig"
     assert (taken["code"], taken["params"]) == ("templates.shortcut_taken", {"shortcut": "sig"})
 
     r = await client.get("/api/v1/i18n/messages", params={"lang": "en-XA"})
     assert r.json()["lang"] == "en-XA"
     messages = r.json()["messages"]
     shown = {e["code"]: i18n.interpolate(messages[e["code"]], e["params"]) for e in (missing, taken)}
-    assert shown["templates.template_not_found"] == pseudo("template not found") == "[ţéɱƥļáţé ñóţ ƒóúñð ••••••]"
+    assert shown["templates.template_not_found"] == pseudo("Template not found") == "[Ţéɱƥļáţé ñóţ ƒóúñð ••••••]"
     assert shown["templates.shortcut_taken"] == i18n.interpolate(
-        pseudo("another template already uses ;{{shortcut}}"), {"shortcut": "sig"})
-    assert shown["templates.shortcut_taken"].startswith("[áñóţĥéŕ ţéɱƥļáţé áļŕéáðý úšéš ;sig ")
+        pseudo("Another template already uses ;{{shortcut}}"), {"shortcut": "sig"})
+    assert shown["templates.shortcut_taken"].startswith("[Áñóţĥéŕ ţéɱƥļáţé áļŕéáðý úšéš ;sig ")
     # Every coded error the routes raise has its text there.
     assert {"dictation.not_set_up", "calendar.no_invitation", "invites.used", "speakr.not_connected"} <= set(messages)
 

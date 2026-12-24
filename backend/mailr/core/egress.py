@@ -15,12 +15,13 @@ fetched. "Usable" means configured, and not reported down or leaking by the last
 (below). There is never a fallback to a direct connection; a proxy that is down makes the fetch
 fail.
 
-No local DNS. Through the proxy, mailr never resolves the sender's host name: the proxy does
-(an HTTPS fetch is a CONNECT host:443). A tracker can give every recipient a unique host name,
-so a lookup through the server's resolver would tell the sender's DNS server the server's
-network and the time of the fetch. `check_url` therefore checks such URLs without resolving
-them (scheme, credentials, IP literals, local-only names). SSRF protection for these fetches
-comes from two other places: a VPN egress container with its firewall on and no outbound LAN
+Local DNS as a check only. Through the proxy, mailr never connects to an address it resolved:
+the proxy resolves the name itself (an HTTPS fetch is a CONNECT host:443). `check_url` first
+checks the URL without resolving it (scheme, credentials, IP literals, local-only names), then
+looks the name up here and refuses it when any answer is loopback, link-local or private (a
+name such as localtest.me would otherwise reach the egress container's own 127.0.0.1:443). A
+name the server cannot resolve is left to the proxy. The cost: a sender's DNS server can see
+the server's resolver ask for a unique host name. Further SSRF protection comes from two places: a VPN egress container with its firewall on and no outbound LAN
 subnets (gluetun: FIREWALL_OUTBOUND_SUBNETS empty) has no route to the LAN, so a name that
 resolves to a private address goes nowhere; and the fetches are https-only, so the far end must
 complete a TLS handshake with a certificate for that name before any request is sent, which a
@@ -47,6 +48,7 @@ import ipaddress
 import json
 import logging
 import re
+import socket
 import time
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -126,7 +128,7 @@ def client(egress: str, *, public_only: bool = True, **kw: Any) -> httpx.AsyncCl
     tests' local servers only."""
     kw.setdefault("follow_redirects", False)
     if egress:
-        # The proxy resolves names (no local DNS for the sender's host); see the module doc.
+        # The proxy resolves names and connects (check_url only checks the local answers); see the module doc.
         return httpx.AsyncClient(proxy=egress, trust_env=False, **kw)
     if required():
         # The last line: whatever a caller did, no direct connection while the egress is required.
@@ -169,12 +171,27 @@ def check_url_offline(url: str, *, allow_http: bool = False) -> None:
         raise netguard.UnsafeTarget(f"{host} is not a public host name")
 
 
+def _check_answers(host: str) -> None:
+    """The local answers for `host`, checked and never connected to: any non-public answer refuses
+    the URL. No answer (the name is unknown here) leaves the decision to the proxy."""
+    if netguard._is_ip(host):
+        return
+    try:
+        infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        return
+    for info in infos:
+        netguard._check_ip(str(info[4][0]), host, public_only=True)
+
+
 async def check_url(url: str, egress: str, *, allow_http: bool = False) -> None:
-    """One hop of a content fetch: offline checks through the proxy, netguard's resolve-and-check
-    without one (https and public addresses only). Both routes take the standard HTTPS port only:
-   another port on a public host is not a web page."""
+    """One hop of a content fetch: offline checks and a check of the local answers through the
+    proxy, netguard's resolve-and-check without one (https and public addresses only). Both routes
+    take the standard HTTPS port only: another port on a public host is not a web page."""
     if egress:
         check_url_offline(url, allow_http=allow_http)
+        host = (urlsplit(url.strip()).hostname or "").lower().rstrip(".")
+        await asyncio.to_thread(_check_answers, host)
     elif allow_http and url.lower().startswith("http://"):
         await netguard.check_url(url, public_only=True)
     else:

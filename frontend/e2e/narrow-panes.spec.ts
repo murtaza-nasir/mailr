@@ -248,7 +248,7 @@ test('office: a narrow ribbon drops labels by group, keeps Compose\'s longest, t
   await expect(body.getByRole('button', { name: 'Delete', exact: true })).toBeVisible()
   expect(await problems(page)).toEqual([])
   await more.click()
-  for (const name of ['Reply', 'Forward', 'Flag']) await expect(item(page, name)).toBeVisible()
+  for (const name of ['Reply', 'Forward', 'Star']) await expect(item(page, name)).toBeVisible()
   await page.keyboard.press('Escape')
   // Wide again: everything comes back.
   await ribbon.evaluate((el) => { (el as HTMLElement).style.width = '' })
@@ -272,7 +272,9 @@ test('desk: the toolbar folds instead of cutting labels, and More holds what lef
   await expect(more).toBeVisible()
   expect(await problems(page)).toEqual([])
   // Every button that left the bar is in More.
-  const gone = await bar.locator('.d-tools[data-fold-gone] .d-tool').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!))
+  // A button's name starts with its own words; the command's full name follows in brackets
+  // ("Read (Mark as read)"), and More lists it under that full name.
+  const gone = await bar.locator('.d-tools[data-fold-gone] .d-tool').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')!.replace(/^.*\((.*)\)$/, '$1')))
   expect(gone.length).toBeGreaterThan(0)
   await more.click()
   for (const name of gone) await expect(item(page, name)).toBeVisible()

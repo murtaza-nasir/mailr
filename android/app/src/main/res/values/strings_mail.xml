@@ -19,7 +19,7 @@
     <string name="mail_favorites_empty">Long-press a folder or label to add it here.</string>
     <string name="mail_screener">Screener</string>
     <string name="mail_outbox">Outbox</string>
-    <string name="mail_approvals">Waiting for you</string>
+    <string name="mail_approvals">Waiting</string>
     <string name="mail_labels">Labels</string>
     <string name="mail_settings">Settings</string>
     <string name="mail_favorites_options">Favourites options</string>
@@ -55,8 +55,8 @@
     <string name="mail_archive">Archive</string>
     <string name="mail_move_to_inbox">Move to Inbox</string>
     <string name="mail_delete">Delete</string>
-    <string name="mail_mark_read">Mark read</string>
-    <string name="mail_mark_unread">Mark unread</string>
+    <string name="mail_mark_read">Mark as read</string>
+    <string name="mail_mark_unread">Mark as unread</string>
     <string name="mail_snooze">Snooze</string>
     <string name="mail_row_count">"  %1$d"</string>
     <string name="mail_row_draft">"  Draft"</string>
@@ -111,8 +111,8 @@
     <string name="mail_try_again">Try again</string>
     <string name="mail_screener_no_senders">No new senders</string>
     <string name="mail_screener_off">The Screener is off</string>
-    <string name="mail_screener_no_senders_body">Mail from first-time senders waits here for your decision.</string>
-    <string name="mail_screener_off_body">Turn it on in the web app: Settings → Mail → Spam &amp; Screener.</string>
+    <string name="mail_screener_no_senders_body">Mail from first-time senders is held here until it is allowed or blocked.</string>
+    <string name="mail_screener_off_body">Turn the Screener on in the web app: Settings → Mail → Junk &amp; Screener.</string>
     <string name="mail_screener_read">Read</string>
     <string name="mail_screener_allow">Allow</string>
     <string name="mail_screener_block">Block</string>
@@ -151,7 +151,7 @@
     <string name="mail_empty_other">Nothing here</string>
     <string name="mail_empty_body_search">Try different words or fewer filters.</string>
     <string name="mail_empty_body_inbox">New mail shows here.</string>
-    <string name="mail_empty_body_snoozed">Snoozed conversations return to Inbox at the time you pick.</string>
+    <string name="mail_empty_body_snoozed">Snoozed conversations are moved back to Inbox at the chosen time.</string>
     <string name="mail_compose">Compose</string>
     <string name="mail_cant_load">Couldn\'t load mail</string>
     <string name="mail_search_mail">Search mail</string>
@@ -164,8 +164,8 @@
     <string name="mail_label_as">Label as…</string>
     <string name="mail_show_in_tab_menu">Show in tab…</string>
     <string name="mail_category_menu">Category…</string>
-    <string name="mail_mark_important">Mark important</string>
-    <string name="mail_mark_not_important">Mark not important</string>
+    <string name="mail_mark_important">Mark as important</string>
+    <string name="mail_mark_not_important">Mark as not important</string>
     <string name="mail_mute">Mute</string>
     <string name="mail_unmute">Unmute</string>
     <string name="mail_report_spam">Report spam</string>
@@ -226,8 +226,8 @@
         <item quantity="other">%d conversations moved</item>
     </plurals>
     <plurals name="mail_done_inbox">
-        <item quantity="one">Conversation moved to the Inbox</item>
-        <item quantity="other">%d conversations moved to the Inbox</item>
+        <item quantity="one">Conversation moved to Inbox</item>
+        <item quantity="other">%d conversations moved to Inbox</item>
     </plurals>
     <plurals name="mail_done_untrash">
         <item quantity="one">Conversation restored</item>
@@ -241,7 +241,7 @@
         <item quantity="one">Conversation updated</item>
         <item quantity="other">%d conversations updated</item>
     </plurals>
-    <string name="mail_will_sync_online">" (queued until you\'re back online)"</string>
+    <string name="mail_will_sync_online">" · waiting to sync"</string>
     <string name="mail_couldnt_sync">Couldn\'t sync: %1$s</string>
     <string name="mail_favorites_added">Added to Favourites.</string>
     <string name="mail_favorites_removed">Removed from Favourites.</string>

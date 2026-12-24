@@ -36,7 +36,7 @@ export function isEmptyHtml(html: string | null | undefined): boolean {
 
 /** Whether an email sets its own colours (then render it on a light "paper" in dark mode). */
 export function looksStyled(html: string): boolean {
-  return /(\bbgcolor\s*=|\bbackground(-color)?\s*:|(?<![-\w])color\s*:|<table\b[^>]*\bbackground)/i.test(html)
+  return /(\bbgcolor\s*=|\bbackground(-color)?\s*:|(?<![-\w])color\s*:|<table\b[^>]*\bbackground|<font\b[^>]*\bcolor\s*=)/i.test(html)
 }
 
 export function escapeHtml(s: string): string {
@@ -130,8 +130,8 @@ export function bodyCsp(allowImages: boolean, serverCsp?: string | null, proxied
     if (!parts.some((d) => /^default-src\b/i.test(d))) parts.unshift("default-src 'none'")
     if (!parts.some((d) => /^media-src\b/i.test(d))) parts.push("media-src 'none'")
     // A mail body may never change the base URL for relative links or submit forms.
-    if (!parts.some((d) => /^base-uri\b/i.test(d))) parts.push(t('lib.html.baseUriNone'))
-    if (!parts.some((d) => /^form-action\b/i.test(d))) parts.push(t('lib.html.formActionNone'))
+    if (!parts.some((d) => /^base-uri\b/i.test(d))) parts.push("base-uri 'none'")  // i18n-ignore: CSP directive
+    if (!parts.some((d) => /^form-action\b/i.test(d))) parts.push("form-action 'none'")  // i18n-ignore: CSP directive
     return parts.join('; ') + ';'
   }
   // Remote images and fonts are both trackers: they load only after the user allows them, and
@@ -145,6 +145,13 @@ export function bodyCsp(allowImages: boolean, serverCsp?: string | null, proxied
 export function bodyColorScheme(dark: boolean, paper: boolean): 'dark' | 'light' {
   return dark && !paper ? 'dark' : 'light'
 }
+
+/** A remote image that is held back or did not load: a muted box with a small picture sign in
+ *  place of the browser's broken-image icon, at the size the mail gives it. */
+const PICTURE_SIGN = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='none' stroke='%23888' stroke-width='1.5' viewBox='0 0 24 24'%3E%3Crect x='3' y='3' width='18' height='18' rx='2'/%3E%3Ccircle cx='9' cy='9' r='2'/%3E%3Cpath d='m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21'/%3E%3C/svg%3E\")"
+const IMAGE_PLACEHOLDER_CSS = `display:inline-block;min-width:24px;min-height:24px;background:#8882 ${PICTURE_SIGN} center/20px no-repeat;border-radius:4px;color:transparent;object-position:-9999px 0`
+/** A transparent pixel: the src of an image that did not load, so the browser draws no icon. */
+const BLANK_GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
 
 export function buildBodyDoc({ html, dark, paper, allowImages, csp: serverCsp, proxied }: BodyDocOptions): string {
   const csp = bodyCsp(allowImages, serverCsp, proxied)
@@ -169,7 +176,7 @@ html,body{margin:0;padding:0;background:${bg};}
 body{font-family:Roboto,'Segoe UI',Arial,sans-serif;font-size:14px;line-height:1.45;color:${fg};word-wrap:break-word;overflow-wrap:break-word;${paper ? 'padding:12px;border-radius:8px;' : ''}}
 a{color:${link}}
 img{max-width:100%;height:auto}
-img[data-mailr-src]{visibility:hidden}
+img[data-mailr-src]:not([src]),img[data-mailr-src][src=""],img[data-mailr-failed]{${IMAGE_PLACEHOLDER_CSS}}
 table{max-width:100%}
 pre{white-space:pre-wrap}
 blockquote{margin:0;margin-inline-start:.8ex;border-inline-start:1px solid #ccc;padding-inline-start:1ex}
@@ -178,11 +185,46 @@ body:not([dir]){text-align:start}
 </style></head><body>${html}</body></html>`
 }
 
+/** Marks the frame's images that did not load (and any that fail later) as placeholders. */
+/** An unbroken run this long (a URL, a code, a row of characters) may break anywhere. */
+const LONG_RUN = /\S{30,}/
+
+/** The elements whose own text holds a long unbroken run may break it anywhere, so a table cell
+ *  with a long URL does not widen the mail. Nothing else changes: ordinary words never break, and
+ *  table columns never shrink below a word. */
+export function breakLongRuns(doc: Document): void {
+  const walk = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT)
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const el = n.parentElement
+    if (el && LONG_RUN.test(n.nodeValue ?? '') && el.style.overflowWrap !== 'anywhere') el.style.overflowWrap = 'anywhere'
+  }
+}
+
+export function markFailedImages(doc: Document): void {
+  const fail = (img: HTMLImageElement) => {
+    if (img.hasAttribute('data-mailr-failed')) return
+    img.setAttribute('data-mailr-failed', '')
+    // The box keeps the size the mail gives it; the blank pixel alone would make it square.
+    const w = Number(img.getAttribute('width')) || 0
+    const h = Number(img.getAttribute('height')) || 0
+    if (w && h) img.style.aspectRatio = `${w} / ${h}`
+    else if (h && !img.style.height) img.style.height = `${h}px`
+    img.src = BLANK_GIF
+  }
+  for (const img of Array.from(doc.images)) {
+    const src = img.getAttribute('src')
+    if (!src || src === BLANK_GIF) continue
+    if (img.complete && img.naturalWidth === 0) fail(img)
+    else img.addEventListener('error', () => fail(img), { once: true })
+  }
+}
+
 /**
  * Fit a message body to its frame's width, as Gmail shows mail on a phone (a fixed-width mail cut off at the right, another cut off on both sides). A body
  * wider than the frame gets the CSS zoom that makes it fit; responsive mail stays at zoom 1.
  * The width counts what overflows on the left too (a wide block centred in a flex row), which no
- * scrolling can reach. Pinch-to-zoom still enlarges the page. Returns the zoom (1 when it fits).
+ * scrolling can reach. The zoom stops at one half; a page wider than that scrolls sideways.
+ * Pinch-to-zoom still enlarges the page. Returns the zoom (1 when it fits).
  */
 export function fitBodyZoom(doc: Document): number {
   const root = doc.documentElement
@@ -208,7 +250,8 @@ export function fitBodyZoom(doc: Document): number {
   }
   const full = right - left
   if (full <= view + 2) return 1
-  const z = Math.max(0.25, Math.floor((view / full) * 1000) / 1000)
+  // Never below one half: smaller text is unreadable, and the rest of the page scrolls sideways.
+  const z = Math.max(0.5, Math.floor((view / full) * 1000) / 1000)
   root.style.setProperty('zoom', String(z))
   // A centred block: after the zoom it sits inside the page, so no horizontal offset remains.
   root.scrollLeft = 0
@@ -282,4 +325,32 @@ export function trackersLabel(count: number): string {
 export function imagesAllowedByDefault(setting: 'always' | 'ask' | 'never' | undefined, spam: boolean, trustedSender: boolean): boolean {
   if (spam || setting === 'never') return false
   return setting !== 'ask' || trustedSender
+}
+
+/** An attribution line above a quote ("On … wrote:" and its forms in the app's languages). */
+const ATTRIBUTION = /^(On|Am|Le|El|Em|В|Il) .{3,200}(wrote|schrieb|a écrit|escribió|escreveu|пишет|написал[аи]?|ha scritto).{0,100}:\s*$/
+
+/** A plain-text message's trailing quote: an "On … wrote:" line with the quoted lines after it, or
+ *  three or more quoted ("> ") lines at the end. Only a block with nothing unquoted after it folds:
+ *  answers written between quoted lines stay visible. */
+export function splitPlainQuote(text: string): { main: string; quoted: string } {
+  const lines = text.split('\n')
+  let end = lines.length
+  while (end > 0 && lines[end - 1].trim() === '') end--
+  let start = end
+  let quotedLines = 0
+  while (start > 0) {
+    const l = lines[start - 1]
+    if (/^\s*>/.test(l)) quotedLines++
+    else if (l.trim() !== '') break
+    start--
+  }
+  // Blank lines before the block belong to the text above it.
+  while (start < end && lines[start].trim() === '') start++
+  if (!quotedLines) return { main: text, quoted: '' }
+  if (start > 0 && ATTRIBUTION.test(lines[start - 1])) start--
+  else if (quotedLines < 3) return { main: text, quoted: '' }
+  if (start === 0) return { main: text, quoted: '' }
+  const main = lines.slice(0, start).join('\n')
+  return { main: `${main}\n`, quoted: lines.slice(start).join('\n') }
 }

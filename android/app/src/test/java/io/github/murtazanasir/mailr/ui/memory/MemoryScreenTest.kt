@@ -86,7 +86,7 @@ class MemoryScreenTest {
         compose.onAllNodesWithText("You prefer short replies").assertCountEquals(0)
         compose.onNodeWithTag("memory-search").performTextReplacement("")
         // Each chip says its example (TalkBack and the tooltip).
-        compose.onNode(hasContentDescription("Routine. Example: Teaches Tuesday evenings")).assertExists()
+        compose.onNode(hasContentDescription("Habit. Example: Teaches Tuesday evenings")).assertExists()
         compose.onNodeWithTag("kind-routine").performClick()
         compose.waitForIdle()
         compose.onAllNodesWithTag("memory-row").assertCountEquals(1)
@@ -159,7 +159,7 @@ class MemoryScreenTest {
         }
         show(store)
         compose.onNodeWithTag("memory-replaces")
-            .assertTextEquals("Keeping this changes your saved note: \u201cYou are designing the survey study\u201d")
+            .assertTextEquals("Keeping this changes the saved memory: \u201cYou are designing the survey study\u201d")
     }
 
     // ACT memory.merge @android.settings, ACT memory.tidy @android.settings
@@ -191,7 +191,7 @@ class MemoryScreenTest {
         compose.onNodeWithTag("memory-retires")
             .assertTextEquals("Ambrose suggests no longer using this saved memory: the launch is over")
         compose.onNodeWithText("Retire").assertExists()
-        compose.onNodeWithText("Keep the note").performClick()
+        compose.onNodeWithText("Keep the memory").performClick()
         compose.until("\"dismiss:32\" in store.calls") { "dismiss:32" in store.calls }
     }
 

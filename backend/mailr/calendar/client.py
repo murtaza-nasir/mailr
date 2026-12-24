@@ -104,9 +104,12 @@ async def collections(db: AsyncSession, user_id: int, *, refresh: bool = False, 
     await mirror.ensure_synced(db, user_id, p, force=refresh)
     conns = await mirror.visible_connectors(db, user_id, p, subscriptions=True)
     ov = await mirror.kind_overrides(db, user_id)
+    by_conn: dict[int, list[Any]] = {}
+    for col in await mirror.collections_of(db, [c.id for c in conns]):  # one query, in order
+        by_conn.setdefault(col.connector_id, []).append(col)
     out: list[dict[str, Any]] = []
     for c in conns:
-        cols = await mirror.collections_of(db, [c.id])
+        cols = by_conn.get(c.id, [])
         if not cols and c.status == "error":
             problem = sync_errors.connector_problem(c) or {"kind": "unknown", "host": sync_errors.connector_host(c)}
             out.append({"id": f"account-error:{c.id}", "connector_id": c.id, "name": c.name,
@@ -124,9 +127,14 @@ async def defaults(db: AsyncSession, user_id: int, p=None) -> dict[str, Any]:
     cols = [c for c in await collections(db, user_id, p=p) if "error" not in c]
     saved = (user.settings or {}).get("calendar_defaults") or {}
     by_url = {c["url"]: c for c in cols}
-    cal = saved.get("calendar") if saved.get("calendar") in by_url else None
-    # A saved list that no longer takes tasks (the built-in stock calendar beside Tasks) is skipped.
-    lst = saved.get("task_list") if (by_url.get(saved.get("task_list")) or {}).get("tasks") else None
+    def writable(url: Any, kind: str) -> bool:
+        c = by_url.get(url) or {}
+        return bool(c.get(kind)) and not c.get("read_only")
+
+    # A saved default that became read-only (a share narrowed to view) or no longer takes that kind
+    # (the built-in stock calendar beside Tasks) is skipped: every create would fail on it.
+    cal = saved.get("calendar") if writable(saved.get("calendar"), "events") else None
+    lst = saved.get("task_list") if writable(saved.get("task_list"), "tasks") else None
     if not (cal and lst):
         # Next, the default chosen when an account was connected (connector config), then the first
         # collection in the server's listing, whose order is arbitrary.
@@ -137,25 +145,42 @@ async def defaults(db: AsyncSession, user_id: int, p=None) -> dict[str, Any]:
         conf_lst = [r.config.get("default_tasklist") for r in rows if (r.config or {}).get("default_tasklist")]
         # The connect-time default is the first calendar the server listed, chosen before anyone
         # knew which calendars are read-only: a read-only one is passed over here.
-        cal = cal or next((u for u in conf_cal if u in by_url and by_url[u]["events"] and not by_url[u].get("read_only")), None)
-        lst = lst or next((u for u in conf_lst if u in by_url and by_url[u]["tasks"]), None)
+        cal = cal or next((u for u in conf_cal if writable(u, "events")), None)
+        lst = lst or next((u for u in conf_lst if writable(u, "tasks")), None)
     # A read-only calendar (a calendar link, a phone calendar's busy times) is the default only
     # when nothing else takes events.
     cal = cal or next((c["url"] for c in cols if c["events"] and not c.get("hidden") and not c.get("read_only")), None) \
         or next((c["url"] for c in cols if c["events"] and not c.get("hidden")), None) \
         or next((c["url"] for c in cols if c["events"]), None)
-    lst = lst or next((c["url"] for c in cols if c["tasks"] and not c.get("hidden")), None) \
+    lst = lst or next((c["url"] for c in cols if c["tasks"] and not c.get("hidden") and not c.get("read_only")), None) \
+        or next((c["url"] for c in cols if c["tasks"] and not c.get("read_only")), None) \
         or next((c["url"] for c in cols if c["tasks"]), None)
     return {"calendar": cal, "task_list": lst,
             "connector_id": (by_url.get(cal) or by_url.get(lst) or {}).get("connector_id")}
 
 
+def check_default(cols: dict[str, dict[str, Any]], url: str | None, kind: str) -> None:
+    """A default calendar (`events`) or task list (`tasks`) must be listed, take that kind and be
+    writable. Raises ApiError 400."""
+    from mailr.i18n import ApiError
+
+    if not url:
+        return
+    c = cols.get(url)
+    if c is None:
+        raise ApiError(400, "calendar.unknown_calendar")
+    if not c.get(kind):
+        raise ApiError(400, "calendar.default_wrong_kind" if kind == "events" else "calendar.default_list_wrong_kind",
+                       name=c.get("name") or "")
+    if c.get("read_only"):
+        raise ApiError(400, "calendar.read_only_named", name=c.get("name") or "")
+
+
 async def set_defaults(db: AsyncSession, user: User, calendar: str | None, task_list: str | None,
                        kinds: dict[str, dict[str, bool]] | None = None) -> dict[str, Any]:
     cols = {c["url"]: c for c in await collections(db, user.id) if "error" not in c}
-    for url in (calendar, task_list):
-        if url and url not in cols:
-            raise ValueError(f"unknown calendar {url}")
+    for url, kind in ((calendar, "events"), (task_list, "tasks")):
+        check_default(cols, url, kind)
     from mailr.core import usersettings
 
     if kinds:
@@ -193,11 +218,6 @@ async def search_events(db: AsyncSession, user_id: int, start: datetime, end: da
     if uids is None:
         return evs
     return [e for e in evs if e["uid"] in uids]
-
-
-async def search_tasks(db: AsyncSession, user_id: int, *, status: str = "open", text: str | None = None,
-                       list: str | None = None, p=None) -> list[dict[str, Any]]:
-    return await tasks(db, user_id, status, lists=[list] if list else None, q=text or "", p=p)
 
 
 async def get_event(db: AsyncSession, user_id: int, uid: str, p=None) -> tuple[dict[str, Any], bytes] | None:
@@ -276,26 +296,6 @@ async def update_task(db: AsyncSession, user_id: int, uid: str, changes: dict[st
 
 async def delete_task(db: AsyncSession, user_id: int, uid: str, p=None, *, etag: str | None = None) -> bool:
     return await writer.delete_task(db, user_id, uid, p=p, etag=etag)
-
-
-# ---------------- compatibility (older callers) ----------------
-
-
-async def calendars(db: AsyncSession, user_id: int, p=None) -> list[dict[str, Any]]:
-    return await collections(db, user_id, p=p)
-
-
-async def create_event(db: AsyncSession, user_id: int, *, summary: str, start: datetime | date,
-                       end: datetime | date | None = None, location: str = "", description: str = "",
-                       calendar_url: str | None = None, connector_id: int | None = None) -> dict[str, Any]:
-    return await create_event_from(db, user_id, {"summary": summary, "start": start, "end": end,
-                                                 "location": location, "description": description,
-                                                 "calendar": calendar_url})
-
-
-async def create_task(db: AsyncSession, user_id: int, *, summary: str, due: datetime | date | None = None,
-                      notes: str = "", list_url: str | None = None, connector_id: int | None = None) -> dict[str, Any]:
-    return await create_task_from(db, user_id, {"summary": summary, "due": due, "notes": notes, "list": list_url})
 
 
 async def set_partstat(db: AsyncSession, user_id: int, uid: str, attendee: str, partstat: str,

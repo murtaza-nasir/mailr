@@ -17,12 +17,13 @@ signature_placement: Put your signature below or above the quoted text in replie
 page_size: How many conversations a page of the list shows.
 auto_advance: Where to go after you archive or delete an open conversation.
 vip: "VIP senders: their mail is always important and notifies at once."
+images_from: "Always display images from: senders whose remote images show without asking."
 archive_removes_current_label: Archiving also removes the label of the list you archived from.
 archive_also_removes: Labels that every archive also removes.
 nav_favorites: "The favourites in the mail navigation, in order."
 label_recency: "Label learning: recent labels count more; how quickly older ones fade."
 multiple_inboxes: "Extra inbox panes, each a saved search."
-vacation: "The away message: dates, subject, text, contacts only, and how often to resend."
+vacation: "The away message: dates, subject, text, and contacts only."
 inbox_layouts: {internal: "stored by the layout editor (PUT /layouts), documented with layouts"}
 account_folders: "Show each account separately: with two or more mail accounts, the navigation gets a group per account with its own Inbox, Sent, Drafts, Scheduled, Spam and Trash."
 account_folder_pins: "The folders pinned to each account's group, in order: they show above More folders."

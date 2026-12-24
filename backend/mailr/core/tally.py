@@ -87,12 +87,6 @@ def touch(db, conversation_ids=(), message_ids=()) -> None:
     mk["m"].update(int(m) for m in message_ids if m)
 
 
-def invalidate(db, user_id: int) -> None:
-    """The user's tally is counted again from scratch by a job (after a change too large to count
-    per conversation); the pages count live meanwhile."""
-    _marks(db.info)["stale"].add(int(user_id))
-
-
 def _history(st, name: str) -> list:
     h = st.attrs[name].history
     return list(h.added or ()) + list(h.deleted or ()) + list(h.unchanged or ())

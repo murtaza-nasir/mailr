@@ -60,9 +60,12 @@ describe('the Continue setup card', () => {
     expect(setupCardMode({ status: 'active', steps: {} }, true)).toBeNull()
   })
   it('counts what the account already has: the guide opened, a mail account', () => {
-    expect(progress({ status: 'active' }, false)).toEqual({ done: 1, total: STEP_ORDER.length - 1 })
-    expect(progress({ status: 'active', steps: { look: 'done' } }, true).done).toBe(3)
-    expect(progress({ status: 'active', steps: { accounts: 'done' } }, true).done).toBe(2)
+    expect(progress({ status: 'active' })).toEqual({ done: 1, total: STEP_ORDER.length - 1 })
+    expect(progress({ status: 'active', steps: { look: 'done' } }).done).toBe(2)
+    expect(progress({ status: 'active', steps: { accounts: 'done' } }).done).toBe(2)
+    // Without About you (assistant off) the card counts the guide's seven steps.
+    const noAbout = STEP_ORDER.filter((s) => s !== 'about')
+    expect(progress({ status: 'active', steps: { about: 'done', look: 'done' } }, noAbout)).toEqual({ done: 2, total: noAbout.length - 1 })
   })
   it('never says "8 of 8 steps done": with every step marked it hides', () => {
     const all = Object.fromEntries(STEP_ORDER.filter((s) => s !== 'done').map((s) => [s, 'done' as const]))

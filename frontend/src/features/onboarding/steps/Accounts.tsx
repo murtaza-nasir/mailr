@@ -1,7 +1,7 @@
 // Step 2: connect one or more mail accounts. The provider is found from the address (and the
 // server's lookup); Gmail, iCloud, Yahoo and Fastmail get step-by-step app-password help. The
 // history choice brings recent mail in first. The signature is set here too.
-// Same API as the add-account wizard (Settings → Mail → Mail accounts): discover, then create (which tests).
+// Same API as the add-account wizard (Settings → Mail → Accounts → Mail accounts): discover, then create (which tests).
 
 import { useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, ChevronDown, ExternalLink, KeyRound, Lock, Mail, Plus, ShieldCheck } from 'lucide-react'
@@ -181,9 +181,10 @@ function AddAccount({ onAdded, first }: { onAdded: () => void; first: boolean })
         <div className="banner warn" role="status">
           <AlertTriangle />
           <span>
-            {t('onboarding.steps.accounts.askThePersonWhoRuns', { value: provider === 'outlook' || found?.preset === 'office365'
+            {provider === 'outlook' || found?.preset === 'office365'
               ? t('onboarding.steps.accounts.outlookHotmailLiveAndMsn')
-              : found?.notes || t('onboarding.steps.accounts.thisKindOfAccountCannot') })}
+              : found?.notes || t('onboarding.steps.accounts.thisKindOfAccountCannot')}{' '}
+            {t('onboarding.steps.accounts.askYourAdministrator')}
           </span>
         </div>
       ) : (
@@ -230,7 +231,7 @@ function AddAccount({ onAdded, first }: { onAdded: () => void; first: boolean })
               onChange={(e) => setPassword(e.target.value)}
             />
             <span className="ob-hint">
-              <Lock size={12} /> {t('onboarding.steps.accounts.itIsStoredEncryptedAnd', { value: guide ? guide.looks + ' ' : '' })}
+              <Lock size={12} /> {guide ? `${guide.looks} ` : ''}{t('onboarding.steps.accounts.storedEncrypted')}
             </span>
           </div>
 

@@ -121,6 +121,21 @@
 [data-theme='dark'] .btn.danger {
   color: #601410;
 }
+/* The two danger forms: filled (a confirm dialog's confirm button) and red text (Delete in an
+   editor's footer, Discard). */
+.btn.text.danger,
+[data-theme='dark'] .btn.text.danger {
+  background: none;
+  color: var(--danger);
+}
+.btn.text.danger:hover:not(:disabled) {
+  background: var(--danger-container, var(--hover));
+}
+.btn.xs {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
 .btn.sm {
   height: 32px;
   padding: 0 12px;
@@ -319,7 +334,7 @@
   z-index: 60;
   min-width: 200px;
   max-width: 360px;
-  max-height: min(520px, calc(100vh - 24px));
+  max-height: min(520px, calc(100dvh - 24px));
   overflow: auto;
   padding: 8px 0;
   background: var(--surface-container);
@@ -410,7 +425,7 @@
 
 /* The row's right-click menu may use the window's height (its submenus keep it short). */
 .popover.row-menu {
-  max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
 }
 
 /* Cascading submenus (components/Popover.tsx SubMenu). */
@@ -507,7 +522,7 @@
 }
 .dialog {
   width: min(560px, 100%);
-  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -1216,7 +1231,6 @@ a.chip[aria-current='page'] {
 
 /* An editor's Delete sits at the footer's left end, apart from Cancel and Save. */
 .qs-delete {
-  color: var(--danger);
   margin-inline-end: auto;
 }
 

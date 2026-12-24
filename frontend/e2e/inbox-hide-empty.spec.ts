@@ -16,7 +16,7 @@ test('an empty section is left out when the layout hides empty sections', async 
   await page.goto('/mail/inbox')
   await expect(head(page, 'Everything else')).toHaveCount(1)
   await expect(head(page, 'Financial')).toHaveCount(1)
-  await expect(page.locator('[data-mail-list]')).toContainText('No financial conversations')
+  await expect(page.locator('[data-mail-list]')).toContainText('No Financial conversations')
 
   await page.goto('/settings/inbox')
   await page.getByRole('button', { name: 'Edit Tidy' }).click()
@@ -27,7 +27,7 @@ test('an empty section is left out when the layout hides empty sections', async 
   await page.goto('/mail/inbox')
   await expect(head(page, 'Everything else')).toHaveCount(1)
   await expect(head(page, 'Financial')).toHaveCount(0)
-  await expect(page.locator('[data-mail-list]')).not.toContainText('No financial conversations')
+  await expect(page.locator('[data-mail-list]')).not.toContainText('No Financial conversations')
   const saved = (await (await page.request.get('/api/v1/layouts')).json()) as { layouts: { id: string; hide_empty?: boolean }[] }
   expect(saved.layouts.find((l) => l.id === 'tidy')?.hide_empty).toBe(true)
 })

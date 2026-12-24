@@ -57,7 +57,7 @@ object CalendarWork {
         WorkManager.getInstance(context).enqueueUniqueWork(op.name, ExistingWorkPolicy.REPLACE,
             OneTimeWorkRequestBuilder<DelayedOpWorker>()
                 .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
-                .setInputData(workDataOf("method" to op.method, "path" to op.path, "description" to op.description))
+                .setInputData(workDataOf("name" to op.name, "method" to op.method, "path" to op.path, "description" to op.description))
                 .build())
     }
 
@@ -93,6 +93,7 @@ class DelayedOpWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         val g = (applicationContext as MailrApp).graph
         val method = inputData.getString("method") ?: return Result.failure()
         val path = inputData.getString("path") ?: return Result.failure()
+        inputData.getString("name")?.let { g.calendar.delayedRan(it) }
         g.mail.enqueue(method, path, "{}", UUID.randomUUID().toString(), inputData.getString("description") ?: path)
         Work.drainOutbox(applicationContext)
         return Result.success()

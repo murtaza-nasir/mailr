@@ -324,7 +324,7 @@ object LiveWords {
     /** "Ambrose" (the user's name for the assistant), "Inbox Bot" (an agent's token name), "Someone". */
     fun name(by: String?): String = when {
         by == "assistant" -> io.github.murtazanasir.mailr.i18n.AssistantName.now()
-        by != null && by.startsWith("agent:") -> by.removePrefix("agent:").ifBlank { AppText.get(R.string.live_an_agent) }
+        by != null && by.startsWith("agent:") -> by.removePrefix("agent:").ifBlank { AppText.get(R.string.appr_an_agent) }
         else -> AppText.get(R.string.live_someone)
     }
 

@@ -1,4 +1,4 @@
-// The importance review queue's pure parts (Settings → Ambrose → Review importance):
+// The importance review queue's pure parts (Settings → Mail → Importance → Review importance):
 // the range's start, the key map, and the list after a choice. ACT mail.review_importance @web.settings
 
 import { t } from '../../../i18n'

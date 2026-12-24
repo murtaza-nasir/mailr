@@ -38,7 +38,7 @@ def in_quiet_hours(user: User, prof, now: datetime | None = None) -> bool:
     return (t0 <= local < t1) if t0 < t1 else (local >= t0 or local < t1)
 
 
-PRIVATE_BODY = "Open Mailr to read it."  # English; push.private.default.body in the recipient's language
+PRIVATE_BODY = "Open Mailr for details."  # English; push.private.default.body in the recipient's language
 
 
 def private_body(user: User) -> str:
@@ -59,13 +59,11 @@ async def send(db: AsyncSession, user: User, *, title: str, body: str, data: dic
     prof = await profile.get(db, user.id)
     payload = {"kind": "assistant", "title": title[:120], "body": body[:600], **data}
     if not force and in_quiet_hours(user, prof):
-        state = dict(prof.state or {})
-        held = list(state.get("held_notifications") or [])[-30:]
+        held = list((prof.state or {}).get("held_notifications") or [])[-30:]
         held.append({"title": payload["title"], "body": private_body(user) if private else payload["body"][:200],
                      "at": datetime.now(UTC).isoformat(),
                      **{k: v for k, v in data.items() if k in ("run_id", "order_id", "conversation_id")}})
-        state["held_notifications"] = held
-        prof.state = state
+        await profile.set_state_keys(db, prof, {"held_notifications": held})
         return "held"
     await sse(db, user.id, {"type": "notification", **payload})
     from mailr.core.push import fan_out
@@ -88,7 +86,7 @@ async def flush_quiet(db: AsyncSession, user: User) -> int:
     held = list((prof.state or {}).get("held_notifications") or [])
     if not held or in_quiet_hours(user, prof):
         return 0
-    prof.state = {**(prof.state or {}), "held_notifications": []}
+    await profile.set_state_keys(db, prof, {"held_notifications": []})
     name = profile.assistant_name(prof)
     from mailr import i18n
 

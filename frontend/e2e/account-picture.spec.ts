@@ -22,7 +22,7 @@ const PNG = Buffer.from(
 
 test('the top bar shows the account picture', async ({ page }) => {
   await page.goto('/settings/you')
-  await expect(page.getByRole('heading', { name: 'Your picture' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Picture', exact: true })).toBeVisible()
   await expect(page.getByTestId('picture-source')).toContainText('initials')
   await page.getByLabel('Choose a picture').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: PNG })
   await expect(page.getByTestId('picture-source')).toContainText('Uploaded')

@@ -150,7 +150,16 @@ export async function start(): Promise<void> {
   st().set({ phase: 'recording', startedAt, elapsedMs: 0, sessionId: id })
   window.addEventListener('beforeunload', onBeforeUnload)
   startMeter(stream)
-  tick = window.setInterval(() => st().set({ elapsedMs: elapsed() }), 250)
+  let beat = Date.now()
+  tick = window.setInterval(() => {
+    st().set({ elapsedMs: elapsed() })
+    // No audio comes while paused, so no chunk moves the heartbeat: without this, another tab
+    // would list the paused session as left behind after LIVE_MS and offer to delete it.
+    if (st().phase === 'paused' && Date.now() - beat > vault.LIVE_MS / 3) {
+      beat = Date.now()
+      void vault.patchSession(id, { heartbeat: beat })
+    }
+  }, 250)
 }
 
 export function pause(): void {

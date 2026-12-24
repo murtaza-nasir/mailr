@@ -4,7 +4,6 @@
     <string name="push_live_title">Live-Verbindung</string>
     <string name="push_live_text">Neue E-Mails treffen sofort ein. Deaktivieren unter Einstellungen → Benachrichtigungen.</string>
     <string name="push_checking_mail">Prüfe auf neue E-Mails</string>
-    <string name="push_approval_waiting">Eine Agenten-Anfrage wartet auf deine Freigabe</string>
     <string name="push_send_failed_to">An %1$s: %2$s</string>
     <string name="push_send_failed_generic">Eine Nachricht wurde nicht gesendet. Öffne Geplant, um es erneut zu versuchen.</string>
     <string name="push_send_failed_title">Nachricht nicht gesendet</string>
@@ -12,13 +11,13 @@
     <string name="push_register_message">Mailr: Neue E-Mails und Freigaben</string>
     <string name="push_err_network">Keine Verbindung zum Push-Server</string>
     <string name="push_err_action_required">Öffne %1$s, um die Einrichtung abzuschließen</string>
-    <string name="push_err_action_required_default">Öffne die Push-App, um die Einrichtung abzuschließen</string>
-    <string name="push_err_vapid_required">%1$s benötigt einen Serverschlüssel, der auf diesem Server nicht festgelegt ist</string>
-    <string name="push_err_vapid_required_default">Die Push-App benötigt einen Serverschlüssel, der auf diesem Server nicht festgelegt ist</string>
+    <string name="push_err_action_required_default">Öffne die Benachrichtigungs-App, um die Einrichtung abzuschließen</string>
+    <string name="push_err_vapid_required">Für %1$s ist ein Serverschlüssel erforderlich, der auf diesem Server nicht festgelegt ist</string>
+    <string name="push_err_vapid_required_default">Für die Benachrichtigungs-App ist ein Serverschlüssel erforderlich, der auf diesem Server nicht festgelegt ist</string>
     <string name="push_err_internal">Mailr konnte nicht bei %1$s registriert werden</string>
-    <string name="push_err_internal_default">Mailr konnte nicht bei der Push-App registriert werden</string>
+    <string name="push_err_internal_default">Mailr konnte nicht bei der Benachrichtigungs-App registriert werden</string>
     <string name="push_err_unavailable">Der Server von %1$s konnte nicht erreicht werden</string>
-    <string name="push_err_unavailable_default">Der Server der Push-App konnte nicht erreicht werden</string>
+    <string name="push_err_unavailable_default">Der Server der Benachrichtigungs-App konnte nicht erreicht werden</string>
     <string name="push_test_not_registered">Noch nicht für Push registriert</string>
     <string name="push_test_offline">Offline oder Server nicht erreichbar</string>
 </resources>

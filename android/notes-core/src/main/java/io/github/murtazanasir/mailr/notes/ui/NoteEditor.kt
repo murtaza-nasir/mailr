@@ -228,7 +228,14 @@ fun NoteEditor(vm: NotesViewModel, id: String, focusItem: String?, host: NotesHo
                 navigationIcon = { BackButton(vm) },
                 title = {
                     val editing = repo.editing.collectAsState().value[id]
-                    val who = editing?.takeIf { vm.now() - it.second < 10_000 }?.first
+                    // The label goes 10 s after the other person's last write, even if nothing else changes.
+                    var expired by remember(editing) { mutableStateOf(false) }
+                    LaunchedEffect(editing) {
+                        val left = editing?.let { 10_000 - (vm.now() - it.second) } ?: return@LaunchedEffect
+                        if (left > 0) kotlinx.coroutines.delay(left)
+                        expired = true
+                    }
+                    val who = if (expired) null else repo.editingNow(id)
                     Text(who?.let { stringResource(R.string.notes_is_editing, it) } ?: editedLabel(note.updatedAt, vm.now()).orEmpty(),
                         style = MaterialTheme.typography.labelLarge)
                 },
@@ -334,8 +341,8 @@ internal class DraftFocus {
 internal val LocalDraftFocus = staticCompositionLocalOf { DraftFocus() }
 
 @Composable
-internal fun BackButton(vm: NotesViewModel) {
-    IconButton(onClick = { vm.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.notes_back)) }
+internal fun BackButton(vm: NotesViewModel, onBack: () -> Unit = { vm.back() }) {
+    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.notes_back)) }
 }
 
 @Composable
@@ -358,7 +365,7 @@ private fun Banners(vm: NotesViewModel, s: NotesRepository.NoteState, readOnly: 
     }
     // ACT note.presence @android.notes @android.notesapp: "Cleo is in this list" while her last beat is under 40 s old.
     val present by repo.presence.collectAsState()
-    val names = present[note.id].orEmpty().filter { vm.now() - it.at < NotesRepository.PRESENCE_TTL_MS }.map { it.name }
+    val names = remember(present, note.id) { repo.presentNow(note.id) }
     PresenceBanner(names, if (note.isList) "list" else "note")
     val offline by repo.offline.collectAsState()
     if (offline && note.deletedAt == null) {
@@ -387,11 +394,12 @@ private fun Banners(vm: NotesViewModel, s: NotesRepository.NoteState, readOnly: 
 @Composable
 private fun TextBody(vm: NotesViewModel, note: Note, readOnly: Boolean, fg: Color, host: NotesHostCallbacks) {
     // The fields hold their selection too, so an undo or redo can put the cursor where the change was.
-    var titleV by remember(note.id) { mutableStateOf(TextFieldValue(note.title)) }
-    var bodyV by remember(note.id) { mutableStateOf(TextFieldValue(note.body)) }
+    // Saveable, so typing survives the process being stopped while the app is in Recents.
+    var titleV by rememberSaveable(note.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(note.title)) }
+    var bodyV by rememberSaveable(note.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(note.body)) }
     val title = titleV.text
     val body = bodyV.text
-    var dirty by remember(note.id) { mutableStateOf(false) }
+    var dirty by rememberSaveable(note.id) { mutableStateOf(false) }
     val hist = vm.history(note.id)
     val titleFocus = remember { FocusRequester() }
     val bodyFocus = remember { FocusRequester() }
@@ -425,8 +433,15 @@ private fun TextBody(vm: NotesViewModel, note: Note, readOnly: Boolean, fg: Colo
         // this effect runs again for that text. Clearing it here lost that edit.
         if (titleV.text == title && bodyV.text == body) dirty = false
     }
+    // Leaving before the autosave ran saves the text as it is now. The values are read here, when the
+    // editor closes: values captured when the effect started would be the text the note opened with.
     DisposableEffect(note.id) {
-        onDispose { if (dirty) vm.run { vm.repo.editNote(note.id, title = title, body = body) } }
+        onDispose {
+            if (dirty) {
+                val t = titleV.text; val b = bodyV.text
+                vm.run { save(vm, note, t, b) }
+            }
+        }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
         PlainField(titleV, { v -> if (v.text != titleV.text) { recordEdit(vm, hist, "title", titleV.text, v.text); dirty = true }; titleV = v },
@@ -478,8 +493,10 @@ internal fun PlainField(value: TextFieldValue, onChange: (TextFieldValue) -> Uni
 /** Link chips (a conversation, an event, a task, a recording); a tap opens it in the app. */
 @Composable
 private fun LinksRow(vm: NotesViewModel, note: Note, host: NotesHostCallbacks? = null) {
-    if (note.links.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(12.dp)) {
+    if (note.links.isEmpty() && !note.canEdit) return
+    var picking by rememberSaveable { mutableStateOf(false) }
+    if (picking) Column(Modifier.padding(horizontal = 12.dp)) { LinkPicker(vm, note.id) { picking = false } }
+    else FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(12.dp)) {
         note.links.forEach { l ->
             val icon = when (l.targetKind) { "conversation" -> "✉"; "event" -> "📅"; "task" -> "☐"; "recording" -> "🎙"; else -> "🔗" }
             val chip: @Composable (trailing: (@Composable () -> Unit)?) -> Unit = { trailing ->
@@ -491,6 +508,9 @@ private fun LinksRow(vm: NotesViewModel, note: Note, host: NotesHostCallbacks? =
                 onClose = { vm.actIn(note.id) { vm.repo.unlink(note.id, l.id) } }) { x -> chip(x) }
             else chip(null)
         }
+        // ACT note.link @android.notes @android.notesapp: a conversation, event or task from the link picker.
+        if (note.canEdit) AssistChip(onClick = { picking = true }, label = { Text(stringResource(R.string.notes_add_link)) },
+            modifier = Modifier.testTag("add-link"))
     }
 }
 
@@ -569,9 +589,9 @@ private fun ChecklistBody(vm: NotesViewModel, s: NotesRepository.NoteState, read
     var dragging by remember { mutableStateOf<String?>(null) }
     var dragY by remember { mutableStateOf(0f) }
     val haptic = LocalHapticFeedback.current
-    var titleV by remember(note.id) { mutableStateOf(TextFieldValue(note.title)) }
+    var titleV by rememberSaveable(note.id, stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(note.title)) }
     val title = titleV.text
-    var titleDirty by remember(note.id) { mutableStateOf(false) }
+    var titleDirty by rememberSaveable(note.id) { mutableStateOf(false) }
     val hist = vm.history(note.id)
     val titleFocus = remember { FocusRequester() }
     val titleScope = rememberCoroutineScope()
@@ -602,6 +622,15 @@ private fun ChecklistBody(vm: NotesViewModel, s: NotesRepository.NoteState, read
         catching { repo.editNote(note.id, title = title) }
         // A title typed while the save ran stays dirty and is saved next (see TextBody).
         if (titleV.text == title) titleDirty = false
+    }
+    // Leaving before the autosave ran saves the title as it is now (see TextBody).
+    DisposableEffect(note.id) {
+        onDispose {
+            if (titleDirty) {
+                val t = titleV.text
+                vm.run { catching { repo.editNote(note.id, title = t) } }
+            }
+        }
     }
     LazyColumn(state = list, contentPadding = PaddingValues(bottom = 48.dp), modifier = Modifier.fillMaxSize().testTag("checklist")
         .clearOnInteraction(highlight)) {
@@ -712,7 +741,13 @@ private fun SectionHeader(vm: NotesViewModel, note: Note, g: Checklist.Group, re
             TextButton(onClick = { delete = false; vm.actIn(note.id) { repo.deleteSection(note.id, sec.id, keepItems = true) } }) { Text(stringResource(R.string.notes_keep_the_items)) }
         },
         dismissButton = {
-            TextButton(onClick = { delete = false; vm.actIn(note.id) { repo.deleteSection(note.id, sec.id, keepItems = false) } }) { Text(stringResource(R.string.notes_delete_them_too)) }
+            // Cancel and the destructive choice side by side; Cancel changes nothing.
+            Row {
+                TextButton(onClick = { delete = false }) { Text(stringResource(R.string.notes_cancel)) }
+                TextButton(onClick = { delete = false; vm.actIn(note.id) { repo.deleteSection(note.id, sec.id, keepItems = false) } }) {
+                    Text(stringResource(R.string.notes_delete_them_too), color = androidx.compose.material3.MaterialTheme.colorScheme.error)
+                }
+            }
         })
 }
 
@@ -869,7 +904,6 @@ private fun ConflictRow(vm: NotesViewModel, item: Item, conflict: JsonObject) {
 @Composable
 private fun AddLine(vm: NotesViewModel, note: Note, sectionId: String?, onFocus: (Boolean) -> Unit) {
     var text by remember { mutableStateOf("") }
-    val scope = rememberCoroutineScope()
     var focused by remember { mutableStateOf(false) }
     val draft = LocalDraftFocus.current
     SideEffect { if (focused) draft.native = text.isNotEmpty() }
@@ -877,22 +911,7 @@ private fun AddLine(vm: NotesViewModel, note: Note, sectionId: String?, onFocus:
         val t = text
         if (t.isBlank()) return
         text = ""
-        scope.launch {
-            try {
-                // ACT checkitem.add @android.notes @android.notesapp, ACT note.add_items @android.notes @android.notesapp: one line, or several, through the grammar.
-                val r = vm.repo.addItems(note.id, t, sectionId = sectionId) ?: return@launch
-                val dup = r.duplicates.firstOrNull()
-                if (dup != null) vm.say(AppText.get(R.string.notes_already_on_list, dup.replaceFirstChar { it.titlecase() }), undo = null)
-                else {
-                    // A step of the editor's Undo; Redo adds the same line again.
-                    val hist = vm.history(note.id)
-                    val step = hist.recordOp(r.handle.label, r.handle) { vm.repo.addItems(note.id, t, sectionId = sectionId)?.handle }
-                    vm.say(r.handle.label) { hist.undoStep(step) { vm.say(it) } }
-                }
-            } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                vm.say(e.notesMessage())
-            }
-        }
+        vm.addLine(note.id, t, sectionId)
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 12.dp)) {
         Icon(Icons.Filled.Add, null, Modifier.size(20.dp))
@@ -942,7 +961,7 @@ private fun UsualStrip(vm: NotesViewModel, noteId: String, usual: Usual, update:
         if (usual.items.size > 1) TextButton(onClick = {
             val all = usual.items.take(8)
             update(usual.copy(items = emptyList()))
-            vm.run { all.forEach { vm.repo.addUsual(noteId, it) }; vm.say(AppText.plural(R.plurals.notes_op_items_added, all.size, all.size)) }
+            vm.actIn(noteId) { vm.repo.addUsuals(noteId, all) }
         }) { Text(stringResource(R.string.notes_add_all)) }
     }
 }

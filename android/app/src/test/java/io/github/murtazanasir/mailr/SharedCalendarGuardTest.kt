@@ -50,8 +50,8 @@ class SharedCalendarGuardTest {
         assertFalse(u.canRenameOrDelete)
         assertTrue(o.canRenameOrDelete)
         assertFalse(o.copy(readOnly = true).canRenameOrDelete)
-        assertEquals("Only an administrator can rename or delete a group calendar. You can hide it.", g.ownerNote)
-        assertEquals("Only Rosa can rename or delete it. You can hide it.", u.ownerNote)
+        assertEquals("Only an administrator can rename or delete a group calendar. You can hide the calendar.", g.ownerNote)
+        assertEquals("Only Rosa can rename or delete this calendar. You can hide the calendar.", u.ownerNote)
         assertNull(o.ownerNote)
         assertEquals("Shared with the family group", sharedLabel(g))
         assertEquals("Shared by Rosa", sharedLabel(u))
@@ -83,7 +83,7 @@ class SharedCalendarGuardTest {
         assertEquals("Shared with the family group · free/busy only", sharedLabel(fb))
         assertEquals("Shared with the family group", sharedLabel(editor))
         assertFalse(fb.canRenameOrDelete)
-        assertEquals("Only an administrator can rename or delete a group calendar. You can hide it.", fb.ownerNote)
+        assertEquals("Only an administrator can rename or delete a group calendar. You can hide the calendar.", fb.ownerNote)
     }
 
     @Test fun the_repository_refuses_rename_and_delete_of_a_shared_calendar() = runBlocking {

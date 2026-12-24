@@ -13,7 +13,7 @@ import { formatRelative } from '../../lib/format'
 import { toast, toastError } from '../../stores/ui'
 import { THEME_META } from '../../themes/registry'
 import type { ThemeId } from '../../themes/types'
-import { Check, Radio } from './common'
+import { Check, Radio, Section } from './common'
 import { AccountFields, EMPTY_ACCOUNT, managedBody, useManagedSetting, type AccountFieldsValue, type PresetMailAccount } from './ManagedAccounts'
 import { t as tr } from '../../i18n'
 
@@ -79,16 +79,16 @@ export function PresetsList() {
   })
   const items = q.data?.items ?? []
   return (
-    <div className="prep-users" data-testid="prepared-users">
-      <div className="row" style={{ alignItems: 'center', gap: 8, margin: '16px 0 4px' }}>
-        <b style={{ flex: 1 }}>{tr('settings.prepareUser.preparedForNewUsers')}</b>
+    <Section
+      title={tr('settings.prepareUser.preparedForNewUsers')}
+      desc={tr('settings.prepareUser.chooseSomeonesLookInboxAnd')}
+      actions={
         <button type="button" className="btn tonal sm" onClick={() => setEditing('new')}>
           <UserCog />{' '}{tr('settings.prepareUser.prepareANewUser')}
         </button>
-      </div>
-      <p className="muted" style={{ fontSize: 13, margin: '0 0 8px' }}>
-        {tr('settings.prepareUser.chooseSomeonesLookInboxAnd')}
-      </p>
+      }
+    >
+      <div className="prep-users" data-testid="prepared-users">
       {items.length > 0 && (
         <div className="table-wrap">
           <table className="table">
@@ -112,7 +112,7 @@ export function PresetsList() {
                     {p.mail_account && <div className="muted" data-testid="preset-mail-account">{presetAccountText(p.mail_account)}</div>}
                   </td>
                   <td style={{ fontSize: 13 }}>
-                    {p.match.email ? (p.used_at ? tr('settings.prepareUser.signedIn', { relative: formatRelative(p.used_at) }) : 'waiting') : tr('settings.prepareUser.newUsers', { count: (p.applied ?? 0) })}
+                    {p.match.email ? (p.used_at ? tr('settings.prepareUser.signedIn', { relative: formatRelative(p.used_at) }) : tr('settings.prepareUser.notYet')) : tr('settings.prepareUser.newUsers', { count: (p.applied ?? 0) })}
                   </td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button type="button" className="icon-btn" aria-label={tr('settings.prepareUser.edit', { email: p.match.email ?? p.match.group })} data-tip={tr('common.edit2')} onClick={() => setEditing(p)}>
@@ -129,7 +129,8 @@ export function PresetsList() {
         </div>
       )}
       {editing && <PresetDialog preset={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
-    </div>
+      </div>
+    </Section>
   )
 }
 

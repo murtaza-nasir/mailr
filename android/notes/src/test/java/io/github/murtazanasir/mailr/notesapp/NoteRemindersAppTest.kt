@@ -119,6 +119,21 @@ class NoteRemindersAppTest {
         assertNull(g.reminders.nextAlarm)
     }
 
+    /** A reminder that rang here and was then handled on another device: its notification goes at the next sync. */
+    @Test fun aReminderHandledElsewhereTakesItsNotification() = runBlocking {
+        val past = AppClock.instant().minusSeconds(60).toString()
+        val n = fake.note("text", "Pay rent").also { it.reminders = listOf(past) }
+        g.notes.repo.pull()
+        g.reminders.sync()
+        val nm = shadowOf(ctx.getSystemService(NotificationManager::class.java))
+        assertEquals(1, nm.allNotifications.size)
+        fake.stateItems += buildJsonObject {
+            put("key", "n|${n.id}|abs|$past"); put("kind", "n"); put("uid", n.id); put("state", "handled")
+        }
+        g.reminders.sync()
+        assertEquals(0, nm.allNotifications.size)
+    }
+
     @Test fun theNotesAppIdsAreTheOnesTheMailrAppLooksFor() {
         // The mailr app stops ringing n| keys once one of these is installed (NotesApp.installed).
         assertTrue(BuildConfig.APPLICATION_ID == NotesApp.APPLICATION_ID || BuildConfig.APPLICATION_ID == NotesApp.DEBUG_APPLICATION_ID)

@@ -66,12 +66,14 @@ async def test_skills_seed_crud_and_resolve(client, user):
     assert (await client.post("/api/v1/assistant/skills", json={"name": "Bad Name!", "instructions": "x"})).status_code == 400
     assert (await client.post("/api/v1/assistant/skills", json={"name": "pirate", "instructions": "x"})).status_code == 400
 
-    r = (await client.get("/api/v1/assistant/skills/resolve",
-                          params={"text": "//formal and //concise please, see https://x.org//y"})).json()
-    assert [s["name"] for s in r["skills"]] == ["formal", "concise"] and not r["problems"]
-    assert r["text"] == "and please, see https://x.org//y"
-    r = (await client.get("/api/v1/assistant/skills/resolve", params={"text": "//formall hi"})).json()
-    assert r["problems"] and "Did you mean /formal?" in r["problems"][0]
+    from mailr.knowledge import skills
+
+    async with sessionmaker()() as db:
+        inv = await skills.resolve(db, user.id, "//formal and //concise please, see https://x.org//y")
+        assert [s.name for s in inv.skills] == ["formal", "concise"] and not inv.problems
+        assert inv.text == "and please, see https://x.org//y"
+        inv = await skills.resolve(db, user.id, "//formall hi")
+        assert inv.problems and "Did you mean /formal?" in inv.problems[0]
 
     items = {s["name"]: s for s in (await client.get("/api/v1/assistant/skills")).json()["items"]}
     formal = items["formal"]
@@ -318,7 +320,8 @@ async def test_chat_skill_invocation_and_unknown_skill(client, user, fake):
         sess = next(e for e in evs if e["type"] == "session")
         assert "formal" in sess["skills"] and evs[-1]["type"] == "done"
         msgs = fake.requests[0]["body"]["messages"]
-        assert "### /formal" in msgs[0]["content"] and msgs[-1] == {"role": "user", "content": "write to Alice"}
+        assert "### /formal" in msgs[0]["content"] and msgs[-1]["role"] == "user"
+        assert msgs[-1]["content"].startswith("[mailr: Now: ") and msgs[-1]["content"].endswith("\n\nwrite to Alice")
         # The skill sticks to the chat.
         fake.script = [_text_turn("Shorter.")]
         await client.post("/api/v1/agent/chat", json={"message": "shorter", "session_id": sess["session_id"]})

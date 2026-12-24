@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { t as tr } from '../i18n'
+import { matches, TABLET_QUERY } from '../lib/breakpoints'
 
 export interface HeldRow {
   id: number
@@ -35,6 +36,8 @@ interface UIState {
   // ids by state for *r *u *s *t
   visibleMeta: Record<number, { unread: boolean; starred: boolean }>
   sidebarCollapsed: boolean
+  /** A tablet-sized window: the main menu opened the sidebar (it starts as a rail there). */
+  tabletNavOpen: boolean
   mobileNavOpen: boolean
   panel: RailPanel
   /** Phone layout: a link in Ambrose's chat opened its item, and Ambrose stepped aside. The chat stays
@@ -148,6 +151,7 @@ export const useUI = create<UIState>((set, get) => ({
   removed: null,
   visibleMeta: {},
   sidebarCollapsed: loadBool('mailr.sidebarCollapsed', false),
+  tabletNavOpen: false,
   mobileNavOpen: false,
   panel: loadPanel(),
   ambroseAway: false,
@@ -187,6 +191,9 @@ export const useUI = create<UIState>((set, get) => ({
     return { excluded: next }
   }),
   toggleSidebar: () => {
+    // On a tablet-sized window the sidebar is a rail until the main menu opens it; the choice
+    // lasts for the visit and leaves the wide-window setting alone.
+    if (matches(TABLET_QUERY)) return set({ tabletNavOpen: !get().tabletNavOpen })
     const v = !get().sidebarCollapsed
     try {
       localStorage.setItem('mailr.sidebarCollapsed', v ? '1' : '0')

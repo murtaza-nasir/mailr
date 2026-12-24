@@ -35,7 +35,7 @@ from mailr.core.auth import (
     verify_password,
 )
 from mailr.core.backup import store_mode_available
-from mailr.core.users import create_user, sign_out_mail_apps
+from mailr.core.users import sign_out_mail_apps
 from mailr.db import get_db, get_existing
 from mailr.i18n import ApiError
 from mailr.models import Identity, Session, User
@@ -81,6 +81,9 @@ DEFAULT_SETTINGS = {
     # VIP senders (lower-case addresses): their mail is always important, so it notifies at once
     # (intel/tasks.py); `is:vip` finds it.
     "vip": [],
+    # "Always display images from": senders (lower-case addresses) whose remote images show
+    # without asking when `images` is "ask" (frontend features/conversation/imageTrust.ts).
+    "images_from": [],
     # Archive (core/actions.py): also remove the label of the list archived from, and these labels.
     "archive_removes_current_label": True,
     "archive_also_removes": [],
@@ -275,7 +278,7 @@ def _apk_url() -> str:
 async def auth_config():
     s = get_settings()
     return {"local_login": s.local_login, "oidc": bool(s.oidc_issuer and s.oidc_client_id),
-            "oidc_name": _oidc_name(), "signup": s.allow_signup,
+            "oidc_name": _oidc_name(),
             # The setup guide's Get the app page (/get-app) links phones here.
             "android_apk_url": _apk_url()}
 
@@ -320,35 +323,6 @@ async def login(body: LoginIn, request: Request, response: Response, db: AsyncSe
                                   device=request.headers.get("x-mailr-device", "web"))
     _cookie(response, raw, u)
     return {"user": user_out(u), "csrf": s.csrf, "session_token": raw if request.headers.get("x-mailr-device") else None}
-
-
-class SignupIn(BaseModel):
-    email: str
-    password: str
-    name: str = ""
-
-
-@router.post("/auth/signup")
-async def signup(body: SignupIn, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
-    """Self-service sign-up (off unless MAILR_ALLOW_SIGNUP). Nobody proves they own the address,
-    so the account is marked unverified and single sign-on never links to it by email. Sign-ups
-    are limited per IP."""
-    from mailr.core import throttle
-
-    if not get_settings().allow_signup or not get_settings().local_login:
-        raise ApiError(403, "auth.signup_disabled")
-    buckets = [(throttle.SIGNUP_PER_IP, (_ip(request),))]
-    await throttle.attempt(db, buckets, buckets, "too many sign-ups from this address; try again later")
-    if len(body.password) < 10:
-        raise ApiError(400, "auth.password_too_short", min=10)
-    u = await create_user(db, body.email, body.name, password=body.password, email_verified=False)
-    from mailr.core import onboarding
-
-    onboarding.mark_new(u)
-    await db.commit()
-    raw, s = await create_session(db, u, request.headers.get("user-agent", ""), _ip(request))
-    _cookie(response, raw, u)
-    return {"user": user_out(u), "csrf": s.csrf}
 
 
 @router.post("/auth/logout")
@@ -440,7 +414,9 @@ async def _to_provider(extra: dict[str, Any]) -> RedirectResponse:
 @router.get("/auth/oidc/callback")
 async def oidc_callback(request: Request, code: str = "", state: str = "", error: str = "",
                         db: AsyncSession = Depends(get_db)):
-    """Browser-facing: any failure lands back on the sign-in page with a readable message."""
+    """Browser-facing: any failure lands back on the sign-in page as /login?error=sso_failed with
+    the error's code (`code=auth.provider_refused`); the page shows its own text for a code it
+    knows. Never text in the URL: the page would show whatever a link put there."""
     try:
         return await _oidc_callback(request, code, state, error, db)
     except HTTPException as e:
@@ -451,7 +427,8 @@ async def oidc_callback(request: Request, code: str = "", state: str = "", error
             resp = RedirectResponse(sso.result_url("failed"))
             resp.delete_cookie("mailr_oidc", path="/api/v1/auth/oidc")
             return resp
-        resp = RedirectResponse("/login?" + urlencode({"error": f"Single sign-on failed: {e.detail}"}))
+        why = e.code if isinstance(e, ApiError) else None
+        resp = RedirectResponse("/login?" + urlencode({"error": "sso_failed", **({"code": why} if why else {})}))
         resp.delete_cookie("mailr_oidc", path="/api/v1/auth/oidc")
         return resp
 
@@ -586,7 +563,9 @@ async def me(request: Request, p: Principal = Depends(current), db: AsyncSession
         # needs the daily mail export, MAILR_MAIL_EXPORT, unless MAILR_STORE_BACKUP_CHECK is off;
         # store_backup_check false: deletion at the provider is not checked against a backup).
         "features": {"transcribe": await _transcribe_available(db, p.user), "store_mode": store_mode_available(),
-                     "store_backup_check": get_settings().store_backup_check},
+                     "store_backup_check": get_settings().store_backup_check,
+                     # The largest file compose may attach (POST /uploads refuses more).
+                     "max_attachment_bytes": get_settings().max_attachment_bytes},
         # The account picture (core/account_picture.py): has, source (upload | idp), version,
         # idp_available. Identities without their own picture show it.
         "picture": _picture_info(p.user_id),
@@ -594,6 +573,9 @@ async def me(request: Request, p: Principal = Depends(current), db: AsyncSession
         "access": await _access_info(db, p.user),
         # Whether the account is set up, so a phone can say "finish setting up on the web".
         "setup": await _setup_info(db, p.user),
+        # How the user signs in: Settings → You → Sign-in shows Change password only when a
+        # password can be changed (POST /me/password refuses otherwise).
+        "sign_in": {"password": bool(p.user.password_hash) and get_settings().local_login},
         # Shown in the web's help menu and the phone's Settings, for bug reports.
         "version": server_version(),
     }
@@ -800,11 +782,23 @@ async def patch_settings(body: dict, p: Principal = Depends(current), db: AsyncS
             raise HTTPException(400, ROUTED_SETTINGS[k])  # i18n: internal
         if k not in CLIENT_SETTINGS and k != notifyprefs.LEGACY:
             raise HTTPException(400, f"{k[:60]!r} is not a setting that can be changed here")  # i18n: internal
+    if notifyprefs.LEGACY in body:  # an older app's name for the mail level
+        legacy = body.pop(notifyprefs.LEGACY)
+        body.setdefault("mail_notifications", legacy)
+    # Choices, switches, numbers and short lists: one table with the assistant's update_settings
+    # (core/settingrules.py). ACT settings.sweep_rules @api
+    from mailr.core import settingrules
+
+    try:
+        body, cleared = settingrules.clean(body, DEFAULT_SETTINGS)
+    except settingrules.SettingError as e:
+        raise ApiError(400, e.code, **e.params) from None
     if "vacation" in body:
         from mailr.core.vacation import clean as clean_vacation
 
         try:
-            body = {**body, "vacation": clean_vacation(body["vacation"] or {})}
+            body = {**body, "vacation": clean_vacation(body["vacation"] or {},
+                                                       (p.user.settings or {}).get("vacation") or {})}
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
     if "nav_favorites" in body:
@@ -825,13 +819,6 @@ async def patch_settings(body: dict, p: Principal = Depends(current), db: AsyncS
             body = {**body, "handled_elsewhere": clean_elsewhere(body["handled_elsewhere"])}
         except ValueError as e:
             raise HTTPException(400, str(e)) from None
-    if "sweep_rules" in body:  # ACT settings.sweep_rules @api
-        from mailr.agent.config_tools import clean_sweep_rules
-
-        try:
-            body = {**body, "sweep_rules": clean_sweep_rules(body["sweep_rules"])}
-        except ValueError as e:
-            raise HTTPException(400, str(e)) from None
     if "ui_accent" in body:
         try:
             body = {**body, "ui_accent": clean_ui_accent(body["ui_accent"])}
@@ -849,38 +836,16 @@ async def patch_settings(body: dict, p: Principal = Depends(current), db: AsyncS
         if not isinstance(v, dict) or not isinstance(v.get("keep_completed_copy", True), bool):
             raise HTTPException(400, "tasks takes {\"keep_completed_copy\": true or false}")  # i18n: internal
         body = {**body, "tasks": {k: v[k] for k in ("keep_completed_copy",) if k in v}}
-    for k in ("auto_label", "advanced_settings", "meeting_prep_digest", "account_folders", "account_folders_hint_dismissed",
-              "assistant_images"):
-        if k in body and not isinstance(body[k], bool):
-            raise HTTPException(400, f"{k} must be true or false")  # i18n: internal
-    if "auto_label_precision" in body:
-        v = body["auto_label_precision"]
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0.5 <= v <= 0.99:
-            raise HTTPException(400, "auto_label_precision must be a number from 0.5 to 0.99")  # i18n: internal
-    if "auto_label_min_examples" in body:
-        v = body["auto_label_min_examples"]
-        if isinstance(v, bool) or not isinstance(v, int) or not 3 <= v <= 1000:
-            raise HTTPException(400, "auto_label_min_examples must be a whole number from 3 to 1000")  # i18n: internal
-    if notifyprefs.LEGACY in body:  # an older app's name for the mail level
-        legacy = body.pop(notifyprefs.LEGACY)
-        body.setdefault("mail_notifications", legacy)
-    if "mail_notifications" in body and body["mail_notifications"] not in notifyprefs.MAIL_LEVELS:
-        raise HTTPException(400, "mail_notifications must be off, vip, important, primary or all")  # i18n: internal
-    for k in ("notify_approvals", "notify_assistant", "notify_accounts"):
-        if k in body and not isinstance(body[k], bool):
-            raise HTTPException(400, f"{k} must be true or false")  # i18n: internal
-    if "images" in body and body["images"] not in ("always", "ask", "never"):
-        raise HTTPException(400, "images must be always, ask or never")  # i18n: internal
-    if "inbox_count" in body and body["inbox_count"] not in ("first_tab", "all"):
-        raise HTTPException(400, "inbox_count must be first_tab or all")  # i18n: internal
-    if "vip" in body:
+    for key in ("vip", "images_from"):
+        if key not in body:
+            continue
         import re as _re
 
-        vip = body["vip"] if isinstance(body["vip"], list) else None
-        if vip is None or len(vip) > 500 or not all(isinstance(a, str) and _re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,255}", a.strip())
-                                                   for a in vip):
-            raise HTTPException(400, "vip must be a list of email addresses")  # i18n: internal
-        body = {**body, "vip": list(dict.fromkeys(a.strip().lower() for a in vip))}
+        addrs = body[key] if isinstance(body[key], list) else None
+        if addrs is None or len(addrs) > 500 or not all(isinstance(a, str) and _re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,255}", a.strip())
+                                                        for a in addrs):
+            raise HTTPException(400, f"{key} must be a list of email addresses")  # i18n: internal
+        body = {**body, key: list(dict.fromkeys(a.strip().lower() for a in addrs))}
     try:
         body = clean_calendar_settings(body)
         if "language" in body:  # Settings → You → Region; null is Automatic
@@ -890,7 +855,7 @@ async def patch_settings(body: dict, p: Principal = Depends(current), db: AsyncS
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
     # null clears a key and the client default applies again (Undo of a first change sends it).
-    cleared = {k for k in (*CALENDAR_KEYS, "date_order", "currency", "language") if k in body and body[k] is None}
+    cleared |= {k for k in (*CALENDAR_KEYS, "date_order", "currency", "language") if k in body and body[k] is None}
     # The row is locked until the commit: two saves at once (a settings page saves on every change)
     # would otherwise both merge into the same old settings, and the later write would drop the
     # other's keys.
@@ -933,8 +898,11 @@ class ProfileIn(BaseModel):
 async def patch_me(body: ProfileIn, p: Principal = Depends(current), db: AsyncSession = Depends(get_db)):
     if p.is_token:
         raise ApiError(403, "auth.profile_user_only")
+    name = body.name.strip()[:200]
+    if not name:
+        raise ApiError(400, "auth.name_required")
     u = await db.get(User, p.user_id)
-    u.name = body.name.strip()[:200]
+    u.name = name
     await db.commit()
     from mailr.calendar import builtin
 
@@ -979,7 +947,8 @@ async def drop_push_targets(db: AsyncSession, user_id: int, keep_session: str | 
 
 # ACT settings.password_change @api
 @router.post("/me/password")
-async def change_password(body: PasswordIn, p: Principal = Depends(current), db: AsyncSession = Depends(get_db)):
+async def change_password(body: PasswordIn, request: Request, p: Principal = Depends(current),
+                          db: AsyncSession = Depends(get_db)):
     if p.is_token:
         raise ApiError(403, "auth.password_user_only")
     if not get_settings().local_login:
@@ -989,8 +958,15 @@ async def change_password(body: PasswordIn, p: Principal = Depends(current), db:
     u = await get_existing(db, User, p.user_id)
     if not u.password_hash:
         raise ApiError(403, "auth.signs_in_with_sso")
+    # A wrong current password counts in the sign-in limits for this address, as a failed
+    # sign-in does: a session cannot be used to guess the password faster than the sign-in page.
+    from mailr.core import throttle
+
+    checked, counted = throttle.login_buckets(_ip(request), u.email.strip().lower())
+    taken = await throttle.attempt(db, checked, counted)
     if not await run_hashing(verify_password, body.current, u.password_hash):
         raise ApiError(400, "auth.current_password_wrong")
+    await throttle.forgive(db, taken)
     if len(body.new) < 10:
         raise ApiError(400, "auth.password_too_short", min=10)
     u.password_hash = await run_hashing(hash_password, body.new)

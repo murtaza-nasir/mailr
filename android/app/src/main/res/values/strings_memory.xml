@@ -26,9 +26,9 @@
     <string name="memory_review_open_all">Review on the Memory page</string>
     <string name="memory_review_other">Other</string>
     <string name="memory_review_retire">Retire</string>
-    <string name="memory_review_keep_note">Keep the note</string>
-    <string name="memory_review_retires">Ambrose suggests no longer using this saved memory.</string>
-    <string name="memory_review_retires_why">Ambrose suggests no longer using this saved memory: %1$s</string>
+    <string name="memory_review_keep_note">Keep the memory</string>
+    <string name="memory_review_retires">%1$s suggests no longer using this saved memory.</string>
+    <string name="memory_review_retires_why">%1$s suggests no longer using this saved memory: %2$s</string>
     <plurals name="memory_review_merges">
         <item quantity="one">Keeping this replaces %d saved memory:</item>
         <item quantity="other">Keeping this replaces %d saved memories:</item>
@@ -38,14 +38,17 @@
     <string name="memory_tidy_queued">Tidying started. Anything to merge or retire shows under To review.</string>
     <string name="memory_review_merge">Merge</string>
     <plurals name="memory_merged_from">
-        <item quantity="one">Merged from %d note</item>
-        <item quantity="other">Merged from %d notes</item>
+        <item quantity="one">Merged from %d memory</item>
+        <item quantity="other">Merged from %d memories</item>
     </plurals>
-    <string name="memory_updates_saved">Keeping this changes your saved note: “%1$s”</string>
-    <string name="memory_learning_paused">Checked %1$s. 15 suggestions are waiting for review, so nothing new was added. Review them to resume learning.</string>
+    <string name="memory_updates_saved">Keeping this changes the saved memory: “%1$s”</string>
+    <plurals name="memory_learning_paused">
+        <item quantity="one">Checked %1$s. %2$d suggestion is waiting for review, so nothing new was added. Review it to resume learning.</item>
+        <item quantity="other">Checked %1$s. %2$d suggestions are waiting for review, so nothing new was added. Review them to resume learning.</item>
+    </plurals>
     <string name="memory_learning_off">Learning from mail is off.</string>
     <string name="memory_never_learned">Not learned from mail yet.</string>
-    <string name="memory_error_model_failed">The model didn\'t answer. Retried in an hour.</string>
+    <string name="memory_error_model_failed">No answer from the model. Retried in an hour.</string>
     <string name="memory_error_cut_off">The answer was cut off. Retried in an hour.</string>
     <string name="memory_error_unreadable">Couldn\'t read the answer. Retried in an hour.</string>
     <string name="memory_error_gave_up">That mail was skipped after three tries.</string>
@@ -56,7 +59,7 @@
     <string name="memory_filter_all">All</string>
     <string name="memory_kind_fact">Fact</string>
     <string name="memory_kind_preference">Preference</string>
-    <string name="memory_kind_routine">Routine</string>
+    <string name="memory_kind_routine">Habit</string>
     <string name="memory_kind_commitment">Commitment</string>
     <string name="memory_kind_fact_example">Works at Northwind</string>
     <string name="memory_kind_preference_example">Prefers short replies</string>
@@ -84,7 +87,7 @@
     </plurals>
     <string name="memory_sure">%1$d%% confidence</string>
     <string name="memory_about_you">About you</string>
-    <string name="memory_about_you_empty">Notes about you show here.</string>
+    <string name="memory_about_you_empty">Memories about you show here.</string>
     <string name="memory_people">People</string>
     <string name="memory_topics">Topics</string>
     <string name="memory_open_card">Open card</string>
@@ -143,7 +146,7 @@
     <!-- The person card. -->
     <string name="person_card_title">Person</string>
     <string name="person_knows">%1$s\'s memory</string>
-    <string name="person_knows_nothing">Notes about them show here.</string>
+    <string name="person_knows_nothing">Memories about them show here.</string>
     <string name="person_no_mail">No mail</string>
     <string name="person_vip">VIP</string>
     <string name="person_mail">Mail</string>
@@ -164,6 +167,6 @@
     <string name="person_card_chip">Card: %1$s</string>
     <!-- "From a chat" on a memory that came from an Ambrose chat: opens that chat at the message. -->
     <string name="memory_open_chat">Open the chat this came from</string>
-    <string name="memory_chat_still_answering">%1$s is still answering. Try again when it\'s done.</string>
+    <string name="memory_chat_still_answering">%1$s is still answering. Try again when the answer is complete.</string>
     <string name="memory_chat_open_failed">Couldn\'t open the chat. Check the connection.</string>
 </resources>

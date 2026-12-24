@@ -150,5 +150,5 @@
         <item quantity="other">%d 个任务</item>
     </plurals>
     <string name="rem_agenda_title">今天：%s</string>
-    <string name="rem_remind_line">将在 %1$s · %2$s 提醒您</string>
+    <string name="rem_remind_line">提醒 %1$s · %2$s</string>
 </resources>

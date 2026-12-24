@@ -83,7 +83,7 @@ async def test_a_password_set_elsewhere_changes_the_stamp(user):
 # ---------------------------------------------------------------- The invite's phone form
 
 
-async def test_phone_form_needs_a_verified_address_even_with_signup_on(app, admin_client, monkeypatch):
+async def test_phone_form_needs_a_verified_address(app, admin_client, monkeypatch):
     import uuid
 
     from helpers.household_invites import parse_phone
@@ -94,13 +94,17 @@ async def test_phone_form_needs_a_verified_address_even_with_signup_on(app, admi
     from mailr.models import User
 
     monkeypatch.setattr(get_settings(), "local_login", True)
-    monkeypatch.setattr(get_settings(), "allow_signup", True)
     email = f"inv-{uuid.uuid4().hex[:8]}@example.com"
     made = (await admin_client.post("/api/v1/admin/invites", json={"email": email})).json()
     phone = parse_phone(made["app_url"])
     async with AsyncClient(transport=ASGITransport(app=app, client=("203.0.113.90", 1)), base_url="http://test") as c:
-        # Someone signs up with the invited address they do not own (nobody verifies a sign-up).
-        r = await c.post("/api/v1/auth/signup", json={"email": email, "password": "signup-password-1"})
+        # An account with the invited address that nobody verified signs in.
+        from mailr.core.users import create_user
+
+        async with sessionmaker()() as db:
+            await create_user(db, email, "", password="signup-password-1", email_verified=False)
+            await db.commit()
+        r = await c.post("/api/v1/auth/login", json={"email": email, "password": "signup-password-1"})
         assert r.status_code == 200, r.text
         c.headers["X-CSRF-Token"] = r.json()["csrf"]
         r = await c.post(f"/api/v1/invites/{phone}/accept", json={})

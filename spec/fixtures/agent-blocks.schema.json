@@ -91,7 +91,8 @@
         "neg": {"type": "boolean"},
         "values": {"type": "array", "items": {"type": "string"}},
         "labels": {"type": "array", "items": {"$ref": "#/$defs/labelRef"}},
-        "text": {"type": "string"}
+        "text": {"type": "string"},
+        "msg": {"$ref": "#/$defs/msg"}
       },
       "required": ["field", "neg", "values", "text"],
       "additionalProperties": false

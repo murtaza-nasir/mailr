@@ -71,10 +71,17 @@ export function OfficeReader({ hidden }: { hidden?: boolean }) {
   }
 
   const tabKeys = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
     const tabs = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]'))
     const i = tabs.indexOf(document.activeElement as HTMLElement)
     if (i < 0) return
+    // Delete closes the tab: its X is for the mouse and stays out of the tab list for screen readers.
+    if (e.key === 'Delete') {
+      e.preventDefault()
+      tabs[i].parentElement?.querySelector<HTMLElement>('[data-tab-close]')?.click()
+      tabs[i + 1 < tabs.length ? i + 1 : i - 1]?.focus()
+      return
+    }
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
     e.preventDefault()
     tabs[(i + arrowStep(e.key) + tabs.length) % tabs.length]?.focus()
   }
@@ -87,11 +94,11 @@ export function OfficeReader({ hidden }: { hidden?: boolean }) {
         <div className="o-tabs" role="tablist" aria-label={tr('themes.office.officeReader.openItems')} onKeyDown={tabKeys}>
           {previewOpen && (
             <div className={`o-tab preview${!composeActive ? ' active' : ''}`} title={tr('themes.office.officeReader.previewDoubleClickToKeep')}>
-              <button type="button" role="tab" aria-selected={!composeActive} className="o-tab-main" onClick={() => setActiveCompose(null)} onDoubleClick={() => conv && pin({ id: conv.id, title: routedTitle ?? '', view, q })}>
+              <button type="button" role="tab" aria-keyshortcuts="Delete" aria-selected={!composeActive} className="o-tab-main" onClick={() => setActiveCompose(null)} onDoubleClick={() => conv && pin({ id: conv.id, title: routedTitle ?? '', view, q })}>
                 <Mail />
                 <span className="o-tab-title">{routedTitle ?? tr('common.loading2')}</span>
               </button>
-              <button type="button" className="icon-btn xs" aria-label={tr('themes.office.officeReader.closePreview')} onClick={closePreview}>
+              <button type="button" className="icon-btn xs" data-tab-close tabIndex={-1} aria-hidden aria-label={tr('themes.office.officeReader.closePreview')} onClick={closePreview}>
                 <X />
               </button>
             </div>
@@ -100,11 +107,11 @@ export function OfficeReader({ hidden }: { hidden?: boolean }) {
             const active = !composeActive && t.id === convId
             return (
               <div key={t.id} className={`o-tab${active ? ' active' : ''}`}>
-                <button type="button" role="tab" aria-selected={active} className="o-tab-main" onClick={() => openConv(t.id, t.view, t.q)} onAuxClick={(e) => e.button === 1 && closeConv(t.id)}>
+                <button type="button" role="tab" aria-keyshortcuts="Delete" aria-selected={active} className="o-tab-main" onClick={() => openConv(t.id, t.view, t.q)} onAuxClick={(e) => e.button === 1 && closeConv(t.id)}>
                   <Mail />
                   <span className="o-tab-title">{t.title}</span>
                 </button>
-                <button type="button" className="icon-btn xs" aria-label={tr('themes.office.officeReader.close', { title: t.title })} onClick={() => closeConv(t.id)}>
+                <button type="button" className="icon-btn xs" data-tab-close tabIndex={-1} aria-hidden aria-label={tr('themes.office.officeReader.close', { title: t.title })} onClick={() => closeConv(t.id)}>
                   <X />
                 </button>
               </div>
@@ -115,11 +122,11 @@ export function OfficeReader({ hidden }: { hidden?: boolean }) {
             const title = titles[w.key]?.trim() || w.payload.subject?.trim() || (w.payload.in_reply_to_message_id ? tr('common.reply') : tr('themes.office.officeReader.newMessage'))
             return (
               <div key={w.key} className={`o-tab compose${active ? ' active' : ''}`}>
-                <button type="button" role="tab" aria-selected={active} className="o-tab-main" onClick={() => setActiveCompose(w.key)} onAuxClick={(e) => e.button === 1 && closeCompose(w.key)}>
+                <button type="button" role="tab" aria-keyshortcuts="Delete" aria-selected={active} className="o-tab-main" onClick={() => setActiveCompose(w.key)} onAuxClick={(e) => e.button === 1 && closeCompose(w.key)}>
                   <PenLine />
                   <span className="o-tab-title">{title}</span>
                 </button>
-                <button type="button" className="icon-btn xs" aria-label={tr('themes.office.officeReader.saveAndClose', { title })} data-tip={tr('themes.office.officeReader.saveClose')} onClick={() => closeCompose(w.key)}>
+                <button type="button" className="icon-btn xs" data-tab-close tabIndex={-1} aria-hidden aria-label={tr('themes.office.officeReader.saveAndClose', { title })} data-tip={tr('themes.office.officeReader.saveClose')} onClick={() => closeCompose(w.key)}>
                   <X />
                 </button>
               </div>
@@ -137,7 +144,7 @@ export function OfficeReader({ hidden }: { hidden?: boolean }) {
             <div className="reader-empty o-empty">
               <div>
                 <Mail size={48} strokeWidth={1.25} />
-                <p className="o-empty-title">{tr('themes.office.officeReader.chooseAConversationToRead')}</p>
+                <p className="o-empty-title">{tr('mail.mailPage.noConversationOpen')}</p>
                 <p className="o-empty-hint">{tr('themes.office.officeReader.ctrlClickMiddleClickOr')}</p>
               </div>
             </div>

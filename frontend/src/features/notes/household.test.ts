@@ -181,6 +181,6 @@ describe('tables on the calendar and the form (tableDates.tsx, householdMenu.tsx
   it('offers date columns only, and a sign-in link to the form', () => {
     const cols = [{ id: 'a', name: 'Name', type: 'text' }, { id: 'b', name: 'Day', type: 'date' }, { id: 'c', name: 'When', type: 'datetime' }] as never
     expect(dateColumns({ columns: cols })).toEqual([{ id: 'b', name: 'Day' }, { id: 'c', name: 'When' }])
-    expect(formLink('t1', 'https://mail.example.com')).toBe('https://mail.example.com/tables/t/t1/add')
+    expect(formLink('t1', 'https://mail.example.com')).toBe('https://mail.example.com/notes/tables/t1/add')
   })
 })

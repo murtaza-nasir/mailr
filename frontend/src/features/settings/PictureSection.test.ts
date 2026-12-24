@@ -5,7 +5,7 @@ import { bimiDomains, pictureSourceText, publishGuidance, type ProviderItem } fr
 describe('Your picture', () => {
   it('says where the picture came from', () => {
     expect(pictureSourceText(undefined)).toMatch(/initials/)
-    expect(pictureSourceText({ has: true, source: 'idp', version: 1, idp_available: true })).toMatch(/sign-in provider/)
+    expect(pictureSourceText({ has: true, source: 'idp', version: 1, idp_available: true })).toMatch(/identity provider/)
     expect(pictureSourceText({ has: true, source: 'upload', version: 1, idp_available: false })).toMatch(/Uploaded/)
   })
   const items: ProviderItem[] = [

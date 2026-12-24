@@ -9,8 +9,8 @@ const orders = async (request: APIRequestContext) => (await (await request.get('
 
 test('create a choice order with labelled choices, then see it listed', async ({ page, seeded }) => {
   await page.goto('/settings/assistant?section=orders')
-  await page.getByRole('button', { name: 'New order' }).click()
-  const editor = page.getByRole('dialog', { name: 'New standing order' })
+  await page.getByRole('button', { name: 'New routine' }).click()
+  const editor = page.getByRole('dialog', { name: 'New routine' })
   await editor.getByLabel('Name').fill('E2E Projects')
   await editor.getByRole('radio', { name: /Pick one of several/ }).check()
   await editor.getByLabel(/picks one, for/).fill('Which project is this about?')

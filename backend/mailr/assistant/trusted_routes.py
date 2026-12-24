@@ -74,6 +74,9 @@ async def resend_code(tid: int, p: Principal = Depends(current), db: AsyncSessio
         t = await trusted.get(db, p.user, tid)
         if t.confirmed_at is not None:
             raise trusted.TrustedError(409, "trusted.already_confirmed")
+        if t.attempts >= trusted.MAX_ATTEMPTS:
+            # Confirm refuses every code from now on: a new one would be dead on arrival.
+            raise trusted.TrustedError(429, "trusted.too_many_wrong")
         t = await trusted.add(db, p, t.email)
     except trusted.TrustedError as e:
         await db.rollback()

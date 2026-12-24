@@ -36,9 +36,12 @@ export function useFollowScroll(ref: RefObject<HTMLElement | null>, content: unk
     lastTop.current = el.scrollTop
   }, [ref])
 
+  // The log's children the ResizeObserver watches (below).
+  const observed = useRef(new Set<Element>())
   useEffect(() => {
     const el = ref.current
     if (!el) return
+    const watched = observed.current
     const scrollable = () => el.scrollHeight - el.clientHeight > BOTTOM_SLACK
     const measure = () => setFar(!atBottom(el.scrollTop, el.scrollHeight, el.clientHeight, JUMP_DISTANCE))
     const onScroll = () => {
@@ -80,13 +83,30 @@ export function useFollowScroll(ref: RefObject<HTMLElement | null>, content: unk
       el.removeEventListener('touchmove', onTouchMove)
       ro?.disconnect()
       roRef.current = null
+      watched.clear()
     }
   }, [ref, set, toBottom])
 
-  // Follow every update while attached.
+  // Follow every update while attached. Each child is observed once, and one that left the log
+  // (another chat opened) is no longer observed.
   useLayoutEffect(() => {
     const el = ref.current
-    if (el && roRef.current) for (const child of Array.from(el.children)) roRef.current.observe(child)
+    const ro = roRef.current
+    if (el && ro) {
+      const now = new Set(Array.from(el.children))
+      for (const child of observed.current) {
+        if (!now.has(child)) {
+          ro.unobserve(child)
+          observed.current.delete(child)
+        }
+      }
+      for (const child of now) {
+        if (!observed.current.has(child)) {
+          ro.observe(child)
+          observed.current.add(child)
+        }
+      }
+    }
     if (attachedRef.current) toBottom()
   }, [content, ref, toBottom])
 

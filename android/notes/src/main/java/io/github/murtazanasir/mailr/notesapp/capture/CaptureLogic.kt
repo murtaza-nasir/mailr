@@ -43,6 +43,15 @@ object CaptureLogic {
     }
 
     /**
+     * Shared text added to a list: the lines go to [list] as they are. A `#word` in them (a hashtag
+     * in a shared post) stays part of the item; it names no list (typed quick capture still reads it).
+     */
+    fun planAsIs(input: String, list: ItemGrammar.ListInfo?): AddPlan {
+        val r = ItemGrammar.parse(input, ItemGrammar.Mode.LIST, list = list)
+        return AddPlan(list?.let { ItemGrammar.ListRef(it.id, it.name, create = false) }, input, r.items, r.newSections)
+    }
+
+    /**
      * ACT note.quick @android.notesapp: "New note…" text that starts with a `#List` token adds items to
      * that list ("#Shopping Costco: milk" puts milk in the Costco section of Shopping; an unknown name
      * makes the list); null for anything else, which stays a text note (ItemGrammar.quick).
@@ -60,18 +69,31 @@ object CaptureLogic {
     /**
      * ACT note.add_items @android.notesapp, ACT checkitem.add @android.notesapp: the plan's items go to their list (one undo for
      * the batch on the server); a list named with `#` that does not exist yet is created with them. The
-     * id of the list they went to, or null when there was nothing to add.
+     * list they went to and how many items changed it (a line already on the list unchecked
+     * changes nothing), or null when there was nothing to add.
      */
-    suspend fun add(repo: NotesRepository, p: AddPlan, sectionId: String? = null): String? {
+    suspend fun add(repo: NotesRepository, p: AddPlan, sectionId: String? = null): Added? {
         if (p.items.isEmpty() && p.newSections.isEmpty()) return null
         val list = p.list ?: return null
         val listId = list.id
         if (list.create || listId == null) {
             val (id, _) = repo.createNote("checklist", title = list.name, lines = p.lines)
-            return id
+            return Added(id, p.items.size)
         }
-        repo.addItems(listId, p.lines, sectionId = sectionId) ?: return null
-        return listId
+        val r = repo.addItems(listId, p.lines, sectionId = sectionId) ?: return null
+        return Added(listId, (p.items.size - r.duplicates.size).coerceAtLeast(0))
+    }
+
+    data class Added(val listId: String, val count: Int)
+
+    /** The toast after an add: "milk added to Shopping", "3 items added to Shopping", "Already on Shopping". */
+    fun addedMessage(p: AddPlan, a: Added): String {
+        val list = p.list?.name ?: AppText.get(R.string.notesapp_the_list)
+        return when {
+            a.count == 0 && p.items.isNotEmpty() -> AppText.get(R.string.notesapp_already_on, list)
+            a.count == 1 && p.items.size == 1 -> AppText.get(R.string.notesapp_added_to, p.items[0].text, list)
+            else -> AppText.plural(R.plurals.notesapp_share_items_added, a.count, a.count, list)
+        }
     }
 
     // ---------------------------------------------------------------- shared text

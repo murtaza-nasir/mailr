@@ -68,4 +68,31 @@ class AssistantLinksTest {
             assertEquals(1, tabBack)
         }
     }
+
+    /** Back on a tab chosen in the app returns to Mail after the tab's own Back; a tab a shortcut opened does not. */
+    @Test fun backOnATabChosenInTheAppReturnsToMail() {
+        var tab by mutableStateOf(Tab.MAIL)
+        var chosen by mutableStateOf<Tab?>(null)
+        var paneOpen by mutableStateOf(false)
+        var tabBack = 0
+        lateinit var dispatcher: OnBackPressedDispatcher
+        compose.setContent {
+            dispatcher = LocalOnBackPressedDispatcherOwner.current!!.onBackPressedDispatcher
+            // Something underneath that would leave the app.
+            BackHandler(true) { tab = Tab.ASSISTANT }
+            io.github.murtazanasir.mailr.ui.BackToMail(tab != Tab.MAIL && chosen == tab) { chosen = null; tab = Tab.MAIL }
+            Text(tab.name)
+            // The tab's own Back (an open pane), composed with the tab's content.
+            if (tab == Tab.TASKS) BackHandler(paneOpen) { paneOpen = false; tabBack++ }
+        }
+        compose.runOnIdle { chosen = Tab.TASKS; tab = Tab.TASKS; paneOpen = true }
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.runOnIdle { assertEquals(Tab.TASKS, tab); assertEquals(1, tabBack) }
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.runOnIdle { assertEquals(Tab.MAIL, tab) }
+        // Opened by a shortcut: Back is not the shell's.
+        compose.runOnIdle { tab = Tab.TASKS }
+        compose.runOnIdle { dispatcher.onBackPressed() }
+        compose.runOnIdle { assertEquals(Tab.ASSISTANT, tab) }
+    }
 }

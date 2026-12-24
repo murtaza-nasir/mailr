@@ -1174,7 +1174,7 @@
 /* ---------- Calendar and Tasks ---------- */
 
 /* The apps draw their own left column: on wide screens the folder pane steps aside. */
-@media (min-width: 901px) {
+@media (min-width: 720px) {
   .office-app.on-app .o-folders {
     display: none;
   }
@@ -1214,7 +1214,7 @@
 }
 /* ---------- phones ---------- */
 
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   [data-ui-theme='office'] .office-app {
     grid-template-columns: 1fr;
     grid-template-areas:

@@ -4,7 +4,7 @@
     <string name="sharing_getting_ready">Preparando…</string>
     <string name="sharing_send_to_yourself">Enviarte a ti mismo</string>
     <string name="sharing_sent_to_yourself">Enviado a ti mismo</string>
-    <string name="sharing_will_send_online">En cola hasta que vuelvas a estar en línea</string>
+    <string name="sharing_will_send_online">En cola hasta que haya conexión</string>
     <string name="sharing_not_sent">No enviado</string>
     <string name="sharing_couldnt_send">No se pudo enviar a ti mismo</string>
     <string name="sharing_sign_in_first">Inicia sesión en Mailr primero</string>
@@ -28,7 +28,7 @@
     <string name="sharing_image_named">Imagen: %1$s</string>
     <string name="sharing_more_count">+%1$d</string>
     <string name="sharing_subject">Asunto</string>
-    <string name="sharing_page_title_later">Se reemplaza por el título de la página, si lo tiene.</string>
+    <string name="sharing_page_title_later">Se reemplaza por el título de la página, si lo hay.</string>
     <string name="sharing_note">Nota</string>
     <string name="sharing_note_optional">Nota (opcional)</string>
     <string name="sharing_note_placeholder">¿Qué quieres recordar?</string>
@@ -53,7 +53,7 @@
     <string name="sharing_undoing">Deshaciendo…</string>
     <string name="sharing_too_late_undo">Demasiado tarde para deshacer</string>
     <string name="sharing_sign_in_to_send">Inicia sesión en Mailr para enviar esto.</string>
-    <string name="sharing_your_share">Tu contenido compartido</string>
+    <string name="sharing_your_share">Contenido compartido</string>
     <string name="sharing_no_space">No hay espacio libre suficiente.</string>
     <string name="sharing_cant_read_file">No se pudo leer %1$s</string>
     <plurals name="sharing_images_n">

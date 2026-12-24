@@ -235,8 +235,6 @@ async def test_pipeline_decisions_smart_and_semantic(client, user, raw):
     kinds = {x["kind"] for x in d["decisions"]}
     assert {"category", "importance"} <= kinds
     assert {s["target"] for s in d["smart"]} >= {"needs_reply", "deadline"}
-    sm = (await client.get("/api/v1/smart/needs_reply")).json()
-    assert conv1 in [c["id"] for c in sm["items"]]
     s = (await client.get("/api/v1/search/semantic", params={"q": "revenue forecast"})).json()
     assert s["items"] and s["items"][0]["id"] == conv3
 

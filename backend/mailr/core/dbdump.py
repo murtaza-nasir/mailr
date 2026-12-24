@@ -8,7 +8,8 @@ written before 0.40.67 are gzip-compressed; pg_restore reads both.
 
 Regenerable data: with MAILR_DB_DUMP_SKIP_REGENERABLE, the rows of the tables in REGENERABLE
 that exist at dump time are left out (`--exclude-table-data`; the tables themselves are kept).
-Off by default: nothing rebuilds the message vectors after a restore on its own yet.
+On by default (MAILR_DB_DUMP_SKIP_REGENERABLE=false keeps them): after a restore, the hourly
+check for missing message vectors (core/tasks.py `_message_vectors_due`) rebuilds them.
 
 Where: `<MAILR_BACKUP_TARGET>/postgres/` when a backup target is set (next to the mail export; the
 target must hold its marker file, core/backup.py), else `<data_dir>/backups/postgres/`.
@@ -687,12 +688,12 @@ def _valid_name(name: str) -> str:
     return name
 
 
-async def restore(file: Path, into: str, *, drill: bool = False) -> dict[str, Any]:
+async def restore(file: Path, into: str, *, drill: bool = False, keep_failed: bool = False) -> dict[str, Any]:
     """Load `file` into a new database `into` and compare its row counts with the manifest.
     Returns {database, revision, tables, mismatches, missing_manifest}. Never the live database.
     A checksum recorded for the file must match. `drill`: only a dump with a recorded checksum,
-    restored as a role without superuser rights where the app's role has them."""
-    import asyncpg
+    restored as a role without superuser rights where the app's role has them. When the restore
+    fails, `into` is dropped again, unless `keep_failed`."""
 
     _, live = _conninfo()
     into = _valid_name(into)
@@ -712,18 +713,13 @@ async def restore(file: Path, into: str, *, drill: bool = False) -> dict[str, An
                         "wrote (restore another by hand with --into once you trust it)")
     role = await _restricted_role() if drill else None
     await _create_database(into, owner=role)
-    args = [_bin("pg_restore"), "--dbname", into, "--no-owner", "--exit-on-error", "--no-password"]
-    if role:
-        await _create_extensions(into)
-        # As the restricted role: no COPY ... FROM PROGRAM, no other superuser statement.
-        args += [f"--role={role}", "--no-privileges", "--no-comments"]
-    await _run_from_file(args, _env(into), file)
-    conn = await asyncpg.connect(_dsn(into))
     try:
-        counts = await count_rows(conn)
-        revision = await _revision(conn)
-    finally:
-        await conn.close()
+        counts, revision = await _load(file, into, role)
+    except BaseException as e:
+        if keep_failed:
+            raise DumpError(f"{e}; the half-restored database {into} was kept") from e
+        await asyncio.shield(drop_database(into))
+        raise DumpError(f"{e}; the half-restored database {into} was dropped") from e
     mismatches: dict[str, tuple[int | None, int | None]] = {}
     if manifest:
         want = manifest.get("tables") or {}
@@ -733,6 +729,23 @@ async def restore(file: Path, into: str, *, drill: bool = False) -> dict[str, An
     return {"database": into, "file": file.name, "revision": revision, "tables": counts,
             "mismatches": mismatches, "missing_manifest": manifest is None,
             "excluded_data": (manifest or {}).get("excluded_data") or {}}
+
+
+async def _load(file: Path, into: str, role: str | None) -> tuple[dict[str, int], list[str]]:
+    """pg_restore `file` into the new database `into`; its row counts and schema revision."""
+    import asyncpg
+
+    args = [_bin("pg_restore"), "--dbname", into, "--no-owner", "--exit-on-error", "--no-password"]
+    if role:
+        await _create_extensions(into)
+        # As the restricted role: no COPY ... FROM PROGRAM, no other superuser statement.
+        args += [f"--role={role}", "--no-privileges", "--no-comments"]
+    await _run_from_file(args, _env(into), file)
+    conn = await asyncpg.connect(_dsn(into))
+    try:
+        return await count_rows(conn), await _revision(conn)
+    finally:
+        await conn.close()
 
 
 async def restore_check(file: Path | None = None, keep: bool = False) -> dict[str, Any]:

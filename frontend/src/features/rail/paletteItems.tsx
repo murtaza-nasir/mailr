@@ -22,7 +22,7 @@ import type { ApiEvent, Collection } from '../calendar/types'
 import { useDefaults, useServerTags, useTaskLists } from '../tasks/api'
 import { useTaskCommands } from '../tasks/commands'
 import { listKey } from '../tasks/model'
-import { createCommand, goToDate, parseLine, quickChips, quickEventBody, quickTaskBody, type QuickCtx } from './quickCreate'
+import { createCommand, goToDate, goToText, newListName, parseLine, quickChips, quickEventBody, quickTaskBody, type QuickCtx } from './quickCreate'
 import { t as tr } from '../../i18n'
 
 export type PaletteSection = 'Create' | 'Calendar' | 'Tasks'
@@ -57,12 +57,6 @@ const urlOf = (c: Collection) => c.url ?? c.id
 /** ACT calendar.toggle_visibility @web.palette, ACT calendar.show_only @web.palette: the same path as the calendar app (calendar/visibility.ts). */
 const setHidden = (qc: QueryClient, targets: Collection[], hide: boolean, after?: Promise<unknown>) => saveVisibility(qc, targets, hide, after)
 
-/** "New list: Groceries": the name of a new task list, or null. */
-export function newListName(q: string): string | null {
-  const m = /^\s*(?:new|add|create)\s+list\s*:\s*(.*)$/i.exec(q)
-  return m ? m[1].trim() : null
-}
-
 /** ACT task.search @web.palette: open tasks matching the text (with the search operators), a few at a time. */
 function useTaskMatches(q: string, enabled: boolean) {
   const [text, setText] = useState(q)
@@ -96,7 +90,7 @@ export function usePaletteItems(q: string, setQ: (s: string) => void): { fixed: 
   const calCommands = useCalendarCommands().commands
   const taskCommands = useTaskCommands().commands
   const listName = newListName(q)
-  const plain = !!q.trim() && !createCommand(q) && listName === null && !/^\s*(go\s*to|goto|jump\s+to)\s/i.test(q)
+  const plain = !!q.trim() && !createCommand(q) && listName === null && goToText(q) === null
   const matches = useTaskMatches(q, plain).data
 
   const base: Omit<QuickCtx, 'now'> = useMemo(() => ({
@@ -119,7 +113,7 @@ export function usePaletteItems(q: string, setQ: (s: string) => void): { fixed: 
       for (const v of VIEWS)
         out.push({ id: `cal:view:${v.view}`, section: 'Calendar', label: tr('rail.paletteItems.calendarView', { label: v.label }), icon: v.icon, run: () => { remember(v.view); nav(calendarPath(v.view, null)) } })
     if (route.app === 'calendar')
-      for (const c of calCommands) if (c.enabled) out.push({ id: `cal:cmd:${c.id}`, section: 'Calendar', label: c.id.startsWith('view-') ? tr('rail.paletteItems.calendarView', { label: c.label }) : c.label, hint: c.on ? 'showing' : undefined, icon: c.icon, keys: c.shortcut, run: () => c.run(null) })
+      for (const c of calCommands) if (c.enabled) out.push({ id: `cal:cmd:${c.id}`, section: 'Calendar', label: c.id.startsWith('view-') ? tr('rail.paletteItems.calendarView', { label: c.label }) : c.label, hint: c.on ? tr('rail.paletteItems.showing') : undefined, icon: c.icon, keys: c.shortcut, run: () => c.run(null) })
     if (route.app === 'tasks')
       for (const c of taskCommands) if (c.enabled) out.push({ id: `task:cmd:${c.id}`, section: 'Tasks', label: c.label, icon: c.icon, keys: c.shortcut, run: () => c.run(null) })
     const eventCals = (cols ?? []).filter((c) => c.events !== false && !c.error)
@@ -219,7 +213,7 @@ export function usePaletteItems(q: string, setQ: (s: string) => void): { fixed: 
       out.push({ id: 'cal:search', section: 'Calendar', label: tr('rail.paletteItems.searchEventsFor', { q: q.trim() }), icon: <Search />, run: () => nav(calendarSearchPath(q.trim())) })
       // ACT task.search: the first matches open in Tasks; the last item runs the search there.
       for (const t of plain ? matches ?? [] : [])
-        out.push({ id: `task:match:${t.uid}`, section: 'Tasks', label: t.summary || '(untitled)', hint: 'task', icon: <CircleCheck />, run: () => nav(taskPath(t.uid)) })
+        out.push({ id: `task:match:${t.uid}`, section: 'Tasks', label: t.summary || tr('common.noTitle'), hint: tr('common.task'), icon: <CircleCheck />, run: () => nav(taskPath(t.uid)) })
       out.push({ id: 'task:search', section: 'Tasks', label: tr('rail.paletteItems.searchTasksFor', { q: q.trim() }), icon: <Search />, run: () => nav(taskSearchPath(q.trim())) })
     }
     return out

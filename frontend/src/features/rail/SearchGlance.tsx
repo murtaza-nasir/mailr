@@ -53,7 +53,7 @@ interface Hit {
 }
 
 function useHits(q: string, kind: 'event' | 'task') {
-  const query = kind === 'task' ? tr('rail.searchGlance.isDone', { q }) : q
+  const query = kind === 'task' ? `${q} -is:done` : q  // i18n-ignore: search operator, not prose
   return useQuery<Hit[]>({
     queryKey: [...qk.calendar.search(query), kind],
     queryFn: async ({ signal }) => {

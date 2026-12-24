@@ -39,7 +39,7 @@ async def test_admin_makes_an_invite_and_the_member_sets_a_password(app, admin_c
     assert inv["has_account"] is False
     # The mail that carries the link (the dialog's "Email it" fills a draft with it): the link and its last day.
     assert inv["mail"]["subject"] == "Your Mailr invite"
-    assert inv["url"] in inv["mail"]["body"] and "It works once, until " in inv["mail"]["body"]
+    assert inv["url"] in inv["mail"]["body"] and "The link can be used once, until " in inv["mail"]["body"]
     token = _token(inv["url"])
     # Only the hash is kept.
     async with sessionmaker()() as db:

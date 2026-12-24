@@ -147,7 +147,7 @@ test.describe('large sections', () => {
     await act(page, 'unread', 'Delete all')
     const dialog = page.getByRole('dialog')
     await expect(dialog).toContainText(`Delete ${total} conversations in Unread?`)
-    await expect(dialog).toContainText('They move to Trash.')
+    await expect(dialog).toContainText('The conversations are moved to Trash.')
     await expect(dialog.getByRole('button', { name: `Delete ${total}` })).toHaveClass(/danger/)
     await expect(dialog.getByRole('button', { name: `Delete ${total}` })).toBeFocused()
     await dialog.getByRole('button', { name: 'Cancel' }).click()

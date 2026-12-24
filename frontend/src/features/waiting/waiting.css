@@ -7,7 +7,7 @@
 .popover.wb-pop {
   width: min(440px, calc(100vw - 16px));
   max-width: calc(100vw - 16px);
-  max-height: min(760px, calc(100vh - 72px));
+  max-height: min(760px, calc(100dvh - 72px));
 }
 .wb-body {
   display: flex;
@@ -120,4 +120,23 @@
 }
 [data-ui-theme='office'] .ap-group {
   border-radius: var(--radius-sm);
+}
+
+/* The approval history, in place of the list (ApprovalHistory) */
+.wb-history-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-block: 6px;
+  padding-inline: 10px 6px;
+}
+.wb-history-row .status-pill {
+  flex: none;
+}
+.wb-history .wb-row-sub.wb-bad {
+  white-space: normal;
+}
+.wb-more {
+  margin-inline-start: 10px;
+  margin-block-end: 8px;
 }

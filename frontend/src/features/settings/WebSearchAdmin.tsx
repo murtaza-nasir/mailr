@@ -168,10 +168,10 @@ export function WebSearchSection() {
                     {tr('settings.webSearchAdmin.test')}
                   </button>
                   <button type="button" className="btn text sm" onClick={() => setEditing(p)}>
-                    {tr('common.edit')}
+                    {tr('common.edit2')}
                   </button>
                   <button type="button" className="btn text sm" onClick={() => setDeleting(p)}>
-                    {tr('common.delete')}
+                    {tr('common.delete2')}
                   </button>
                 </td>
               </tr>

@@ -32,20 +32,20 @@
     <string name="tasks_chip_tomorrow_at">Mañana %1$s</string>
     <string name="tasks_qa_after_done">%1$s, tras completar</string>
     <string name="tasks_qa_priority">Prioridad %1$s</string>
-    <string name="tasks_qa_new_list">Nueva lista %1$s</string>
+    <string name="tasks_qa_new_list">Nueva lista de tareas %1$s</string>
     <string name="tasks_qa_remind">Recordar %1$s</string>
     <string name="tasks_swipe_complete">Completar</string>
     <string name="tasks_swipe_reschedule">Reprogramar</string>
     <string name="tasks_swipe_delete">Eliminar</string>
     <string name="tasks_swipe_move">Mover a lista</string>
     <string name="tasks_share_sign_in">Inicia sesión en Mailr y vuelve a compartir.</string>
-    <string name="tasks_share_queued">Tarea guardada. En cola hasta que vuelvas a estar en línea.</string>
+    <string name="tasks_share_queued">Tarea guardada. En cola hasta que haya conexión.</string>
     <string name="tasks_share_added">Tarea añadida</string>
     <string name="tasks_drawer_title">Tareas</string>
-    <string name="tasks_my_lists">Mis listas</string>
+    <string name="tasks_my_lists">Mis listas de tareas</string>
     <string name="tasks_edit">Editar</string>
     <string name="tasks_read_only">Solo lectura</string>
-    <string name="tasks_new_list">Nueva lista</string>
+    <string name="tasks_new_list">Nueva lista de tareas</string>
     <string name="tasks_tags">Etiquetas</string>
     <string name="tasks_manage">Gestionar</string>
     <string name="tasks_qa_placeholder">Añadir tarea: Llamar a Dana vie 15:00</string>
@@ -131,7 +131,7 @@
     <string name="tasks_colour_grape">Uva</string>
     <string name="tasks_colour_graphite">Grafito</string>
     <string name="tasks_colour_cocoa">Cacao</string>
-    <string name="tasks_edit_lists">Editar listas</string>
+    <string name="tasks_edit_lists">Editar listas de tareas</string>
     <string name="tasks_close">Cerrar</string>
     <string name="tasks_move_up">Subir</string>
     <string name="tasks_move_down">Bajar</string>
@@ -159,7 +159,7 @@
     <string name="tasks_no_colour">Sin color</string>
     <string name="tasks_delete_tag_title">¿Eliminar @%1$s?</string>
     <string name="tasks_delete_tag_text">La etiqueta se elimina de todas las tareas. Las tareas se mantienen.</string>
-    <string name="tasks_edit_list">Editar lista</string>
+    <string name="tasks_edit_list">Editar lista de tareas</string>
     <string name="tasks_name">Nombre</string>
     <string name="tasks_auto_colour">Color automático</string>
     <string name="tasks_create">Crear</string>
@@ -169,14 +169,14 @@
         <item quantity="other">Mover %d tareas a otra lista</item>
     </plurals>
     <string name="tasks_chosen">Elegidas</string>
-    <string name="tasks_delete_them_too">Eliminarlas también</string>
+    <string name="tasks_delete_them_too">Eliminar también las tareas</string>
     <plurals name="tasks_delete_list_and_tasks">
         <item quantity="one">Elimina la lista y su %d tarea. Esto no se puede deshacer.</item>
         <item quantity="other">Elimina la lista y sus %d tareas. Esto no se puede deshacer.</item>
     </plurals>
     <string name="tasks_delete_list_only">Elimina la lista.</string>
     <string name="tasks_delete_again">Toca Eliminar de nuevo para confirmar.</string>
-    <string name="tasks_delete_list">Eliminar lista</string>
+    <string name="tasks_delete_list">Eliminar lista de tareas</string>
     <string name="tasks_a11y_move_up">Subir</string>
     <string name="tasks_a11y_move_down">Bajar</string>
     <string name="tasks_a11y_make_subtask">Crear subtarea</string>
@@ -186,10 +186,10 @@
     <string name="tasks_a11y_drag">Arrastrar para reordenar</string>
     <string name="tasks_add">Añadir</string>
     <string name="tasks_a11y_open_task">Abrir tarea</string>
-    <string name="tasks_state_done">Hecho</string>
-    <string name="tasks_state_not_done">No hecho</string>
-    <string name="tasks_mark_not_done">Marcar como no hecho</string>
-    <string name="tasks_mark_done">Marcar como hecho</string>
+    <string name="tasks_state_done">Completada</string>
+    <string name="tasks_state_not_done">No completada</string>
+    <string name="tasks_mark_not_done">Reabrir</string>
+    <string name="tasks_mark_done">Completar</string>
     <string name="tasks_open_email">Abrir correo</string>
     <string name="tasks_open_tag">Abrir @%1$s</string>
     <string name="tasks_repeats">Se repite</string>
@@ -213,5 +213,5 @@
     <string name="tasks_fu_open">Abrir</string>
     <string name="tasks_fu_change">Cambiar fecha</string>
     <string name="tasks_fu_cancel">Cancelar seguimiento</string>
-    <string name="tasks_fu_to_task">Convertir en tarea</string>
+    <string name="tasks_fu_to_task">Crear una tarea</string>
 </resources>

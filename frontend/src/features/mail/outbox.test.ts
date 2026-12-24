@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Message } from '../../api/types'
-import { inOutbox, notSent, plainSendError, sendStateFor, type OutboxRow } from './outbox'
+import { inOutbox, noOutgoingServer, notSent, plainSendError, sendStateFor, type OutboxRow } from './outbox'
 
 const row = (o: Partial<OutboxRow>): OutboxRow => ({
   id: 1, status: 'queued', send_at: '', recipients: ['marco@example.org'], subject: 'Quote', identity_id: 1, token_name: null,
@@ -26,6 +26,12 @@ describe('send states', () => {
     expect(plainSendError('TimeoutError: timed out')).toMatch(/Couldn't reach the mail server/)
     expect(plainSendError('Sending was interrupted. The message may have been sent')).toMatch(/Check Sent/)
     expect(plainSendError('KeyError: x')).toBe('Not accepted by the mail server.')
+  })
+  it('says an account without an outgoing server needs one, and offers no Retry', () => {
+    const err = 'SendPermanentError: this account has no outgoing (SMTP) server configured'
+    expect(plainSendError(err)).toBe('This account has no outgoing server. Add one in Mail accounts.')
+    expect(noOutgoingServer(err)).toBe(true)
+    expect(noOutgoingServer('TimeoutError: timed out')).toBe(false)
   })
   it('lists a send that may have gone out with the ones not sent, so the user decides', () => {
     const maybe = row({ draft_id: 5, status: 'uncertain', error: 'Sending was interrupted after the message was handed to the mail server.' })

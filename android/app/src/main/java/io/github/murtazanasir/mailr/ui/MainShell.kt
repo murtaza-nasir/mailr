@@ -115,20 +115,25 @@ internal fun MainShell(
     // An item opened from Ambrose's chat (a citation or a source) shows in its own tab; back returns to
     // the chat until another tab is chosen.
     var fromAssistant by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    val chooseTab: (Tab) -> Unit = { t -> fromAssistant = false; setTab(t) }
+    // The tab last chosen inside the app (the bar, the rail, a link between tabs): Back there returns
+    // to Mail. A tab a shortcut, widget or notification opened leaves the app on Back, as before.
+    var chosenTab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<Tab?>(null) }
+    val inAppTab: (Tab) -> Unit = { t -> chosenTab = t; setTab(t) }
+    val chooseTab: (Tab) -> Unit = { t -> fromAssistant = false; inAppTab(t) }
+    BackToMail(tab != Tab.MAIL && chosenTab == tab) { chosenTab = null; setTab(Tab.MAIL) }
     AppNavigation(tab, chooseTab, inboxUnread, assistantBadge = waiting?.size ?: 0, assistantName = assistantName) {
         when (tab) {
-            Tab.MAIL -> MailPane(g, nav, mailbox, assistant, snackbar, openTarget, clearTarget, setTab,
-                openNote = { id -> openNotes(Destination.Notes("note", id)) })
+            Tab.MAIL -> MailPane(g, nav, mailbox, assistant, snackbar, openTarget, clearTarget, inAppTab,
+                openNote = { id -> chosenTab = Tab.NOTES; openNotes(Destination.Notes("note", id)) })
             Tab.ASSISTANT -> AssistantRoute(nav, assistant, onOpenCitation = { c ->
                 val notes = notesTarget(c)
                 val record = recordTarget(c)
                 when {
-                    notes != null -> { fromAssistant = true; openNotes(notes) }
+                    notes != null -> { fromAssistant = true; chosenTab = Tab.NOTES; openNotes(notes) }
                     openRecordingCitation(recordings, ctx, c) || openWebCitation(ctx, c) -> Unit
                     // An event or task citation opens the record in its tab (the web opens eventPath / taskPath).
-                    record is Destination.Event -> { fromAssistant = true; requestEvent(EventRequest(record.uid, record.occurrence)); setTab(Tab.CALENDAR) }
-                    record is Destination.Task -> { fromAssistant = true; requestTask(record.uid!!); setTab(Tab.TASKS) }
+                    record is Destination.Event -> { fromAssistant = true; requestEvent(EventRequest(record.uid, record.occurrence)); inAppTab(Tab.CALENDAR) }
+                    record is Destination.Task -> { fromAssistant = true; requestTask(record.uid!!); inAppTab(Tab.TASKS) }
                     else -> openTargetFrom(c)?.let { fromAssistant = true; openConversation(it) }
                 }
             })
@@ -136,7 +141,7 @@ internal fun MainShell(
             Tab.CALENDAR -> CalendarRoute(calendarVm, prefs.morningHour, prefs.defaultEventReminder.takeIf { it >= 0 },
                 eventRequest, clearEventRequest, openEmail = { id -> openConversation(Destination.Conversation(id)) },
                 // ACT task.create @android.tasks: "Task" in the FAB menu opens Tasks with the quick-add bar focused.
-                newTask = { requestTask(NEW_TASK_REQUEST); setTab(Tab.TASKS) },
+                newTask = { requestTask(NEW_TASK_REQUEST); inAppTab(Tab.TASKS) },
                 // ACT event.email_guests @android.editor: the composer, addressed to the guests.
                 compose = { to, subject, body -> nav.openCompose(ComposeArgs(to = to, subject = subject, body = body)) },
                 // Ask assistant: the ask capture about this occurrence (context.focused_event); Send opens
@@ -147,7 +152,7 @@ internal fun MainShell(
                 screenShortcut = androidx.compose.runtime.remember(g) { g.noteShortcuts.screen(io.github.murtazanasir.mailr.ui.notes.ScreenShortcuts.CALENDAR) })
             Tab.NOTES -> io.github.murtazanasir.mailr.ui.notes.NotesTab(g, notesRequest, clearNotesRequest,
                 openConversation = { id -> openConversation(Destination.Conversation(id)) },
-                openTask = { uid -> requestTask(uid); setTab(Tab.TASKS) })
+                openTask = { uid -> requestTask(uid); inAppTab(Tab.TASKS) })
             Tab.TASKS -> TasksRoute(tasksVm, prefs.morningHour, taskRequest, clearTaskRequest,
                 openEmail = { id -> openConversation(Destination.Conversation(id)) },
                 // Ask assistant: the ask capture about this task (context.focused_task); Send opens the chat
@@ -180,6 +185,15 @@ internal fun BackToAssistant(enabled: Boolean, tab: Tab, onBack: () -> Unit) {
     androidx.compose.runtime.key(tab) {
         androidx.activity.compose.BackHandler(enabled, onBack)
     }
+}
+
+/**
+ * Back on a tab chosen inside the app returns to Mail. Composed before the tabs' content, so the
+ * tab's own Back (a pane, a search, an open item) comes first.
+ */
+@Composable
+internal fun BackToMail(enabled: Boolean, onBack: () -> Unit) {
+    androidx.activity.compose.BackHandler(enabled, onBack)
 }
 
 /**

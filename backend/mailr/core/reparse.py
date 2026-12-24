@@ -1,22 +1,22 @@
 """Recompute fields derived from the raw message for mail already stored.
 
-`mailr langid-backfill` stores the language of recent mail ingested before language
-identification existed (core/langid.py). `mailr resnippet` rebuilds the list previews
+`mailr maintenance langid-backfill` stores the language of recent mail ingested before language
+identification existed (core/langid.py). `mailr maintenance resnippet` rebuilds the list previews
 (mime.preview) of recent mail after the preview rules change; the conversation previews follow
 (threading.refresh). Both read each message from the store, run in batches with a commit per
 batch, and can be stopped and run again: a message whose preview or language is already
 current is left as it is.
 
-`mailr reparse-attached-emails` parses again the mail stored while the text of attached
+`mailr maintenance reparse-attached-emails` parses again the mail stored while the text of attached
 emails (message/rfc822) leaked into the outer message's body (attached_emails).
 
-`mailr unplaced-images-backfill` lists as attachments the inline images that the HTML of stored
+`mailr maintenance unplaced-images-backfill` lists as attachments the inline images that the HTML of stored
 mail never shows (unplaced_images_backfill).
 
-`mailr delivered-to-backfill` stores the receiving addresses (core/delivery.py) of mail stored
+`mailr maintenance delivered-to-backfill` stores the receiving addresses (core/delivery.py) of mail stored
 before Envelope-To and the Received `for` clause were read (delivered_to_backfill).
 
-`mailr share-origin-backfill` repairs the phone's "Send to self" shares stored between the change
+`mailr maintenance share-origin-backfill` repairs the phone's "Send to self" shares stored between the change
 that stopped marking them as sent by the user and messages.origin (share_origin_backfill).
 """
 

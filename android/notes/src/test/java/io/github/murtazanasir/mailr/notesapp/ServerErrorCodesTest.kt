@@ -108,8 +108,8 @@ class ServerErrorCodesTest {
 
     @Test fun withoutTheCatalogueTheEnglishDetailIsShown() = runBlocking {
         val e = failure { client.get("case/0", JsonObject.serializer()) }
-        assertEquals("another template already uses ;sig", e.shownDetail())
-        assertEquals("another template already uses ;sig", e.userMessage())
+        assertEquals("Another template already uses ;sig", e.shownDetail())
+        assertEquals("Another template already uses ;sig", e.userMessage())
     }
 
     private suspend fun failure(block: suspend () -> Unit): ApiException {

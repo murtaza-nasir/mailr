@@ -6,7 +6,7 @@
     <string name="askui_close">关闭</string>
     <string name="askui_title">询问 %1$s</string>
     <string name="askui_voice_on_device">语音在本设备上处理</string>
-    <string name="askui_voice_server">语音已发送至您的语音服务器</string>
+    <string name="askui_voice_server">语音已发送至语音服务器</string>
     <string name="askui_voice_none">无可用听写功能。请改用输入。</string>
     <string name="askui_remove_about">从问题中移除 %1$s</string>
     <string name="askui_hint_approval">提出问题，例如：为什么这需要审批？</string>

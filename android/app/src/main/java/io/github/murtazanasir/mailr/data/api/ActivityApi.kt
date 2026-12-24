@@ -29,7 +29,7 @@ data class ActivityItem(
     val actor: String get() = when (who) {
         "you" -> AppText.get(R.string.api_activity_you)
         "ambrose" -> io.github.murtazanasir.mailr.i18n.AssistantName.now()
-        "agent" -> by?.takeIf { it.isNotBlank() } ?: AppText.get(R.string.api_activity_an_agent)
+        "agent" -> by?.takeIf { it.isNotBlank() } ?: AppText.get(R.string.appr_an_agent)
         "admin" -> by?.takeIf { it.isNotBlank() }?.let { AppText.get(R.string.api_activity_admin_named, it) } ?: AppText.get(R.string.api_activity_admin)
         else -> "Mailr"
     }

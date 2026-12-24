@@ -16,7 +16,8 @@ import { formatRelative } from '../../lib/format'
 import { toast, toastError } from '../../stores/ui'
 import { PrepareFields, presetSummary, type Preset } from './PrepareUser'
 import { openComposeWith } from '../compose/mailtoLinks'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
+import { Section } from './common'
 
 export interface Invite {
   id: number
@@ -40,7 +41,7 @@ export interface NewInvite extends Invite {
 }
 
 /** "Tue 13 Oct": the day an invite ends. */
-export const endDate = (iso: string) => new Date(iso).toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
+export const endDate = (iso: string) => new Date(iso).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
 
 const STATE: Record<Invite['state'], string> = { ok: t('common.waiting'), used: t('settings.inviteMember.joined'), revoked: t('settings.inviteMember.withdrawn'), expired: t('common.expired') }
 
@@ -69,8 +70,8 @@ export function InvitesList() {
   const recent = (q.data?.items ?? []).filter((i) => i.state === 'ok' || Date.now() - Date.parse(i.used_at ?? i.revoked_at ?? i.expires_at) < 14 * 86_400_000)
   if (!recent.length) return null
   return (
+    <Section title={t('settings.inviteMember.invites')}>
     <div className="invites" data-testid="invites-list">
-      <b style={{ display: 'block', margin: '16px 0 4px' }}>{t('settings.inviteMember.invites')}</b>
       <div className="table-wrap">
         <table className="table">
           <thead>
@@ -103,6 +104,7 @@ export function InvitesList() {
         </table>
       </div>
     </div>
+    </Section>
   )
 }
 

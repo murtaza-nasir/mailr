@@ -183,7 +183,7 @@ async def test_a_remembered_keep_is_kept_with_the_reason_and_hard_rules_win(clie
     assert r.kept == {str(starred): "starred"}  # the hard keep rule beats a remembered trash
     card = pa.preview["review"]
     kept = {k["conversation_id"]: k for k in card["kept"]}
-    assert kept[plain]["reason"] == "your past choice" and kept[plain]["past"] is True
+    assert kept[plain]["reason"] == "an earlier choice" and kept[plain]["past"] is True
     assert {g["move"]: g["conversation_ids"] for g in pa.payload["plan"]} == {"trash": [other]}
 
 
@@ -274,3 +274,18 @@ async def test_the_migration_goes_up_and_down():
     async with sessionmaker()() as db:
         await db.run_sync(lambda s: run(s.connection()))
         await db.rollback()  # DDL is transactional in Postgres: the table stays as it was
+
+
+async def test_a_senders_spam_counts_as_spam_not_archived(user, raw):
+    """A3c-011: the Spam role is junk; the sender's conversations there are counted as `s`."""
+    from mailr.agent import review
+
+    _, spam = await _ingest(user, raw("Junk one", frm="Promo <deals@promo-a3c.example>"))
+    _, now = await _ingest(user, raw("Junk now", frm="Promo <deals@promo-a3c.example>",
+                                     date="Mon, 05 Oct 2026 10:00:00 +0000"))
+    async with sessionmaker()() as db:
+        roles = {lb.role: lb.id for lb in (await db.execute(select(Label).where(Label.user_id == user.id))).scalars()}
+        await db.execute(update(Conversation).where(Conversation.id == spam).values(label_ids=[roles["junk"]]))
+        await db.commit()
+        rows = {x["id"]: x for x in await review._rows(db, [now])}
+    assert rows[now]["hist"] == {"t": 0, "a": 0, "i": 0, "s": 1}

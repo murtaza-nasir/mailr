@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import logging
 import os
 import re
 from datetime import UTC, datetime, timedelta
@@ -30,6 +31,8 @@ from mailr.core.store import user_store
 from mailr.db import get_db
 from mailr.i18n import ApiError
 from mailr.models import ApiToken, Connector, Identity, Label, Message, Outbox
+
+log = logging.getLogger("mailr.send")
 
 router = APIRouter(tags=["mail"])
 
@@ -111,7 +114,8 @@ async def _run_action(body: ActionIn, p: Principal, db: AsyncSession, by: str):
     # Settings → Activity (core/activity.py): the change, and its undo with internal ids.
     from mailr.core import activity
 
-    act_entry = activity.mail(body.action, msgs, body.ids, by, res.get("undo"))
+    act_entry = activity.mail(body.action, msgs, body.ids, by, res.get("undo"),
+                              subject=await activity.conversation_subject(db, msgs))
     # The undo payload is sent back as is, so its ids are in public form (core/publicid.py):
     # `labels` is keyed by message id, `ids` are conversations or messages as `by` says.
     if res.get("undo") and res["undo"].get("labels"):
@@ -534,7 +538,7 @@ async def delete_label(lid: int, p: Principal = Depends(scope("label")), db: Asy
         return held
     store = await user_store(db, p.user)
     children = list((await db.execute(select(Label).where(
-        Label.user_id == p.user_id, Label.name.startswith(lb.name + "/")))).scalars())
+        Label.user_id == p.user_id, Label.name.startswith(lb.name + "/", autoescape=True)))).scalars())
     doomed = [lb.name] + [c.name for c in children]
     doomed_ids = [lid] + [c.id for c in children]
     # Every conversation carrying the label OR one of its children needs its aggregates redone.
@@ -752,6 +756,17 @@ def _live_by(p: Principal) -> str:
     return live.who(p)
 
 
+async def _pending_send_out(db: AsyncSession, user_id: int, draft_id: int) -> dict[str, Any] | None:
+    """The send that waits to go out with this draft (core/sendgate.PENDING_SEND): the draft
+    cannot change until that send is cancelled."""
+    from mailr.core.sendgate import pending_send
+
+    ob = await pending_send(db, user_id, draft_id)
+    if ob is None:
+        return None
+    return {"id": ob.id, "status": ob.status, "send_at": ob.send_at.isoformat() if ob.send_at else None}
+
+
 @router.get("/drafts/{mid}")
 async def get_draft(mid: int, p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
     from mailr.core.drafts import draft_payload, live_version, load_draft
@@ -760,7 +775,8 @@ async def get_draft(mid: int, p: Principal = Depends(scope("read")), db: AsyncSe
     # The version first: it may read the draft again (core/live.py `state`), and the payload must be
     # the copy that version holds.
     version = await live_version(db, p, m)
-    out = {"draft": message_out(m), "payload": await draft_payload(db, p, m), "version": version}
+    out = {"draft": message_out(m), "payload": await draft_payload(db, p, m), "version": version,
+           "pending_send": await _pending_send_out(db, p.user_id, m.id)}
     await db.commit()
     return out
 
@@ -858,17 +874,47 @@ async def outbox(status: str | None = None, scheduled: bool = False, active: boo
 
 
 @router.post("/outbox/{oid}/cancel")
-async def cancel(oid: int, p: Principal = Depends(scope("draft")), db: AsyncSession = Depends(get_db)):
+async def cancel(oid: int, reopen: bool = False, p: Principal = Depends(scope("draft")),
+                 db: AsyncSession = Depends(get_db)):
+    """`reopen`: the message goes back to a compose window (Undo, Edit). A message sent with no
+    saved draft (sent before the first autosave) is then saved as a draft, so a reload or a
+    closed tab keeps it; a saved draft takes the text that was sent. `draft_id` names that draft."""
     gate = SendGate(db, p)
     ob = await gate.cancel(oid)
     await audit(db, p, "send.cancel", str(oid))
     await db.commit()
-    draft_id = int(ob.draft_jmap_id) if ob.draft_jmap_id else None
+    jid = ob.draft_jmap_id or ""
+    draft_id = int(jid) if jid.isdigit() else None
     if draft_id:
         d = await db.get(Message, draft_id)
         if not d or d.deleted:
             draft_id = None
-    return {"outbox": outbox_out(ob), "payload": ob.payload, "draft_id": draft_id}
+    payload = ob.payload or {}
+    out = outbox_out(ob)
+    if reopen and draft_id is not None and not payload.get("_system"):
+        # Text typed after the last autosave went out with the send: the draft takes it, so the
+        # window reopens the draft as it was sent.
+        from mailr.core.drafts import save_draft
+
+        try:
+            await save_draft(db, p, dict(payload), draft_id, by=_live_by(p))
+            await db.commit()
+        except Exception:  # the send is cancelled either way; the draft keeps its last save
+            await db.rollback()
+            log.warning("could not put the cancelled send %s into its draft", oid, exc_info=True)
+    elif reopen and draft_id is None and not payload.get("_system"):
+        from mailr.core.drafts import save_draft
+
+        try:
+            m = await save_draft(db, p, dict(payload), None, by=_live_by(p))
+            ob.draft_jmap_id = str(m.id)
+            await audit(db, p, "drafts.create", str(m.id), {"subject": payload.get("subject")})
+            await db.commit()
+            draft_id = m.id
+        except Exception:  # the send is cancelled either way; the window still opens
+            await db.rollback()
+            log.warning("could not save the cancelled send %s as a draft", oid, exc_info=True)
+    return {"outbox": out, "payload": payload, "draft_id": draft_id}
 
 
 # ACT draft.retry_send @api
@@ -917,13 +963,3 @@ async def _token_name(db: AsyncSession, token_id: int | None) -> str | None:
         return None
     t = await db.get(ApiToken, token_id)
     return t.name if t else None
-
-
-@router.get("/identities/default")
-async def default_identity(p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
-    i = (await db.execute(select(Identity).where(Identity.user_id == p.user_id).order_by(Identity.is_default.desc(), Identity.id))).scalars().first()
-    if not i:
-        raise ApiError(404, "mail.no_identities")
-    return {"id": i.id, "email": i.email, "name": i.name}
-
-

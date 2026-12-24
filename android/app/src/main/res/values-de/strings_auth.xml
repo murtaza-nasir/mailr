@@ -4,5 +4,5 @@
     <string name="auth_handover_not_notes">Nur die Notizen-App kann diese Anmeldung verwenden.</string>
     <string name="auth_handover_invalid">Ungültige Anmeldeanfrage.</string>
     <string name="auth_handover_signed_out">Die Mailr-App ist nicht angemeldet.</string>
-    <string name="auth_handover_unreachable">Dein Server konnte nicht erreicht werden. %1$s</string>
+    <string name="auth_handover_unreachable">Der Server konnte nicht erreicht werden. %1$s</string>
 </resources>

@@ -50,7 +50,9 @@ async def people(db: AsyncSession, me: User) -> list[User]:
     mine = set(effective_groups(me))
     if not mine:
         return []
-    users = (await db.execute(select(User).where(User.disabled.is_(False), User.id != me.id)
+    # Only the people who share their free/busy are read (the setting is JSON true).
+    users = (await db.execute(select(User).where(User.disabled.is_(False), User.id != me.id,
+                                                 User.settings[SETTING].astext == "true")
                               .order_by(User.name, User.email))).scalars().all()
     out = []
     for u in users:

@@ -1,10 +1,10 @@
-import { X } from 'lucide-react'
+import { RotateCw, X } from 'lucide-react'
 import { formatSize } from '../../lib/format'
 import type { PendingAttachment } from './composeModel'
 import { t } from '../../i18n'
 
-/** The compose form's attachments: name, size or upload progress, and Remove. */
-export function AttachmentList({ atts, onRemove }: { atts: PendingAttachment[]; onRemove: (a: PendingAttachment) => void }) {
+/** The compose form's attachments: name, size or upload progress, Retry after a failed upload, and Remove. */
+export function AttachmentList({ atts, onRemove, onRetry }: { atts: PendingAttachment[]; onRemove: (a: PendingAttachment) => void; onRetry?: (a: PendingAttachment) => void }) {
   return (
     <div className="compose-atts">
       {atts.map((a) => (
@@ -20,6 +20,11 @@ export function AttachmentList({ atts, onRemove }: { atts: PendingAttachment[]; 
             <span className="progress" aria-label={t('compose.attachmentList.uploading')}>
               <span style={{ width: `${Math.round(a.progress * 100)}%` }} />
             </span>
+          )}
+          {a.error && a.file && onRetry && (
+            <button type="button" className="icon-btn xs" aria-label={t('compose.attachmentList.retryUpload', { filename: a.filename })} data-tip={t('common.retry')} onClick={() => onRetry(a)}>
+              <RotateCw size={14} />
+            </button>
           )}
           <button type="button" className="icon-btn xs" aria-label={t('compose.attachmentList.remove', { filename: a.filename })} onClick={() => onRemove(a)}>
             <X size={14} />

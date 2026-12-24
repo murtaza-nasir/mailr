@@ -198,7 +198,7 @@ class CalendarAppTest {
         val vm = h.vm { CalendarViewModel(h.g) }
         vm.requestTimes(series, tomorrow.atTime(16, 0), tomorrow.atTime(17, 0))
         compose.setContent { MaterialTheme { ChangePrompt(vm.prompt.collectAsStateValue(), vm) } }
-        compose.onNodeWithText("Change recurring event").assertExists()
+        compose.onNodeWithText("Change repeating event").assertExists()
         compose.onNodeWithText("OK").performClick()
         compose.onNodeWithText("Send update to 2 guests?").assertExists()
         compose.onNodeWithText("Don't send").performClick()
@@ -385,7 +385,7 @@ class CalendarAppTest {
         compose.setContent {
             MaterialTheme { TravelBanner(ZoneId.of("Europe/Lisbon"), ZoneId.of("America/New_York")) { vm.prefs.setTravel("Europe/Lisbon", it) } }
         }
-        compose.onNodeWithText("Your phone is in Lisbon", substring = true).assertExists()
+        compose.onNodeWithText("This phone is in Lisbon", substring = true).assertExists()
         compose.onNodeWithText("Home (New York)").performClick()
         h.until("home zone shown") { vm.displayZone.value == ZoneId.of("America/New_York") }
         assertEquals("home", vm.prefs.travel.value["Europe/Lisbon"])

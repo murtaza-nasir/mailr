@@ -839,6 +839,11 @@ async def apply(ctx: ActionContext, msgs: list[Message], action: str, args: dict
     handler = _HANDLERS.get(action)
     if handler is None:
         raise HTTPException(400, f"unknown action {action}")
+    # Held Screener mail moved to the Inbox by hand allows its sender (core/screener.allow_moved);
+    # the Screener's own Allow passes "_screener".
+    screened = [m for m in msgs if m.screened_key] if not args.pop("_screener", False) and (
+        action == "inbox" or (action in ("add_labels", "move")
+                              and (await ctx.role("inbox")).id in set(_label_args(args)))) else []
     r = _Run(ctx, msgs, action, args)
     try:
         undo = await handler(r)
@@ -856,6 +861,10 @@ async def apply(ctx: ActionContext, msgs: list[Message], action: str, args: dict
 
     await ctx.db.flush()
     await threading.refresh(ctx.db, ctx.uid, r.conv_ids)
+    if screened:
+        from mailr.core import screener
+
+        await screener.allow_moved(ctx.db, ctx.uid, screened)
     return {"ok": True, "affected": len(msgs), "undo": undo}
 
 

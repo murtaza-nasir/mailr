@@ -353,8 +353,10 @@ async def linked(target_kind: str, ref: str | None = None, conversation_id: int 
 
 class NoteIn(BaseModel):
     kind: str = Field("text", pattern="^(text|checklist)$")
-    title: str = Field("", max_length=500)
-    body: str = Field("", max_length=20_000)
+    # The limits are checked by actions.check_text (a translated message); these bounds only stop
+    # oversized requests.
+    title: str = Field("", max_length=5_000)
+    body: str = Field("", max_length=200_000)
     lines: str | None = Field(None, max_length=50_000)
     items: list[dict[str, Any]] | None = Field(None, max_length=1000)
     color: str | None = None
@@ -383,8 +385,8 @@ async def get_note(note_id: str, p: Principal = Depends(notes_user), db: AsyncSe
 
 class NotePatch(BaseModel):
     base_version: int | None = None
-    title: str | None = Field(None, max_length=500)
-    body: str | None = Field(None, max_length=20_000)
+    title: str | None = Field(None, max_length=5_000)  # checked by actions.check_text
+    body: str | None = Field(None, max_length=200_000)
     color: str | None = None
     shopping: bool | None = None
     checked_at_bottom: bool | None = None
@@ -461,6 +463,7 @@ async def put_state(note_id: str, body: StateIn, p: Principal = Depends(notes_us
 
 class RemindIn(BaseModel):
     at: list[str] = Field(default_factory=list, max_length=10)
+    restore: bool = False  # an undo: the times passed since come back as fired
 
 
 # ACT note.remind @api
@@ -531,7 +534,7 @@ class ItemPatch(BaseModel):
     checked: bool | None = None
     device_at: str | None = None
     undo: bool = False  # the undo of a check: applies whatever the device times say
-    text: str | None = Field(None, max_length=1000)
+    text: str | None = Field(None, max_length=10_000)  # checked by actions (a translated message)
     parse: bool = False
     keep: list[str] | None = None
     qty: dict[str, Any] | None = None
@@ -667,8 +670,10 @@ async def undismiss(note_id: str, key: str, p: Principal = Depends(notes_user), 
 @router.get("/notes/{note_id}/revisions")
 async def revisions(note_id: str, p: Principal = Depends(notes_user), db: AsyncSession = Depends(get_db)):
     note = await _note(db, p, note_id)
-    rows = (await db.execute(select(NoteRevision).where(NoteRevision.note_id == note.id)
-                             .order_by(NoteRevision.rev.desc()).limit(500))).scalars()
+    q = select(NoteRevision).where(NoteRevision.note_id == note.id)
+    if (since := await access.history_since(db, p.user, note)) is not None:
+        q = q.where(NoteRevision.at >= since)  # a view-only sharee: from the share on
+    rows = (await db.execute(q.order_by(NoteRevision.rev.desc()).limit(500))).scalars()
     return {"revisions": [core.revision_out(r) for r in rows]}
 
 
@@ -678,7 +683,8 @@ async def revision(note_id: str, rev: int, p: Principal = Depends(notes_user), d
     note = await _note(db, p, note_id)
     r = (await db.execute(select(NoteRevision).where(NoteRevision.note_id == note.id, NoteRevision.rev == rev))
          ).scalar_one_or_none()
-    if r is None:
+    since = await access.history_since(db, p.user, note) if r is not None else None
+    if r is None or (since is not None and r.at < since):
         raise ApiError(404, "notes.version_not_found")
     return core.revision_out(r, content=True)
 

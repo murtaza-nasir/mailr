@@ -6,7 +6,7 @@
     <string name="askui_close">Schließen</string>
     <string name="askui_title">%1$s fragen</string>
     <string name="askui_voice_on_device">Sprache auf diesem Gerät verarbeitet</string>
-    <string name="askui_voice_server">Sprache an deinen Sprachserver gesendet</string>
+    <string name="askui_voice_server">Sprache an den Sprachserver gesendet</string>
     <string name="askui_voice_none">Keine Diktierfunktion verfügbar. Bitte tippen.</string>
     <string name="askui_remove_about">%1$s aus der Frage entfernen</string>
     <string name="askui_hint_approval">Stellen Sie eine Frage, z. B. Warum braucht das eine Freigabe?</string>

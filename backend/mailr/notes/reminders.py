@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.calendar import ical
 from mailr.core.events import record_change
+from mailr.i18n import ApiError
 from mailr.models import ReminderSchedule, ReminderState, User
 from mailr.notes.models import Note, NoteReminder
 
@@ -118,13 +119,22 @@ async def _schedule(db: AsyncSession, user: User, note: Note, at: datetime) -> N
     row.local_only, row.planned_at = bool(note.local_only), datetime.now(UTC)
 
 
-async def set_reminders(db: AsyncSession, user: User, note: Note, ats: list[Any]) -> dict[str, Any]:
+async def _mark_fired(db: AsyncSession, user: User, key: str, now: datetime) -> None:
+    row = (await db.execute(select(ReminderSchedule).where(ReminderSchedule.user_id == user.id,
+                                                           ReminderSchedule.key == key))).scalar_one_or_none()
+    if row is not None:
+        row.fired_at = now
+
+
+async def set_reminders(db: AsyncSession, user: User, note: Note, ats: list[Any], *,
+                        restore: bool = False) -> dict[str, Any]:
     """ACT note.remind: the viewer's reminders on the note become `ats` (an empty list removes them).
-    A new time must not be in the past. The undo puts the previous list back."""
+    A new time must not be in the past. The undo puts the previous list back (`restore`): a time
+    that has passed since comes back as already fired, so it does not ring again."""
     now = datetime.now(UTC)
     want = sorted({instant(a) for a in ats})
     if len(want) > MAX:
-        raise HTTPException(422, f"A note can have at most {MAX} reminders")
+        raise ApiError(422, "notes.reminder_limit", max=MAX)
     old = list((await db.execute(select(NoteReminder).where(
         NoteReminder.user_id == user.id, NoteReminder.note_id == note.id))).scalars())
     sts = await states(db, user.id, [key_for(note.pid, r.at) for r in old])
@@ -132,8 +142,8 @@ async def set_reminders(db: AsyncSession, user: User, note: Note, ats: list[Any]
     before = [ical.canonical_occurrence(r.at) for r in sorted(old, key=lambda r: r.at)
               if state_word(r, sts.get(key_for(note.pid, r.at)), now) != "handled"]
     for at in want:
-        if at not in have and at < now - PAST_GRACE:
-            raise HTTPException(422, "That time has passed. Pick a later one.")
+        if at not in have and at < now - PAST_GRACE and not restore:
+            raise ApiError(422, "notes.reminder_passed")
     gone = [r for r in old if r.at not in set(want)]
     gone_keys = [key_for(note.pid, r.at) for r in gone]
     for r in gone:
@@ -151,6 +161,8 @@ async def set_reminders(db: AsyncSession, user: User, note: Note, ats: list[Any]
             db.add(NoteReminder(user_id=user.id, note_id=note.id, at=at))
         fresh.append(k)
         await _schedule(db, user, note, at)
+        if restore and at < now - PAST_GRACE:
+            await _mark_fired(db, user, key_for(note.pid, at), now)
     # A time set again (after it was handled, or removed and added back) reminds again: its old state goes.
     if fresh or gone_keys:
         res = await db.execute(delete(ReminderState).where(ReminderState.user_id == user.id,
@@ -170,11 +182,11 @@ async def set_reminders(db: AsyncSession, user: User, note: Note, ats: list[Any]
     rems = (await of_notes(db, user, [note])).get(note.id, [])
     if want:
         when = want[0].isoformat()
-        label = "Reminder set" if len(want) == 1 else f"{len(want)} reminders set"
+        label = actions.said("reminders_set", count=len(want))
     else:
-        when, label = None, "Reminder removed"
+        when, label = None, actions.said("reminder_removed")
     return {"reminders": rems, "next": when,
-            "undo": actions.undo("PUT", f"/notes/{note.pid}/reminders", {"at": before}, label)}
+            "undo": actions.undo("PUT", f"/notes/{note.pid}/reminders", {"at": before, "restore": True}, label)}
 
 
 async def replan_note(db: AsyncSession, note: Note) -> None:

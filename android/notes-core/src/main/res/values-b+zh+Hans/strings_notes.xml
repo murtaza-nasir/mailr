@@ -29,6 +29,9 @@
     <string name="notes_colour">颜色</string>
     <string name="notes_done">完成</string>
     <string name="notes_cancel">取消</string>
+    <string name="notes_pick_date_time">选择日期和时间</string>
+    <string name="notes_pick_time">选择时间</string>
+    <string name="notes_next">下一步</string>
     <string name="notes_labels">标签</string>
     <string name="notes_find_label">查找标签</string>
     <string name="notes_new_label">新建标签</string>
@@ -79,7 +82,7 @@
     <string name="notes_op_row_copied">已复制行</string>
     <string name="notes_op_row_deleted">已删除行</string>
     <string name="notes_notice_stopped_sharing">%1$s 停止共享“%2$s”</string>
-    <string name="notes_notice_no_longer_shared">有一篇笔记已不再与您共享</string>
+    <string name="notes_notice_no_longer_shared">一条笔记已不再共享</string>
     <string name="notes_op_reminder_set">已设置提醒</string>
     <plurals name="notes_op_reminders_set">
         <item quantity="other">已设置 %d 个提醒</item>
@@ -137,9 +140,7 @@
     <string name="notes_local_only">仅限本地模型</string>
     <string name="notes_local_only_locked">仅所有者可以关闭此功能</string>
     <string name="notes_local_only_on">绝不会发送至托管模型</string>
-    <string name="notes_local_only_off_note">远离托管模型</string>
-    <string name="notes_local_only_off_list">远离托管模型</string>
-    <string name="notes_local_only_off_table">远离托管模型</string>
+    <string name="notes_local_only_off">远离托管模型</string>
     <string name="notes_names_and">%1$s 和 %2$s</string>
     <string name="notes_names_separator">, </string>
     <plurals name="notes_presence_note">
@@ -161,7 +162,7 @@
     <string name="notes_view_shared">与我共享</string>
     <string name="notes_view_archive">归档</string>
     <string name="notes_view_trash">回收站</string>
-    <string name="notes_offline_changes_wait">离线。您重新上线后，更改将被发送。</string>
+    <string name="notes_offline_changes_wait">离线。联网后将发送更改。</string>
     <string name="notes_untitled_table">未命名表格</string>
     <string name="notes_untitled_list">未命名列表</string>
     <string name="notes_untitled_note">未命名笔记</string>
@@ -177,6 +178,8 @@
     <string name="notes_shortcut_note_gone">笔记不再可用</string>
     <string name="notes_share">分享</string>
     <string name="notes_remind_me">提醒我</string>
+    <string name="notes_reminders_notifications_off">此应用的通知已关闭，因此不会显示提醒。</string>
+    <string name="notes_reminders_turn_on">开启</string>
     <string name="notes_more_options">更多选项</string>
     <string name="notes_move_to_trash">移至回收站？</string>
     <string name="notes_notes_in_trash_are_deleted_after_30_days">回收站中的笔记将在 30 天后删除。</string>
@@ -186,17 +189,19 @@
     <string name="notes_use_mine">使用我的</string>
     <string name="notes_try_again">重试</string>
     <string name="notes_discard">丢弃</string>
+    <string name="notes_discard_row">要舍弃这一行吗？</string>
+    <string name="notes_keep_editing">继续编辑</string>
     <string name="notes_title">标题</string>
     <string name="notes_note">笔记</string>
     <string name="notes_rename">重命名</string>
-    <string name="notes_order_manual">排序：手动</string>
+    <string name="notes_order_manual">顺序：手动</string>
     <string name="notes_reset_learned_order">重置已学习的顺序</string>
     <string name="notes_move_up">上移</string>
     <string name="notes_move_down">下移</string>
     <string name="notes_delete">删除</string>
-    <string name="notes_its_items_can_stay_on_the_list_in_the_top_group">其项目将保留在列表中，位于顶部组。</string>
+    <string name="notes_its_items_can_stay_on_the_list_in_the_top_group">该分区的项目将保留在列表中，位于顶部组。</string>
     <string name="notes_keep_the_items">保留项目</string>
-    <string name="notes_delete_them_too">同时删除</string>
+    <string name="notes_delete_them_too">同时删除项目</string>
     <string name="notes_check">勾选</string>
     <string name="notes_uncheck">取消勾选</string>
     <string name="notes_move_to_section">移至分区</string>
@@ -204,7 +209,7 @@
     <string name="notes_edit">编辑</string>
     <string name="notes_task_badge">☐ 任务</string>
     <string name="notes_move_to_section_ellipsis">移至分区…</string>
-    <string name="notes_make_it_a_task">设为任务</string>
+    <string name="notes_make_it_a_task">创建任务</string>
     <string name="notes_keep_both">保留两者</string>
     <string name="notes_add_item">添加项目</string>
     <string name="notes_usual">常用：</string>
@@ -241,10 +246,16 @@
     <string name="notes_op_labels_saved">标签已保存</string>
     <string name="notes_view_only_shared_by">仅查看 · 由 %1$s 共享</string>
     <string name="notes_view_only">仅查看</string>
-    <string name="notes_note_conflict">在您编辑期间，此笔记已在别处被修改。</string>
+    <string name="notes_note_conflict">此笔记已在另一台设备上更改。</string>
     <string name="notes_op_failed">%1$s：%2$s</string>
     <string name="notes_not_saved">未保存</string>
     <string name="notes_remove_link">移除与 %1$s 的链接</string>
+    <string name="notes_add_link">添加链接</string>
+    <string name="notes_link_search">搜索邮件、日程和任务</string>
+    <string name="notes_link_none">未找到任何内容</string>
+    <string name="notes_link_group_mail">邮件</string>
+    <string name="notes_link_group_events">日程</string>
+    <string name="notes_link_group_tasks">任务</string>
     <string name="notes_tick_on_fold">%1$s：%2$s</string>
     <string name="notes_expand">展开</string>
     <string name="notes_collapse">收起</string>
@@ -253,9 +264,9 @@
     <string name="notes_section_learned">已学习</string>
     <string name="notes_section_options">%1$s 的分区选项</string>
     <plurals name="notes_order_learned_trips">
-        <item quantity="other">排序：已学习（来自 %d 次行程）</item>
+        <item quantity="other">顺序：学习所得（来自 %d 次购物）</item>
     </plurals>
-    <string name="notes_order_learned">排序：已学习</string>
+    <string name="notes_order_learned">顺序：学习所得</string>
     <string name="notes_rename_section">重命名分区</string>
     <string name="notes_delete_section_title">删除分区 %1$s？</string>
     <string name="notes_item_options">%1$s 的选项</string>
@@ -265,6 +276,8 @@
     <string name="notes_top_of_list">列表顶部</string>
     <string name="notes_changed_elsewhere_theirs">已在别处更改：“%1$s”</string>
     <string name="notes_already_on_list">%1$s 已在列表中</string>
+    <string name="notes_add_anyway">仍然添加</string>
+    <string name="notes_added_but_already_on_list">%1$s · %2$s 已在列表中</string>
     <string name="notes_hide_usual">隐藏 %1$s</string>
     <string name="notes_count_checked">已勾选 %1$d 项</string>
     <string name="notes_make_it_text">转换为文本</string>
@@ -351,7 +364,7 @@
     <string name="notes_save_and_add_another">保存并添加另一行</string>
     <string name="notes_none">无</string>
     <string name="notes_links_on_web">在网页上编辑链接。</string>
-    <string name="notes_row_conflict">在您编辑期间，该行已在别处更改。</string>
+    <string name="notes_row_conflict">此行已在另一台设备上更改。</string>
     <string name="notes_restore_the_row_to_this_point">将行恢复到此状态</string>
     <string name="notes_use_this_value">使用此值</string>
     <string name="notes_link">链接</string>
@@ -371,7 +384,7 @@
     <string name="notes_row_restored">行已恢复</string>
     <string name="notes_earlier_values_of">%1$s 的早期值</string>
     <string name="notes_value_restored">已恢复内容</string>
-    <string name="notes_share_policy_groups">在此服务器上，您只能添加您所在群组中的人员。</string>
+    <string name="notes_share_policy_groups">仅可与同组的人共享。</string>
     <string name="notes_share_policy_nobody">此服务器已关闭共享功能。</string>
     <string name="notes_add_people_or_groups">添加人员或群组</string>
     <string name="notes_name_or_address">姓名或地址</string>

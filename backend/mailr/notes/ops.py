@@ -218,12 +218,12 @@ async def _capture(db, p, _note, args):
              for i in res.items]
     new_secs = [s for s in res.new_sections if s not in by]
     out = await actions.add_items(db, user, note, cands, new_sections=new_secs,
-                                  label=f"Added to {note.title or 'the list'}")
+                                  label=actions.said("added_to", title=note.title) if note.title else actions.said("added_to_list"))
     out["note"] = {"id": note.pid, "title": note.title}
     out["created"] = created
     out["tokens"] = [t.out() for t in res.tokens]
     if created:
-        out["undo"] = actions.undo("DELETE", f"/notes/{note.pid}", None, f"Made the list {note.title}")
+        out["undo"] = actions.undo("DELETE", f"/notes/{note.pid}", None, actions.said("made_the_list", title=note.title))
     return out
 
 
@@ -289,13 +289,13 @@ async def _state(db, p, note, args):
 async def _remind(db, p, note, args):
     from mailr.notes import reminders
 
-    return await reminders.set_reminders(db, p.user, note, list(args.get("at") or []))
+    return await reminders.set_reminders(db, p.user, note, list(args.get("at") or []),
+                                         restore=bool(args.get("restore")))
 
 
 # ---------------------------------------------------------------- items
 
 
-ADD_FIELDS = ("lines", "items", "usual", "section_id", "after", "force", "keep")
 
 
 @op("items.add", "notes.edit", "edit", text=lambda a: bool(a.get("lines") or a.get("items")))
@@ -326,7 +326,7 @@ async def _add(db, p, note, args):
             cands.append(actions.Cand(text=h["text"], qty=h.get("qty") and actions.norm_qty(h["qty"]),
                                       section=section_id))
         n = len(cands)
-        label = f"Added {cands[0].text}" if n == 1 else f"Added {n} usual items"
+        label = actions.said("added_named", name=cands[0].text) if n == 1 else actions.said("added_usual", count=n)
     for name in args.get("new_sections") or []:  # sections named by the assistant ("under Costco")
         if name not in new_secs:
             new_secs.append(name)
@@ -411,7 +411,7 @@ async def _to_task(db, p, note, args):
     await db.flush()
     v = await core.commit_item(db, note, item)
     return {"task_uid": uid, "task": res, "item": core.item_out(item, {}, v, await learn.ranks_of(db, note)),
-            "undo": actions.undo("DELETE", f"/notes/{note.pid}/items/{item.id}/task", None, "Task created")}
+            "undo": actions.undo("DELETE", f"/notes/{note.pid}/items/{item.id}/task", None, actions.said("task_created"))}
 
 
 # (the undo of checkitem.to_task)
@@ -475,7 +475,7 @@ async def _dismiss(db, p, note, args):
     await learn.dismiss(db, note, p.user.id, key, never=never, tz=await _tz(db, p.user))
     await core.touch(db, note)
     return {"ok": True, "undo": actions.undo("DELETE", f"/notes/{note.pid}/usual/{key}/dismiss", None,
-                                             "Won't suggest it again" if never else "Hidden for now")}
+                                             actions.said("not_suggested_again") if never else actions.said("hidden_for_now"))}
 
 
 @op("usual.undismiss", "notes.edit", "view", trashed=True)

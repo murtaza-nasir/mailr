@@ -40,7 +40,13 @@ import io.github.murtazanasir.mailr.R
 import io.github.murtazanasir.mailr.i18n.AppText
 
 /** A transient message with an optional action ("Undo", "Retry"). */
-data class UiMessage(val text: String, val actionLabel: String? = null, val action: (suspend () -> Unit)? = null)
+data class UiMessage(val text: String, val actionLabel: String? = null, val action: (suspend () -> Unit)? = null) {
+    /** When the action stops working (a delete's Undo window): the snackbar goes then, and one
+     *  shown later than that has no button. Null: the snackbar's own duration. */
+    var until: Long? = null
+
+    fun until(at: Long) = also { until = at }
+}
 
 /** A capped inbox section above the tab's main list: its top rows, how many it holds, its cap,
  *  and whether "Show more" grew it in place. */
@@ -401,7 +407,32 @@ class MailboxViewModel(private val g: AppGraph) : ViewModel() {
         loadTabCounts()
     }
 
+    /** Where Back goes from a search or a folder: the view a search was run from, else the Inbox. */
+    private var previous: MailView? = null
+
+    /** A search or a folder is on screen: Back returns to [previous] (the Inbox in the end). */
+    val canGoBack: StateFlow<Boolean> = _view.map { !it.isHome() }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    private fun MailView.isHome() = view == "inbox" && q.isNullOrBlank()
+
     fun open(view: MailView) {
+        val now = _view.value
+        previous = when {
+            view.isHome() -> null
+            !view.q.isNullOrBlank() -> if (!now.q.isNullOrBlank()) previous else now.takeUnless { it == view }
+            else -> MailView()
+        }
+        show(view)
+    }
+
+    /** Back from a search or a folder: one step, to the view before it. */
+    fun back() {
+        val to = previous ?: MailView()
+        previous = if (to.isHome()) null else MailView()
+        show(to)
+    }
+
+    private fun show(view: MailView) {
         _selection.value = emptySet()
         // Another tab or view: all sections again, at their caps.
         if (view.tab != _view.value.tab || view.view != _view.value.view || view.q != _view.value.q) {
@@ -533,9 +564,5 @@ class MailboxViewModel(private val g: AppGraph) : ViewModel() {
             else -> R.plurals.mail_done_other
         }
         return AppText.plural(done, n, n) + if (offline) AppText.get(R.string.mail_will_sync_online) else ""
-    }
-
-    fun postMessage(m: UiMessage) {
-        _messages.tryEmit(m)
     }
 }

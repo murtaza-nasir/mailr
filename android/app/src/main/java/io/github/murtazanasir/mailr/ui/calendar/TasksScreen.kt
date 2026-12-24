@@ -71,6 +71,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -124,6 +125,25 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+
+/** Keeps the open pane across a recreated activity and an ended process (a new task's fields: TaskEditorState.keptFields). */
+internal val TaskPaneSaver = androidx.compose.runtime.saveable.Saver<TaskPane, ArrayList<String>>(
+    save = { p ->
+        when (p) {
+            TaskPane.None -> arrayListOf("none")
+            is TaskPane.Quick -> arrayListOf("quick", p.uid)
+            is TaskPane.Edit -> arrayListOf("edit", p.uid.orEmpty(), p.parent.orEmpty(), p.draft?.list.orEmpty())
+        }
+    },
+    restore = { l ->
+        when (l.firstOrNull()) {
+            "quick" -> TaskPane.Quick(l[1])
+            "edit" -> TaskPane.Edit(l[1].ifEmpty { null }, l[2].ifEmpty { null },
+                draft = l.getOrNull(3)?.ifEmpty { null }?.let { io.github.murtazanasir.mailr.data.api.TaskDraft("", "", list = it) })
+            else -> TaskPane.None
+        }
+    },
+)
 
 sealed interface TaskPane {
     data object None : TaskPane
@@ -193,7 +213,14 @@ fun TasksRoute(vm: TasksViewModel, morningHour: Int, request: String?, consumed:
     val scope = rememberCoroutineScope()
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val wide = currentWindowAdaptiveInfo().windowSizeClass.windowWidthSizeClass != WindowWidthSizeClass.COMPACT
-    var pane by remember { mutableStateOf<TaskPane>(TaskPane.None) }
+    var pane by rememberSaveable(stateSaver = TaskPaneSaver) { mutableStateOf<TaskPane>(TaskPane.None) }
+    // The side pane's editor has changes that do not save by themselves (unfolded): leaving asks first.
+    var paneDirty by remember { mutableStateOf(false) }
+    var leaveTo by remember { mutableStateOf<TaskPane?>(null) }
+    /** Shows [to] in the side pane; an editor with unsaved changes asks before they are discarded. */
+    fun go(to: TaskPane) {
+        if (wide && pane is TaskPane.Edit && paneDirty && to != pane) leaveTo = to else { paneDirty = false; pane = to }
+    }
     var sheet by remember { mutableStateOf<TaskSheet?>(null) }
     var saving by remember { mutableStateOf(false) }
     var searching by remember { mutableStateOf(false) }
@@ -210,10 +237,7 @@ fun TasksRoute(vm: TasksViewModel, morningHour: Int, request: String?, consumed:
 
     LaunchedEffect(vm) {
         vm.messages.collect { m ->
-            scope.launch {
-                val r = snackbar.showSnackbar(m.text, m.actionLabel, withDismissAction = m.actionLabel == null, duration = SnackbarDuration.Short)
-                if (r == SnackbarResult.ActionPerformed) m.action?.invoke()
-            }
+            scope.launch { snackbar.showUiMessage(m, SnackbarDuration.Short) }
         }
     }
     LaunchedEffect(request) {
@@ -232,7 +256,7 @@ fun TasksRoute(vm: TasksViewModel, morningHour: Int, request: String?, consumed:
                     // A link to a task this phone does not hold yet: GET /tasks/{uid} first.
                     if (vm.ensureTask(request) == null) vm.say(AppText.get(R.string.cal_tasks_gone))
                     // One window per task: the editor already open on it stays (with what is typed in it).
-                    if ((pane as? TaskPane.Edit)?.uid != request) pane = TaskPane.Edit(request)
+                    if ((pane as? TaskPane.Edit)?.uid != request) go(TaskPane.Edit(request))
                 }
         }
         consumed()
@@ -240,7 +264,7 @@ fun TasksRoute(vm: TasksViewModel, morningHour: Int, request: String?, consumed:
     BackHandler(selecting) { vm.clearSelection() }
     BackHandler(searching && !selecting) { searching = false; vm.search(null) }
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
-    BackHandler(wide && pane != TaskPane.None) { pane = TaskPane.None }
+    BackHandler(wide && pane != TaskPane.None) { go(TaskPane.None) }
 
     val title = when (val v = view) {
         is TaskView.SmartView -> v.smart.title
@@ -252,7 +276,7 @@ fun TasksRoute(vm: TasksViewModel, morningHour: Int, request: String?, consumed:
     val prefill = if (prefillCleared) QuickPrefill(list = (view as? TaskView.ListView)?.url) else QuickPrefill.of(view, today, dayPrefill)
     val canAdd = connected != false && !readOnly && smart != Smart.COMPLETED && smart != Smart.WAITING && !selecting
 
-    fun openTask(t: TaskItem) { pane = if (wide) TaskPane.Edit(t.uid) else TaskPane.Quick(t.uid) }
+    fun openTask(t: TaskItem) { if (wide) go(TaskPane.Edit(t.uid)) else pane = TaskPane.Quick(t.uid) }
     fun toggle(t: TaskItem) {
         if (t.completed) { vm.reopen(t); return }
         val open = all.count { it.parent == t.uid && TaskQueries.open(it) }
@@ -405,7 +429,7 @@ fun TasksRoute(vm: TasksViewModel, morningHour: Int, request: String?, consumed:
                         subtaskOf = lastAdded?.second, subtask = subtaskMode, onSubtask = vm::setSubtaskMode,
                         onDetails = { text, keep ->
                             val r = QuickTask.parse(text, AppClock.now(zone), lists, keep)
-                            pane = TaskPane.Edit(null, draft = QuickTask.plan(r, vm.newUid(), zone, prefill).draft)
+                            go(TaskPane.Edit(null, draft = QuickTask.plan(r, vm.newUid(), zone, prefill).draft))
                         },
                         onClearPrefill = { prefillCleared = true; dayPrefill = null }, chipsAbove = true)
                 }
@@ -415,9 +439,10 @@ fun TasksRoute(vm: TasksViewModel, morningHour: Int, request: String?, consumed:
                         when (val p = pane) {
                             TaskPane.None, is TaskPane.Quick -> EmptyState(Icons.Outlined.TaskAlt, stringResource(R.string.cal_tasks_none_selected), stringResource(R.string.cal_tasks_none_selected_body))
                             is TaskPane.Edit -> TaskEditorFor(vm, p, all, lists, defaults.taskList, (view as? TaskView.ListView)?.url, morningHour, saving,
-                                onSaving = { saving = it }, onClose = { pane = TaskPane.None }, onOpen = { pane = it }, openEmail = openEmail,
-                                replyEmail = replyEmail, knownTags = tags.map { it.name }, askAssistant = askAssistant)
+                                onSaving = { saving = it }, onDirty = { paneDirty = it }, onClose = { go(TaskPane.None) }, onOpen = { go(it) },
+                                openEmail = openEmail, replyEmail = replyEmail, knownTags = tags.map { it.name }, askAssistant = askAssistant)
                         }
+                        leaveTo?.let { to -> DiscardDialog({ leaveTo = null }) { leaveTo = null; paneDirty = false; pane = to } }
                     }
                 }
             }
@@ -598,7 +623,6 @@ private fun TaskSheets(vm: TasksViewModel, sheet: TaskSheet?, set: (TaskSheet?) 
         TaskSheet.BulkPriority -> PriorityDialog(null, close) { lvl -> close(); vm.bulkPriority(lvl) }
         // ACT task.bulk_delete
         TaskSheet.BulkDelete -> AlertDialog(onDismissRequest = close, title = { Text(pluralStringResource(R.plurals.cal_tasks_delete_n, selection.size, selection.size)) },
-            text = { Text(stringResource(R.string.cal_tasks_undo_seconds)) },
             confirmButton = { TextButton(onClick = { close(); vm.bulkDelete() }, modifier = Modifier.refuseObscuredTouches()) { Text(stringResource(R.string.cal_delete), color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = close) { Text(stringResource(R.string.cal_cancel)) } })
         is TaskSheet.CompleteSubtasks -> AlertDialog(onDismissRequest = close,
@@ -676,9 +700,13 @@ internal fun TaskEditorFor(
         return
     }
     val parentList = p.parent?.let { pu -> all.firstOrNull { it.uid == pu }?.list }
+    // The typed fields outlive a recreated activity or an ended process (with the pane: TaskPaneSaver).
+    var kept by rememberSaveable(p.uid, p.parent) { mutableStateOf<ArrayList<String>?>(null) }
     val s = remember(p) {
-        TaskEditorState(orig, parentList ?: filter ?: defaultList, p.parent, orig?.uid ?: p.draft?.uid ?: vm.newUid(), p.prefill, p.draft)
+        TaskEditorState(orig, parentList ?: filter ?: defaultList, p.parent, orig?.uid ?: p.draft?.uid?.ifEmpty { null } ?: vm.newUid(), p.prefill, p.draft)
+            .also { st -> kept?.let(st::restoreKept) }
     }
+    LaunchedEffect(s) { snapshotFlow { s.keptFields() }.collect { kept = it } }
     // An open task saves by itself (a pause in typing, and leaving), so only a new one asks before it is discarded,
     // and a repeating task whose due moved (that save asks which occurrences move, so it waits for Save).
     LaunchedEffect(s) {

@@ -263,3 +263,32 @@ async def test_deleted_columns_values_kept_in_history(client):
     ch = h["sessions"][0]["changes"][0]
     assert ch["summary"] == "Deleted column Weight"
     assert ch["kind"] == "column" and ch["op"] == "delete"
+
+
+async def test_undo_labels_and_history_in_the_readers_language(client):
+    """A German reader gets German undo labels, history lines and import summaries; English
+    readers keep the English texts."""
+    t = await new_table(client, name="Log", columns=[{"name": "Item", "type": "text"}])
+    item = col(t, "Item")
+    r = await client.post(f"{API}/tables/{t['id']}/rows", json={"rows": [{"cells": {item: "a"}}, {"cells": {item: "b"}}]})
+    assert r.json()["undo"]["label"] == "Added 2 rows"
+    try:
+        assert (await client.patch(f"{API}/me/settings", json={"language": "de"})).status_code == 200
+        r = await client.post(f"{API}/tables/{t['id']}/columns", json={"name": "Gewicht", "type": "number"})
+        assert r.json()["undo"]["label"] == "Spalte Gewicht hinzugefügt"
+        r = await client.post(f"{API}/tables/{t['id']}/rows", json={"rows": [{"cells": {item: "c"}}] * 3})
+        assert r.json()["undo"]["label"] == "3 Zeilen hinzugefügt"
+        s = (await client.get(f"{API}/tables/{t['id']}/changes")).json()["sessions"]
+        assert s[0]["summary"] == "Test User hat die Tabelle erstellt, 5 Zeilen hinzugefügt, Spalte Gewicht hinzugefügt"
+        assert {c["summary"] for c in s[0]["changes"]} >= {"Hinzugefügt", "Spalte Gewicht hinzugefügt"}
+        seq = next(c["seq"] for c in s[0]["changes"] if c["kind"] == "column" and c["op"] == "add") - 1
+        pv = (await client.post(f"{API}/tables/{t['id']}/restore-point", json={"seq": seq, "preview": True})).json()
+        assert pv["summary"] == f"Zurück zum Stand nach Änderung {seq}: 3 Zeilen werden entfernt, 1 Spalte wird entfernt"
+    finally:
+        await client.patch(f"{API}/me/settings", json={"language": None})
+    # Automatic: the browser's language.
+    r = await client.post(f"{API}/tables/{t['id']}/rows", json={"cells": {item: "d"}},
+                          headers={"Accept-Language": "de-DE,de;q=0.9"})
+    assert r.json()["undo"]["label"] == "Zeile hinzugefügt"
+    r = await client.post(f"{API}/tables/{t['id']}/rows", json={"cells": {item: "e"}})
+    assert r.json()["undo"]["label"] == "Added a row"

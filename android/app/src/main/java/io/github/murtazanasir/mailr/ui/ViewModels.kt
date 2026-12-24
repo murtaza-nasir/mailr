@@ -82,6 +82,8 @@ class SettingsViewModel(private val g: AppGraph) : ViewModel() {
             catching { g.recorder.stop() }
             // While the session still works: delete this phone's push target, leave the push app.
             catching { g.push.signOut() }
+            // The busy times (and titles) this phone sent leave the server too.
+            catching { g.phoneCalendars.removeSent() }
             g.auth.signOut()
             g.wipeLocal(signOut = true)
         }

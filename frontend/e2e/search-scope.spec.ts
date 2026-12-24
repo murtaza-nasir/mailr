@@ -69,7 +69,7 @@ test('All: only a note matches, so the mail part is one line and the mail chips 
   await expect(page.getByTestId('search-notes')).toHaveCount(0)
   await expect(page.getByRole('group', { name: 'Refine search' })).toBeVisible()
   // ... and says that other apps match, with the way to their matches.
-  await expect(page.getByText('Your notes, calendar or tasks have matches.')).toBeVisible()
+  await expect(page.getByText('Matches in notes, calendar or tasks.')).toBeVisible()
   await page.getByTestId('search-all-apps').click()
   await expect(chip(page)).toHaveText('All')
   await expect(page.getByTestId('search-notes')).toContainText('E2E Groceries')
@@ -125,3 +125,60 @@ for (const theme of THEMES) {
     }
   })
 }
+
+test('All at phone width: a long note match stays inside its box and leaves the title its room', async ({ page }) => {
+  const long = `zucchini ${'and a very long run of note text that goes on '.repeat(8)}`
+  const n = await page.request.post('/api/v1/notes', { data: { kind: 'text', title: 'E2E Long garden note', body: long } })
+  expect(n.ok(), await n.text()).toBeTruthy()
+  await page.goto('/mail/inbox')
+  await pick(page, 'All')
+  await box(page).fill('zucchini')
+  await box(page).press('Enter')
+  for (const width of [1400, 390]) {
+    await page.setViewportSize({ width, height: 900 })
+    const row = page.getByTestId('search-notes').locator('.sg-row').filter({ hasText: 'E2E Long garden note' })
+    await expect(row).toBeVisible()
+    // The match is cut at its box (an ellipsis), never drawn past it, and the title keeps room.
+    const fits = await row.evaluate((el) => {
+      const when = el.querySelector<HTMLElement>('.sg-when')!
+      const title = el.querySelector('.sg-title')!.getBoundingClientRect()
+      const clipped = when.scrollWidth <= when.clientWidth + 1 || getComputedStyle(when).overflowX === 'hidden'
+      return clipped && when.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1 && title.width >= 60
+    })
+    expect(fits, `at ${width} px`).toBe(true)
+  }
+})
+
+test('the search box names its scope in a sentence of its own: German keeps its capitals', async ({ page }) => {
+  expect((await page.request.patch('/api/v1/me/settings', { data: { language: 'de' } })).ok()).toBeTruthy()
+  await page.goto('/calendar')
+  await expect(page.getByRole('combobox', { name: 'Kalender durchsuchen' })).toBeVisible()
+  await page.getByRole('combobox', { name: 'Kalender durchsuchen' }).fill('Budget')
+  await expect(page.getByText('Kalender nach "Budget" durchsuchen')).toBeVisible()
+})
+
+test('Enter in the empty search box stays on the page', async ({ page }) => {
+  await page.goto('/settings')
+  const box = page.getByRole('combobox', { name: 'Search' })
+  await box.click()
+  await box.press('Enter')
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/\/settings/)
+})
+
+test('the search suggestions are announced: the box points at the listbox and the active option', async ({ page }) => {
+  await page.goto('/mail/inbox')
+  const box = page.getByTestId('search-input')
+  await box.click()
+  await box.fill('from:')
+  const panel = page.locator('.search-panel')
+  await expect(panel).toHaveAttribute('role', 'listbox')
+  const id = await panel.getAttribute('id')
+  await expect(box).toHaveAttribute('aria-controls', id!)
+  await box.press('ArrowDown')
+  const active = page.locator('.search-panel [role="option"][aria-selected="true"]')
+  await expect(box).toHaveAttribute('aria-activedescendant', (await active.getAttribute('id'))!)
+  // The search options form is no listbox.
+  await page.getByRole('button', { name: 'Show search options' }).click()
+  await expect(page.locator('.search-panel')).not.toHaveAttribute('role', 'listbox')
+})

@@ -159,7 +159,7 @@ def test_deeply_nested_html_does_not_recurse():
 
 
 async def test_resnippet_recomputes_recent_mail(user):
-    """`mailr resnippet`: stored previews of recent mail (and their conversations) are rebuilt;
+    """`mailr maintenance resnippet`: stored previews of recent mail (and their conversations) are rebuilt;
     a second run changes nothing."""
     from datetime import UTC, datetime
     from email.utils import format_datetime

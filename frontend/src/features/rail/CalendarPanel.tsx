@@ -121,7 +121,12 @@ function PanelBody({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void
         </button>
         <CalendarsMenu />
       </div>
-      {cols.isError || noCalendar ? (
+      {cols.isError && !cols.data ? (
+        <p className="muted tp-empty" role="alert">
+          {tr('rail.calendarPanel.couldntLoadCalendars')}{' '}
+          <button type="button" className="btn text sm" onClick={() => void cols.refetch()}>{tr('common.retry')}</button>
+        </p>
+      ) : noCalendar ? (
         <EmptyState icon={<CalendarPlus />} title={tr('rail.calendarPanel.noCalendarConnected')}>
           <p>{tr('rail.calendarPanel.connectACaldavCalendarTo')}</p>
           <Link className="btn tonal" to="/settings/calendar?add=1">{tr('rail.calendarPanel.connectCalendar')}</Link>
@@ -133,7 +138,7 @@ function PanelBody({ day, setDay }: { day: ISODate; setDay: (d: ISODate) => void
           {cal.loading && !events.length ? (
             <div style={{ display: 'grid', gap: 8, marginTop: 8 }}><Skeleton height={44} /><Skeleton height={44} /></div>
           ) : events.length === 0 ? (
-            <p className="muted cp-empty">{tr('rail.calendarPanel.nothing', { value: isToday ? 'today' : 'on this day' })}</p>
+            <p className="muted cp-empty">{isToday ? tr('rail.calendarPanel.nothingToday') : tr('rail.calendarPanel.nothingOnThisDay')}</p>
           ) : (
             <div className="cp-rows" role="list" aria-label={tr('rail.calendarPanel.eventsOn', { date: formatDate(day, 'day') })}>
               {allDay.map((e) => <EventRow key={e.key} e={e} day={day} />)}

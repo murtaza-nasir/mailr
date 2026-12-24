@@ -20,7 +20,6 @@ from mailr.models import User
 from mailr.tables import access, actions, history
 
 ROW_OPS = ("add", "edit", "duplicate", "move", "restore_rows", "restore_version", "bulk_edit")
-DELETE_OPS = ("delete",)
 SCHEMA_OPS = ("create", "rename", "add_column", "rename_column", "retype_column", "column_options",
               "column_config", "reorder_column", "delete_column", "restore_column", "set_primary", "save_view",
               "delete_view", "restore_point")

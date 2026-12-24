@@ -57,6 +57,7 @@ from mailr.models import (
     Identity,
     Label,
     Message,
+    Person,
     ScreenerSender,
     User,
     light_message,
@@ -326,6 +327,20 @@ async def allow_recipients(db: AsyncSession, user: User, m: Message) -> None:
                       user_id=user.id, dedupe_key=f"screener:{sid}:allow")
 
 
+async def allow_moved(db: AsyncSession, user_id: int, msgs: list[Message]) -> None:
+    """Held mail the user moved to the Inbox by hand: its pending senders are allowed (a job,
+    after commit), as with a reply. Later mail from them then arrives in the Inbox."""
+    keys = sorted({m.screened_key for m in msgs if m.screened_key})
+    if not keys:
+        return
+    hit = (await db.execute(select(ScreenerSender.id).where(
+        ScreenerSender.user_id == user_id, ScreenerSender.key.in_(keys),
+        ScreenerSender.status == "pending"))).scalars().all()
+    for sid in hit:
+        await enqueue(db, "screener.decide", {"sender_id": sid, "decision": "allow", "by": "moved"},
+                      user_id=user_id, dedupe_key=f"screener:{sid}:allow")
+
+
 # ---------------------------------------------------------------- held mail
 
 
@@ -470,7 +485,7 @@ async def decide(db: AsyncSession, p, entry: ScreenerSender, decision: str, *, l
         if target_label is None or target_label.user_id != entry.user_id or target_label.role:
             raise ValueError("choose one of your labels")
     if decision == "allow":
-        await act.apply(ctx, msgs, "inbox", {})
+        await act.apply(ctx, msgs, "inbox", {"_screener": True})
     elif decision == "block" and block_to == "spam":
         # The existing block list: every address of the sender's held mail (and the card's).
         await act.apply(ctx, msgs, "spam", {"block_sender": True})
@@ -501,8 +516,15 @@ async def forget(db: AsyncSession, p, entry: ScreenerSender) -> dict[str, Any]:
     stays where it is."""
     if entry.status == "blocked" and entry.block_to != "trash":
         from mailr.api.org_routes import set_blocked
+        from mailr.core.likes import like_text
 
         await set_blocked(db, entry.user_id, entry.email, False)
+        # The block covered every address of the sender's held mail (`decide`): for a domain key,
+        # each blocked address at that domain comes off the list too.
+        if is_domain_key(entry.key):
+            await db.execute(update(Person).where(
+                Person.user_id == entry.user_id, Person.blocked.is_(True),
+                Person.email.like("%@" + like_text(entry.key))).values(blocked=False))
     entry.status, entry.label_id, entry.block_to = "pending", None, "spam"
     entry.decided_by, entry.decided_at = "", None
     await db.flush()

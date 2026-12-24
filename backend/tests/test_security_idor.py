@@ -230,7 +230,6 @@ def _fill(template: str, ids: dict) -> str | None:
     """The owner's object for each route template (None: not an owner-object route)."""
     m = {
         r"^/api/v1/conversations/\{cid\}": {"cid": ids["conv"]},
-        r"^/api/v1/messages/\{mid\}/cid/\{cid\}": {"mid": ids["mid"], "cid": ids["conv"]},
         r"^/api/v1/messages/\{mid\}/attachments/\{part\}": {"mid": ids["mid"], "part": "1"},
         r"^/api/v1/messages/\{mid\}": {"mid": ids["mid"]},
         r"^/api/v1/drafts/\{mid\}": {"mid": ids["draft"]},
@@ -320,9 +319,9 @@ def _fill(template: str, ids: dict) -> str | None:
     return None
 
 
-# Not identifiers of owned objects: a tool or smart-view name.
-NOT_OWNER_OBJECTS = {"/api/v1/smart/{name}",
-                     # A note label name: labels are per user, so it names the caller's own label only.
+# Not identifiers of owned objects: a tool name.
+NOT_OWNER_OBJECTS = {
+    # A note label name: labels are per user, so it names the caller's own label only.
                      "/api/v1/notes/labels/{name}", "/api/v1/agent/tools/{name}", "/api/v1/me/models/{task}",
                      "/api/v1/admin/models/defaults/{task}",
                      # A tag name: the caller's own tasks are the only ones it can touch.
@@ -351,7 +350,6 @@ VALID_BODIES = {
     "PATCH /api/v1/tables/{table_id}/columns/{col_id}": {"name": "y"},
     "POST /api/v1/tables/{table_id}/views": {"name": "x"},
     "PATCH /api/v1/tables/{table_id}/views/{view_id}": {"name": "x"},
-    "POST /api/v1/tables/{table_id}/stats": {},
     "POST /api/v1/tables/{table_id}/restore-point": {"seq": 1, "preview": True},
     "POST /api/v1/tables/{table_id}/revert": {"batch": "00000000-0000-0000-0000-000000000000"},
     "POST /api/v1/tables/{table_id}/import": {"text": "a\n1"},

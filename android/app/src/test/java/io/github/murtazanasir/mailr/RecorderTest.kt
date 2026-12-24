@@ -120,7 +120,7 @@ class RecorderTest {
         assertEquals(44L, s.recordingId)
         assertFalse(s.waiting)
         // A refusal waits for "Try again".
-        val refused = RecorderMachine.failed(RecorderMachine.uploading(RecorderMachine.stop(RecorderMachine.start("b", "b.aac", RecordingMeta(), 0), 1)), "too large", final = true)
+        val refused = RecorderMachine.failed(RecorderMachine.uploading(RecorderMachine.stop(RecorderMachine.start("b", "b.aac", RecordingMeta(), 0), 1)), "Too large", final = true)
         assertFalse(refused.waiting)
         assertTrue(RecorderMachine.retry(refused).waiting)
     }

@@ -7,7 +7,7 @@
     <string name="tile_new_note">新建笔记</string>
     <string name="share_label">笔记</string>
     <string name="capture_label">快速笔记</string>
-    <string name="widget_checklist">清单</string>
+    <string name="widget_checklist">列表</string>
     <string name="widget_checklist_description">可在主屏幕上勾选的清单</string>
     <string name="widget_note">笔记</string>
     <string name="widget_note_description">单条笔记的标题和正文</string>
@@ -16,5 +16,5 @@
     <string name="widget_capture">快速记录</string>
     <string name="widget_capture_description">新建笔记、新建列表、添加到列表、语音输入</string>
     <string name="channel_note_reminders">笔记提醒</string>
-    <string name="channel_note_reminders_description">笔记、列表和表格的提醒</string>
+    <string name="channel_note_reminders_description">笔记和列表的提醒</string>
 </resources>

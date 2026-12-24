@@ -7,10 +7,10 @@ import { usePersonRecordings, useSpeakrStatus } from './api'
 import { fmtDuration } from './format'
 import { useRecordingSheet } from './store'
 import './speakr.css'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 
 function day(v: string | null | undefined): string {
-  return v ? new Date(v).toLocaleDateString(appLocale(), { year: 'numeric', month: 'short', day: 'numeric' }) : ''
+  return v ? new Date(v).toLocaleDateString(dateLocale(), { year: 'numeric', month: 'short', day: 'numeric' }) : ''
 }
 
 // ACT recording.view @web.people

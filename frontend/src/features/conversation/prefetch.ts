@@ -8,12 +8,14 @@
 // Both requests are plain reads: GET /conversations/{id} and GET /messages/{id}/body change
 // nothing (the read flag is set by ConversationView when it shows the conversation, never by a
 // fetch), so a prefetched conversation stays unread until it is opened.
-import { useCallback } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { conversationQuery, messageBodyQuery, useLabelList, useSettings } from '../../api/hooks'
+import { conversationQuery, messageBodyQuery, useLabelList, useSettings, useUpdateSettings } from '../../api/hooks'
 import type { Label, Message, Settings } from '../../api/types'
 import { baseView } from '../../lib/views'
-import { imagesShownByDefault } from './imageTrust'
+import { imagesShownByDefault, mergeLocalTrusted, syncTrusted } from './imageTrust'
+
+let mergedLocal = false
 
 export const HOVER_DELAY = 120
 export const FOCUS_DELAY = 150
@@ -82,6 +84,17 @@ export async function prefetchConversation(qc: QueryClient, id: number, ctx: { v
 export function usePrefetchConversation(view: string): (id: number | null | undefined) => void {
   const qc = useQueryClient()
   const settings = useSettings()
+  syncTrusted(settings.images_from)
+  // Once per page: the senders this browser trusted before the account setting join it.
+  const update = useUpdateSettings()
+  const account = settings.images_from
+  useEffect(() => {
+    if (!account || mergedLocal) return
+    mergedLocal = true
+    const merged = mergeLocalTrusted(localStorage, account)
+    if (merged) update.mutate({ images_from: merged })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the account list is known
+  }, [account])
   const labels = useLabelList()
   return useCallback(
     (id) => {

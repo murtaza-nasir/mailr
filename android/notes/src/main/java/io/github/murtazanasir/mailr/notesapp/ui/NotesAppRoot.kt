@@ -44,7 +44,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -300,7 +299,6 @@ private fun UnavailableScreen(message: String, onBack: () -> Unit) {
 fun SettingsScreen(g: NotesGraph, session: Session, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val look by g.prefs.look.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     var signingOut by remember { mutableStateOf(false) }
     val updateOffer by g.updates.available.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -322,7 +320,8 @@ fun SettingsScreen(g: NotesGraph, session: Session, onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             OutlinedButton(enabled = !signingOut, onClick = {
                 signingOut = true
-                scope.launch { g.signOut() }
+                // The graph's scope: this screen's scope ends with the session, before the clean-up is done.
+                g.scope.launch { g.signOut() }
             }, modifier = Modifier.testTag("sign-out")) { Text(stringResource(R.string.notesapp_sign_out)) }
             Text(stringResource(R.string.notesapp_sign_out_hint), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))

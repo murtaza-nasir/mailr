@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import HTTPException
@@ -28,6 +28,8 @@ class Result:
     total: int
     titles: dict[str, dict[str, Any]]
     ctx: Ctx
+    # Parts of the saved view left out because they no longer fit the columns.
+    dropped: list[str] = field(default_factory=list)
 
 
 async def run(db: AsyncSession, user: User, t: DataTable, *, view: str | None = None,
@@ -42,12 +44,10 @@ async def run(db: AsyncSession, user: User, t: DataTable, *, view: str | None = 
     if view and v is None:
         raise ApiError(404, "tables.view_not_found")
     base = dict(v.spec or {}) if v is not None else {}
-    lenient = {k: val for k, val in base.items()}
-    # A saved view may name a column deleted since: those parts are left out.
-    lenient["sort"] = [s for s in base.get("sort") or [] if s.get("col") in cols]
-    lenient["filters"] = [f for f in base.get("filters") or [] if f.get("col") in cols]
-    if (base.get("group_by") or {}).get("col") not in cols:
-        lenient["group_by"] = None
+    # A saved view may name a column deleted since, or one whose type changed (a filter "gt 80" on
+    # a column that is text now): those parts are left out, and `dropped` says which. Only a
+    # viewer's own unsaved parts (`spec`) are refused with 422.
+    lenient, dropped = vw.fit_spec(base, cols, t.primary_column)
     for k, val in (spec or {}).items():
         if k in vw.EMPTY_SPEC:
             lenient[k] = val
@@ -68,7 +68,7 @@ async def run(db: AsyncSession, user: User, t: DataTable, *, view: str | None = 
     plain_titles = {k: v.get("title", "") for k, v in titles.items()}
     rows = vw.sort_rows(rows, clean["sort"], cols, plain_titles)
     ordered = [cols[c.col_id] for c in columns if c.col_id in cols]
-    return Result(cols, ordered, clean, v.view_id if v else None, rows, total, titles, ctx)
+    return Result(cols, ordered, clean, v.view_id if v else None, rows, total, titles, ctx, dropped)
 
 
 def access_owner(user: User, t: DataTable) -> bool:

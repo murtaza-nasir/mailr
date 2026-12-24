@@ -145,6 +145,8 @@ function TabContent({ tab, shown, room }: Omit<FaceProps, 'active' | 'detail'>) 
       </span>
       {shown.map((i, n) => (
         <Fragment key={i.kind}>
+          {/* A space between the words (no width in the flex row): "Inbox 22 new", not "Inbox22 new". */}
+          {' '}
           {n > 0 && room.form === 'pill' && (
             <span className="ti-sep" aria-hidden>
               ·
@@ -155,6 +157,13 @@ function TabContent({ tab, shown, room }: Omit<FaceProps, 'active' | 'detail'>) 
       ))}
     </>
   )
+}
+
+/** The tab's accessible name: the words on screen first ("Inbox 22 new"), so speech input finds the
+ *  tab by what it shows, then what the marks mean ("22 unread conversations"). */
+function tabName(name: string, shown: TabIndicator[], form: StripRoom['form']): string {
+  const visible = shown.map((i) => (form === 'pill' ? i.text : i.kind === 'due' ? '' : i.short)).filter(Boolean)
+  return `${[name, ...visible].join(' ')}: ${shown.map((i) => i.title).join(', ')}`
 }
 
 function TabButton({ tab, active, shown, room, detail, onSelect }: FaceProps & { onSelect: () => void }) {
@@ -171,7 +180,7 @@ function TabButton({ tab, active, shown, room, detail, onSelect }: FaceProps & {
       role="tab"
       className={`cat-tab${detail ? ' ti-more' : ''}`}
       aria-selected={active}
-      aria-label={full ? `${tab.name}, ${shown.map((i) => i.title).join(', ')}` : undefined}
+      aria-label={full ? tabName(tab.name, shown, room.form) : undefined}
       data-detail={detail || undefined}
       onClick={() => {
         if (press.current.fired) {

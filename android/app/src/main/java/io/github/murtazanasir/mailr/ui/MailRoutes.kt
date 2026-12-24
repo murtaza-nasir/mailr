@@ -185,6 +185,9 @@ internal fun MailPane(
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     // A section shown alone: Back returns to all of the tab's sections.
     BackHandler(focusedSection != null && selection.isEmpty() && !drawer.isOpen && !navigator.canNavigateBack()) { vm.unfocusSection() }
+    // A search or a folder: Back returns to the view before it, then to the Inbox (as on the web).
+    val canGoBack by vm.canGoBack.collectAsStateWithLifecycle()
+    BackHandler(canGoBack && focusedSection == null && selection.isEmpty() && !drawer.isOpen && !navigator.canNavigateBack()) { vm.back() }
 
     val listHidden = navigator.scaffoldValue[ListDetailPaneScaffoldRole.List] == PaneAdaptedValue.Hidden
     val activeKey = navigator.currentDestination?.content
@@ -241,7 +244,8 @@ internal fun MailPane(
                         actions = ListActions(
                             openDrawer = { scope.launch { drawer.open() } },
                             openSearch = { nav.navigate(Routes.SEARCH) },
-                            openAccount = { nav.navigate(Routes.SETTINGS) },
+                            clearSearch = vm::back,
+                            openAccount = { nav.navigate(Routes.settings(io.github.murtazanasir.mailr.ui.settings.SettingsGroup.MAIL)) },
                             compose = { nav.openCompose(ComposeArgs()) },
                             open = { c ->
                                 if (view.view == "drafts" && c.draftCount > 0 && c.messageCount <= 1) openDraftOf(g, nav, c.id)
@@ -558,6 +562,8 @@ internal fun ComposeRoute(g: AppGraph, args: ComposeArgs, owner: String, onDone:
         setText = vm::setText, setCursor = vm::setCursor, removeBlock = vm::removeBlock, editAsText = vm::editAsText,
         takePhoto = photos.take, pickPhotos = photos.pick,
         templates = vm::templates, insertTemplate = vm::insertTemplate,
+        helpWrite = vm::helpWrite, undoHelp = vm::undoHelp, keepHelp = vm::keepHelp,
+        findTime = vm::findTime, insertTime = vm::insertTime,
     ), live = {
         // ACT draft.live_update @android.editor, ACT draft.resolve_conflict @android.editor
         io.github.murtazanasir.mailr.ui.components.LiveBars(liveUi, "draft", io.github.murtazanasir.mailr.ui.components.LiveBarActions(

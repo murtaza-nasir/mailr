@@ -74,7 +74,7 @@
     <string name="ui_live_gone">Dieses %1$s wurde anderweitig gelöscht.</string>
     <string name="ui_live_yours">Deine</string>
     <string name="ui_live_empty">(leer)</string>
-    <string name="ui_setup_link_signed_in">Du bist bereits angemeldet, daher wurde der Einrichtungslink nicht verwendet. Um einen anderen Server zu verwenden, melde dich zuerst ab.</string>
+    <string name="ui_setup_link_signed_in">Bereits angemeldet. Um den Einrichtungslink zu verwenden, melde dich zuerst ab.</string>
     <string name="ui_menu_organize">Organisieren</string>
     <string name="ui_menu_more">Mehr</string>
 </resources>

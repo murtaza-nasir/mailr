@@ -24,23 +24,27 @@ export function alsoLabel(n: number | undefined): string {
 
 const requests = (n: number) => t('approvals.grant.otherRequests', { count: n })
 
+/** Which time-limited grant a card's session label names: an agent token's 12 hours, or a chat. */
+const forHours = (sessionLabel: string) => sessionLabel === t('approvals.approvals.allowFor12Hours')
+
 /** The toast after a grant: "Allowed for 12 hours. Also approved 2 other requests." */
 export function grantToast(scope: 'session' | 'always', sessionLabel: string, n: number): string {
-  const first = scope === 'session' ? `${sessionLabel.replace(/^Allow\b/, 'Allowed')}.` : t('approvals.grant.ruleCreated')
+  const first = scope === 'always' ? t('approvals.grant.ruleCreated')
+    : forHours(sessionLabel) ? t('approvals.grant.allowedFor12Hours') : t('approvals.grant.allowedForThisChat')
   return t('approvals.grant.alsoApproved', { first, requests: requests(n) })
 }
 
 /** The toast after Undo: what went back to waiting, and what had already run. */
 export function undoToast(reverted: number, kept: number): string {
   if (!kept) return t('approvals.grant.undoneWaitingAgain', { value: t('approvals.grant.requestsAre', { count: reverted }) })
-  const ran = t('approvals.grant.alreadyRun', { value: t('approvals.grant.requestsHad', { count: kept }) })
+  const ran = t('approvals.grant.hadAlreadyRun', { count: kept })
   if (!reverted) return t('approvals.grant.theRuleIsRemovedBut', { ran })
-  return t('approvals.grant.undoneFor', { value: t('approvals.grant.requests', { count: reverted }), ran: ran[0].toUpperCase(), ran2: ran.slice(1) })
+  return t('approvals.grant.undoneForRan', { value: t('approvals.grant.requests', { count: reverted }), ran })
 }
 
 /** What each choice on a card covers, for its buttons' tips. `verb` is "create or change labels". */
 export function scopeHelp(verb: string, sessionLabel: string): { once: string; session: string; always: string; deny: string } {
-  const span = sessionLabel.replace(/^Allow\s*/, '')
+  const span = forHours(sessionLabel) ? t('approvals.grant.for12Hours') : t('approvals.grant.forThisChat')
   return {
     once: t('approvals.grant.thisRequestOnly'),
     session: t('approvals.grant.thisAgentMayWithoutAsking', { verb, span }),

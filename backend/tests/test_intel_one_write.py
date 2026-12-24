@@ -47,7 +47,7 @@ async def test_new_email_is_written_once(user, raw, monkeypatch):
     async def predict(db, u, m, s, *, allow_auto):
         return [{"label_id": receipts, "auto": True, "prob": 0.95}]
 
-    async def extract(db, u, m, raw_, *, sensitive, allow_model):
+    async def extract(db, u, m, raw_, *, sensitive, allow_model, **_kw):
         return {"kind": "reply", "label": "Reply", "url": None, "fact": None, "source": "test"}
 
     monkeypatch.setattr(classify, "predict_labels", predict)

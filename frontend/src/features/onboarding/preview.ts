@@ -1,4 +1,4 @@
-// What each inbox style would look like (the Your inbox style step): the person's own newest mail
+// What each inbox style would look like (the Inbox style step): the person's own newest mail
 // when some has arrived, otherwise a representative sample. Pure, tested in preview.test.ts.
 
 import type { InboxStyle } from './steps'

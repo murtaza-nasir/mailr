@@ -29,6 +29,9 @@ import java.util.concurrent.CopyOnWriteArrayList
  * core/appversion.py compares it; [releases] is the app release list. Every request is kept in [log].
  */
 class FakeNotesServer {
+    /** The bodies of POST notes/{id}/links, in order. */
+    val linked = java.util.concurrent.CopyOnWriteArrayList<JsonObject>()
+
     data class Req(val method: String, val path: String, val body: JsonObject?, val key: String?, val origin: String?,
                    val userAgent: String? = null)
 
@@ -255,6 +258,14 @@ class FakeNotesServer {
                 put("visible", buildJsonObject { tables.values.filter { it.deleted == null }.forEach { put(it.id, it.level) } })
                 put("now", "2026-10-05T10:00:00+00:00")
             })
+            // The link picker's searches (GET /conversations, GET /calendar/search).
+            m == "GET" && path == "conversations" -> return ok(buildJsonObject {
+                put("items", JsonArray(listOf(buildJsonObject { put("id", 3066); put("subject", "Re: Q4 plan"); put("last_date", "2026-10-04T09:00:00+00:00") })))
+            })
+            m == "GET" && path == "calendar/search" -> return ok(buildJsonObject {
+                put("items", JsonArray(if (query.contains("kind=task")) emptyList() else listOf(buildJsonObject {
+                    put("uid", "ev-1"); put("summary", "Q4 review"); put("start", "2026-10-06T15:00:00+00:00") })))
+            })
             m == "GET" && path == "reminders/state" -> return ok(buildJsonObject {
                 put("items", JsonArray(stateItems.toList())); put("next", JsonNull)
             })
@@ -371,7 +382,8 @@ class FakeNotesServer {
                     val id = s(o, "id") ?: java.util.UUID.randomUUID().toString()
                     if (list.any { it.id == id }) return@forEach
                     val same = list.firstOrNull { it.text.equals(s(o, "text"), true) && !it.checked }
-                    if (same != null) { same.version++; return@forEach }
+                    // "Add anyway" (force): added beside the item with the same text, as on the server.
+                    if (same != null && b?.get("force")?.jsonPrimitive?.booleanOrNull != true) { same.version++; return@forEach }
                     val sid = s(o, "section_id")?.takeIf { sid -> sections[n.id].orEmpty().any { it.id == sid } }
                     I(id, s(o, "text")!!, sid, o["checked"]?.jsonPrimitive?.booleanOrNull ?: false, o["qty"] ?: JsonNull, order = "a${order++}")
                         .also { list += it; added += it }
@@ -426,6 +438,12 @@ class FakeNotesServer {
             rest.size == 2 && rest[0] == "sections" && m == "PATCH" -> {
                 sections[n.id]?.firstOrNull { it.id == rest[1] }?.let { sec -> s(b, "name")?.let { sec.name = it } }
                 return ok(buildJsonObject { put("section", buildJsonObject { put("id", rest[1]) }) })
+            }
+            rest == listOf("links") && m == "POST" -> {
+                linked += b ?: JsonObject(emptyMap())
+                val id = (n.links.maxOrNull() ?: 0L) + 1
+                n.links = n.links + id
+                return ok(buildJsonObject { put("link", buildJsonObject { put("id", id) }) })
             }
             rest.size == 2 && rest[0] == "links" && m == "DELETE" -> {
                 n.links = n.links.filter { it.toString() != rest[1] }

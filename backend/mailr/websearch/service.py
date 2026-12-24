@@ -38,6 +38,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
+from fastapi import HTTPException
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -284,9 +285,11 @@ async def _take(p: WebSearchProvider) -> None:
 
     if p.per_minute and p.per_minute > 0:
         async with session_scope() as db:
-            if await throttle.exceeded(db, [(_minute_limit(p), (p.id,))]):
-                raise ProviderError(f"{p.name} reached its limit of {p.per_minute} {what} a minute")
-            await throttle.record(db, [(_minute_limit(p), (p.id,))])
+            # Counted under the bucket's lock (throttle.attempt): parallel requests cannot all pass.
+            try:
+                await throttle.attempt(db, [(_minute_limit(p), (p.id,))], [(_minute_limit(p), (p.id,))])
+            except HTTPException:
+                raise ProviderError(f"{p.name} reached its limit of {p.per_minute} {what} a minute") from None
     day = datetime.now(UTC).date().isoformat()
     mine = shares(p, viewer_var.get())
     params: dict[str, Any] = {"d": day, "id": p.id}

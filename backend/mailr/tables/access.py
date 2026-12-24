@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core.access import effective_groups, is_admin
+from mailr.i18n import ApiError
 from mailr.models import User
 from mailr.notes import acl
 from mailr.tables.models import DataTable
@@ -68,11 +69,11 @@ async def get(db: AsyncSession, user: User, pid: str, *, need: str = "view", tra
         raise HTTPException(404, NOT_FOUND)
     if need == "delete":
         if not can_delete(user, t):
-            raise HTTPException(403, "Only the owner can delete this table")
+            raise ApiError(403, "tables.owner_deletes")
     elif not at_least(lv, need):
-        raise HTTPException(403, "You have view access to this table only")
+        raise ApiError(403, "tables.view_only")
     if not trashed and t.deleted_at is not None:
-        raise HTTPException(409, "This table is in Trash. Restore it to change it.")
+        raise ApiError(409, "tables.in_trash")
     return t
 
 

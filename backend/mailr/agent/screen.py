@@ -410,10 +410,13 @@ def block(ui: dict[str, Any], conv_subject: str | None = None, brief: str | None
             f': "{conv_subject}"' if conv_subject
             else " (its subject is not shown here: read it with get_conversation when the question is about it)"))
         if brief or has_brief:
-            lines.append("  - It shows a brief (a standing order's report, in a card by the messages; not a draft). "
+            lines.append("  - It shows a brief (a routine's report, in a card by the messages; not a draft). "
                          "\"The brief\" means this card: read it with get_brief and change it with update_brief "
                          "(both default to this conversation; no search needed)."
                          + (" Start: " + repr(_clip(brief, 400)) if brief else ""))
+        else:
+            # Without this line the model tried get_brief first on "summarise this".
+            lines.append("  - No brief on it.")
     wins = ui.get("compose") or []
     if wins:
         lines.append("- Compose windows (pass `window` or `draft_id` to get_draft / update_draft):")
@@ -854,7 +857,7 @@ def _who(pa) -> str:
 
 
 async def _why(db, p, pa) -> str:
-    """Why the action asks: a hard rule, a rule in Settings → Agents, or the built-in default."""
+    """Why the action asks: a hard rule, a rule in Settings → Agents & API → Permissions, or the built-in default."""
     from mailr.core import permissions
     from mailr.models import ApiToken
 
@@ -873,7 +876,7 @@ async def _why(db, p, pa) -> str:
     except Exception:  # noqa: BLE001 - an explanation only; the card still works
         return "the permission rules ask for it"
     if rule is not None and rule.id is not None:
-        why = f"a rule in Settings → Agents says {rule.effect} for {pa.action}"
+        why = f"a rule in Settings → Agents & API → Permissions says {rule.effect} for {pa.action}"
     elif source == "default":
         why = f"no rule covers it, and Mailr asks by default before {pa.action}"
     else:
@@ -945,17 +948,17 @@ async def approval_lines(db, p, aid: int) -> list[str]:
 
         out += [
             "  The user decides it on the card. What each choice covers:",
-            "    - Allow once: this request only.",
+            "    - Approve: this request only.",
             f"    - Allow {session}: this agent may {kind} {session}, with any input, without asking. "
             "Requests of this kind that are already waiting are approved too." + more(also.get("session", 0)),
-            "    - Always allow: a standing rule in Settings → Agents for this agent and this kind of action, "
+            "    - Always allow: a standing rule in Settings → Agents & API → Permissions for this agent and this kind of action, "
             + _derived(pa) + ". Waiting requests the rule covers are approved too."
             + more(also.get("always_derived", 0)),
             "    - Deny: this request only.",
             "  A fixed rule still asks whatever the user allows (for example the first message to a new "
             "address). After a grant, a toast offers Undo for the other requests that have not run yet.",
             "  You cannot approve or deny it, and you must not do the action yourself another way. Explain "
-            "what each choice would do. For a narrower rule than the card offers, say what Settings → Agents "
+            "what each choice would do. For a narrower rule than the card offers, say what Settings → Agents & API → Permissions "
             "can set. If the user wants something else instead (for example a draft, not a send), tell them "
             "to deny it on the card; you may then do the alternative with your own tools, which ask as usual."]
     else:

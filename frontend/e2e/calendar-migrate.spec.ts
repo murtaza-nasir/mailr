@@ -11,7 +11,7 @@ test('a connected account is copied into the Mailr calendar after a preview (cal
   const mock = await mockMigration(page)
   await page.goto('/settings/calendar')
   await page.locator('.card', { hasText: 'cal.example.com' }).getByTestId('migrate-open').click()
-  const dlg = page.getByRole('dialog', { name: 'Copy Davis into your Mailr calendar' })
+  const dlg = page.getByRole('dialog', { name: 'Copy Davis into the Mailr calendar' })
   await expect(dlg).toBeVisible()
   // The preview runs first: a dry run, with progress.
   await expect.poll(() => mock.starts).toEqual([{ dry_run: true, overwrite: false }])
@@ -43,7 +43,7 @@ test('the cut-over is optional and changes only what the user ticks (calendar.mi
   const mock = await mockMigration(page)
   await page.goto('/settings/calendar')
   await page.locator('.card', { hasText: 'cal.example.com' }).getByTestId('migrate-open').click()
-  const dlg = page.getByRole('dialog', { name: 'Copy Davis into your Mailr calendar' })
+  const dlg = page.getByRole('dialog', { name: 'Copy Davis into the Mailr calendar' })
   await dlg.getByRole('button', { name: /^Copy \d+ items$/ }).click()
   const cut = dlg.getByTestId('migrate-cutover')
   await expect(cut).toContainText('Both options change only Mailr')

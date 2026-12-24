@@ -426,7 +426,7 @@ async def test_bimi_check_is_admin_only(client, user, monkeypatch):
     monkeypatch.setattr(egress, "txt_records", txt)
     own = await _identity(user.id, f"me{uuid.uuid4().hex[:6]}@brand.example")
     r = await client.post("/api/v1/me/picture/bimi-check", json={"identity_id": own})
-    assert r.status_code == 403 and "admin" in r.json()["detail"]
+    assert r.status_code == 403 and "admin" in r.json()["detail"].lower()
 
 
 async def test_bimi_check_shared_domain_and_lookup(app, client, user, monkeypatch):

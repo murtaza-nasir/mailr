@@ -14,7 +14,7 @@ import re
 import uuid
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta, timezone, tzinfo
-from typing import Any
+from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from icalendar import Alarm, Calendar, Event, Todo, vCalAddress, vRecur
@@ -459,17 +459,89 @@ def master_and_overrides(cal: Any, name: str = "VEVENT") -> tuple[Any, list[Any]
 # ---------------- recurrence rules on write ----------------
 
 
-def check_rrule(rule: str) -> vRecur:
+class Invalid(ValueError):
+    """A value an event or task write refuses, with its catalogue code (`errors.<code>`) and the
+    values the text names: the routes answer 400 with them (calendar/routes._need_calendar)."""
+
+    def __init__(self, code: str, **params: Any) -> None:
+        from mailr.i18n import DEFAULT, t
+
+        self.code, self.params = code, params
+        super().__init__(t(f"errors.{code}", DEFAULT, **params))
+
+
+# The BY parts of a rule and the values RFC 5545 allows; a signed part also takes -hi..-lo.
+BY_RANGES = {"BYMONTH": (1, 12, False), "BYMONTHDAY": (1, 31, True), "BYYEARDAY": (1, 366, True),
+             "BYWEEKNO": (1, 53, True), "BYHOUR": (0, 23, False), "BYMINUTE": (0, 59, False),
+             "BYSECOND": (0, 60, False), "BYSETPOS": (1, 366, True)}
+
+
+def _rule_until_date(u: Any, tz: tzinfo | None) -> date:
+    if isinstance(u, datetime):
+        return (u if u.tzinfo else u.replace(tzinfo=UTC)).astimezone(tz or UTC).date() if u.tzinfo or tz else u.date()
+    return u
+
+
+def check_rrule(rule: str, dtstart: datetime | date | None = None) -> vRecur:
     """A rule mailr may write: valid, and never SECONDLY/MINUTELY or an endless HOURLY rule
-    (expansion is capped on read, but mailr does not create such rules)."""
+    (expansion is capped on read, but mailr does not create such rules). COUNT and INTERVAL are at
+    least 1, BY parts within their ranges, and with `dtstart` the rule does not end before it.
+    Raises Invalid."""
     rule = str(rule).removeprefix("RRULE:")
-    r = vRecur.from_ical(rule)
-    freq = str((r.get("FREQ") or [""])[0]).upper()
+    try:
+        rr = cast(dict[str, Any], vRecur.from_ical(rule))
+    except Exception:  # noqa: BLE001
+        raise Invalid("calendar.rule_invalid", rule=rule[:200]) from None
+    freq = str((rr.get("FREQ") or [""])[0]).upper()
     if not freq:
-        raise ValueError("the rule has no FREQ")
-    if freq in ("SECONDLY", "MINUTELY") or (freq == "HOURLY" and not (r.get("COUNT") or r.get("UNTIL"))):
-        raise ValueError(f"{freq.lower()} repeats are not supported")
-    return r
+        raise Invalid("calendar.rule_invalid", rule=rule[:200])
+    if freq in ("SECONDLY", "MINUTELY") or (freq == "HOURLY" and not (rr.get("COUNT") or rr.get("UNTIL"))):
+        raise Invalid("calendar.rule_unsupported", freq=freq)
+    try:
+        if rr.get("COUNT") and int(rr["COUNT"][0]) < 1:
+            raise Invalid("calendar.repeat_count")
+        if rr.get("INTERVAL") and int(rr["INTERVAL"][0]) < 1:
+            raise Invalid("calendar.repeat_interval")
+        for part, (lo, hi, signed) in BY_RANGES.items():
+            for v in as_list(rr.get(part)):
+                n = int(v)
+                if not (lo <= abs(n) <= hi if signed else lo <= n <= hi) or (signed and n == 0):
+                    raise Invalid("calendar.repeat_part", part=part, value=str(v))
+    except (TypeError, ValueError) as e:
+        if isinstance(e, Invalid):
+            raise
+        raise Invalid("calendar.rule_invalid", rule=rule[:200]) from None
+    if dtstart is not None and rr.get("UNTIL"):
+        u = rr["UNTIL"][0]
+        if isinstance(u, datetime) and isinstance(dtstart, datetime):
+            uu = u if u.tzinfo else u.replace(tzinfo=dtstart.tzinfo or UTC)
+            ss = dtstart if dtstart.tzinfo else dtstart.replace(tzinfo=UTC)
+            ends_before = uu < ss
+        else:
+            start_day = dtstart.date() if isinstance(dtstart, datetime) else dtstart
+            ends_before = _rule_until_date(u, getattr(dtstart, "tzinfo", None)) < start_day
+        if ends_before:
+            raise Invalid("calendar.repeat_ends_before_start")
+    return cast(vRecur, rr)
+
+
+def check_times(start: datetime | date | None, end: datetime | date | None) -> None:
+    """An event's resolved start and end: both dates or both times, and the end not before the
+    start. Raises Invalid."""
+    if start is None or end is None:
+        return
+    if isinstance(start, datetime) != isinstance(end, datetime):
+        raise Invalid("calendar.start_end_kinds")
+    if isinstance(start, datetime):
+        # In UTC: two times of one zone compare by wall clock, so the second pass of the autumn
+        # hour (02:00 CET) would sort before the first (02:30 CEST).
+        e = cast(datetime, end)  # the same kind as start (checked above)
+        a = (start if start.tzinfo else start.replace(tzinfo=UTC)).astimezone(UTC)
+        b = (e if e.tzinfo else e.replace(tzinfo=UTC)).astimezone(UTC)
+        if b < a:
+            raise Invalid("calendar.end_before_start")
+    elif end < start:
+        raise Invalid("calendar.end_before_start")
 
 
 def until(occurrence: datetime | date) -> datetime | date:
@@ -479,18 +551,24 @@ def until(occurrence: datetime | date) -> datetime | date:
     return occurrence - timedelta(days=1)
 
 
-def truncate_series(master: Any, occurrence: datetime | date) -> None:
+def truncate_series(master: Any, occurrence: datetime | date, user_tz: tzinfo | None = None) -> None:
+    """End the series before `occurrence`: UNTIL in place of COUNT, in the master's own form (RFC
+    5545): a date for an all-day series, a floating time for a floating one, UTC otherwise."""
     rule = master.get("rrule")
     if rule is None:
         return
     rule = dict(rule)
     rule.pop("COUNT", None)
     start = getattr(master.get("dtstart"), "dt", None)
-    u = until(occurrence)
-    if isinstance(start, date) and not isinstance(start, datetime) and isinstance(u, datetime):
-        u = u.date()
-    elif isinstance(start, datetime) and not isinstance(u, datetime):
-        u = datetime(u.year, u.month, u.day, 23, 59, 59, tzinfo=UTC)
+    if isinstance(start, datetime) and start.tzinfo is None:  # floating: in the user's wall time
+        local = in_zone_of(master.get("dtstart"), occurrence, user_tz or UTC)
+        u: datetime | date = local - timedelta(seconds=1)  # type: ignore[operator]
+    else:
+        u = until(occurrence)
+        if isinstance(start, date) and not isinstance(start, datetime) and isinstance(u, datetime):
+            u = in_zone_of(master.get("dtstart"), occurrence, user_tz or UTC) - timedelta(days=1)  # type: ignore[operator]
+        elif isinstance(start, datetime) and not isinstance(u, datetime):
+            u = datetime(u.year, u.month, u.day, 23, 59, 59, tzinfo=UTC)
     rule["UNTIL"] = [u]
     master.pop("rrule", None)
     master.add("rrule", rule)
@@ -609,12 +687,50 @@ def _common_event_fields(comp: Any, payload: dict[str, Any]) -> None:
             comp.add("categories", cats)
 
 
+def _naive(value: Any) -> datetime | None:
+    """A time written without an offset ("2027-03-14T02:30"), else None."""
+    if not isinstance(value, str) or len(value.strip()) <= 10:
+        return None
+    try:
+        d = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return d if d.tzinfo is None else None
+
+
+def resolve_wall(value: datetime, tz: tzinfo) -> datetime:
+    """A wall-clock time in `tz`: one that does not exist (the spring change) moves forward by the
+    gap; one that happens twice (the autumn change) is the first."""
+    d = value.replace(tzinfo=tz, fold=0)
+    back = d.astimezone(UTC).astimezone(tz)
+    if back.replace(tzinfo=None) != value:  # in the gap: 02:30 reads as 03:30 after the change
+        return back
+    return d
+
+
+def wall_span(start_raw: Any, end_raw: Any, tz: tzinfo) -> tuple[datetime, datetime] | None:
+    """Start and end both written without an offset: the start resolved in `tz`, and the end the
+    same wall-clock length after it, so a clock change inside or at the edge of the event neither
+    shortens nor stretches it. None when either has an offset."""
+    a, b = _naive(start_raw), _naive(end_raw)
+    if a is None or b is None:
+        return None
+    start = resolve_wall(a, tz)
+    return start, (start.astimezone(UTC) + (b - a)).astimezone(tz)
+
+
 def _event_times(payload: dict[str, Any], zone: tzinfo | None, user_tz: tzinfo
                  ) -> tuple[datetime | date, datetime | date | None]:
-    start = parse_when(payload.get("start"), user_tz)
+    # A time without an offset is a wall-clock time in the event's zone (`tz`), else the user's.
+    read_tz = (tzmod.zone(payload.get("tz")) if payload.get("tz") else None) or user_tz
+    start = parse_when(payload.get("start"), read_tz)
     if start is None:
         raise ValueError("an event needs a start")
-    end = parse_when(payload.get("end"), user_tz)
+    end = parse_when(payload.get("end"), read_tz)
+    if not payload.get("all_day") and (span := wall_span(payload.get("start"), payload.get("end"), read_tz)):
+        start, end = span
+    elif isinstance(start, datetime) and _naive(payload.get("start")) is not None:
+        start = resolve_wall(_naive(payload.get("start")), read_tz)  # type: ignore[arg-type]
     if payload.get("all_day"):
         if isinstance(start, datetime):
             start = start.astimezone(zone or user_tz).date()
@@ -622,8 +738,11 @@ def _event_times(payload: dict[str, Any], zone: tzinfo | None, user_tz: tzinfo
             end = end.astimezone(zone or user_tz).date()
             if end <= start:
                 end = start + timedelta(days=1)
+    if not isinstance(start, datetime) and end is not None and end == start:
+        end = start + timedelta(days=1)  # a one-day event written with its own date as the end
     if end is None:
         end = start + (timedelta(days=1) if not isinstance(start, datetime) else timedelta(hours=1))
+    check_times(start, end)
     return tzmod.to_zone(start, zone), tzmod.to_zone(end, zone)
 
 
@@ -657,7 +776,7 @@ def build_event(payload: dict[str, Any], user_tz: tzinfo, uid: str | None = None
         # [] is the user's "no reminders" (the marker); left out, the event has none of its own.
         set_event_reminders(ev, payload["reminders"], str(payload.get("summary") or ""))
     if payload.get("recurrence"):
-        ev.add("rrule", check_rrule(payload["recurrence"]))
+        ev.add("rrule", check_rrule(payload["recurrence"], start))
     if payload.get("attendees"):
         _set_attendees(ev, payload["attendees"])
     cal.add_component(ev)
@@ -676,9 +795,16 @@ def apply_changes(comp: Any, changes: dict[str, Any], user_tz: tzinfo, *, master
             comp.get("dtstart") if zone_of(comp.get("dtstart")) else master.get("dtstart")), user_tz)
         old_start = getattr(comp.get("dtstart"), "dt", None)
         old_end = getattr(comp.get("dtend"), "dt", None)
-        new_start = parse_when(changes.get("start"), user_tz) if changes.get("start") else old_start
-        if changes.get("end"):
-            new_end = parse_when(changes["end"], user_tz)
+        # A time without an offset is a wall-clock time in the zone the change names, else the user's.
+        read_tz = (tzmod.zone(changes.get("tz")) if changes.get("tz") else None) or user_tz
+        new_start = parse_when(changes.get("start"), read_tz) if changes.get("start") else old_start
+        if changes.get("start") and isinstance(new_start, datetime) and _naive(changes["start"]) is not None:
+            new_start = resolve_wall(_naive(changes["start"]), read_tz)  # type: ignore[arg-type]
+        span = wall_span(changes.get("start"), changes.get("end"), read_tz) if not changes.get("all_day") else None
+        if span:
+            new_start, new_end = span
+        elif changes.get("end"):
+            new_end = parse_when(changes["end"], read_tz)
         elif old_start is not None and old_end is not None and new_start is not None \
                 and type(old_start) is type(new_start) and type(old_end) is type(old_start):
             new_end = new_start + (old_end - old_start)
@@ -693,6 +819,9 @@ def apply_changes(comp: Any, changes: dict[str, Any], user_tz: tzinfo, *, master
                 new_end = (new_end if new_end.tzinfo else new_end.replace(tzinfo=zone)).astimezone(zone).date()
             if new_end is None or new_end <= new_start:
                 new_end = new_start + timedelta(days=1)
+        elif isinstance(new_start, date) and not isinstance(new_start, datetime) and new_end == new_start:
+            new_end = new_start + timedelta(days=1)  # a one-day event written with its own date as the end
+        check_times(new_start, new_end)
         if new_start is not None:
             if isinstance(new_start, datetime) and new_start.tzinfo is None:
                 new_start = new_start.replace(tzinfo=user_tz)
@@ -709,7 +838,7 @@ def apply_changes(comp: Any, changes: dict[str, Any], user_tz: tzinfo, *, master
     if "recurrence" in changes and comp.get("recurrence-id") is None:
         comp.pop("rrule", None)
         if changes["recurrence"]:
-            comp.add("rrule", check_rrule(changes["recurrence"]))
+            comp.add("rrule", check_rrule(changes["recurrence"], getattr(comp.get("dtstart"), "dt", None)))
     if "attendees" in changes and changes["attendees"] is not None:
         _merge_attendees(comp, changes["attendees"])
     _replace(comp, "dtstamp", datetime.now(UTC))

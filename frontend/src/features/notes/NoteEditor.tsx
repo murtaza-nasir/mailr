@@ -15,6 +15,7 @@ import { ApiError } from '../../api/client'
 import { useMe } from '../../api/hooks'
 import { MenuHeader, MenuItem, MenuSep, Popover, useAnchor } from '../../components/Popover'
 import { useOnline } from '../../hooks/useOnline'
+import { toast } from '../../stores/ui'
 import { formatListDate } from '../../lib/format'
 import { LinkPicker, linkTarget } from './LinkPicker'
 import { checkpoint, convertNote, linkNote, markSeen, patchNote, rememberVersion, restoreVersion, setState, uncheckAll, undismissUsual, unlinkNote } from './actions'
@@ -23,7 +24,7 @@ import { forgetHistory, useEditorHistory, type Field } from './useEditorHistory'
 import { Checklist, type ChecklistHandle } from './Checklist'
 import { ColorGrid, NoteMenu } from './menus'
 import { Md } from './NoteCard'
-import { colorName, mdBlocks, qtyLabel, trashLine } from './model'
+import { colorName, mdBlocks, NOTE_BODY_MAX, qtyLabel, trashLine, withinBody } from './model'
 import { hereLine, useEditingPerson, useUnsharedBy } from './presence'
 import { useHere, usePresenceBeacon } from './presenceBeacon'
 import { shareApi, shareKey, sharedLine, viewOnlyLine } from './sharing'
@@ -36,7 +37,7 @@ import { openAsk, useAskTarget } from '../ask/askStore'
 import { useNoteVerbs } from './useVerbs'
 import { ReminderChips, RemindMenu, useRemindPrefs } from './remind'
 import { CreateFromNote } from './CreateFromNote'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 
 const AUTOSAVE_MS = 1500
@@ -193,7 +194,14 @@ function Editor({ note, focusItem, onClose, fresh }: { note: Note; focusItem?: s
       }, 0)
     },
   })
-  const edit = (k: Field, v: string, inputType?: string | null) => {
+  const edit = (k: Field, raw: string, inputType?: string | null) => {
+    let v = raw
+    if (k === 'body') {
+      // No maxLength on the field: it would drop the end of a paste without a word.
+      const w = withinBody(raw)
+      if (w.cut) toast({ message: t('notes.noteEditor.restNotAdded', { max: NOTE_BODY_MAX.toLocaleString() }) })
+      v = w.text
+    }
     hist.recordText(k, values.current[k], v, inputType)
     values.current = { ...values.current, [k]: v }
     change(k, v)
@@ -325,7 +333,7 @@ function Editor({ note, focusItem, onClose, fresh }: { note: Note; focusItem?: s
         </div>
         {note.kind === 'text' ? (
           bodyFocus || readOnly === false && !body ? (
-            <textarea ref={bodyRef} className="nt-body" dir="auto" value={body} placeholder={t('notes.noteEditor.takeANote')} aria-label={t('common.note')} readOnly={readOnly} maxLength={20000}
+            <textarea ref={bodyRef} className="nt-body" dir="auto" value={body} placeholder={t('notes.noteEditor.takeANote')} aria-label={t('common.note')} readOnly={readOnly}
               autoFocus={bodyFocus} onFocus={() => setBodyFocus(true)}
               data-history="body"
               onChange={(e) => edit('body', e.target.value, (e.nativeEvent as InputEvent).inputType)}
@@ -389,7 +397,7 @@ function Editor({ note, focusItem, onClose, fresh }: { note: Note; focusItem?: s
             {/* Create from note: Task, Event, Email. A view-only sharee may make them too. */}
             {tool(t('notes.noteEditor.createFromNote'), <SquarePlus size={18} />, (e) => createA.toggle(e.currentTarget), { on: createA.open, disabled: !online })}
             {tool(note.kind === 'text' ? t('notes.noteEditor.makeItAList') : t('notes.noteEditor.makeItText'), note.kind === 'text' ? <ListChecks size={18} /> : <Type size={18} />, () => void convert(), { disabled: netReadOnly, tip: t('notes.noteEditor.ctrlShift8', { value: note.kind === 'text' ? t('notes.noteEditor.makeItAList') : t('notes.noteEditor.makeItText') }) })}
-            {note.kind === 'checklist' && tool(t('notes.noteEditor.shoppingList'), <ShoppingCart size={18} />, () => void patchNote(qc, note.id, { shopping: !note.shopping }, { label: note.shopping ? t('notes.noteEditor.shoppingListOff') : t('notes.noteEditor.shoppingListOn') }), { on: note.shopping, disabled: netReadOnly, tip: note.shopping ? t('notes.noteEditor.shoppingListOn2') : t('notes.noteEditor.shoppingListOff2') })}
+            {note.kind === 'checklist' && tool(t('notes.noteEditor.shoppingList'), <ShoppingCart size={18} />, () => void patchNote(qc, note.id, { shopping: !note.shopping }, { label: note.shopping ? t('notes.noteEditor.shoppingListOff') : t('notes.noteEditor.shoppingListOn') }), { on: note.shopping, disabled: netReadOnly, tip: note.shopping ? t('notes.noteEditor.shoppingListOn') : t('notes.noteEditor.shoppingListOff') })}
             {/* ACT note.undo_edit @web.note, ACT note.redo_edit @web.note */}
             {tool(t('common.undo'), <Undo2 size={18} />, () => hist.undo(), { disabled: !hist.canUndo, tip: t('notes.noteEditor.undoShortcut', { keys: modKey('Z') }) })}
             {tool(t('notes.noteEditor.redo'), <Redo2 size={18} />, () => hist.redo(), { disabled: !hist.canRedo, tip: t('notes.noteEditor.redoShortcut', { keys: modKey('Shift+Z') }) })}
@@ -563,7 +571,7 @@ function HistoryPanel({ note, onClose }: { note: Note; onClose: () => void }) {
   const byDay = new Map<string, typeof list>()
   const list = revs.data ?? []
   for (const r of list) {
-    const d = new Date(r.at).toLocaleDateString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric' })
+    const d = new Date(r.at).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' })
     byDay.set(d, [...(byDay.get(d) ?? []), r])
   }
   const current = new Set((note.items ?? []).map((i) => `${i.checked ? 'x' : ' '}${i.text}`))
@@ -585,7 +593,7 @@ function HistoryPanel({ note, onClose }: { note: Note; onClose: () => void }) {
                 {rs.map((r) => (
                   <li key={r.rev}>
                     <button type="button" className={`nt-history-rev${sel === r.rev ? ' active' : ''}`} aria-pressed={sel === r.rev} onClick={() => setSel(r.rev)}>
-                      <span>{new Date(r.at).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })} · {(r.source === 'assistant' ? assistantNameNow() : SOURCE[r.source]) || (r.by?.id != null && r.by.id === me ? t('common.you') : r.by?.name) || t('common.you')}</span>
+                      <span>{new Date(r.at).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })} · {(r.source === 'assistant' ? assistantNameNow() : SOURCE[r.source]) || (r.by?.id != null && r.by.id === me ? t('common.you') : r.by?.name) || t('common.you')}</span>
                       <span className="muted">{r.summary}</span>
                     </button>
                   </li>

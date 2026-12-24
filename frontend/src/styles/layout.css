@@ -5,7 +5,6 @@
   grid-template-areas:
     'top top top top'
     'side main panel rail';
-  height: 100vh;
   height: 100dvh;
   background: var(--bg);
 }
@@ -102,6 +101,11 @@
 }
 .search-box.open {
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+}
+/* The input draws no ring of its own (compose.css), so the box shows where the focus is. */
+.search-box:focus-within:not(.open) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 .search-box input {
   flex: 1;
@@ -331,24 +335,50 @@
   place-items: center;
   color: var(--text-2);
 }
+/* A label row: the link, and beside it (over its start and end) the caret and the ⋮ button. */
+.nav-row {
+  position: relative;
+}
+.nav-row > .caret {
+  position: absolute;
+  inset-inline-start: calc(6px + var(--depth, 0) * 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.nav-row > .caret:focus-visible {
+  outline: 2px solid var(--focus-ring);
+}
 /* The label's ⋮ sits over the row's end and takes no room until it shows, so the name uses
    the free width (it used to lose about 50 px to the hidden button and its gap). */
-.nav-item .more-btn {
+.nav-row > .more-btn {
   position: absolute;
   inset-inline-end: 6px;
   top: 50%;
   transform: translateY(-50%);
   opacity: 0;
 }
-.nav-item:hover .more-btn,
-.nav-item:focus-within .more-btn {
+.nav-row:hover > .more-btn,
+.nav-row:focus-within > .more-btn {
   opacity: 1;
 }
 .nav-item:hover .name,
-.nav-item:focus-within .name {
+.nav-item:focus-within .name,
+.nav-row:hover > .nav-item .name,
+.nav-row:focus-within > .nav-item .name {
   margin-inline-end: 24px;
 }
-.nav-item:hover .count.hide-on-hover {
+.nav-row:hover > .nav-item .count.hide-on-hover,
+.nav-row:focus-within > .nav-item .count.hide-on-hover {
   display: none;
 }
 /* Collapsed rail: every entry (mailboxes and labels alike) is one centred icon on the same
@@ -374,7 +404,8 @@
 }
 .sidebar.collapsed:not(.peek) .nav-item .count,
 .sidebar.collapsed:not(.peek) .nav-item .caret,
-.sidebar.collapsed:not(.peek) .nav-item .more-btn {
+.sidebar.collapsed:not(.peek) .nav-row > .caret,
+.sidebar.collapsed:not(.peek) .nav-row > .more-btn {
   display: none;
 }
 /* The collapsed rail hides an entry's name from sight only: it stays the link's name for a screen
@@ -578,7 +609,7 @@
   }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   .app {
     grid-template-columns: 1fr;
     grid-template-areas:
@@ -635,7 +666,8 @@
     overflow: visible;
     clip-path: none;
   }
-  .sidebar.collapsed:not(.peek) .nav-item .caret {
+  .sidebar.collapsed:not(.peek) .nav-item .caret,
+  .sidebar.collapsed:not(.peek) .nav-row > .caret {
     display: grid;
   }
   .main {
@@ -1001,10 +1033,10 @@ html[data-chrome-away] .app {
   --topbar-h: 0px;
 }
 html[data-chrome-away] .app > header,
-html[data-chrome-away] .app > .d-toolbar {
+html[data-chrome-away] .app > .d-header > .d-toolbar {
   display: none;
 }
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   html[data-chrome-away][data-ui-theme='desk'] .desk-app {
     grid-template-rows: 0 1fr;
   }

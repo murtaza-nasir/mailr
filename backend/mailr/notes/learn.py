@@ -9,8 +9,10 @@ Learned order, per list and section:
 3. Each (list, section, key) keeps a rank r: the first trip sets r = p, each later trip sets
    r = r + STEP × (p − r).
 4. A trip is learned once it has closed (TRIP_GAP after its last check), in order; the section
-   remembers the last check it learned (`learned_through`). Reads apply closed trips first, and
-   the worker does it TRIP_GAP after a check.
+   keeps the device time and the id of the last check taken in (`learned_through`, `learned_id`).
+   A check that arrives late, with a device time before `learned_through` (a phone that was
+   offline), is learned in a trip of its own. Reads apply closed trips first, and the worker does
+   it TRIP_GAP after a check.
 
 Usual items, per list and key: the distinct days it was checked (365 days); m = the median gap
 between the last (up to USUAL_DAYS) days; a key is due when it was checked on at least
@@ -26,7 +28,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -103,24 +105,50 @@ async def _group(db: AsyncSession, note: Note, sid: str | None) -> tuple[Any, da
     return sec, sec.learned_through if sec is not None else None
 
 
+def _learned_id(grp: Any, sid: str | None) -> int | None:
+    return grp.top_learned_id if sid is None else grp.learned_id
+
+
+def _set_learned_id(grp: Any, sid: str | None, v: int | None) -> None:
+    if sid is None:
+        grp.top_learned_id = v
+    else:
+        grp.learned_id = v
+
+
+async def _last_id(db: AsyncSession, note: Note, sid: str | None) -> int | None:
+    return (await db.execute(select(func.max(CheckitemCheck.id)).where(
+        CheckitemCheck.note_id == note.id,
+        CheckitemCheck.section_id.is_(None) if sid is None else CheckitemCheck.section_id == sid))).scalar()
+
+
 async def learn(db: AsyncSession, note: Note, sid: str | None, now: datetime | None = None) -> int:
     """Apply the closed trips of one section that are not learned yet. Returns how many."""
     now = now or datetime.now(UTC)
     grp, through = await _group(db, note, sid)
     if grp is None:
         return 0
-    q = select(CheckitemCheck.key, CheckitemCheck.device_at).where(
+    seen_id = _learned_id(grp, sid)
+    q = select(CheckitemCheck.id, CheckitemCheck.key, CheckitemCheck.device_at).where(
         CheckitemCheck.note_id == note.id, CheckitemCheck.undone.is_(False),
         CheckitemCheck.section_id.is_(None) if sid is None else CheckitemCheck.section_id == sid)
     if through is not None:
-        q = q.where(CheckitemCheck.device_at > through)
+        # A check that arrived after the last pass with an older device time (a phone that was
+        # offline) has a higher id than every check taken in.
+        q = q.where(or_(CheckitemCheck.device_at > through, CheckitemCheck.id > seen_id)
+                    if seen_id is not None else CheckitemCheck.device_at > through)
     rows = (await db.execute(q.order_by(CheckitemCheck.device_at, CheckitemCheck.id))).all()
     if not rows:
         return 0
-    cut = trips([Check(r.key, r.device_at) for r in rows])
+    late = [r for r in rows if through is not None and r.device_at <= through]
+    fresh = [r for r in rows if not (through is not None and r.device_at <= through)]
+    # Late checks make trips of their own: they do not join trips already learned.
+    cut = trips([Check(r.key, r.device_at) for r in late]) + trips([Check(r.key, r.device_at) for r in fresh])
     closed = [t for t in cut if now - t[-1].at > TRIP_GAP]
     if not closed:
         return 0
+    closed_n = sum(len(t) for t in closed)
+    taken = late + fresh[:closed_n - len(late)]  # every late trip is closed
     skey = section_key(sid)
     have = {r.key: (r.rank, r.trips) for r in (await db.execute(select(CheckitemRank).where(
         CheckitemRank.note_id == note.id, CheckitemRank.section_key == skey))).scalars()}
@@ -135,7 +163,8 @@ async def learn(db: AsyncSession, note: Note, sid: str | None, now: datetime | N
             await db.execute(insert(CheckitemRank).values(note_id=note.id, section_key=skey, key=k, rank=r, trips=c)
                              .on_conflict_do_update(index_elements=["note_id", "section_key", "key"],
                                                     set_={"rank": r, "trips": c}))
-    last = closed[-1][-1].at
+    last = max(closed[-1][-1].at, through) if through is not None else closed[-1][-1].at
+    _set_learned_id(grp, sid, max([seen_id or 0, *(r.id for r in taken)]))
     if sid is None:
         note.top_learned_through = last
         note.top_trips = (note.top_trips or 0) + learned
@@ -216,22 +245,28 @@ async def reset(db: AsyncSession, note: Note, sid: str | None, now: datetime | N
     await db.execute(delete(CheckitemRank).where(CheckitemRank.note_id == note.id, CheckitemRank.section_key == skey))
     grp, through = await _group(db, note, sid)
     trips_before = note.top_trips if sid is None else grp.trips
+    id_before = _learned_id(grp, sid)
     if sid is None:
         note.top_learned_through, note.top_trips = now, 0
     else:
         grp.learned_through, grp.trips = now, 0
-    return {"ranks": old, "through": through.isoformat() if through else None, "trips": trips_before}
+    _set_learned_id(grp, sid, await _last_id(db, note, sid))
+    return {"ranks": old, "through": through.isoformat() if through else None, "trips": trips_before,
+            "learned_id": id_before}
 
 
 async def unreset(db: AsyncSession, note: Note, sid: str | None, saved: dict[str, Any]) -> None:
     await set_ranks(db, note, sid, {k: (float(v[0]), int(v[1])) for k, v in (saved.get("ranks") or {}).items()})
     through = datetime.fromisoformat(saved["through"]) if saved.get("through") else None
+    learned_id = saved.get("learned_id")
     if sid is None:
         note.top_learned_through, note.top_trips = through, int(saved.get("trips") or 0)
+        note.top_learned_id = learned_id
     else:
         grp = await db.get(NoteSection, sid)
         if grp is not None:
             grp.learned_through, grp.trips = through, int(saved.get("trips") or 0)
+            grp.learned_id = learned_id
 
 
 # ---------------------------------------------------------------- the check log

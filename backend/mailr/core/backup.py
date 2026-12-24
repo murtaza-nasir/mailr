@@ -255,12 +255,11 @@ def exported_manifest_from(f: Path) -> dict[str, str]:
 
 
 def strip_prefix(data: bytes) -> bytes:
-    """The original message bytes of an exported file."""
-    while data.startswith(PREFIXES):
-        nl = data.find(b"\n")
-        if nl < 0:
-            break
-        data = data[nl + 1:]
+    """The original message bytes of an exported file: without the two header lines the export
+    wrote, each once and in that order. A message's own X-Keywords header after them stays."""
+    for prefix in PREFIXES:
+        if data.startswith(prefix) and (nl := data.find(b"\n")) >= 0:
+            data = data[nl + 1:]
     return data
 
 
@@ -494,11 +493,6 @@ def move_to_target(user_id: int, *, dry_run: bool = False, force: bool = False) 
                  "removed locally; %s kept locally, %s missing on both sides, %s local files in no manifest line",
                  user_id, out["verified"], out["copied"], out["kept"], out["lost"], out["unlisted"])
     return out
-
-
-def seed_target(user_id: int) -> int:
-    """`move_to_target` when it has work; how many files were copied to the target."""
-    return int(move_to_target(user_id)["copied"])
 
 
 def _left_target(user_id: int) -> None:

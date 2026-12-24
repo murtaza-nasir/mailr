@@ -32,20 +32,20 @@
     <string name="tasks_chip_tomorrow_at">Morgen %1$s</string>
     <string name="tasks_qa_after_done">%1$s, nach Erledigung</string>
     <string name="tasks_qa_priority">Priorität %1$s</string>
-    <string name="tasks_qa_new_list">Neue Liste %1$s</string>
+    <string name="tasks_qa_new_list">Neue Aufgabenliste %1$s</string>
     <string name="tasks_qa_remind">Erinnerung %1$s</string>
     <string name="tasks_swipe_complete">Erledigen</string>
     <string name="tasks_swipe_reschedule">Neu planen</string>
     <string name="tasks_swipe_delete">Löschen</string>
     <string name="tasks_swipe_move">In Liste verschieben</string>
     <string name="tasks_share_sign_in">Bei Mailr anmelden, dann erneut teilen.</string>
-    <string name="tasks_share_queued">Aufgabe gespeichert. Wird gesendet, sobald du wieder online bist.</string>
+    <string name="tasks_share_queued">Aufgabe gespeichert. Wartet, bis du online bist.</string>
     <string name="tasks_share_added">Aufgabe hinzugefügt</string>
     <string name="tasks_drawer_title">Aufgaben</string>
-    <string name="tasks_my_lists">Meine Listen</string>
+    <string name="tasks_my_lists">Meine Aufgabenlisten</string>
     <string name="tasks_edit">Bearbeiten</string>
     <string name="tasks_read_only">Nur lesen</string>
-    <string name="tasks_new_list">Neue Liste</string>
+    <string name="tasks_new_list">Neue Aufgabenliste</string>
     <string name="tasks_tags">Tags</string>
     <string name="tasks_manage">Verwalten</string>
     <string name="tasks_qa_placeholder">Aufgabe hinzufügen: Dana anrufen Fr 15 Uhr</string>
@@ -131,7 +131,7 @@
     <string name="tasks_colour_grape">Traube</string>
     <string name="tasks_colour_graphite">Graphit</string>
     <string name="tasks_colour_cocoa">Kakao</string>
-    <string name="tasks_edit_lists">Listen bearbeiten</string>
+    <string name="tasks_edit_lists">Aufgabenlisten bearbeiten</string>
     <string name="tasks_close">Schließen</string>
     <string name="tasks_move_up">Nach oben</string>
     <string name="tasks_move_down">Nach unten</string>
@@ -159,7 +159,7 @@
     <string name="tasks_no_colour">Keine Farbe</string>
     <string name="tasks_delete_tag_title">\@%1$s löschen?</string>
     <string name="tasks_delete_tag_text">Das Tag wird von allen Aufgaben entfernt. Die Aufgaben bleiben erhalten.</string>
-    <string name="tasks_edit_list">Liste bearbeiten</string>
+    <string name="tasks_edit_list">Aufgabenliste bearbeiten</string>
     <string name="tasks_name">Name</string>
     <string name="tasks_auto_colour">Automatische Farbe</string>
     <string name="tasks_create">Erstellen</string>
@@ -169,14 +169,14 @@
         <item quantity="other">%d Aufgaben in eine andere Liste verschieben</item>
     </plurals>
     <string name="tasks_chosen">Ausgewählt</string>
-    <string name="tasks_delete_them_too">Auch diese löschen</string>
+    <string name="tasks_delete_them_too">Auch die Aufgaben löschen</string>
     <plurals name="tasks_delete_list_and_tasks">
         <item quantity="one">Löscht die Liste und ihre %d Aufgabe. Dies kann nicht rückgängig gemacht werden.</item>
         <item quantity="other">Löscht die Liste und ihre %d Aufgaben. Dies kann nicht rückgängig gemacht werden.</item>
     </plurals>
     <string name="tasks_delete_list_only">Löscht die Liste.</string>
     <string name="tasks_delete_again">Tippe erneut auf Löschen, um zu bestätigen.</string>
-    <string name="tasks_delete_list">Liste löschen</string>
+    <string name="tasks_delete_list">Aufgabenliste löschen</string>
     <string name="tasks_a11y_move_up">Nach oben</string>
     <string name="tasks_a11y_move_down">Nach unten</string>
     <string name="tasks_a11y_make_subtask">Unteraufgabe erstellen</string>
@@ -186,10 +186,10 @@
     <string name="tasks_a11y_drag">Ziehen zum Umsortieren</string>
     <string name="tasks_add">Hinzufügen</string>
     <string name="tasks_a11y_open_task">Aufgabe öffnen</string>
-    <string name="tasks_state_done">Erledigt</string>
-    <string name="tasks_state_not_done">Nicht erledigt</string>
-    <string name="tasks_mark_not_done">Als nicht erledigt markieren</string>
-    <string name="tasks_mark_done">Als erledigt markieren</string>
+    <string name="tasks_state_done">Abgeschlossen</string>
+    <string name="tasks_state_not_done">Nicht abgeschlossen</string>
+    <string name="tasks_mark_not_done">Wieder öffnen</string>
+    <string name="tasks_mark_done">Abschließen</string>
     <string name="tasks_open_email">E-Mail öffnen</string>
     <string name="tasks_open_tag">\@%1$s öffnen</string>
     <string name="tasks_repeats">Wiederholt sich</string>
@@ -201,8 +201,8 @@
     <string name="tasks_hide_subtasks">Unteraufgaben ausblenden</string>
     <string name="tasks_show_subtasks">Unteraufgaben anzeigen</string>
     <plurals name="tasks_subtasks_done">
-        <item quantity="one">%1$d von %2$d Unteraufgabe erledigt</item>
-        <item quantity="other">%1$d von %2$d Unteraufgaben erledigt</item>
+        <item quantity="one">%1$d von %2$d Unteraufgabe abgeschlossen</item>
+        <item quantity="other">%1$d von %2$d Unteraufgaben abgeschlossen</item>
     </plurals>
     <string name="tasks_repeating">Wiederkehrende Aufgabe</string>
     <string name="tasks_follow_up">Nachfassen bei %1$s</string>
@@ -213,5 +213,5 @@
     <string name="tasks_fu_open">Öffnen</string>
     <string name="tasks_fu_change">Datum ändern</string>
     <string name="tasks_fu_cancel">Nachfassen abbrechen</string>
-    <string name="tasks_fu_to_task">Als Aufgabe anlegen</string>
+    <string name="tasks_fu_to_task">Aufgabe erstellen</string>
 </resources>

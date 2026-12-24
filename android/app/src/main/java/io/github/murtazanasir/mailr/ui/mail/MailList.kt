@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
@@ -145,6 +146,8 @@ data class ListActions(
     val showInTabSelected: (() -> Unit)? = null,
     /** Category… for the selection. */
     val categorySelected: (() -> Unit)? = null,
+    /** The × in the search bar while a search shows: back to the view it was run from. */
+    val clearSearch: () -> Unit = {},
 )
 
 @Composable
@@ -425,6 +428,9 @@ private fun SearchPill(view: MailView, name: String, email: String, showMenu: Bo
                     style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
+                if (!view.q.isNullOrBlank()) IconButton(onClick = actions.clearSearch) {
+                    Icon(Icons.Outlined.Close, stringResource(R.string.mail_search_clear))
+                }
                 // "Waiting for you": approvals, messages not sent and reminders (the web's bell).
                 io.github.murtazanasir.mailr.ui.approvals.WaitingBell(waiting, actions.openApprovals)
                 IconButton(onClick = actions.openAccount) { UserAvatar(name.ifBlank { null }, email, size = 32.dp) }

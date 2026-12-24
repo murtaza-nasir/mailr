@@ -15,9 +15,8 @@ export function ReadingSection() {
   const { s, set } = useInstantSettings()
   return (
     <Section title={t('common.reading')}>
-      <SetRow k={t('settings.mailSections.conversationView')} sub={t('settings.mailSections.groupMessagesOnTheSame')}>
-        <Radio name="cv" value="on" current={s.conversation_view ? 'on' : 'off'} onChange={() => set('conversation_view', true)} label={t('settings.mailSections.conversationViewOn')} />
-        <Radio name="cv" value="off" current={s.conversation_view ? 'on' : 'off'} onChange={() => set('conversation_view', false)} label={t('settings.mailSections.conversationViewOff')} />
+      <SetRow k={t('settings.mailSections.conversationView')}>
+        <Check checked={!!s.conversation_view} onChange={(x) => set('conversation_view', x)} label={t('settings.mailSections.groupMessagesOnTheSame')} />
       </SetRow>
       <SetRow k={t('settings.mailSections.pageSize')} sub={t('settings.mailSections.conversationsShownPerPage')}>
         <div className="row">
@@ -151,8 +150,7 @@ export function AwaySection() {
   return (
     <Section title={t('settings.mailSections.awayMessage')} desc={t('settings.mailSections.sentOnceEvery4Days')}>
       <SetRow k={t('settings.mailSections.awayMessage2')}>
-        <Radio name="vac" value="off" current={v.enabled ? 'on' : 'off'} onChange={() => put({ enabled: false })} label={t('settings.mailSections.awayMessageOff')} />
-        <Radio name="vac" value="on" current={v.enabled ? 'on' : 'off'} onChange={() => put({ enabled: true })} label={t('settings.mailSections.awayMessageOn')} />
+        <Check checked={!!v.enabled} onChange={(x) => put({ enabled: x })} label={t('settings.mailSections.sendAnAwayMessage')} />
         <div style={{ display: 'grid', gap: 8, maxWidth: 560, marginTop: 6, opacity: v.enabled ? 1 : 0.6 }}>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             {t('settings.mailSections.firstDay')}{' '}<input type="date" className="input" style={{ width: 170 }} value={v.start} onChange={(e) => put({ start: e.target.value })} aria-label={t('settings.mailSections.firstDay')} />
@@ -178,7 +176,9 @@ function VipRow({ vip, save }: { vip: string[]; save: (v: string[]) => void }) {
   const valid = /^[^@\s]+@[^@\s]+$/.test(draft.trim())
   const add = () => {
     if (!valid) return
-    save([...vip, draft.trim().toLowerCase()])
+    const a = draft.trim().toLowerCase()
+    // An address already on the list is not added twice (the server keeps one; the chip did not).
+    if (!vip.includes(a)) save([...vip, a])
     setDraft('')
   }
   return (

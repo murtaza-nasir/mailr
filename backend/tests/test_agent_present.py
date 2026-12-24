@@ -347,7 +347,7 @@ def test_describe_query_forms():
 async def test_order_with_choices_names_each_option():
     _, action, payload, preview, _ = SCENARIOS[2]
     d = await build_display(action, payload, preview, LABELS, TZ)
-    assert d["title"] == "Create a standing order: Auto-categorize by content"
+    assert d["title"] == "Create a routine: Auto-categorize by content"
     opts = _field(d, "Options")
     assert [i["name"] for i in opts["items"]] == ["Shopping", "Travel"]
     assert opts["items"][1]["then"][0]["value"]["items"] == [{"name": "Travel", "color": "#d0e8ff,#0b3d91"}]

@@ -15,6 +15,7 @@ authors on items and rows.
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 
 import pytest
 from helpers.notes_sharing import (  # noqa: F401
@@ -28,6 +29,7 @@ from helpers.notes_sharing import (  # noqa: F401
     share,
 )
 from httpx import AsyncClient
+from sqlalchemy import select
 
 from mailr.db import sessionmaker
 from mailr.models import User
@@ -559,3 +561,58 @@ async def test_assistant_parity_on_real_shares(people, policy):
     res = await _tool(owner.uid, "checklist_items", {"note": lst["id"], "ops": [{"op": "add", "lines": "jam"}]},
                       errand=True)
     assert res.pending is not None
+
+
+async def test_view_only_history_starts_at_the_share(people, policy):
+    """A view-only sharee sees the versions from the share on, not text removed before it; an
+    editor sees the whole history."""
+    await policy("anyone")
+    owner = await people("Olive")
+    viewer, editor = await people("Vic"), await people("Eda")
+    n = await new_note(owner, kind="text", title="Plans", body="the old secret")
+    await owner.patch(f"{API}/notes/{n['id']}", json={"body": "nothing to see"})
+    await owner.post(f"{API}/notes/{n['id']}/revisions/checkpoint")
+    old = (await owner.get(f"{API}/notes/{n['id']}/revisions")).json()["revisions"]
+    assert old
+    async with sessionmaker()() as db:  # the versions are from before the share
+        from sqlalchemy import update
+
+        from mailr.notes.models import Note, NoteRevision
+
+        nid = (await db.execute(select(Note.id).where(Note.pid == n["id"]))).scalar_one()
+        await db.execute(update(NoteRevision).where(NoteRevision.note_id == nid)
+                         .values(at=NoteRevision.at - timedelta(hours=1)))
+        await db.commit()
+    await share(owner, "note", n["id"], str(viewer.uid), "view")
+    await share(owner, "note", n["id"], str(editor.uid), "edit")
+    assert (await viewer.get(f"{API}/notes/{n['id']}/revisions")).json()["revisions"] == []
+    r = await viewer.get(f"{API}/notes/{n['id']}/revisions/{old[-1]['rev']}")
+    assert r.status_code == 404
+    assert len((await editor.get(f"{API}/notes/{n['id']}/revisions")).json()["revisions"]) == len(old)
+
+
+async def test_view_only_errors_name_the_list_and_have_codes(people, policy):
+    """A view-only sharee's write is refused with a coded text that names a list as a list."""
+    await policy("anyone")
+    owner, viewer = await people("Olive"), await people("Vic")
+    lst = await new_note(owner)
+    await share(owner, "note", lst["id"], str(viewer.uid), "view")
+    r = await viewer.post(f"{API}/notes/{lst['id']}/items", json={"lines": "bread"})
+    assert r.status_code == 403
+    assert r.json()["code"] == "notes.view_only_list"
+    assert r.json()["detail"] == "You can view this list but not change it."
+
+
+async def test_note_card_words_are_msgs():
+    """A note approval card has its title, labels and fixed lines as msgs for the reader's language."""
+    from mailr.agent import present
+    from mailr.notes import gate
+
+    pv = gate.preview_of([{"op": "label.delete", "args": {"label": "Work"}},
+                          {"op": "label.create", "args": {"name": "Home"}}], None)
+    assert pv["title"] == "Delete the note label “Work” (and 1 more)"
+    assert pv["title_msg"]["key"] == "approvals.note_op.and_more"
+    d = present._generic(pv, "note")
+    assert d["fields"][0]["label_msg"]["key"] == "approvals.field.label"
+    assert d["fields"][1]["value"]["msg"]["key"] == "approvals.note_op.label_delete_notes_stay"
+    assert d["fields"][1]["value"]["text"] == "The notes stay; only the label goes."

@@ -83,7 +83,6 @@ export function ColoursPicker({ undoable }: { undoable?: boolean }) {
             type="button"
             role="radio"
             aria-checked={isCustom}
-            aria-expanded={open}
             aria-label={t('colour.picker.custom')}
             data-tip={t('colour.picker.custom')}
             className={`accent-swatch custom${isCustom ? ' on' : ''}`}

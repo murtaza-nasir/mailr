@@ -108,11 +108,11 @@ test('palette (web.palette): task search and a new task list', async ({ page, se
   // The ↵ hint sits on what Enter runs: the first item, then the one ↓ selects.
   await page.keyboard.press('Control+k')
   await input.fill('New list: E2E Palette list')
-  await expect(page.getByRole('option')).toHaveText([/^New checklist: E2E Palette list/, /^New task list: E2E Palette list/])
+  await expect(page.getByRole('option')).toHaveText([/^New list: E2E Palette list/, /^New task list: E2E Palette list/])
   const enterHint = page.locator('.palette-item .pi-enter')
   const marked = page.locator('.palette-item', { has: page.locator('.pi-enter') })
   await expect(enterHint).toHaveCount(1)
-  await expect(marked).toContainText('New checklist: E2E Palette list')
+  await expect(marked).toContainText('New list: E2E Palette list')
   await input.press('ArrowDown')
   await expect(page.getByRole('option', { name: /^New task list: E2E Palette list/ })).toHaveAttribute('aria-selected', 'true')
   await expect(enterHint).toHaveCount(1)

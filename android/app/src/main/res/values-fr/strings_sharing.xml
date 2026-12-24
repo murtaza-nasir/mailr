@@ -4,7 +4,7 @@
     <string name="sharing_getting_ready">Préparation…</string>
     <string name="sharing_send_to_yourself">S\'envoyer à soi-même</string>
     <string name="sharing_sent_to_yourself">Envoyé à vous-même</string>
-    <string name="sharing_will_send_online">En attente jusqu\'à votre retour en ligne</string>
+    <string name="sharing_will_send_online">En file jusqu\'au retour en ligne</string>
     <string name="sharing_not_sent">Non envoyé</string>
     <string name="sharing_couldnt_send">Impossible de vous l\'envoyer</string>
     <string name="sharing_sign_in_first">Connectez-vous d\'abord à Mailr</string>
@@ -53,7 +53,7 @@
     <string name="sharing_undoing">Annulation…</string>
     <string name="sharing_too_late_undo">Trop tard pour annuler</string>
     <string name="sharing_sign_in_to_send">Connectez-vous à Mailr pour envoyer ceci.</string>
-    <string name="sharing_your_share">Votre partage</string>
+    <string name="sharing_your_share">Élément partagé</string>
     <string name="sharing_no_space">Espace libre insuffisant.</string>
     <string name="sharing_cant_read_file">Impossible de lire %1$s</string>
     <plurals name="sharing_images_n">

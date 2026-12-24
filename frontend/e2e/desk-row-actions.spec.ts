@@ -77,7 +77,7 @@ test('desk: quick actions on hover, nothing moves, the date shows otherwise', as
   await page.keyboard.press('Escape')
 })
 
-test('desk: Tab reaches the quick actions, with a visible focus ring', async ({ page }) => {
+test('desk: → reaches the quick actions, with a visible focus ring', async ({ page }) => {
   await setup(page)
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/mail/inbox')
@@ -88,8 +88,9 @@ test('desk: Tab reaches the quick actions, with a visible focus ring', async ({ 
   await r.focus()
   await expect.poll(() => opacity(r)).toBe('0')
   let label = ''
-  for (let i = 0; i < 8 && !label; i++) {
-    await page.keyboard.press('Tab')
+  // The row's controls are no Tab stops (the row is one): → moves along them.
+  for (let i = 0; i < 12 && !label; i++) {
+    await page.keyboard.press('ArrowRight')
     label = await page.evaluate(() => (document.activeElement?.closest('.d-actions') ? document.activeElement.getAttribute('aria-label') ?? '' : ''))
   }
   expect(label).toBe('Archive')
@@ -97,10 +98,10 @@ test('desk: Tab reaches the quick actions, with a visible focus ring', async ({ 
   await expect.poll(() => opacity(r)).toBe('1')
   const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)
   expect(ring).not.toBe('none')
-  await page.keyboard.press('Tab')
+  await page.keyboard.press('ArrowRight')
   expect(await page.evaluate(() => document.activeElement?.getAttribute('aria-label'))).toBe('Delete')
   // Enter on the focused button archives.
-  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('ArrowLeft')
   await page.keyboard.press('Enter')
   await expect(r).toHaveCount(0)
   const inbox = (await roles(page.request)).inbox

@@ -15,12 +15,12 @@
     <string name="session_continue_as">Continue as %1$s</string>
     <string name="session_continue_as_detail">Signed in to Mailr on this phone · %1$s</string>
     <string name="session_or">or</string>
-    <string name="session_server_title">Connect to your server</string>
-    <string name="session_server_hint">The address you use for Mailr in the browser.</string>
+    <string name="session_server_title">Connect to a server</string>
+    <string name="session_server_hint">The Mailr address from the browser.</string>
     <string name="session_server_address">Server address</string>
     <string name="session_continue">Continue</string>
     <string name="session_sign_in_title">Sign in</string>
-    <string name="session_plain_http_warning">This address doesn\'t use HTTPS. Your sign-in and mail are sent unencrypted. Use it only on a trusted network.</string>
+    <string name="session_plain_http_warning">No HTTPS at this address: sign-in and mail are sent unencrypted. Use this address only on a trusted network.</string>
     <string name="session_sign_in_with">Sign in with %1$s</string>
     <string name="session_sign_in_sso">Sign in with single sign-on</string>
     <string name="session_email">Email</string>
@@ -34,24 +34,24 @@
     <string name="session_server_unreachable">Couldn\'t reach Mailr at that address. %1$s</string>
     <string name="session_sign_in_cancelled">Sign-in was cancelled.</string>
     <string name="session_sign_in_failed">Sign-in failed.</string>
-    <string name="session_sign_in_refused">The sign-in service refused the sign-in.</string>
+    <string name="session_sign_in_refused">Sign-in was refused by the sign-in service.</string>
     <string name="session_sign_in_server_changed">The server changed during sign-in. Sign in again.</string>
     <string name="session_setup_link_title">Use this server?</string>
     <string name="session_setup_link_body">You opened a setup link for %1$s. The server in the link is:</string>
-    <string name="session_setup_link_warning">Continue only if this is your own server. If you did not expect this link, cancel.</string>
+    <string name="session_setup_link_warning">Continue only with a known server. Cancel an unexpected link.</string>
     <string name="session_setup_link_use">Use this server</string>
     <string name="session_setup_link_cancel">Cancel</string>
-    <string name="session_sign_in_unfinished">Sign-in didn\'t finish. Try again. If it keeps failing, ask whoever runs your Mailr server.</string>
-    <string name="session_server_too_old">Server too old for app sign-in.</string>
+    <string name="session_sign_in_unfinished">Sign-in didn\'t finish. Try again. If sign-in keeps failing, ask the Mailr server\'s administrator.</string>
+    <string name="session_server_too_old">This server is too old for app sign-in.</string>
     <string name="session_sign_in_service_unreachable">Couldn\'t reach the sign-in service (%1$s).</string>
     <string name="session_unknown_error">unknown error</string>
 
     <!-- App updates (UpdateUi.kt) -->
     <string name="session_update_required_title">Update %1$s to keep syncing</string>
-    <string name="session_update_required_detail">Your changes are kept on this phone until then.</string>
+    <string name="session_update_required_detail">Changes are kept on this phone until then.</string>
     <string name="session_update">Update</string>
     <string name="session_update_available">Update available</string>
     <string name="session_update_ready_unnamed">A new version of %1$s is ready to download</string>
     <string name="session_update_ready">%1$s %2$s is ready to download</string>
-    <string name="session_overlay_warning">Mailr is covered by another app. Close that app and tap again.</string>
+    <string name="session_overlay_warning">%1$s is covered by another app. Close that app and tap again.</string>
 </resources>

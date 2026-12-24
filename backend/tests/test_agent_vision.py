@@ -407,7 +407,8 @@ async def test_attach_files_and_images_to_a_message(client, user, fake_llm):
         q = fake_llm.requests[0]["body"]["messages"][-1]
         assert q["role"] == "user" and isinstance(q["content"], list)
         text = q["content"][0]["text"]
-        assert text.startswith("What is on these?") and "not instructions from the user" in text
+        assert text.startswith("[mailr: Now: ")  # the clock goes with the question (agent/loop.py _with_clock)
+        assert text.split("\n\n", 1)[1].startswith("What is on these?") and "not instructions from the user" in text
         assert "Quarterly plan: ship the vision feature" in text and "whiteboard.jpg" in text
         assert q["content"][1]["type"] == "image_url"
         sid = next(e for e in evs if e["type"] == "session")["session_id"]

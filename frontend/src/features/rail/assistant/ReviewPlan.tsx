@@ -13,9 +13,10 @@ import type { ReactNode } from 'react'
 import { api } from '../../../api/client'
 import { mailPath } from '../../../lib/views'
 import { AppLink } from './AppLink'
+import { groupSenders } from './reviewGroups'
 import { toast, toastError } from '../../../stores/ui'
 import type { ReviewPreview, ReviewSender } from './useAssistant'
-import { t as tr, appLocale } from '../../../i18n'
+import { t as tr, dateLocale, appLocale } from '../../../i18n'
 
 type Move = ReviewPreview['groups'][number]
 /** A move as the card and `changes` name it: trash, archive, read, label:<id>, keep (and unsure, the
@@ -166,7 +167,7 @@ function ConvLink({ id, children }: { id: number; children: ReactNode }) {
 function day(d?: string | null): string {
   if (!d) return ''
   const t = new Date(`${d}T12:00:00`)
-  return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })
+  return Number.isNaN(t.getTime()) ? d : t.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })
 }
 
 function Rows({ title, rows, more, current, labels, onMove, editable, startOpen = false }: {
@@ -203,11 +204,14 @@ function Rows({ title, rows, more, current, labels, onMove, editable, startOpen 
   )
 }
 
-function SenderRow({ k, move, from, items, all, labels, onMove, editable }: {
+function SenderRow({ k, move, from, email, showEmail, items, all, labels, onMove, editable }: {
   k: MoveKey
   /** The review's own group for this move (none for a label only the user picked). */
   move: Move | null
   from: string
+  email?: string
+  /** Another row has the same name: show the address beside it. */
+  showEmail: boolean
   items: Item[]
   /** This sender's conversations the review proposed for this move (for "Always …"). */
   all: Item[]
@@ -221,7 +225,7 @@ function SenderRow({ k, move, from, items, all, labels, onMove, editable }: {
   // "Always …" while the sender's mail is still all in the move the review proposed for it.
   const whole = all.length === items.length && items.every((i) => i.orig === k)
   const sender: ReviewSender | null = move && whole
-    ? { from, count: items.length, conversation_ids: ids, subjects: [], email: items[0]?.email, suggest_filter: !!items[0]?.suggest }
+    ? { from, count: items.length, conversation_ids: ids, subjects: [], email, suggest_filter: !!items[0]?.suggest }
     : null
   return (
     <li>
@@ -232,7 +236,7 @@ function SenderRow({ k, move, from, items, all, labels, onMove, editable }: {
             {open ? <ChevronDown size={14} aria-hidden /> : <ChevronRight size={14} aria-hidden />}
           </button>
         ) : <span className="rv-expand" aria-hidden />}
-        <span className="rv-what"><b>{from}</b> <span className="muted">{n(items.length)}</span></span>
+        <span className="rv-what"><b>{from}</b>{showEmail && email && <span className="muted"> {email}</span>} <span className="muted">{n(items.length)}</span></span>
         <MoveChip value={k} labels={labels} disabled={!editable} what={from} onChange={(m) => onMove(ids, m)} />
       </div>
       {open ? (
@@ -266,12 +270,13 @@ export function ReviewPlan({ review, changes, onChanges, editable }: {
 }) {
   const n = (x: number) => x.toLocaleString(appLocale())
   const items = useMemo(() => itemsOf(review), [review])
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const labels = useMemo(() => labelsOf(review), [review])
   const current = (i: Item): MoveKey => changes[i.id] ?? i.orig
   const onMove = (ids: number[], m: MoveKey) => {
     const next = { ...changes }
     for (const id of ids) {
-      const it = items.find((x) => x.id === id)
+      const it = byId.get(id)
       if (!it || it.orig === m) delete next[id]
       else next[id] = m
     }
@@ -283,7 +288,9 @@ export function ReviewPlan({ review, changes, onChanges, editable }: {
   for (const it of items) {
     const k = current(it)
     if (k === 'keep' || k === 'unsure') continue
-    byMove.set(k, [...(byMove.get(k) ?? []), it])
+    const list = byMove.get(k)
+    if (list) list.push(it)
+    else byMove.set(k, [it])
   }
   const keptModel = items.filter((i) => i.orig === 'keep' && !i.byYou && current(i) === 'keep')
   const keptByYou = items.filter((i) => (i.orig !== 'keep' || i.byYou) && current(i) === 'keep')
@@ -297,16 +304,14 @@ export function ReviewPlan({ review, changes, onChanges, editable }: {
       {order.filter((k) => byMove.has(k)).map((k) => {
         const its = byMove.get(k)!
         const move = review.groups.find((g) => keyOf(g) === k) ?? null
-        const senders = new Map<string, Item[]>()
-        for (const it of its) senders.set(it.from, [...(senders.get(it.from) ?? []), it])
-        const rows = [...senders].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]))
+        const rows = groupSenders(its, items, k)
         return (
           <section key={k} className={`rv-group ${k.split(':')[0]}`}>
             <h4>{moveName(k, labels)} <span className="muted">{n(its.length)}</span></h4>
             <ul>
-              {rows.map(([from, mine]) => (
-                <SenderRow key={from} k={k} move={move} from={from} items={mine} labels={labels} onMove={onMove}
-                  editable={editable} all={items.filter((i) => i.from === from && i.orig === k)} />
+              {rows.map((g) => (
+                <SenderRow key={g.key} k={k} move={move} from={g.from} email={g.email} showEmail={g.sameName} items={g.items} labels={labels} onMove={onMove}
+                  editable={editable} all={g.all} />
               ))}
             </ul>
           </section>

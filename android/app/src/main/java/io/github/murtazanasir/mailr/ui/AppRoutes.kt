@@ -100,6 +100,9 @@ internal object Routes {
     const val MAIN = "main"
     const val SEARCH = "search"
     const val SETTINGS = "settings"
+    /** Settings opened at one group ("mail", "notifications"…); plain [SETTINGS] opens the list of groups. */
+    const val SETTINGS_GROUP = "settings?group={group}"
+    fun settings(group: io.github.murtazanasir.mailr.ui.settings.SettingsGroup) = "settings?group=${group.name.lowercase()}"
     const val APPROVALS = "approvals"
     const val SCREENER = "screener"
     const val ACTIVITY = "activity"

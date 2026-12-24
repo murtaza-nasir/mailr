@@ -3,5 +3,5 @@
     <string name="auth_handover_not_notes">Only the Notes app can use this sign-in.</string>
     <string name="auth_handover_invalid">Invalid sign-in request.</string>
     <string name="auth_handover_signed_out">The Mailr app is not signed in.</string>
-    <string name="auth_handover_unreachable">Couldn\'t reach your server. %1$s</string>
+    <string name="auth_handover_unreachable">Couldn\'t reach the server. %1$s</string>
 </resources>

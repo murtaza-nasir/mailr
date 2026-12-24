@@ -14,11 +14,11 @@ import { savedToast, useTextDraft } from './save'
 import { UserAccessDialog } from './access/UserAccessDialog'
 import { GroupCalendarsPanel } from './GroupCalendars'
 import { PhoneAccessPanel } from './PhoneAccessAdmin'
-import { PresetsList, setupText } from './PrepareUser'
-import { InviteDialog, InvitesList } from './InviteMember'
-import { ManagedAccountsDialog, ManagedSwitch, useManagedSetting } from './ManagedAccounts'
+import { setupText } from './PrepareUser'
+import { InviteDialog } from './InviteMember'
+import { ManagedAccountsDialog, useManagedSetting } from './ManagedAccounts'
 import { outcomeText } from './DiagnosticsAdmin'
-import { t as tr, tx, appLocale } from '../../i18n'
+import { t as tr, tx, dateLocale, appLocale } from '../../i18n'
 import { assistantNameNow } from '../rail/assistant/assistantName'
 import { useAssistantName } from '../rail/assistant/useAssistantName'
 
@@ -61,11 +61,26 @@ export function UsersSection() {
   const [accounts, setAccounts] = useState<AdminUser | null>(null)
   const managedOn = !!useManagedSetting().data?.enabled
   const done = () => void qc.invalidateQueries({ queryKey: ['admin', 'users'] })
-  const patch = (u: AdminUser, body: Partial<AdminUser>) =>
+  // A role change to admin and turning sign-in off wait for a confirmation; each change ends
+  // with a toast.
+  const [confirming, setConfirming] = useState<{ u: AdminUser; body: Partial<AdminUser> } | null>(null)
+  const patchNow = (u: AdminUser, body: Partial<AdminUser>) =>
     api
       .patch(`/admin/users/${u.id}`, body)
-      .then(done)
+      .then(() => {
+        done()
+        const who = u.name || u.email
+        toast({
+          message: body.role
+            ? tr(body.role === 'admin' ? 'settings.adminTab.nowAnAdmin' : 'settings.adminTab.nowAUser', { who })
+            : tr(body.disabled ? 'settings.adminTab.signInOff' : 'settings.adminTab.signInOn', { who }),
+        })
+      })
       .catch((e) => toastError(e))
+  const patch = (u: AdminUser, body: Partial<AdminUser>) => {
+    if (body.role === 'admin' || body.disabled === true) setConfirming({ u, body })
+    else void patchNow(u, body)
+  }
   const total = users.data?.total ?? 0
   const rows = users.data?.items ?? []
   return (
@@ -83,7 +98,6 @@ export function UsersSection() {
         </span>
       }
     >
-      <ManagedSwitch />
       <div className="row" style={{ gap: 12, marginBottom: 8, flexWrap: 'wrap' }}>
         <input
           className="input"
@@ -112,7 +126,7 @@ export function UsersSection() {
       {users.isLoading ? (
         <Skeleton height={80} />
       ) : (
-        <div className="table-wrap"><table className="table">
+        <div className="table-wrap"><table className="table users-table">
           <thead>
             <tr>
               <th>{tr('settings.adminTab.user')}</th>
@@ -134,13 +148,13 @@ export function UsersSection() {
                     {u.email}
                   </div>
                 </td>
-                <td>
+                <td data-label={tr('settings.adminTab.role')}>
                   <select className="select" style={{ width: 110, minHeight: 32, padding: '4px 28px 4px 8px' }} value={u.role} disabled={u.id === me?.user.id} onChange={(e) => void patch(u, { role: e.target.value as AdminUser['role'] })} aria-label={tr('settings.adminTab.roleOf', { email: u.email })}>
                     <option value="user">{tr('settings.adminTab.user2')}</option>
                     <option value="admin">{tr('settings.adminTab.admin2')}</option>
                   </select>
                 </td>
-                <td data-testid={`user-groups-${u.id}`}>
+                <td data-label={tr('common.groups')} data-testid={`user-groups-${u.id}`}>
                   {u.role === 'admin' ? <span className="muted">{tr('settings.adminTab.notRestricted')}</span> : u.groups?.length ? (
                     <span className="acc-groups">{u.groups.map((g) => <span key={g} className="pill">{g}</span>)}</span>
                   ) : <span className="muted">{tr('settings.adminTab.none')}</span>}
@@ -148,13 +162,13 @@ export function UsersSection() {
                     <div className="muted" style={{ fontSize: 12 }}>{u.groups_source === 'idp' ? tr('settings.adminTab.fromTheIdentityProvider') : tr('settings.adminTab.assignedHere')}</div>
                   )}
                 </td>
-                <td>{u.last_login_at ? formatRelative(u.last_login_at) : 'never'}</td>
-                <td data-testid={`user-setup-${u.id}`}>{setupText(u.setup)}</td>
-                <td data-testid={`user-local-tokens-${u.id}`}><LocalOnlyTokens tokens={u.local_only_tokens ?? []} /></td>
-                <td>
+                <td data-label={tr('settings.adminTab.lastSignIn')}>{u.last_login_at ? formatRelative(u.last_login_at) : tr('common.never')}</td>
+                <td data-label={tr('common.setup')} data-testid={`user-setup-${u.id}`}>{setupText(u.setup)}</td>
+                <td data-label={tr('settings.adminTab.localOnlyAgents')} data-testid={`user-local-tokens-${u.id}`}><LocalOnlyTokens tokens={u.local_only_tokens ?? []} /></td>
+                <td data-label={tr('settings.adminTab.enabled')}>
                   <Switch checked={!u.disabled} disabled={u.id === me?.user.id} onChange={(v) => void patch(u, { disabled: !v })} label={tr('settings.adminTab.canSignIn', { email: u.email })} />
                 </td>
-                <td style={{ whiteSpace: 'nowrap' }}>
+                <td className="users-actions">
                   <button type="button" className="btn text sm" onClick={() => setViewing(u)}>
                     {tr('settings.adminTab.access')}
                   </button>
@@ -167,7 +181,7 @@ export function UsersSection() {
                     {tr('settings.adminTab.resetPassword')}
                   </button>
                   <button type="button" className="btn text sm" disabled={u.id === me?.user.id} onClick={() => setDeleting(u)}>
-                    {tr('common.delete')}
+                    {tr('common.delete2')}
                   </button>
                 </td>
               </tr>
@@ -175,13 +189,24 @@ export function UsersSection() {
           </tbody>
         </table></div>
       )}
-      <InvitesList />
-      <PresetsList />
       {inviting && <InviteDialog onClose={() => setInviting(false)} />}
       {creating && <UserDialog onClose={() => setCreating(false)} />}
       {resetting && <ResetPasswordDialog user={resetting} onClose={() => setResetting(null)} />}
       {viewing && <UserAccessDialog user={viewing} onClose={() => setViewing(null)} />}
       {accounts && <ManagedAccountsDialog user={accounts} onClose={() => setAccounts(null)} />}
+      <ConfirmDialog
+        open={!!confirming}
+        title={confirming?.body.role === 'admin' ? tr('settings.adminTab.makeAdminTitle', { who: confirming.u.name || confirming.u.email }) : tr('settings.adminTab.turnOffSignInTitle', { who: confirming?.u.name || confirming?.u.email })}
+        body={confirming?.body.role === 'admin' ? tr('settings.adminTab.makeAdminBody') : tr('settings.adminTab.turnOffSignInBody')}
+        confirmLabel={confirming?.body.role === 'admin' ? tr('settings.adminTab.makeAdmin') : tr('settings.adminTab.turnOffSignIn')}
+        danger={confirming?.body.disabled === true}
+        onClose={() => setConfirming(null)}
+        onConfirm={() => {
+          const c = confirming!
+          setConfirming(null)
+          void patchNow(c.u, c.body)
+        }}
+      />
       <ConfirmDialog
         open={!!deleting}
         title={tr('settings.adminTab.delete', { email: deleting?.email })}
@@ -214,10 +239,10 @@ function LocalOnlyTokens({ tokens }: { tokens: NonNullable<AdminUser['local_only
       {tokens.map((t) => (
         <div key={t.id}>
           <span className={`pill${t.in_effect ? ' warn' : ''}`} data-tip={t.in_effect ? undefined : tr('settings.adminTab.notInEffectThePolicy')}>
-            <Lock size={11} />&nbsp;{t.name}{t.in_effect ? '' : ' (off)'}
+            <Lock size={11} />&nbsp;{t.name}{t.in_effect ? '' : tr('settings.adminTab.offSuffix')}
           </span>
           <div className="muted" style={{ fontSize: 12 }}>
-            {tr('settings.adminTab.createdUsed', { relative: formatRelative(t.created_at), value: t.last_used_at ? formatRelative(t.last_used_at) : 'never' })}
+            {tr('settings.adminTab.createdUsed', { relative: formatRelative(t.created_at), value: t.last_used_at ? formatRelative(t.last_used_at) : tr('common.never') })}
           </div>
         </div>
       ))}
@@ -514,8 +539,10 @@ interface TestResult {
 
 /** The Test button's answer in one line. */
 export function testText(r: TestResult): string {
-  const what = r.kind === 'embed' ? 'embedding' : r.kind === 'decide' ? 'decision' : 'reply'
-  if (r.ok) return tr('settings.adminTab.worksAnsweredInMs', { model: r.model, latencyMs: r.latency_ms, what, reply: r.reply })
+  if (r.ok) {
+    const key = r.kind === 'embed' ? 'settings.adminTab.worksEmbedding' : r.kind === 'decide' ? 'settings.adminTab.worksDecision' : 'settings.adminTab.worksAnsweredInMs'
+    return tr(key, { model: r.model, latencyMs: r.latency_ms, reply: r.reply })
+  }
   return `${r.error}${r.latency_ms != null ? tr('settings.adminTab.afterMs', { latencyMs: r.latency_ms }) : ''}`
 }
 
@@ -619,11 +646,11 @@ export function ModelsSection() {
                     {tr('settings.adminTab.test2')}
                   </button>
                   <button type="button" className="btn text sm" onClick={() => setEditing(m)}>
-                    {tr('common.edit')}
+                    {tr('common.edit2')}
                   </button>
                   {!m.from_env && (
                     <button type="button" className="btn text sm" onClick={() => setDeleting(m)}>
-                      {tr('common.delete')}
+                      {tr('common.delete2')}
                     </button>
                   )}
                 </td>
@@ -722,7 +749,7 @@ function ModelDialog({ model, onClose }: { model: Partial<ModelEndpoint>; onClos
           {model.from_env && <span className="muted" style={{ fontSize: 12.5 }} data-testid="model-from-env">{tr('settings.adminTab.setUpByMailrAsrUrl')}</span>}
         </div>
         <div className="field">
-          <label htmlFor="me-key">{tr('settings.adminTab.apiKey', { value: model.id ? tr('settings.adminTab.leaveEmptyToKeep') : '(optional)' })}</label>
+          <label htmlFor="me-key">{tr('settings.adminTab.apiKey', { value: model.id ? tr('settings.adminTab.leaveEmptyToKeep') : tr('settings.adminTab.optional') })}</label>
           <input id="me-key" className="input" type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />
         </div>
         <div>
@@ -761,7 +788,9 @@ const SHARING_SAVED: Record<SharingPolicy, string> = {
  *  ACT settings.builtin_calendars @web.settings */
 type CalBody = { builtin: boolean; who?: 'everyone' | 'groups'; sharing?: SharingPolicy }
 
-export function CalendarsSection() {
+/** GET/PUT /admin/calendars: the built-in calendars, the sharing policy and phone access, shared by
+ *  the sections of Admin → Calendars & sharing and Admin → Phones & apps. */
+function useAdminCalendars() {
   const qc = useQueryClient()
   const q = useApi<{ builtin: boolean; who?: 'everyone' | 'groups'; sharing?: SharingPolicy; connectors: number; users: number; phone_access?: boolean; phone_url?: string }>(['admin', 'calendars'], '/admin/calendars')
   const save = useMutation({
@@ -786,9 +815,15 @@ export function CalendarsSection() {
   const who = q.data?.who ?? 'everyone'
   const sharing = q.data?.sharing ?? 'anyone'
   const change = (body: CalBody) => save.mutate({ ...body, undo: { builtin: on, who, sharing } })
+  return { q, save, on, who, sharing, change }
+}
+
+/** Admin → Calendars & sharing → Built-in calendars: on or off, and who gets one. */
+export function CalendarsSection() {
+  const { q, save, on, who, change } = useAdminCalendars()
   return (
     <Section
-      title={tr('common.calendars')}
+      title={tr('settings.groups.builtInCalendars')}
       desc={tr('settings.adminTab.builtInCalendarsGiveUsers')}
     >
       <label className="choice">
@@ -813,21 +848,40 @@ export function CalendarsSection() {
           ? tr('settings.adminTab.onOfUsersHaveOne', { connectors: q.data?.connectors ?? 0, count: q.data?.users ?? 0 })
           : tr('settings.adminTab.offTurningItOnGives')}
       </div>
-      {/* The one sharing policy (calendar/sharing.py, notes/sharing.py): calendars, notes and tables.
-          Shown with the calendars off too, because notes and tables follow it.
-          ACT settings.calendar_sharing @web.settings */}
+    </Section>
+  )
+}
+
+/** Admin → Calendars & sharing → Sharing: the one sharing policy (calendar/sharing.py,
+ *  notes/sharing.py) for calendars, notes and tables. Shown with the calendars off too, because
+ *  notes and tables follow it. ACT settings.calendar_sharing @web.settings */
+export function SharingSection() {
+  const { on, sharing, change } = useAdminCalendars()
+  return (
+    <Section title={tr('settings.groups.sharing')} desc={tr('settings.adminTab.usersCanShareTheirOwn')}>
       <div className="gcal" role="radiogroup" aria-label={tr('settings.adminTab.sharingBetweenUsers')} data-testid="calendar-sharing">
-        <h3 className="gcal-head">{tr('settings.adminTab.sharingBetweenUsersCalendarsNotes')}</h3>
-        <p className="muted gcal-desc">{tr('settings.adminTab.usersCanShareTheirOwn')}</p>
         <Radio name="cal-sharing" value="anyone" current={sharing} onChange={(v) => change({ builtin: on, sharing: v })} label={tr('settings.adminTab.withAnyoneOnThisServer')} />
         <Radio name="cal-sharing" value="groups" current={sharing} onChange={(v) => change({ builtin: on, sharing: v })} label={tr('settings.adminTab.onlyWithPeopleInThe')} desc={tr('settings.adminTab.groupsComeFromYourSign')} />
         <Radio name="cal-sharing" value="nobody" current={sharing} onChange={(v) => change({ builtin: on, sharing: v })} label={tr('settings.adminTab.nobody')} desc={tr('settings.adminTab.usersCanStillStopThe')} />
       </div>
-      <GroupCalendarsPanel enabled={on} />
-      <PhoneAccessPanel enabled={on} on={!!q.data?.phone_access} url={q.data?.phone_url ?? ''} />
     </Section>
   )
 }
+
+/** Admin → Calendars & sharing → Group calendars. */
+export function GroupCalendarsSection() {
+  const { on } = useAdminCalendars()
+  return <GroupCalendarsPanel enabled={on} />
+}
+
+/** Admin → Phones & apps → Phone access: CalDAV and CardDAV for the apps on phones and computers. */
+export function PhoneAccessSection() {
+  const { q, on } = useAdminCalendars()
+  return <PhoneAccessPanel enabled={on} on={!!q.data?.phone_access} url={q.data?.phone_url ?? ''} />
+}
+
+export { InvitesList as InvitesSection } from './InviteMember'
+export { PresetsList as PresetsSection } from './PrepareUser'
 
 export function ImageProxySection() {
   const q = useApi<{
@@ -843,7 +897,7 @@ export function ImageProxySection() {
   const check = q.data?.egress_check
   const savedEgress = q.data?.image_proxy_egress ?? ''
   const egress = useTextDraft(savedEgress, (v) => {
-    if (v.trim() !== savedEgress) put({ image_proxy_egress: v.trim() }, { image_proxy_egress: savedEgress }, 'Egress proxy saved.')
+    if (v.trim() !== savedEgress) put({ image_proxy_egress: v.trim() }, { image_proxy_egress: savedEgress }, tr('settings.adminTab.egressProxySaved'))
   })
   const on = q.data?.image_proxy ?? true
   return (
@@ -853,7 +907,7 @@ export function ImageProxySection() {
     >
       <label className="choice">
         <input type="checkbox" className="checkbox" checked={on} disabled={!q.data || required}
-          onChange={(e) => put({ image_proxy: e.target.checked }, { image_proxy: on }, e.target.checked ? 'Images load through Mailr.' : 'Image proxy off.')} />
+          onChange={(e) => put({ image_proxy: e.target.checked }, { image_proxy: on }, e.target.checked ? tr('settings.adminTab.imagesLoadThroughMailr') : tr('settings.adminTab.imageProxyOff'))} />
         <span>{tr('settings.adminTab.loadImagesThroughMailr')}</span>
       </label>
       {required && (
@@ -880,7 +934,7 @@ export function ImageProxySection() {
       </div>
       {check && check.state !== 'off' && (
         <div className={check.ok ? 'muted' : 'banner error'} style={{ fontSize: 13, marginTop: 12 }} data-testid="egress-check">
-          {tr('settings.adminTab.egressCheck', { detail: check.detail, value: check.checked_at ? ` (${new Date(check.checked_at * 1000).toLocaleTimeString(appLocale())})` : '' })}
+          {tr('settings.adminTab.egressCheck', { detail: check.detail, value: check.checked_at ? ` (${new Date(check.checked_at * 1000).toLocaleTimeString(dateLocale())})` : '' })}
         </div>
       )}
     </Section>
@@ -888,12 +942,13 @@ export function ImageProxySection() {
 }
 
 export function PoliciesSection() {
-  const q = useApi<{ local_only_domains: string[] }>(['admin', 'policies'], '/admin/policies')
+  const q = useApi<{ local_only_domains: string[]; forwarding_verification?: boolean }>(['admin', 'policies'], '/admin/policies')
   const put = useAdminPolicies()
+  const verifyForwards = q.data?.forwarding_verification ?? true
   const saved = (q.data?.local_only_domains ?? []).join('\n')
   const parse = (v: string) => v.split(/\s+/).map((x) => x.trim().toLowerCase()).filter(Boolean)
   const text = useTextDraft(saved, (v) => {
-    if (parse(v).join('\n') !== parse(saved).join('\n')) put({ local_only_domains: parse(v) }, { local_only_domains: parse(saved) }, 'Local-only domains saved.')
+    if (parse(v).join('\n') !== parse(saved).join('\n')) put({ local_only_domains: parse(v) }, { local_only_domains: parse(saved) }, tr('settings.adminTab.localOnlyDomainsSaved'))
   }, 1500)
   return (
     <Section title={tr('settings.adminTab.dataPolicies')} desc={tr('settings.adminTab.accountsAtTheseDomainsAre')}>
@@ -901,6 +956,14 @@ export function PoliciesSection() {
         <label htmlFor="pol-domains">{tr('settings.adminTab.localOnlyDomainsOnePer')}</label>
         <textarea id="pol-domains" className="textarea" rows={5} value={text.value} disabled={!q.data} onChange={(e) => text.set(e.target.value)} onBlur={text.flush} placeholder={tr('settings.adminTab.exampleEduEdu')} />
       </div>
+      {/* ACT settings.forwarding_verification @web.settings: off lets filters forward to any address. */}
+      <label className="choice" style={{ marginTop: 12 }}>
+        <input type="checkbox" className="checkbox" checked={verifyForwards} disabled={!q.data} data-testid="forwarding-verification"
+          onChange={(e) => put({ forwarding_verification: e.target.checked }, { forwarding_verification: verifyForwards },
+            e.target.checked ? tr('settings.adminTab.forwardsNeedVerifiedOn') : tr('settings.adminTab.forwardsNeedVerifiedOff'))} />
+        <span>{tr('settings.adminTab.forwardsNeedVerified')}</span>
+      </label>
+      <div className="muted" style={{ fontSize: 12, marginTop: 4 }}>{tr('settings.adminTab.forwardsNeedVerifiedHelp')}</div>
     </Section>
   )
 }

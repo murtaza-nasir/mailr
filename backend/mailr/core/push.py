@@ -43,8 +43,6 @@ from mailr.models import Connector, Label, Message, Outbox, PushTarget, User
 log = logging.getLogger("mailr.push")
 
 EVENTS = ("new_mail", "important_mail", "approval", "send_failed", "assistant", "account", "reminder")
-# Events a target receives only when it lists them (an empty list does not include them).
-OPT_IN = {"reminder"}
 
 
 def wants(target: PushTarget, event: str) -> bool:
@@ -432,7 +430,7 @@ async def push_approval(payload: dict[str, Any], ctx) -> None:
         body = f"{to} {ob.approval_reason}"[:240]
         if await _outbox_local_only(db, ob):
             body = private_text("approval", lang)[1]
-        data = {"outbox_id": ob.id, "click": f"{get_settings().base_url.rstrip('/')}/settings/agents#approvals"}
+        data = {"outbox_id": ob.id, "click": f"{get_settings().base_url.rstrip('/')}/approvals"}
         await fan_out(db, ob.user_id, "approval", title, body, data, "high")
         await _web(db, user, "approval", {"kind": "approval", "title": title, "body": body, **data})
 

@@ -58,3 +58,31 @@ for (const theme of THEMES) {
     await expect(page).toHaveURL(new RegExp(`/mail/inbox/`))
   })
 }
+
+for (const theme of THEMES) {
+  test(`${theme}: a row's own buttons are no Tab stops; arrow keys reach them; the row shows a ring`, async ({ page }) => {
+    await page.addInitScript((t) => localStorage.setItem('mailr.uiTheme', t), theme)
+    await page.goto('/mail/inbox')
+    const g = grid(page)
+    const first = g.locator('[role="row"][data-id]').first()
+    await expect(first).toBeVisible()
+    // Select, Star, Importance and the rest inside the rows: out of the Tab order.
+    const tabbable = await g.evaluate((el) =>
+      [...el.querySelectorAll<HTMLElement>('[role="row"][data-id] button, [role="row"][data-id] a[href], [role="row"][data-id] input')]
+        .filter((n) => n.tabIndex >= 0).map((n) => n.getAttribute('aria-label') ?? n.className))
+    expect(tabbable).toEqual([])
+    // Tab from the first row leaves the list, not into the next row's buttons.
+    await first.focus()
+    await expect(first).toBeFocused()
+    const ring = await first.evaluate((el) => { const s = getComputedStyle(el); return s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) > 0 || s.boxShadow !== 'none' })
+    expect(ring).toBe(true)
+    await page.keyboard.press('Tab')
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[role="row"][data-id]'))).toBe(false)
+    // → moves into the focused row's buttons, ← back out to the row.
+    await first.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(() => first.evaluate((el) => el !== document.activeElement && el.contains(document.activeElement))).toBe(true)
+    await page.keyboard.press('ArrowLeft')
+    await expect(first).toBeFocused()
+  })
+}

@@ -7,20 +7,19 @@
     <string name="sync_reply_empty">回复内容为空。</string>
     <string name="sync_reply_nothing">没有可回复的内容。</string>
     <string name="sync_reply_not_sent">回复未发送</string>
-    <string name="sync_reply_timeout">服务器响应超时。请在再次回复前检查“已发送”。</string>
     <string name="sync_assistant_done">完成</string>
     <string name="sync_no_reply_from">%1$s 未回复</string>
     <string name="sync_no_reply_yet">暂无回复</string>
     <string name="sync_no_subject">（无主题）</string>
     <string name="sync_new_message">新消息</string>
     <string name="sync_agent_wants">%1$s 请求批准执行 %2$s</string>
-    <string name="sync_an_agent">一个代理</string>
-    <string name="sync_waiting_ok">等待您的确认</string>
-    <string name="sync_agent_waiting_ok">有一个代理请求正在等待您的批准</string>
-    <string name="sync_allow_once">允许一次</string>
+    <string name="sync_waiting_ok">等待批准</string>
+    <string name="sync_allow_once">批准</string>
     <string name="sync_deny">拒绝</string>
     <string name="sync_message_not_sent">消息未发送</string>
-    <string name="sync_account_reenter">请在网页上重新输入密码：设置 → 邮件 → 邮件账户。</string>
+    <string name="sync_account_reenter">请在网页上重新输入密码：设置 → 邮件 → 账户。</string>
+    <string name="sync_signed_out">已退出登录</string>
+    <string name="sync_signed_out_body">请重新登录以接收邮件。</string>
     <string name="sync_account_password">需要邮件账户密码</string>
     <string name="sync_new_mail">新邮件</string>
     <string name="sync_push_test">测试通知 · 推送正常</string>
@@ -66,7 +65,7 @@
         <item quantity="other">标记为重要：%d 个会话</item>
     </plurals>
     <plurals name="sync_queued_not_important">
-        <item quantity="other">取消重要标记：%d 个会话</item>
+        <item quantity="other">标记为非重要：%d 个会话</item>
     </plurals>
     <plurals name="sync_queued_snooze">
         <item quantity="other">延后 %d 个会话</item>

@@ -200,6 +200,43 @@ class PhoneCalendars(
         if (signedIn() && (changed || sending && !held || !sending && held)) scheduleSoon(0)
     }
 
+    /**
+     * Sign-out, while the session still works: the calendars this phone sent leave the server, with
+     * their busy times and titles, in one request (one DELETE each on a server without that route).
+     * True when the server has none of them left. [forgetAccount] follows.
+     */
+    suspend fun removeSent(): Boolean = mutex.withLock {
+        val api = client ?: return@withLock true
+        val keys = prefs.sent().keys.toList()
+        if (keys.isEmpty()) return@withLock true
+        try {
+            for (chunk in keys.chunked(REMOVE_MAX)) {
+                api.send("POST", "$PATH/remove", JsonObject.serializer(),
+                    MailrJson.encodeToString(PhoneCalendarRemove.serializer(), PhoneCalendarRemove(chunk)))
+            }
+            true
+        } catch (e: ApiException) {
+            if (e.code != 404 && e.code != 405) return@withLock false
+            keys.all { key ->
+                try { api.send("DELETE", "$PATH/$key", JsonObject.serializer(), body = null); true }
+                catch (e: ApiException) { e.code == 404 || e.code == 410 }
+                catch (e: IOException) { false }
+            }
+        } catch (e: IOException) {
+            false
+        }
+    }
+
+    /**
+     * Sign-out: sending stops (the 30-minute run, the provider watch) and this phone forgets its choices
+     * and what it sent, so another account signing in here gets none of these calendars. The copies on
+     * the server went first ([removeSent]).
+     */
+    fun forgetAccount() {
+        prefs.forgetAccount()
+        follow()
+    }
+
     /** The ContentObserver on CalendarContract.Events: a change sends again a minute after the last one. */
     private fun watch(on: Boolean) = synchronized(this) {
         val r = context.contentResolver
@@ -316,6 +353,8 @@ class PhoneCalendars(
 
     companion object {
         const val PATH = "calendar/phone-calendars"
+        /** The most keys one removal request takes (the server's limit per user). */
+        const val REMOVE_MAX = 50
         /** The provider watch waits this long after the last change. */
         const val DEBOUNCE_MS = 60_000L
         /** An unchanged snapshot is sent again after this long, for the server's "Updated … ago". */

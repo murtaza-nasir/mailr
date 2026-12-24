@@ -69,7 +69,7 @@ class SweepScreenTest {
         compose.until("save") { store.calls.any { it.startsWith("save:") } }
         assertEquals("Archive only receipts.", store.saved)
         scrollTo("sweep-definitions")
-        compose.onNodeWithText("Marked read and left where it is. Only for unread mail.").assertExists()
+        compose.onNodeWithText("Marked as read and left where it is. Only for unread mail.").assertExists()
     }
 
     @Test fun listsAndRemovesAPastChoice() {

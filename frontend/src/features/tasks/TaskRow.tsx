@@ -131,7 +131,7 @@ export const TaskRow = memo(function TaskRow(p: Props) {
       )}
       {notesLine && <NotebookText size={16} aria-label={tr('tasks.taskRow.hasNotes')} />}
       {subs > 0 && (h.onExpand ? (
-        <button type="button" className="tk-subs" aria-label={tr('tasks.taskRow.ofSubtasksDone', { doneSubs, count: subs })} aria-expanded={expanded}
+        <button type="button" className="tk-subs" aria-label={`${doneSubs}/${subs}: ${tr('tasks.taskRow.ofSubtasksDone', { doneSubs, count: subs })}`} aria-expanded={expanded}
           onClick={(e) => {
             e.stopPropagation()
             h.onExpand?.(t)

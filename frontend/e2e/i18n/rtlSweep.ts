@@ -93,7 +93,7 @@ export async function rtlSweep(page: Page, info: TestInfo, theme: string, phone:
   await expect(page.locator('.nt-card-title').first()).toBeVisible()
   await shot('notes')
 
-  await page.goto(`/tables/t/${data.table}`)
+  await page.goto(`/notes/tables/${data.table}`)
   await expect(page.getByTestId('table-app')).toBeVisible()
   await shot('table')
 

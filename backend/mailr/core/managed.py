@@ -117,8 +117,6 @@ async def on_member_disconnect(db: AsyncSession, member: User, c: Connector) -> 
 # sign-in (core/onboarding.apply_preset) the account is made for the new member, the sealed
 # secrets leave the preset, and `connected_at`/`connector_id` (or `skipped`) record what happened.
 
-PRESET_FIELDS = ("name", "mode", "data_class", "config", "identities")
-
 
 def seal_preset_secrets(preset_id: str, secrets: dict[str, Any]) -> str:
     import base64

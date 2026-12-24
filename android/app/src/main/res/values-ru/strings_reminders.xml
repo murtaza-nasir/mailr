@@ -219,5 +219,5 @@
         <item quantity="other">%d задачи</item>
     </plurals>
     <string name="rem_agenda_title">Сегодня: %s</string>
-    <string name="rem_remind_line">Напоминание: %1$s · %2$s</string>
+    <string name="rem_remind_line">Напоминание %1$s · %2$s</string>
 </resources>

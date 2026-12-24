@@ -47,7 +47,7 @@ class RulePatch(BaseModel):
     expires_at: datetime | None = None
 
 
-def _validate(action: str, constraints: dict[str, Any]) -> None:
+def _validate(action: str, constraints: dict[str, Any], effect: str = "allow") -> None:
     ok = action == "*" or action in permissions.CLASSES or (
         action.endswith(".*") and any(c.startswith(action[:-1]) for c in permissions.CLASSES))
     if not ok:
@@ -58,6 +58,30 @@ def _validate(action: str, constraints: dict[str, Any]) -> None:
     bad = set(constraints) - permissions.CONSTRAINT_KEYS
     if bad:
         raise HTTPException(400, f"unknown constraints: {sorted(bad)}")  # i18n: internal
+    for key, val in constraints.items():
+        if val is None:
+            continue
+        if key in _BOOL_KEYS:
+            ok = isinstance(val, bool)
+        elif key in _COUNT_KEYS:
+            ok = isinstance(val, int) and not isinstance(val, bool) and 0 <= val <= 100_000
+        else:
+            ok = isinstance(val, list) and all(
+                isinstance(x, (str, int)) and not isinstance(x, bool) for x in val)
+        if not ok:
+            raise HTTPException(400, f"The constraint {key} has a value of the wrong type.")  # i18n: internal
+    present = {k for k, v in constraints.items() if v not in (None, False, "", [])}
+    # A limit "matches" while fewer sends were made: right for "allow up to N", the wrong way
+    # round on a Deny or Ask rule. "Only replies / only known people" on a Deny rule reads as
+    # "deny unless", which it is not. The rule dialog offers neither there.
+    if effect != "allow" and present & _COUNT_KEYS:
+        raise HTTPException(400, "Send limits can only be set on Allow rules.")  # i18n: internal
+    if effect == "deny" and present & _BOOL_KEYS:
+        raise HTTPException(400, "Only replies and only known people cannot be set on Deny rules.")  # i18n: internal
+
+
+_BOOL_KEYS = {"replies_only", "known_only"}
+_COUNT_KEYS = {"max_per_hour", "max_per_day"}
 
 
 async def _check_subject(db: AsyncSession, p: Principal, subject: str) -> None:
@@ -82,7 +106,7 @@ async def list_rules(p: Principal = Depends(current), db: AsyncSession = Depends
 @router.post("/permissions")
 async def create_rule(body: RuleIn, p: Principal = Depends(current), db: AsyncSession = Depends(get_db)):
     _session_only(p)
-    _validate(body.action, body.constraints)
+    _validate(body.action, body.constraints, body.effect)
     await _check_subject(db, p, body.subject)
     r = PermissionRule(user_id=p.user_id, subject=body.subject, action=body.action, effect=body.effect,
                        constraints=body.constraints, source="user", expires_at=body.expires_at)
@@ -99,10 +123,11 @@ async def patch_rule(rid: int, body: RulePatch, p: Principal = Depends(current),
     r = await db.get(PermissionRule, rid)
     if r is None or r.user_id != p.user_id:
         raise ApiError(404, "permissions.rule_not_found")
+    _validate(r.action, body.constraints if body.constraints is not None else (r.constraints or {}),
+              body.effect or r.effect)
     if body.effect is not None:
         r.effect = body.effect
     if body.constraints is not None:
-        _validate(r.action, body.constraints)
         r.constraints = body.constraints
     if "expires_at" in body.model_fields_set:
         r.expires_at = body.expires_at

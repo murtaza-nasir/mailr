@@ -3,7 +3,7 @@
 // time input and overlap checks. No React here, so vitest covers all of it (geometry.test.ts).
 
 import {
-  addDaysISO, addMonthsISO, dayRange, daysFrom, diffDaysISO, formatDate, fromZoned, minutesOnDay, MONTH_SHORT, monthGrid,
+  addDaysISO, addMonthsISO, dayRange, daysFrom, diffDaysISO, formatDate, fromZoned, minutesOnDay, MONTH_SHORT, monthFirst, monthGrid,
   parseISODate, startOfMonthISO, startOfWeekISO, weekdayOf, zoneParts, type ISODate, type Weekday,
 } from '../../lib/dates'
 import type { CalendarView } from '../../lib/routes'
@@ -90,8 +90,8 @@ export function periodTitle(view: CalendarView, date: ISODate, days: ISODate[]):
   const a = parseISODate(days[0])
   const b = parseISODate(days[days.length - 1])
   if (a.year !== b.year) return `${formatDate(days[0], 'shortYear')} – ${formatDate(days[days.length - 1], 'shortYear')}`
-  if (a.month === b.month) return `${a.day} – ${b.day} ${MONTH_SHORT[b.month - 1]} ${b.year}`
-  return `${formatDate(days[0], 'short')} – ${formatDate(days[days.length - 1], 'short')} ${b.year}`
+  if (a.month === b.month) return monthFirst() ? `${MONTH_SHORT[b.month - 1]} ${a.day} – ${b.day}, ${b.year}` : `${a.day} – ${b.day} ${MONTH_SHORT[b.month - 1]} ${b.year}`
+  return `${formatDate(days[0], 'short')} – ${formatDate(days[days.length - 1], 'short')}${monthFirst() ? ',' : ''} ${b.year}` // i18n-ignore: date punctuation, not prose
 }
 
 // ---------- pixels, minutes, snapping ----------

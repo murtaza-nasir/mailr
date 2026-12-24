@@ -36,7 +36,7 @@ export function TemplatesTab() {
       {q.isLoading ? (
         <Skeleton height={60} />
       ) : failedEmpty(q) ? (
-        <LoadFailed what="templates" q={q} />
+        <LoadFailed what={tr('settings.templatesTab.templates')} q={q} />
       ) : items.length === 0 ? (
         <p className="muted">{tr('settings.templatesTab.noTemplatesYet')}</p>
       ) : (
@@ -51,10 +51,10 @@ export function TemplatesTab() {
                 <td style={{ width: 160 }}>{t.shortcut ? <code>;{t.shortcut}</code> : <span className="muted">{tr('settings.templatesTab.noShortcut')}</span>}</td>
                 <td style={{ width: 150 }}>
                   <button type="button" className="btn text sm" aria-label={tr('settings.templatesTab.edit', { itemName: t.name })} onClick={() => setEditing(t)}>
-                    {tr('common.edit')}
+                    {tr('common.edit2')}
                   </button>
                   <button type="button" className="btn text sm" aria-label={tr('settings.templatesTab.delete', { itemName: t.name })} onClick={() => setDeleting(t)}>
-                    {tr('common.delete')}
+                    {tr('common.delete2')}
                   </button>
                 </td>
               </tr>

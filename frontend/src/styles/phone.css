@@ -145,6 +145,19 @@ html[data-phone] .list-scroll {
 html[data-phone] .list-scroll > :last-child {
   margin-bottom: 88px;
 }
+/* A short phone-width screen (200 % zoom on a laptop): in Classic and Office, Compose moves into
+   the top bar (TopBarCompose), as the floating button covered the second row's time. */
+.short-compose {
+  display: none !important;
+}
+@media (max-width: 719px) and (max-height: 500px) {
+  html[data-phone]:is([data-ui-theme='classic'], [data-ui-theme='office']) .short-compose {
+    display: inline-flex !important;
+  }
+  html[data-phone]:is([data-ui-theme='classic'], [data-ui-theme='office']) .compose-fab {
+    display: none !important;
+  }
+}
 html[data-phone] .compose-fab {
   transition: width 160ms var(--ease), padding 160ms var(--ease);
 }
@@ -160,7 +173,7 @@ html[data-phone] .compose-fab:not(.roomy) .fab-label {
 html[data-phone-chrome] .toasts {
   bottom: calc(var(--tabbar-h) + var(--sab) + 12px);
 }
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   .toasts {
     inset-inline-start: 12px;
     inset-inline-end: 12px;
@@ -230,6 +243,29 @@ html[data-phone-chrome] .toasts {
     content: '';
     position: absolute;
     inset: -10px;
+  }
+  /* The task tick, Today's tick, a label's ×, a recipient's × and the task chips' buttons. */
+  .tk-check-ring,
+  .today-tick,
+  .label-chip button,
+  .recip-chip button,
+  .tk-chip > button {
+    position: relative;
+  }
+  .tk-check-ring::after,
+  .today-tick::after,
+  .label-chip button::after,
+  .recip-chip button::after,
+  .tk-chip > button::after {
+    content: '';
+    position: absolute;
+    /* 44 × 44 around the centre, whatever the mark's own size. */
+    inset: calc(50% - 22px);
+  }
+  .compose-field .cc-links button,
+  .settings-tab,
+  .as-nav a.chip {
+    min-height: 44px;
   }
   .btn.sm {
     min-height: 44px;
@@ -677,7 +713,7 @@ html[data-phone-chrome] .toasts {
   padding-bottom: var(--sab);
   background: var(--surface-container);
 }
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   .app-skeleton-tabs {
     display: flex;
   }
@@ -689,7 +725,7 @@ html[data-phone-chrome] .toasts {
 
 /* ---------- Classic on a phone ---------- */
 
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   /* The tab bar and More hold the brand's and the gear's jobs: the search box gets the room. */
   html[data-phone] .topbar .brand,
   html[data-phone] header .icon-btn[aria-label='Settings'] {

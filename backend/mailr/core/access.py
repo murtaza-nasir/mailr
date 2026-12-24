@@ -44,7 +44,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -115,7 +115,6 @@ SOURCES = ("oidc", "saml", "scim")
 # no identity provider sends; the screens show it as EVERYONE_LABEL.
 EVERYONE = "*"
 EVERYONE_LABEL = "Everyone"
-EVERYONE_DESCRIPTION = "Everyone who is not in a group with a policy of its own."
 
 
 def normalise_groups(value: Any) -> list[str]:
@@ -276,11 +275,27 @@ async def for_user(db: AsyncSession, user: User | None, eps: list[ModelEndpoint]
     """The effective access of a user (None: a system job, unrestricted)."""
     if user is None or is_admin(user):
         return UNRESTRICTED
+    from mailr.intel.llm import TURN_MEMO
+
+    memo = TURN_MEMO.get()
+    key = ("access", user.id, eps is None)
+    if memo is not None and key in memo:
+        return memo[key]
+    acc = await _for_user(db, user, eps)
+    if memo is not None:
+        memo[key] = acc
+    return acc
+
+
+async def _for_user(db: AsyncSession, user: User, eps: list[ModelEndpoint] | None) -> Access:
     groups = effective_groups(user)
     acc = Access(unrestricted=False, groups=groups, source=group_source(user),
                  features={k: False for k in FEATURES}, allowed={t: {} for t in POLICY_TASKS},
                  defaults={t: None for t in POLICY_TASKS}, named={t: set() for t in POLICY_TASKS})
-    pols = list((await db.execute(select(AccessPolicy).where(AccessPolicy.group_name.in_(groups))
+    # Group names match whatever their case: the provider may send "family" for a policy typed
+    # "Family" (the policy names are unique without regard to case, api/access_routes.py).
+    pols = list((await db.execute(select(AccessPolicy).where(
+        func.lower(AccessPolicy.group_name).in_([g.lower() for g in groups]))
                                   .order_by(AccessPolicy.group_name))).scalars()) if groups else []
     if not pols:
         pols = list((await db.execute(select(AccessPolicy).where(AccessPolicy.group_name == EVERYONE))).scalars())

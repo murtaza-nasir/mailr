@@ -29,10 +29,10 @@ const ICON: Record<StepIcon, ReactNode> = {
 }
 
 function StatusMark({ s }: { s: Step }) {
-  if (s.status === 'running') return <span className="spinner xs" aria-label="working" />
-  if (s.status === 'failed') return <AlertCircle size={14} className="act-fail" aria-label="failed" />
+  if (s.status === 'running') return <span className="spinner xs" aria-label={t('rail.assistant.activityList.working')} />
+  if (s.status === 'failed') return <AlertCircle size={14} className="act-fail" aria-label={t('common.failed')} />
   if (s.status === 'waiting') return <Clock size={14} className="act-wait" aria-label={t('rail.assistant.activityList.waitingForApproval')} />
-  return <Check size={14} className="act-ok" aria-label="done" />
+  return <Check size={14} className="act-ok" aria-label={t('common.done')} />
 }
 
 /** A row's label, with "×3" when the same call was asked for again (foldRepeats). */

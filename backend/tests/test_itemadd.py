@@ -109,3 +109,10 @@ def test_export_line_parses_back():
         line = itemadd.line_for(text, qty)
         got = itemadd.parse(line, "list").items[0]
         assert got.text == text and {"amount": got.qty["amount"], "unit": got.qty["unit"]} == qty
+
+
+def test_a_zero_denominator_is_no_quantity():
+    [item] = itemadd.parse("1/0 cup sugar").out()["items"]
+    assert item["qty"] is None and "1/0" in item["text"]
+    [ok] = itemadd.parse("1/2 cup sugar").out()["items"]
+    assert ok["qty"]["amount"] == "0.5" and ok["text"] == "sugar"

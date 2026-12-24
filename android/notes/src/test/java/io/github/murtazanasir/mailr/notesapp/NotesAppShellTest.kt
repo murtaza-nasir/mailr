@@ -2,7 +2,11 @@
 package io.github.murtazanasir.mailr.notesapp
 
 import android.app.Application
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.hasText
 import io.github.murtazanasir.mailr.testing.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -61,8 +65,8 @@ class NotesAppShellTest {
         SessionStore(ctx).apply { server = "https://mail.example.com" }
         val g = graphs.graph(ctx)
         compose.setContent { NotesAppRoot(g, MutableStateFlow(null)) {} }
-        waitText("Notes, lists and tables on your Mailr server")
-        compose.onNodeWithText("Connect to your server").assertExists()
+        waitText("Notes, lists and tables on the Mailr server")
+        compose.onNodeWithText("Connect to a server").assertExists()
     }
 
     @Test fun startsOnTheGridFromTheCacheWithNoNetwork() {
@@ -137,6 +141,33 @@ class NotesAppShellTest {
         compose.runOnIdle { links.value = DeepLinks.parse(DeepLinks.newUri("text")) }
         compose.eventually("a new note") { "text" in kinds(g) }
         compose.eventually("its body field") { compose.onAllNodes(hasTestTag("note-body")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /**
+     * Sign out in Settings clears the phone's copy to the end, though the screen leaves as soon as
+     * the session is gone (as in NotesAppRoot, which shows sign-in then).
+     */
+    @Test fun signOutClearsThePhonesCopyAfterTheScreenLeaves() {
+        // The fake server has no sign-out route, so the session is ended later through WorkManager.
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(ctx)
+        signIn()
+        repeat(40) { i -> fake.note("checklist", "List $i", listOf("a", "b", "c")) }
+        val g = graphs.graph(ctx)
+        runBlocking { g.notes.repo.pull(); g.adoptCache("me@example.com") }
+        fake.offline = true
+        runBlocking { g.notes.repo.editNote(g.notes.repo.notes.first().first().id, title = "Unsent") }
+        assertTrue(runBlocking { g.notes.repo.ops.first() }.isNotEmpty())
+        fake.offline = false
+        compose.setContent {
+            val s by g.sessions.session.collectAsState()
+            s?.let { io.github.murtazanasir.mailr.notesapp.ui.SettingsScreen(g, it) {} }
+        }
+        compose.onNode(hasTestTag("sign-out")).performScrollTo().performClick()
+        compose.eventually("signed out") { g.sessions.session.value == null }
+        compose.eventually("the notes and the owner key leave the phone") {
+            runBlocking { g.notes.repo.notes.first().isEmpty() && g.notes.repo.ops.first().isEmpty() } &&
+                ctx.getSharedPreferences("notes_owner", android.content.Context.MODE_PRIVATE).getString("owner_v2", null) == null
+        }
     }
 
     private fun kinds(g: NotesGraph) = runBlocking { g.notes.repo.notes.first().map { it.kind } }

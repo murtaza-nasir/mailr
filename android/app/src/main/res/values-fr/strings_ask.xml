@@ -6,7 +6,7 @@
     <string name="askui_close">Fermer</string>
     <string name="askui_title">Demander à %1$s</string>
     <string name="askui_voice_on_device">Voix traitée sur ce téléphone</string>
-    <string name="askui_voice_server">Voix envoyée à votre serveur de synthèse vocale</string>
+    <string name="askui_voice_server">Voix envoyée au serveur vocal</string>
     <string name="askui_voice_none">Dictée non disponible. Saisissez le texte.</string>
     <string name="askui_remove_about">Retirer %1$s de la question</string>
     <string name="askui_hint_approval">Posez une question, par ex. pourquoi cette approbation est-elle nécessaire ?</string>

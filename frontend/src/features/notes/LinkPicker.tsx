@@ -12,7 +12,7 @@ import { api } from '../../api/client'
 import { eventPath, taskPath } from '../../lib/routes'
 import { mailPath } from '../../lib/views'
 import type { NoteLink } from './types'
-import { t as tr, appLocale } from '../../i18n'
+import { t as tr, dateLocale } from '../../i18n'
 
 export type LinkKind = NoteLink['target_kind']
 
@@ -43,7 +43,7 @@ const GROUP_TITLE: Record<LinkOption['group'], string> = {
 const day = (s: string | null | undefined) => {
   if (!s) return ''
   const d = new Date(s.length === 10 ? `${s}T12:00:00` : s)
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(appLocale(), { month: 'short', day: 'numeric', year: 'numeric' })
+  return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 /** The picker's results in order: a parsed address first, then emails, events, tasks and recordings.

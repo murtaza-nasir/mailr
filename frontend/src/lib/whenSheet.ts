@@ -6,7 +6,7 @@
 // ACT event.reschedule @web.sheet, ACT event.remind_before @web.sheet.
 
 import { offsetLabel, offsets } from './quickChoices'
-import { t as tr, appLocale } from '../i18n'
+import { t as tr, dateLocale } from '../i18n'
 import { clockOpts } from './dates'
 import { isRtl } from './rtl'
 
@@ -55,6 +55,18 @@ export const UNITS: { id: Unit; label: string; amounts: number[] }[] = [
   { id: 'days', label: 'days', amounts: range(1, 30) },
   { id: 'weeks', label: 'weeks', amounts: range(1, 8) },
 ]
+
+const UNIT_KEYS = {
+  minutes: ['lib.whenSheet.minutes', 'lib.whenSheet.minutesBefore'],
+  hours: ['lib.whenSheet.hours', 'lib.whenSheet.hoursBefore'],
+  days: ['lib.whenSheet.days', 'lib.whenSheet.daysBefore'],
+  weeks: ['lib.whenSheet.weeks', 'lib.whenSheet.weeksBefore'],
+} as const
+
+/** A unit's name in the custom picker ("hours"), or "hours before" for a reminder before a start. */
+export function unitLabel(unit: Unit, before = false): string {
+  return tr(UNIT_KEYS[unit][before ? 1 : 0])
+}
 
 /** The amount kept when the unit changes: [n] itself when [unit] has it, else the closest. */
 export function nearest(unit: Unit, n: number): number {
@@ -254,14 +266,19 @@ export function relative(at: Date, now: Date, dateOnly = false): string {
 /** "Today, 4:40 PM", "Tomorrow, 9:00 AM", "Fri 9 Oct, 12:00 PM". */
 export function moment(at: Date, now: Date, dateOnly = false, time?: (d: Date) => string): string {
   const days = Math.round((startOfDay(at).getTime() - startOfDay(now).getTime()) / 86_400_000)
-  const day = days === 0 ? tr('common.today') : days === 1 ? tr('common.tomorrow') : at.toLocaleDateString(appLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
+  const day = days === 0 ? tr('common.today') : days === 1 ? tr('common.tomorrow') : at.toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
   if (dateOnly) return day
-  return `${day}, ${time ? time(at) : at.toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}`
+  return `${day}, ${time ? time(at) : at.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}`
 }
 
 /** The live result: "→ Fri 9 Oct, 12:00 PM · in 8 days" (the arrow points toward the end: "←" right to left). */
 export function resultLine(at: Date, now: Date, dateOnly = false, time?: (d: Date) => string): string {
   return `${isRtl() ? '←' : '→'} ${moment(at, now, dateOnly, time)} · ${relative(at, now, dateOnly)}`
+}
+
+/** The result line of a reminder: "Reminder: Today, 4:40 PM · in 2 h", in the app's language. */
+export function remindLine(at: Date, now: Date, time?: (d: Date) => string): string {
+  return tr('reminders.whenSheet.remindsAt', { when: moment(at, now, false, time), rel: relative(at, now, false) })
 }
 
 /** The inline status badge for an overdue due: "Overdue 4 h", "Overdue 25 min", "Overdue 2 d". */

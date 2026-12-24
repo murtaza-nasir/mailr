@@ -90,7 +90,7 @@ class MeetingPrepTest {
     @Test fun packDecodesAndCounts() {
         val p = MailrJson.decodeFromString(PrepPack.serializer(), PACK)
         assertFalse(p.empty)
-        assertEquals("Last recording · 1 thread · 1 open question · 1 task · 1 note · 1 file", p.counts())
+        assertEquals("Last recording · 1 conversation · 1 open question · 1 task · 1 note · 1 file", p.counts())
         assertEquals("Dana Whitfield", p.guestName("dana@lumen.example"))
         assertTrue(MailrJson.decodeFromString(PrepPack.serializer(), "{}").empty)
         // Offered while the event has guests and has not ended half an hour ago.

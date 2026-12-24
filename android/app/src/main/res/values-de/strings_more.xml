@@ -3,7 +3,6 @@
 <resources>
     <string name="more_approval_needed_desc">Freigabe erforderlich: %1$s</string>
     <string name="more_approval_outcome_desc">%1$s: %2$s</string>
-    <string name="more_an_agent">Ein Agent</string>
     <string name="more_ask_about_approval">Frage %1$s zu dieser Freigabe</string>
     <string name="more_ask_ambrose">Frage %1$s</string>
     <string name="more_hide_details">Details ausblenden</string>
@@ -13,12 +12,12 @@
     <string name="more_deny">Ablehnen</string>
     <string name="more_allow_menu">Weitere Freigabeoptionen</string>
     <string name="more_always_allow">Immer zulassen</string>
-    <string name="more_allow_once">Einmal zulassen</string>
+    <string name="more_allow_once">Freigeben</string>
     <plurals name="more_allow_menu_also">
         <item quantity="one">Weitere Optionen zum Zulassen, auch %d andere wartende Anfrage genehmigen</item>
         <item quantity="other">Weitere Optionen zum Zulassen, auch %d andere wartende Anfragen genehmigen</item>
     </plurals>
     <string name="more_card_menu">Weitere Aktionen</string>
-    <string name="more_why_asks">Warum es fragt</string>
-    <string name="more_why_hide">Warum es fragt ausblenden</string>
+    <string name="more_why_asks">Grund für die Freigabe</string>
+    <string name="more_why_hide">Grund ausblenden</string>
 </resources>

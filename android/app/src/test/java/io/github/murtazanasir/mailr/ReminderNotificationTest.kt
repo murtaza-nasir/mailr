@@ -58,6 +58,14 @@ class ReminderNotificationTest {
     private fun intentOf(pi: PendingIntent): Intent = shadowOf(pi).savedIntent
 
     /** notification.open: a tap opens this reminder's sheet; the tap itself neither cancels nor handles it. */
+    /** A reminder channel switched off in system settings is noticed, so the Calendar and Tasks banner can say so. */
+    @Test fun aSwitchedOffReminderChannelIsNoticed() {
+        assertFalse(io.github.murtazanasir.mailr.ui.calendar.channelOff(h.app, ReminderChannels.TASKS))
+        nm.createNotificationChannel(android.app.NotificationChannel(ReminderChannels.TASKS, "Task reminders", NotificationManager.IMPORTANCE_NONE))
+        org.junit.Assert.assertTrue(io.github.murtazanasir.mailr.ui.calendar.channelOff(h.app, ReminderChannels.TASKS))
+        assertFalse(io.github.murtazanasir.mailr.ui.calendar.channelOff(h.app, ReminderChannels.EVENTS))
+    }
+
     @Test fun tapOpensTheSheetAndEndsNothing() {
         notifier.post(h.taskReminder, alert = false)
         val n = posted(h.taskReminder.key, Kind.TASK)!!

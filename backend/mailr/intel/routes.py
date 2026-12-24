@@ -70,7 +70,8 @@ async def summary(cid: int, response: Response, force: bool = False, wait: bool 
             out = {"status": "unavailable", "reason": "No language model is available for this conversation."}
         elif wait or p.is_token:
             try:
-                val = await summarize(db, p.user, cid, force=force, visible_ids=visible)
+                val = await summarize(db, p.user, cid, force=force, visible_ids=visible,
+                                      principal=p if p.is_token else None)
             except LookupError:
                 raise ApiError(404, "mail.conversation_not_found") from None
             out = {"status": "ready" if val.get("available") else "unavailable", **val}
@@ -263,56 +264,6 @@ async def reject(did: int, p: Principal = Depends(scope("label")), db: AsyncSess
     await audit(db, p, "decisions.reject", str(did))
     await db.commit()
     return {"ok": True}
-
-
-@router.get("/smart")
-async def smart_counts(p: Principal = Depends(scope("read")), db: AsyncSession = Depends(get_db)):
-    out = []
-    for name, title in classify.SMART_LABELS.items():
-        ids = await classify.smart_conversation_ids(db, p.user_id, name, limit=500)
-        if p.is_token:
-            ids = await _visible_ids(db, p, ids)
-        out.append({"id": name, "name": title, "total": len(ids)})
-    return out
-
-
-async def _visible_ids(db: AsyncSession, p: Principal, ids: list[int]) -> list[int]:
-    """The conversations of `ids` holding a message the caller may see (order kept)."""
-    if not ids or not p.is_token:
-        return ids
-    ok = set((await db.execute(select(Message.conversation_id).where(
-        Message.conversation_id.in_(ids), Message.deleted.is_(False), visible_message_filter(p)))).scalars())
-    return [i for i in ids if i in ok]
-
-
-@router.get("/smart/{name}")
-async def smart_list(name: str, limit: int = Query(50, ge=1, le=200), p: Principal = Depends(scope("read")),
-                     db: AsyncSession = Depends(get_db)):
-    if name not in classify.SMART_LABELS:
-        raise ApiError(404, "intel.unknown_smart_label")
-    ids = await _visible_ids(db, p, await classify.smart_conversation_ids(db, p.user_id, name, limit=limit))
-    convs = {c.id: c for c in (await db.execute(select(Conversation).where(Conversation.id.in_(ids)))).scalars()}
-    reasons = await _smart_reasons(db, p, name, ids)
-    from mailr.api.mail_read import token_views
-
-    views = await token_views(db, p, ids)
-    items = [conversation_out(convs[i], {**views.get(i, {}), "smart": {"id": name, "reason": reasons.get(i)}})
-             for i in ids if i in convs]
-    return {"items": items, "total": len(items), "next_cursor": None}
-
-
-async def _smart_reasons(db: AsyncSession, p: Principal, name: str, conv_ids: list[int]) -> dict[int, dict]:
-    """The latest smart decision's reason per conversation, taken only from messages the caller
-    may see: in a mixed thread a token never gets a reason written from a hidden message."""
-    if not conv_ids:
-        return {}
-    rows = await db.execute(
-        select(Message.conversation_id, LabelDecision.reason, LabelDecision.source_ref)
-        .join(Message, Message.id == LabelDecision.message_id)
-        .where(Message.conversation_id.in_(conv_ids), Message.user_id == p.user_id, LabelDecision.kind == "smart",
-               LabelDecision.target == name, LabelDecision.value.is_(True), visible_message_filter(p))
-        .distinct(Message.conversation_id).order_by(Message.conversation_id, LabelDecision.id.desc()))
-    return {r[0]: {"text": r[1], "date": r[2] or None} for r in rows}
 
 
 @router.get("/search/semantic")

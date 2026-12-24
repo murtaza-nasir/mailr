@@ -52,9 +52,9 @@ describe('a renamed assistant (web)', () => {
 
   it('renders the forward card summary with the name the server sent, else the one the app shows', () => {
     const fallback = 'You forwarded this from a trusted address.'
-    expect(msgText({ key: 'approvals.forward.summary', params: { name: 'Jeeves' } }, fallback)).toContain('Jeeves carries out the request')
+    expect(msgText({ key: 'approvals.forward.summary', params: { name: 'Jeeves' } }, fallback)).toContain('Jeeves acts on the request')
     rememberAssistantName('Carl')
     // A card stored before the server sent the name.
-    expect(msgText({ key: 'approvals.forward.summary' }, fallback)).toContain('Carl carries out the request')
+    expect(msgText({ key: 'approvals.forward.summary' }, fallback)).toContain('Carl acts on the request')
   })
 })

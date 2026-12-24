@@ -7,7 +7,7 @@
     <string name="tile_new_note">Nueva nota</string>
     <string name="share_label">Notas</string>
     <string name="capture_label">Nota rápida</string>
-    <string name="widget_checklist">Lista de comprobación</string>
+    <string name="widget_checklist">Lista</string>
     <string name="widget_checklist_description">Una lista, marcable en la pantalla de inicio</string>
     <string name="widget_note">Nota</string>
     <string name="widget_note_description">Título y texto de una nota</string>
@@ -16,5 +16,5 @@
     <string name="widget_capture">Captura rápida</string>
     <string name="widget_capture_description">Nueva nota, nueva lista, añadir a una lista, dictar</string>
     <string name="channel_note_reminders">Recordatorios de notas</string>
-    <string name="channel_note_reminders_description">Recordatorios en notas, listas y tablas</string>
+    <string name="channel_note_reminders_description">Recordatorios de notas y listas</string>
 </resources>

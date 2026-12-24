@@ -40,6 +40,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.sql.elements import ColumnElement, TextClause
 
+from mailr.core.likes import like_text
 from mailr.models import Label, Message
 
 _TOKEN = re.compile(r'"[^"]*"|\(|\)|\{|\}|[^\s(){}"]+(?:"[^"]*")?')
@@ -65,6 +66,8 @@ class Ctx:
         self.by_role = {lb.role: lb for lb in labels if lb.role}
         self.include_spam_trash = False
         self.words: list[str] = []
+        # Operators with a value the parser could not read ("is:bogus", "before:2026/13/45").
+        self.not_understood: list[str] = []
         self.recording_local_ok = True
         # The accounts account: may name (a token limited to some accounts: those; None: all).
         self.connector_ids: list[int] | None = None
@@ -116,7 +119,7 @@ def _json_like(col_json: str, exact: str, value: str) -> ColumnElement[bool]:
     lower(<column>::text) serves (ix_msg_to_trgm and the others, migration a8d4e2f6c9b3): the
     substring must be somewhere in the column's text before the array is read. A value with a
     quote or a backslash is spelt differently in JSON text, so it goes without the pre-filter."""
-    pat = f"%{value.lower()}%"
+    pat = f"%{like_text(value.lower())}%"
     pre = "" if '"' in value or "\\" in value else f"lower(messages.{col_json}::text) LIKE :p AND "
     return _bool(text(f"({pre}{exact})").bindparams(bindparam("p", pat, unique=True)))
 
@@ -186,6 +189,14 @@ def _term(ctx: Ctx, tok: str) -> ColumnElement[bool]:
 
 
 def _positive(ctx: Ctx, tok: str) -> ColumnElement[bool]:
+    try:
+        return _positive_term(ctx, tok)
+    except ValueError:
+        ctx.not_understood.append(tok)
+        raise
+
+
+def _positive_term(ctx: Ctx, tok: str) -> ColumnElement[bool]:
     if ":" in tok and not tok.startswith('"'):
         op, _, val = tok.partition(":")
         op = op.lower()
@@ -199,14 +210,14 @@ def _positive(ctx: Ctx, tok: str) -> ColumnElement[bool]:
             if val.lower() == "me":
                 return Message.sent_by_me.is_(True)
             # ILIKE on the sender text that the pg_trgm GIN index ix_msg_sender_trgm holds.
-            return SENDER_TEXT.ilike(f"%{val}%")
+            return SENDER_TEXT.ilike(f"%{like_text(val)}%")
         if op in ("to", "cc", "bcc"):
             col = op if op != "to" else '"to"'
             if val.lower() == "me":
                 return _addr_is_me(col, ctx.user_id)
             return _addr_match(col, val)
         if op == "subject":
-            return Message.subject.ilike(f"%{val}%")
+            return Message.subject.ilike(f"%{like_text(val)}%")
         if op == "label":
             ids = ctx.label_ids(val)
             return Message.label_ids.overlap(ids) if ids else false()
@@ -232,6 +243,7 @@ def _positive(ctx: Ctx, tok: str) -> ColumnElement[bool]:
                 return _signal("deadline")
             if v in ("recording", "recordings"):
                 return _recording(ctx, None)
+            ctx.not_understood.append(f"has:{val}")
             return false()
         if op == "recording":
             return _recording(ctx, val)
@@ -257,7 +269,7 @@ def _positive(ctx: Ctx, tok: str) -> ColumnElement[bool]:
             return Message.category == v
         if op == "list":
             # The expression of the trigram index ix_msg_list_trgm (a literal '', not a bound one).
-            return func.lower(func.coalesce(Message.list_id, literal_column("''"))).like(f"%{val.lower()}%")
+            return func.lower(func.coalesce(Message.list_id, literal_column("''"))).like(f"%{like_text(val.lower())}%")
         if op == "deliveredto":
             v = val.lower()
             return or_(
@@ -401,6 +413,7 @@ def _is(ctx: Ctx, v: str) -> ColumnElement[bool]:
         return and_(_signal("needs_reply"), Message.answered.is_(False), Message.sent_by_me.is_(False))
     if v in ("waiting", "waiting_on", "waiting-on"):
         return _signal("waiting_on")
+    ctx.not_understood.append(f"is:{v}")
     return false()
 
 
@@ -542,6 +555,32 @@ def compile_query(q: str, user_id: int, labels: list[Label], *, local_ok: bool =
         ctx.connector_ids = list(connector_ids) if connector_ids else None
         expr = _positive(ctx, f'"{q}"')
     return Compiled(where=expr, includes_spam_trash=ctx.include_spam_trash, words=ctx.words)
+
+
+def not_understood(q: str) -> list[str]:
+    """The operators of a search whose value the parser could not read (an unknown is: or has:, a
+    date or size it cannot read), each as typed, for the list to name. Each term is read on its
+    own: a bad date makes compile_query search the whole text as a phrase, and the terms after it
+    are still named. What the search matches is compile_query's business; this only reports."""
+    try:
+        toks = _tokens((q or "")[:MAX_QUERY].replace("\x00", ""))
+    except ValueError:
+        return []
+    out: list[str] = []
+    for tok in toks[:MAX_TOKENS]:
+        if tok in ("(", ")", "{", "}") or tok.upper() in ("OR", "AND"):
+            continue
+        ctx = Ctx(0, [])
+        try:
+            _term(ctx, tok)
+        except ValueError:
+            pass
+        except Exception:  # noqa: BLE001 - a report, never a reason to fail the list
+            continue
+        for bad in ctx.not_understood:
+            if bad not in out:
+                out.append(bad)
+    return out
 
 
 def conversation_ids_query(user_id: int, compiled: Compiled, labels: list[Label]):

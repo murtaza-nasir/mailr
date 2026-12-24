@@ -9,6 +9,7 @@ import type { Settings } from '../../api/types'
 import { resolveDatePrefs, type DatePrefs, type Weekday } from '../../lib/dates'
 import { isCalendarView, type CalendarView } from '../../lib/routes'
 import { DEFAULT_WORK_DAYS } from './geometry'
+import { useMorningHour } from '../reminders/api'
 
 /** Account settings the app reads. W3's settings tab writes them; absent keys use these defaults. */
 export interface CalSettings {
@@ -24,8 +25,6 @@ export interface CalSettings {
   calendar_conflicts?: boolean
   /** The video link template; {id} becomes a random room name. */
   calendar_video_template?: string
-  /** The hour "On the day at 9:00" reminders use. */
-  morning_hour?: number
   timezone?: string
   week_start?: number | string
   time_format?: string
@@ -55,7 +54,7 @@ const hm = (s: string | undefined, dflt: number) => {
   return m ? Number(m[1]) * 60 + Number(m[2]) : dflt
 }
 
-export function resolveCalPrefs(s: CalSettings, view: Pick<SavedView, 'displayZone' | 'secondaryZone'>): CalPrefs {
+export function resolveCalPrefs(s: CalSettings, view: Pick<SavedView, 'displayZone' | 'secondaryZone'>, morningHour = 9): CalPrefs {
   const base = resolveDatePrefs(s)
   const wh = s.calendar_working_hours ?? s.calendar?.working_hours ?? s.working_hours
   return {
@@ -72,7 +71,7 @@ export function resolveCalPrefs(s: CalSettings, view: Pick<SavedView, 'displayZo
     weekNumbers: s.calendar_week_numbers ?? false,
     conflicts: s.calendar_conflicts ?? true,
     videoTemplate: s.calendar_video_template || 'https://meet.jit.si/mailr-{id}',
-    morningHour: s.morning_hour ?? 9,
+    morningHour,
   }
 }
 
@@ -132,7 +131,9 @@ export function useCalPrefs(): CalPrefs {
   const settings = useSettings() as unknown as CalSettings
   const displayZone = useSavedView((s) => s.displayZone)
   const secondaryZone = useSavedView((s) => s.secondaryZone)
-  return useMemo(() => resolveCalPrefs(settings, { displayZone, secondaryZone }), [settings, displayZone, secondaryZone])
+  // The hour of "on the day at 9:00": the reminder settings' one morning hour.
+  const morningHour = useMorningHour()
+  return useMemo(() => resolveCalPrefs(settings, { displayZone, secondaryZone }, morningHour), [settings, displayZone, secondaryZone, morningHour])
 }
 
 /** What the date and time fields need (fields.tsx), anywhere in the app: the account's home zone

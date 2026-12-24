@@ -21,6 +21,7 @@ import { assistantNameNow } from '../rail/assistant/useAssistantName'
 import { useQueryClient } from '@tanstack/react-query'
 import { Bot, CalendarDays, CalendarPlus, CheckSquare, Copy, ExternalLink, Link2, Lock, Mail, Pencil, Play, Search, StickyNote, X } from 'lucide-react'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { useModalFocus } from '../../hooks/useModalFocus'
 import { BlockedImage } from '../../lib/markdownImages'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router'
@@ -40,7 +41,7 @@ import { SpeakerPeople } from './SpeakerPeople'
 import { noteFromRecording } from '../notes/actions'
 import { LinkedPanel, refreshLinked } from '../notes/LinkedPanel'
 import './speakr.css'
-import { t as tr, appLocale } from '../../i18n'
+import { t as tr, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 
 // react-markdown loads when a summary or notes first show (GfmText.tsx).
@@ -51,7 +52,7 @@ type Tab = 'summary' | 'transcript' | 'notes' | 'events' | 'people' | 'links'
 function when(r: Recording): string {
   const v = r.meeting_date ?? r.created_at
   if (!v) return ''
-  return new Date(v).toLocaleString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() })
+  return new Date(v).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() })
 }
 
 /** The event a recording is linked to (confirmed first), for follow-ups and tasks. */
@@ -239,7 +240,7 @@ function LinksTab({ r, onNavigate }: { r: Recording; onNavigate?: () => void }) 
               <button type="button" className="btn text sm rec-link-title" onClick={() => open(l)}>
                 {l.title || (l.kind === 'event' ? tr('common.event') : l.kind === 'task' ? tr('common.task') : tr('common.conversation'))}
               </button>
-              {l.start && <span className="muted">{new Date(l.start).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })}</span>}
+              {l.start && <span className="muted">{new Date(l.start).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })}</span>}
               {l.state === 'suggested' ? (
                 <span className="rec-ask">
                   <span className="muted">{tr('speakr.recordingSheet.suggested')}</span>
@@ -261,7 +262,7 @@ function LinksTab({ r, onNavigate }: { r: Recording; onNavigate?: () => void }) 
               <li key={`${c.uid}@${c.occurrence}`} className="rec-link">
                 <CalendarDays size={16} aria-hidden />
                 <span className="rec-link-title">{c.summary || tr('common.noTitle')}</span>
-                {c.start && <span className="muted">{new Date(c.start).toLocaleTimeString(appLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}</span>}
+                {c.start && <span className="muted">{new Date(c.start).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}</span>}
                 <button type="button" className="btn tonal sm" onClick={() => void confirm({ kind: 'event', target: c.uid, occurrence: c.occurrence }, tr('speakr.recordingSheet.recordingLinkedToTheEvent'))}>{tr('common.link')}</button>
               </li>
             ))}
@@ -315,7 +316,7 @@ function EventsTab({ r, onNavigate }: { r: Recording; onNavigate?: () => void })
             <CalendarDays size={16} aria-hidden />
             <span className="grow">
               <b>{ev.title || tr('speakr.recordingSheet.meeting')}</b>
-              <span className="muted"> · {ev.start ? (extractedEventSeed(ev, r)?.start ?? new Date(ev.start)).toLocaleString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() }) : tr('speakr.recordingSheet.noTime')}{ev.location ? ` · ${ev.location}` : ''}</span>
+              <span className="muted"> · {ev.start ? (extractedEventSeed(ev, r)?.start ?? new Date(ev.start)).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() }) : tr('speakr.recordingSheet.noTime')}{ev.location ? ` · ${ev.location}` : ''}</span>
               {!!ev.attendees?.length && <span className="muted">{' '}{tr('speakr.recordingSheet.with2', { map: ev.attendees.map((a) => a.name || a.email).join(', ') })}</span>}
             </span>
             <button type="button" className="btn tonal sm" disabled={!ev.start} onClick={() => add(ev)}>
@@ -455,7 +456,7 @@ function ShareLinksDialog({ r, onClose }: { r: Recording; onClose: () => void })
               <span className="grow">
                 <code>{x.share_url}</code>
                 <span className="muted"> · {x.share_notes ? tr('speakr.recordingSheet.summaryAndNotes') : x.share_summary ? 'summary' : tr('speakr.recordingSheet.recordingOnly')}
-                  {x.created_at ? ` · ${new Date(x.created_at).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })}` : ''}</span>
+                  {x.created_at ? ` · ${new Date(x.created_at).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })}` : ''}</span>
               </span>
               <button type="button" className="btn text sm" onClick={() => void revoke(x.id)}>{tr('speakr.recordingSheet.revoke')}</button>
             </li>
@@ -471,26 +472,17 @@ export function RecordingSheetHost() {
   const target = useRecordingSheet((s) => s.open)
   const close = useRecordingSheet((s) => s.close)
   const tasks = useRecordingSheet((s) => s.tasks)
-  useEffect(() => {
-    if (!target) return
-    const k = (e: KeyboardEvent) => {
-      // A dialog over the sheet (edit, share, the palette) has the focus and closes first.
-      const inOther = (e.target as Element | null)?.closest?.('[role="dialog"]:not(.rec-sheet)')
-      if (e.key === 'Escape' && !useRecordingSheet.getState().tasks && !inOther) {
-        e.stopPropagation()
-        close()
-      }
-    }
-    document.addEventListener('keydown', k, true)
-    return () => document.removeEventListener('keydown', k, true)
-  }, [target, close])
+  // A modal: the focus moves in, Tab stays inside, Escape closes (a dialog over the sheet, such as
+  // edit, share or the palette, closes first), and the focus goes back on close.
+  const ref = useRef<HTMLElement>(null)
+  useModalFocus(ref, !!target, close)
   const dialog = tasks && <ActionItemsDialog cid={tasks.cid} rid={tasks.rid} title={tasks.title} ev={tasks.ev} onClose={() => useRecordingSheet.getState().showTasks(null)} />
   if (!target) return dialog
   return (
     <>
       {createPortal(
         <div className="rec-scrim" onMouseDown={(e) => { if (e.target === e.currentTarget) close() }}>
-          <aside className="rec-sheet" role="dialog" aria-modal="true" aria-labelledby="rec-title">
+          <aside ref={ref} className="rec-sheet" role="dialog" aria-modal="true" aria-labelledby="rec-title">
             <RecordingView key={`${target.cid}:${target.rid}:${target.t}`} cid={target.cid} rid={target.rid} t={target.t} onClose={close} />
           </aside>
         </div>,

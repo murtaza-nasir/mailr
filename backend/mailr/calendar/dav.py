@@ -62,6 +62,14 @@ class DavError(Exception):
         self.kind = kind
 
 
+def public_reason(e: BaseException) -> str:
+    """What a client may be told of a failed request: "HTTP 4xx" from the server's answer, or "no
+    answer". The exception's own text names the method and the full URL (for the built-in calendar
+    the internal store's host and paths): it goes to the log and Admin → Diagnostics only."""
+    status = getattr(e, "status", None)
+    return f"HTTP {status}" if status else "no answer"
+
+
 class PreconditionFailed(DavError):  # 412: If-Match / If-None-Match did not hold
     pass
 

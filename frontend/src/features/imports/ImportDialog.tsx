@@ -28,6 +28,10 @@ export interface ImportBatch {
   id: number
   kind: ImportKind
   counts: Record<string, number>
+  /** A large .ics import still being written by the server's job (counts.done of counts.total). */
+  running?: boolean
+  created_at?: string | null
+  undone_at?: string | null
 }
 
 /** "3 notes": a count and its noun, each noun a plural key (written out, so the build finds the keys). */
@@ -114,6 +118,8 @@ export function ImportDialog({ kind, title, intro, calendars, onClose, refresh }
   const [calendar, setCalendar] = useState<string>('')
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [busy, setBusy] = useState<'upload' | 'preview' | 'import' | null>(null)
+  // A large .ics import runs on the server: the dialog stays open with its progress.
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const refreshAll = () => refresh.forEach((k) => void qc.invalidateQueries({ queryKey: k }))
 
@@ -144,14 +150,24 @@ export function ImportDialog({ kind, title, intro, calendars, onClose, refresh }
       setBusy(null)
     }
   }
+  const follow = async (first: ImportBatch): Promise<ImportBatch> => {
+    let b = first
+    while (b.running) {
+      setProgress({ done: b.counts.done ?? 0, total: b.counts.total ?? 0 })
+      await new Promise((r) => setTimeout(r, 1000))
+      b = await api.get<ImportBatch>(`/imports/${b.id}`)
+    }
+    return b
+  }
   const run = async () => {
     setBusy('import')
     try {
-      const b = await api.post<ImportBatch>('/imports', { kind, blobs, calendar: calendar || null })
+      const b = await follow(await api.post<ImportBatch>('/imports', { kind, blobs, calendar: calendar || null }))
+      setProgress(null)
       refreshAll()
       onClose()
       toast({
-        message: doneText(b),
+        message: b.counts.stopped ? t('imports.importDialog.stoppedPartWay', { n: n(b.counts.events ?? 0, 'events') }) : doneText(b),
         actionLabel: t('common.undo'),
         onAction: () =>
           void api
@@ -165,6 +181,7 @@ export function ImportDialog({ kind, title, intro, calendars, onClose, refresh }
       })
     } catch (e) {
       toastError(e, t('imports.importDialog.notImported'))
+      setProgress(null)
       setBusy(null)
     }
   }
@@ -207,7 +224,11 @@ export function ImportDialog({ kind, title, intro, calendars, onClose, refresh }
         )}
         {/* The preview area keeps its height while it loads (no jump). */}
         <div className="import-preview" aria-live="polite">
-          {busy === 'upload' || busy === 'preview' ? (
+          {progress ? (
+            <div className="import-wait" data-testid="import-progress">
+              <Spinner small /> {t('imports.importDialog.importingProgress', { done: progress.done, total: n(progress.total, 'events') })}
+            </div>
+          ) : busy === 'upload' || busy === 'preview' ? (
             <div className="import-wait"><Spinner small /> {busy === 'upload' ? t('imports.importDialog.uploading') : t('imports.importDialog.readingTheFile')}</div>
           ) : error ? (
             <div className="banner error" role="alert">{error}</div>

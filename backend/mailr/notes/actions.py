@@ -12,7 +12,7 @@ commit.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -42,7 +42,16 @@ REMEMBER = "remember"
 
 
 def undo(method: str, path: str, body: Any, label: str) -> dict[str, Any]:
+    """An undo for the answer. `label` is shown in the toast: a text from `said` is in the
+    language of the person who asked."""
     return {"method": method, "path": path, "body": body, "label": label}
+
+
+def said(key: str, /, **params: Any) -> str:
+    """An undo label (`undo.<key>` in the server catalogue) in the language of this request."""
+    from mailr import i18n
+
+    return i18n.says(f"undo.{key}", **params)
 
 
 def revert_undo(note: Note, ops: list[dict[str, Any]], label: str) -> dict[str, Any] | None:
@@ -54,12 +63,12 @@ def revert_undo(note: Note, ops: list[dict[str, Any]], label: str) -> dict[str, 
 
 
 def too_many_items() -> HTTPException:
-    return HTTPException(422, f"This list has {LIMITS['items']:,} items, the most a list can hold")
+    return ApiError(422, "notes.list_full", max=f"{LIMITS['items']:,}")
 
 
 def need_list(note: Note) -> None:
     if note.kind != "checklist":
-        raise HTTPException(409, "This note is not a list. Make it a list first.")
+        raise ApiError(409, "notes.not_a_list")
 
 
 # ---------------------------------------------------------------- quantities
@@ -75,8 +84,12 @@ def norm_qty(q: Any) -> dict[str, Any] | None:
         amount = Decimal(str(q.get("amount")))
     except (InvalidOperation, ValueError):
         raise HTTPException(422, "qty.amount must be a number") from None
-    if amount <= 0 or amount >= Decimal("1e10"):
+    if not amount.is_finite():  # NaN, Infinity: no comparison with them works
+        raise HTTPException(422, "qty.amount must be a number")
+    if amount <= 0:
         raise HTTPException(422, "qty.amount must be above 0")
+    if amount >= Decimal("1e10"):
+        raise HTTPException(422, "qty.amount must be below 10,000,000,000")
     unit = q.get("unit")
     if unit is not None:
         unit = itemadd.UNITS.get(str(unit).lower())
@@ -283,14 +296,14 @@ async def create_note(db: AsyncSession, user: User, *, kind: str = "text", title
     if labels:
         await core.notify_user(db, user.id, "labels")
     return {"note": await core.note_full(db, user, note),
-            "undo": undo("DELETE", f"/notes/{note.pid}", None, "Note created")}
+            "undo": undo("DELETE", f"/notes/{note.pid}", None, said("note_created"))}
 
 
 def check_text(*, title: str | None = None, body: str | None = None) -> None:
     if title is not None and len(title) > LIMITS["title"]:
-        raise HTTPException(422, f"A title can be at most {LIMITS['title']} characters")
+        raise ApiError(422, "notes.title_too_long", max=LIMITS["title"])
     if body is not None and len(body) > LIMITS["body"]:
-        raise HTTPException(422, f"A note can be at most {LIMITS['body']:,} characters")
+        raise ApiError(422, "notes.body_too_long", max=LIMITS["body"])
 
 
 async def patch_note(db: AsyncSession, user: User, note: Note, changes: dict[str, Any], base_version: int | None
@@ -369,7 +382,7 @@ async def patch_note(db: AsyncSession, user: User, note: Note, changes: dict[str
     if repeat_set:
         before["repeat"] = note.repeat_rule
         await repeat.set_rule(db, user, note, repeat_rule)
-    label = "Colour changed" if set(changes) == {"color"} else "Note changed"
+    label = said("colour_changed") if set(changes) == {"color"} else said("note_changed")
     return {"note": await core.note_full(db, user, note), "merged": merged,
             "undo": undo("PATCH", f"/notes/{note.pid}", {**before, "base_version": v}, label)}
 
@@ -381,7 +394,7 @@ async def _set_repeat(db: AsyncSession, user: User, note: Note, rule: str | None
     core.stamp(note, user)
     v = await core.commit_note(db, note)
     await core.touch(db, note)
-    label = "Repeat off" if not note.repeat_rule else "Repeat set"
+    label = said("repeat_off") if not note.repeat_rule else said("repeat_set")
     return {"note": await core.note_full(db, user, note), "merged": False,
             "undo": undo("PATCH", f"/notes/{note.pid}", {"repeat": before, "base_version": v}, label)}
 
@@ -392,7 +405,7 @@ async def trash(db: AsyncSession, user: User, note: Note) -> dict[str, Any]:
         note.deleted_at = datetime.now(UTC)
         note.deleted_by = user.id
         await core.touch(db, note, deleted=True)
-    return {"ok": True, "undo": undo("POST", f"/notes/{note.pid}/restore", None, "Moved to Trash")}
+    return {"ok": True, "undo": undo("POST", f"/notes/{note.pid}/restore", None, said("moved_to_trash"))}
 
 
 async def restore(db: AsyncSession, user: User, note: Note) -> dict[str, Any]:
@@ -402,13 +415,13 @@ async def restore(db: AsyncSession, user: User, note: Note) -> dict[str, Any]:
         note.deleted_by = None
         await core.touch(db, note)
     return {"note": await core.note_full(db, user, note),
-            "undo": undo("DELETE", f"/notes/{note.pid}", None, "Restored")}
+            "undo": undo("DELETE", f"/notes/{note.pid}", None, said("restored"))}
 
 
 async def purge(db: AsyncSession, user: User, note: Note) -> dict[str, Any]:
     """ACT note.purge: delete forever, from Trash only. No undo."""
     if note.deleted_at is None:
-        raise HTTPException(409, "Move the note to Trash first")
+        raise ApiError(409, "notes.trash_first")
     await _purge(db, note)
     return {"ok": True, "undo": None}
 
@@ -490,7 +503,7 @@ async def duplicate(db: AsyncSession, user: User, note: Note) -> dict[str, Any]:
     await core.commit_note(db, copy)
     await core.snapshot(db, copy, user)
     return {"note": await core.note_full(db, user, copy),
-            "undo": undo("DELETE", f"/notes/{copy.pid}", None, "Copy created")}
+            "undo": undo("DELETE", f"/notes/{copy.pid}", None, said("copy_created"))}
 
 
 async def convert(db: AsyncSession, user: User, note: Note, to: str, base_version: int | None, *,
@@ -529,7 +542,7 @@ async def convert(db: AsyncSession, user: User, note: Note, to: str, base_versio
                                   revision=False)
             created = [i["id"] for i in res["items"]]
         back = {"to": "text", "restore_body": old_body, "drop": created}
-        label = "Made a list"
+        label = said("made_list")
     else:
         items = await core.items_of(db, note)
         secs = await core.sections_of(db, note)
@@ -558,7 +571,7 @@ async def convert(db: AsyncSession, user: User, note: Note, to: str, base_versio
         await drop_items(db, note, [x for x in (core.valid_uuid(i) for i in drop or []) if x])
         items = [i for i in items if i.id not in set(drop or [])]
         back = {"to": "checklist", "restore_items": [i.id for i in items], "restore_sections": [s.id for s in secs]}
-        label = "Made text"
+        label = said("made_text")
     core.stamp(note, user)
     v = await core.commit_note(db, note)
     await core.snapshot(db, note, user, "convert")
@@ -581,18 +594,18 @@ async def set_state(db: AsyncSession, user: User, note: Note, body: dict[str, An
     st = await core.state_of(db, user, note, create=True)
     before: dict[str, Any] = {}
     created: list[str] = []
-    label = "Changed"
+    label = said("changed")
     if "pinned" in body and body["pinned"] is not None:
         before["pinned"] = st.pinned
         st.pinned = bool(body["pinned"])
-        label = "Pinned" if st.pinned else "Unpinned"
+        label = said("pinned") if st.pinned else said("unpinned")
         if st.pinned and st.archived:  # pinning an archived note unarchives it
             before["archived"] = True
             st.archived = False
     if "archived" in body and body["archived"] is not None:
         before.setdefault("archived", st.archived)
         st.archived = bool(body["archived"])
-        label = "Archived" if st.archived else "Unarchived"
+        label = said("archived") if st.archived else said("unarchived")
         if st.archived and st.pinned:
             before.setdefault("pinned", True)
             st.pinned = False
@@ -606,13 +619,13 @@ async def set_state(db: AsyncSession, user: User, note: Note, body: dict[str, An
             rm = {str(x).lower() for x in body.get("remove_labels") or []}
             cur = [x for x in cur if x.lower() not in rm] + [x for x in add if x not in cur]
         st.labels = cur
-        label = "Labels changed"
+        label = said("labels_changed")
     if body.get("before") or body.get("after"):
         before["order"] = st.order
         from mailr.tables import grid  # the grid holds notes and tables (tables/grid.py)
 
         st.order = await grid.key(db, user, ("note", note.id), before=body.get("before"), after=body.get("after"))
-        label = "Moved"
+        label = said("moved")
     if body.get("seen_version") is not None:
         st.seen_version = int(body["seen_version"])
     if body.get("seen"):  # opened now: the "changed since you looked" dot goes
@@ -666,7 +679,7 @@ async def from_items(db: AsyncSession, note: Note, items: list[dict[str, Any]], 
         if not text:
             continue
         if len(text) > LIMITS["item"]:
-            raise HTTPException(422, f"An item can be at most {LIMITS['item']:,} characters")
+            raise ApiError(422, "notes.item_too_long", max=LIMITS["item"])
         sid: Any = default
         if "section_id" in it:
             sid = it["section_id"] if it["section_id"] in secs else None
@@ -790,7 +803,7 @@ async def add_items(db: AsyncSession, user: User, note: Note, cands: list[Cand],
     if made_secs:
         ops.append({"op": "delete_sections", "ids": [s.id for s in made_secs]})
     n = len(created) + len(merged) + len(rechecked)
-    lbl = label or (f"Added {n} item{'s' if n != 1 else ''}" if n != 1 or not created else f"Added {created[0].text}")
+    lbl = label or (said("added_items", count=n) if n != 1 or not created else said("added_named", name=created[0].text))
     ranks = await learn.ranks_of(db, note)
     return {"items": [core.item_out(i, nm, vers.get(i.id), ranks) for i in created + list(changed.values())],
             "merged": merged, "rechecked": rechecked, "duplicates": duplicates,
@@ -801,17 +814,24 @@ async def add_items(db: AsyncSession, user: User, note: Note, cands: list[Cand],
 # ---------------------------------------------------------------- one item
 
 
+DEVICE_AHEAD = timedelta(minutes=2)  # clock drift taken as it is
+
+
 async def _parse_device_at(db: AsyncSession, user: User, v: Any) -> datetime:
-    """When the device saw the tap; a time without an offset is in the user's zone."""
+    """When the device saw the tap; a time without an offset is in the user's zone. A time ahead
+    of the server's clock (a phone whose clock is fast) is taken as now: kept, it would win over
+    every later tap from a device with the right time until that moment came."""
+    now = datetime.now(UTC)
     if not v:
-        return datetime.now(UTC)
+        return now
     try:
         d = datetime.fromisoformat(str(v))
     except ValueError:
         raise HTTPException(422, "device_at must be an ISO 8601 time") from None
     from mailr.calendar import tz as tzmod
 
-    return await tzmod.aware(db, user, d)
+    got = await tzmod.aware(db, user, d)
+    return now if got > now + DEVICE_AHEAD else got
 
 
 async def patch_item(db: AsyncSession, user: User, note: Note, item_id: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -828,9 +848,9 @@ async def patch_item(db: AsyncSession, user: User, note: Note, item_id: str, bod
     if "text" in body and body["text"] is not None:
         text = " ".join(str(body["text"]).split())
         if not text:
-            raise HTTPException(422, "An item needs some text")
+            raise ApiError(422, "notes.item_needs_text")
         if len(text) > LIMITS["item"]:
-            raise HTTPException(422, f"An item can be at most {LIMITS['item']:,} characters")
+            raise ApiError(422, "notes.item_too_long", max=LIMITS["item"])
         if body.get("parse"):
             p = itemadd.parse(text, "edit", keep=body.get("keep"))
             if p.items:
@@ -861,7 +881,7 @@ async def patch_item(db: AsyncSession, user: User, note: Note, item_id: str, bod
                 raise live.LiveConflict("checkitem", item.id, base, int(base_version), cur, head,
                                         {**cur, **changes}, conflicts, by=row.by if row is not None else None)
     ops: list[dict[str, Any]] = []
-    label = "Item changed"
+    label = said("item_changed")
     result_undo = None
     if changes:
         ops.append({"op": "set_items", "items": [snap(item, tuple(changes))]})
@@ -877,8 +897,11 @@ async def patch_item(db: AsyncSession, user: User, note: Note, item_id: str, bod
         want = bool(body["checked"])
         dev = await _parse_device_at(db, user, body.get("device_at"))
         if want != bool(item.checked):
-            if item.checked_at is not None and dev < item.checked_at and not body.get("undo"):
-                ignored = True  # an older tap: the later one wins (an undo always applies)
+            if item.checked_at is not None and dev < item.checked_at - DEVICE_AHEAD and not body.get("undo"):
+                # An older tap: the later one wins (an undo always applies). Taps less than
+                # DEVICE_AHEAD apart count as a tie, which the later arrival at the server wins:
+                # two phone clocks are seldom exactly in step.
+                ignored = True
             else:
                 before = snap(item, ("checked", "checked_at", "checked_by"))
                 item.checked = want
@@ -888,7 +911,7 @@ async def patch_item(db: AsyncSession, user: User, note: Note, item_id: str, bod
                 if want:
                     await learn.log_check(db, note, item, user.id, dev)
                     await _queue_learn(db, note, item.section_id, dev)
-                    label = f"Checked {item.text}"
+                    label = said("checked", text=item.text)
                     result_undo = undo("PATCH", f"/notes/{note.pid}/items/{item.id}",
                                        {"checked": False, "undo": True}, label)
                 else:
@@ -896,7 +919,7 @@ async def patch_item(db: AsyncSession, user: User, note: Note, item_id: str, bod
                     ops.append({"op": "set_items", "items": [before]})
                     if cid:
                         ops.append({"op": "relog", "check_id": cid})
-                    label = f"Unchecked {item.text}"
+                    label = said("unchecked", text=item.text)
     if not changes and "checked" not in body:
         raise ApiError(400, "common.nothing_to_change")
     item.updated_by, item.updated_at = by, now
@@ -930,7 +953,7 @@ async def delete_item(db: AsyncSession, user: User, note: Note, item_id: str) ->
     await _item_gone(db, note, [item.id])
     core.stamp(note, user)
     await core.snapshot(db, note, user)
-    return {"ok": True, "undo": revert_undo(note, [{"op": "restore_items", "ids": [item.id]}], f"Deleted {item.text}")}
+    return {"ok": True, "undo": revert_undo(note, [{"op": "restore_items", "ids": [item.id]}], said("deleted_named", name=item.text))}
 
 
 async def _item_gone(db: AsyncSession, note: Note, ids: list[str]) -> None:
@@ -1019,7 +1042,7 @@ async def move_item(db: AsyncSession, user: User, note: Note, item_id: str, body
     core.stamp(note, user)
     await core.snapshot(db, note, user)
     nm = await core.names(db, {item.added_by})
-    return {"item": core.item_out(item, nm, v, await learn.ranks_of(db, note)), "undo": revert_undo(note, ops, f"Moved {item.text}")}
+    return {"item": core.item_out(item, nm, v, await learn.ranks_of(db, note)), "undo": revert_undo(note, ops, said("moved_named", name=item.text))}
 
 
 async def _display_index(db: AsyncSession, note: Note, item: NoteItem) -> int:
@@ -1044,7 +1067,7 @@ async def clear_checked(db: AsyncSession, user: User, note: Note) -> dict[str, A
         await core.snapshot(db, note, user)
     n = len(rows)
     return {"count": n, "undo": revert_undo(note, [{"op": "restore_items", "ids": [i.id for i in rows]}],
-                                            f"Cleared {n} checked item{'s' if n != 1 else ''}")}
+                                            said("cleared_checked", count=n))}
 
 
 async def uncheck_all(db: AsyncSession, user: User, note: Note) -> dict[str, Any]:
@@ -1063,7 +1086,7 @@ async def uncheck_all(db: AsyncSession, user: User, note: Note) -> dict[str, Any
         await core.snapshot(db, note, user)
     n = len(rows)
     return {"count": n, "undo": revert_undo(note, [{"op": "set_items", "items": befores}],
-                                            f"Unchecked {n} item{'s' if n != 1 else ''}")}
+                                            said("unchecked_items", count=n))}
 
 
 # ---------------------------------------------------------------- sections
@@ -1075,7 +1098,7 @@ async def _new_section(db: AsyncSession, note: Note, name: str, secs: list[NoteS
     if not name:
         raise ApiError(422, "notes.section_name_required")
     if len(secs) >= LIMITS["sections"]:
-        raise HTTPException(422, f"This list has {LIMITS['sections']} sections, the most a list can hold")
+        raise ApiError(422, "notes.sections_full", max=LIMITS["sections"])
     fold = itemadd._fold(name)
     if any(itemadd._fold(s.name) == fold for s in secs):
         raise ApiError(409, "notes.section_exists", name=name)
@@ -1101,7 +1124,7 @@ async def create_section(db: AsyncSession, user: User, note: Note, name: str, af
     core.stamp(note, user)
     await core.snapshot(db, note, user)
     return {"section": core.section_out(sec, False, 0),
-            "undo": revert_undo(note, [{"op": "delete_sections", "ids": [sec.id]}], f"Added section {sec.name}")}
+            "undo": revert_undo(note, [{"op": "delete_sections", "ids": [sec.id]}], said("added_section", name=sec.name))}
 
 
 async def patch_section(db: AsyncSession, user: User, note: Note, sid: str, body: dict[str, Any]) -> dict[str, Any]:
@@ -1111,19 +1134,19 @@ async def patch_section(db: AsyncSession, user: User, note: Note, sid: str, body
     top = sid == "top"
     sec = None if top else await get_section(db, note, sid)
     ops: list[dict[str, Any]] = []
-    label = "Section changed"
+    label = said("section_changed")
     if top:
         if body.get("order_mode") in ("learned", "manual"):
             ops.append({"op": "set_note", "fields": {"top_order_mode": note.top_order_mode}})
             note.top_order_mode = body["order_mode"]
-            label = "Order changed"
+            label = said("order_changed")
         if body.get("collapsed") is not None:
             st = await core.state_of(db, user, note, create=True)
             st.top_collapsed = bool(body["collapsed"])
         if body.get("reset_learned"):
             saved = await learn.reset(db, note, None)
             ops.append({"op": "unreset", "section_id": None, "saved": saved})
-            label = "Learned order reset"
+            label = said("learned_reset")
         await core.commit_note(db, note)
         await core.touch(db, note)
         return {"section": {"id": "top", "order_mode": note.top_order_mode, "trips": note.top_trips or 0},
@@ -1141,13 +1164,13 @@ async def patch_section(db: AsyncSession, user: User, note: Note, sid: str, body
             raise ApiError(409, "notes.section_exists", name=name)
         ops.append({"op": "set_sections", "sections": [{"id": sec.id, "name": sec.name}]})
         sec.name = name
-        label = f"Renamed to {name}"
+        label = said("renamed_to", name=name)
     if body.get("order_mode") is not None:
         if body["order_mode"] not in ("learned", "manual"):
             raise HTTPException(422, "order mode must be learned or manual")
         ops.append({"op": "set_sections", "sections": [{"id": sec.id, "order_mode": sec.order_mode}]})
         sec.order_mode = body["order_mode"]
-        label = "Order changed"
+        label = said("order_changed")
     if body.get("before") or body.get("after") or body.get("direction"):
         secs = [s for s in await core.sections_of(db, note) if s.id != sec.id]
         ids = [s.id for s in secs]
@@ -1180,7 +1203,7 @@ async def patch_section(db: AsyncSession, user: User, note: Note, sid: str, body
                 hi = secs[k].order if before_id else (secs[k + 1].order if k + 1 < len(secs) else None)
                 nk = order.between(lo, hi)
             sec.order = nk
-            label = f"Moved {sec.name}"
+            label = said("moved_named", name=sec.name)
     if body.get("collapsed") is not None:
         row = await db.get(NoteSectionViewer, (user.id, sec.id))
         if row is None:
@@ -1190,7 +1213,7 @@ async def patch_section(db: AsyncSession, user: User, note: Note, sid: str, body
     if body.get("reset_learned"):
         saved = await learn.reset(db, note, sec.id)
         ops.append({"op": "unreset", "section_id": sec.id, "saved": saved})
-        label = "Learned order reset"
+        label = said("learned_reset")
     await db.flush()
     await core.touch(db, note)
     if any(o["op"] == "set_sections" for o in ops):
@@ -1232,7 +1255,7 @@ async def delete_section(db: AsyncSession, user: User, note: Note, sid: str, ite
     await core.touch(db, note)
     core.stamp(note, user)
     await core.snapshot(db, note, user)
-    return {"ok": True, "undo": revert_undo(note, ops, f"Deleted section {sec.name}")}
+    return {"ok": True, "undo": revert_undo(note, ops, said("deleted_section", name=sec.name))}
 
 
 # ---------------------------------------------------------------- revert (every undo of items and sections)
@@ -1343,7 +1366,7 @@ async def revert(db: AsyncSession, user: User, note: Note, ops: list[dict[str, A
     await core.touch(db, note)
     core.stamp(note, user)
     await core.snapshot(db, note, user)
-    return {"note": await core.note_full(db, user, note), "undo": revert_undo(note, inverse, "Redone")}
+    return {"note": await core.note_full(db, user, note), "undo": revert_undo(note, inverse, said("redone"))}
 
 
 # ---------------------------------------------------------------- revisions
@@ -1411,7 +1434,7 @@ async def restore_version(db: AsyncSession, user: User, note: Note, rev: int) ->
     await core.snapshot(db, note, user, "restore")
     await core.touch(db, note)
     return {"note": await core.note_full(db, user, note),
-            "undo": undo("POST", f"/notes/{note.pid}/revisions/{current}/restore", None, "Version restored")
+            "undo": undo("POST", f"/notes/{note.pid}/revisions/{current}/restore", None, said("version_restored"))
             if current else None}
 
 
@@ -1462,7 +1485,7 @@ async def create_label(db: AsyncSession, user: User, name: str, color: Any) -> d
         raise ApiError(422, "labels.name_too_long", max=LIMITS["label"])
     have = await labels_of(db, user)
     if any(lb.name.lower() == name.lower() for lb in have):
-        raise HTTPException(409, f"You have a label called {name} already")
+        raise ApiError(409, "notes.label_exists", name=name)
     if len(have) >= LIMITS["labels"]:
         raise ApiError(422, "labels.limit", max=LIMITS["labels"])
     lb = NoteLabel(user_id=user.id, name=name, color=check_color(color),
@@ -1470,14 +1493,14 @@ async def create_label(db: AsyncSession, user: User, name: str, color: Any) -> d
     db.add(lb)
     await db.flush()
     await core.notify_user(db, user.id, "labels")
-    return {"label": label_out(lb), "undo": undo("DELETE", f"/notes/labels/{name}", None, f"Label {name} created")}
+    return {"label": label_out(lb), "undo": undo("DELETE", f"/notes/labels/{name}", None, said("label_created", name=name))}
 
 
 async def patch_label(db: AsyncSession, user: User, name: str, body: dict[str, Any]) -> dict[str, Any]:
     """ACT notelabel.rename, notelabel.color, notelabel.reorder"""
     lb = await get_label(db, user, name)
     back: dict[str, Any] = {}
-    label = "Label changed"
+    label = said("label_changed")
     if body.get("name") is not None:
         new = " ".join(str(body["name"]).split())
         if not new:
@@ -1485,18 +1508,18 @@ async def patch_label(db: AsyncSession, user: User, name: str, body: dict[str, A
         if len(new) > LIMITS["label"]:
             raise ApiError(422, "labels.name_too_long", max=LIMITS["label"])
         if new.lower() != lb.name.lower() and any(x.name.lower() == new.lower() for x in await labels_of(db, user)):
-            raise HTTPException(409, f"You have a label called {new} already")
+            raise ApiError(409, "notes.label_exists", name=new)
         old = lb.name
         back["name"] = old
         await db.execute(update(NoteViewerState).where(NoteViewerState.user_id == user.id,
                                                        (literal(old) == any_(NoteViewerState.labels)))
                          .values(labels=func.array_replace(NoteViewerState.labels, old, new)))
         lb.name = new
-        label = f"Renamed to {new}"
+        label = said("renamed_to", name=new)
     if "color" in body:
         back["color"] = lb.color
         lb.color = check_color(body["color"])
-        label = "Colour changed"
+        label = said("colour_changed")
     if body.get("before") or body.get("after") or body.get("order_key"):
         back["order_key"] = lb.order
         if body.get("order_key"):
@@ -1513,7 +1536,7 @@ async def patch_label(db: AsyncSession, user: User, name: str, body: dict[str, A
             else:
                 lo, hi = rows[k].order, (rows[k + 1].order if k + 1 < len(rows) else None)
             lb.order = order.between(lo, hi)
-        label = "Label moved"
+        label = said("label_moved")
     await db.flush()
     await core.notify_user(db, user.id, "labels")
     return {"label": label_out(lb), "undo": undo("PATCH", f"/notes/labels/{lb.name}", back, label) if back else None}
@@ -1538,7 +1561,7 @@ async def delete_label(db: AsyncSession, user: User, name: str) -> dict[str, Any
     await db.flush()
     await core.notify_user(db, user.id, "labels")
     return {"ok": True, "undo": undo("POST", "/notes/labels/restore", {"label": saved, "notes": pids},
-                                     f"Deleted label {saved['name']}")}
+                                     said("label_deleted", name=saved["name"]))}
 
 
 async def restore_label(db: AsyncSession, user: User, saved: dict[str, Any], pids: list[str]) -> dict[str, Any]:
@@ -1567,7 +1590,7 @@ async def restore_label(db: AsyncSession, user: User, saved: dict[str, Any], pid
             st.labels = list(st.labels or []) + [name]
     await db.flush()
     await core.notify_user(db, user.id, "labels")
-    return {"ok": True, "undo": undo("DELETE", f"/notes/labels/{name}", None, f"Label {name} back")}
+    return {"ok": True, "undo": undo("DELETE", f"/notes/labels/{name}", None, said("label_back", name=name))}
 
 
 # ---------------------------------------------------------------- links
@@ -1592,7 +1615,7 @@ async def link(db: AsyncSession, user: User, note: Note, target_kind: str, ref: 
     db.add(ln)
     await db.flush()
     await core.touch(db, note)
-    return {"link": core.link_out(ln), "undo": undo("DELETE", f"/notes/{note.pid}/links/{ln.id}", None, "Linked")}
+    return {"link": core.link_out(ln), "undo": undo("DELETE", f"/notes/{note.pid}/links/{ln.id}", None, said("linked"))}
 
 
 async def unlink(db: AsyncSession, user: User, note: Note, link_id: int) -> dict[str, Any]:
@@ -1604,7 +1627,7 @@ async def unlink(db: AsyncSession, user: User, note: Note, link_id: int) -> dict
     await db.delete(ln)
     await db.flush()
     await core.touch(db, note)
-    return {"ok": True, "undo": undo("POST", f"/notes/{note.pid}/links", body, "Link removed")}
+    return {"ok": True, "undo": undo("POST", f"/notes/{note.pid}/links", body, said("link_removed"))}
 
 
 async def _target(db: AsyncSession, user: User, kind: str, ref: dict[str, Any]) -> tuple[str, str, dict[str, Any]]:

@@ -320,7 +320,7 @@ export function CalendarApp() {
     if (ev && arrow && e.shiftKey) {
       e.preventDefault()
       if (ev.readOnly || !online) {
-        toast({ message: ev.readOnly ? tr('common.readOnlyCalendar') : tr('calendar.calendarApp.offlineTheCalendarIsRead'), error: true })
+        toast({ message: ev.readOnly ? tr('common.readOnlyCalendar') : tr('calendar.actions.offlineTheCalendarIsRead'), error: true })
         return
       }
       if (timedView && !ev.allDay) {
@@ -436,8 +436,10 @@ export function CalendarApp() {
   const editorMode: EditorMode = narrow || theme.apps.eventDetail === 'sheet' ? 'sheet' : theme.apps.eventDetail === 'pane' ? 'pane' : 'modal'
   const leftShown = narrow ? ui.drawer : saved.leftOpen
   // On a phone a one-day title is short ("6 Oct"), so it fits beside Today, the arrows and the view menu.
+  // Other ranges drop the year of the current year on a phone ("20 – 26 Dec").
+  const fullTitle = periodTitle(view, date, view === 'schedule' ? [date] : days)
   const title = searching ? tr('common.search') : narrow && view === 'day' ? formatDate(date, 'short')
-    : periodTitle(view, date, view === 'schedule' ? [date] : days)
+    : narrow && view !== 'month' && fullTitle.endsWith(` ${today.slice(0, 4)}`) ? fullTitle.slice(0, -5) : fullTitle
 
   const restore = () => {
     if (!lastShown) return
@@ -481,7 +483,7 @@ export function CalendarApp() {
           syncing={syncing}
         />
         <div className="cal-banners">
-          {!online && <div className="cal-banner offline" role="status"><CloudOff size={16} aria-hidden />{' '}{tr('calendar.calendarApp.offlineTheCalendarIsRead2')}</div>}
+          {!online && <div className="cal-banner offline" role="status"><CloudOff size={16} aria-hidden />{' '}{tr('calendar.actions.offlineTheCalendarIsRead')}</div>}
           {rangeFailed && (
             <div className="cal-banner error" role="alert" data-testid="cal-load-error">
               <TriangleAlert size={16} aria-hidden /> {range.data ? tr('calendar.calendarApp.couldntRefreshTheCalendarShowing') : tr('calendar.calendarApp.couldntLoadEvents')}

@@ -78,7 +78,7 @@ class AssistantNameTest {
         assertEquals("Draft with Jarvis", AppText.get(R.string.rec_draft_assistant, n))
         assertEquals("Sends to Jarvis after a short pause", AppText.get(R.string.settings_hands_free_sub, n))
         assertEquals("Talk to Jarvis. Tue 6 Oct", AppText.get(R.string.agenda_talk_cd, n, "Tue", "6", "Oct"))
-        assertEquals("Your administrator hasn't given you access to Jarvis yet.", AssistantGate.DEFAULT_MESSAGE)
+        assertEquals("Jarvis is not enabled for this account. Ask an administrator.", AssistantGate.DEFAULT_MESSAGE)
         assertEquals("Jarvis is off", AppText.get(R.string.asst_off, n))
         assertEquals("Jarvis is unavailable (503).", AppText.get(R.string.asst_unavailable_code, n, 503))
     }
@@ -96,9 +96,9 @@ class AssistantNameTest {
     @Test fun theForwardSummaryNamesIt() {
         AssistantName.set("Jarvis")
         val older = ServerText.text(Msg("approvals.forward.summary"), "fallback")
-        assertTrue(older, older.contains("Jarvis carries out the request"))
+        assertTrue(older, older.contains("Jarvis acts on the request"))
         val sent = ServerText.text(Msg("approvals.forward.summary", JsonObject(mapOf("name" to JsonPrimitive("Hal")))), "fallback")
-        assertTrue(sent, sent.contains("Hal carries out the request"))
+        assertTrue(sent, sent.contains("Hal acts on the request"))
     }
 
     @Test fun theTabCarriesTheName() {

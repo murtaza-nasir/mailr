@@ -24,9 +24,9 @@
     <string name="memory_review_open_all">Consulter la page Mémoire</string>
     <string name="memory_review_other">Autre</string>
     <string name="memory_review_retire">Retirer</string>
-    <string name="memory_review_keep_note">Conserver la note</string>
-    <string name="memory_review_retires">Ambrose suggère de ne plus utiliser cette mémoire enregistrée.</string>
-    <string name="memory_review_retires_why">Ambrose suggère de ne plus utiliser cette mémoire enregistrée : %1$s</string>
+    <string name="memory_review_keep_note">Conserver la mémoire</string>
+    <string name="memory_review_retires">%1$s suggère de ne plus utiliser ce souvenir enregistré.</string>
+    <string name="memory_review_retires_why">%1$s suggère de ne plus utiliser ce souvenir enregistré : %2$s</string>
     <plurals name="memory_review_merges">
         <item quantity="one">Conserver ceci remplace %d mémoire enregistrée :</item>
         <item quantity="other">Conserver ceci remplace %d mémoires enregistrées :</item>
@@ -36,14 +36,17 @@
     <string name="memory_tidy_queued">Nettoyage lancé. Les éléments à fusionner ou à retirer s\'affichent dans À examiner.</string>
     <string name="memory_review_merge">Fusionner</string>
     <plurals name="memory_merged_from">
-        <item quantity="one">Fusionné à partir de %d note</item>
-        <item quantity="other">Fusionné à partir de %d notes</item>
+        <item quantity="one">Fusionné à partir de %d mémoire</item>
+        <item quantity="other">Fusionné à partir de %d mémoires</item>
     </plurals>
-    <string name="memory_updates_saved">Si vous conservez ceci, votre note enregistrée sera modifiée : « %1$s »</string>
-    <string name="memory_learning_paused">Vérification de %1$s effectuée. 15 suggestions sont en attente de validation, aucune nouvelle n\'a été ajoutée. Validez-les pour reprendre l\'apprentissage.</string>
+    <string name="memory_updates_saved">Conserver ceci modifie la mémoire enregistrée : « %1$s »</string>
+    <plurals name="memory_learning_paused">
+        <item quantity="one">Vérification de %1$s effectuée. %2$d suggestion est en attente d\'examen, donc rien de nouveau n\'a été ajouté. Examinez-la pour reprendre l\'apprentissage.</item>
+        <item quantity="other">Vérification de %1$s effectuée. %2$d suggestions sont en attente d\'examen, donc rien de nouveau n\'a été ajouté. Examinez-les pour reprendre l\'apprentissage.</item>
+    </plurals>
     <string name="memory_learning_off">L\'apprentissage à partir des e-mails est désactivé.</string>
     <string name="memory_never_learned">Aucun apprentissage à partir des e-mails pour le moment.</string>
-    <string name="memory_error_model_failed">Le modèle n\'a pas répondu. Nouvelle tentative dans une heure.</string>
+    <string name="memory_error_model_failed">Aucune réponse du modèle. Nouvelle tentative dans une heure.</string>
     <string name="memory_error_cut_off">La réponse a été interrompue. Nouvelle tentative dans une heure.</string>
     <string name="memory_error_unreadable">Impossible de lire la réponse. Nouvelle tentative dans une heure.</string>
     <string name="memory_error_gave_up">Cet e-mail a été ignoré après trois tentatives.</string>
@@ -53,7 +56,7 @@
     <string name="memory_filter_all">Tous</string>
     <string name="memory_kind_fact">Fait</string>
     <string name="memory_kind_preference">Préférence</string>
-    <string name="memory_kind_routine">Routine</string>
+    <string name="memory_kind_routine">Habitude</string>
     <string name="memory_kind_commitment">Engagement</string>
     <string name="memory_kind_fact_example">Travaille chez Northwind</string>
     <string name="memory_kind_preference_example">Préfère les réponses courtes</string>
@@ -79,7 +82,7 @@
     </plurals>
     <string name="memory_sure">Confiance de %1$d %%</string>
     <string name="memory_about_you">À propos de vous</string>
-    <string name="memory_about_you_empty">Les notes vous concernant s\'affichent ici.</string>
+    <string name="memory_about_you_empty">Les mémoires vous concernant s\'affichent ici.</string>
     <string name="memory_people">Personnes</string>
     <string name="memory_topics">Sujets</string>
     <string name="memory_open_card">Ouvrir la fiche</string>
@@ -131,7 +134,7 @@
     <string name="memory_settings_sub">Mémoire de %1$s vous concernant et concernant les personnes à qui vous écrivez.</string>
     <string name="person_card_title">Personne</string>
     <string name="person_knows">Mémoire de %1$s</string>
-    <string name="person_knows_nothing">Les notes à leur sujet s\'affichent ici.</string>
+    <string name="person_knows_nothing">Les mémoires sur cette personne s\'affichent ici.</string>
     <string name="person_no_mail">Aucun e-mail</string>
     <string name="person_vip">VIP</string>
     <string name="person_mail">E-mails</string>
@@ -151,6 +154,6 @@
     <string name="person_close">Fermer</string>
     <string name="person_card_chip">Fiche : %1$s</string>
     <string name="memory_open_chat">Ouvrir la conversation d\'origine</string>
-    <string name="memory_chat_still_answering">%1$s est encore en train de répondre. Réessayez une fois terminé.</string>
+    <string name="memory_chat_still_answering">%1$s est encore en train de répondre. Réessayez une fois la réponse terminée.</string>
     <string name="memory_chat_open_failed">Impossible d\'ouvrir la conversation. Vérifiez la connexion.</string>
 </resources>

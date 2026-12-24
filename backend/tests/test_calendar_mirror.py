@@ -118,9 +118,12 @@ def test_written_events_carry_tzid_and_vtimezone_and_round_trip():
     assert "DTSTART;TZID=Europe/London:20261019T090000" in text and "BEGIN:VTIMEZONE" in text
     p = ical.parse_resource(text, UTC)
     assert p.fields["tzid"] == "Europe/London" and p.fields["start_at"] == datetime(2026, 10, 19, 8, tzinfo=UTC)
-    # An explicit zone wins; a naive time is read in the user's zone; UTC users get UTC values.
+    # An explicit zone wins, and a naive time is a wall-clock time in it; without one a naive time
+    # is read in the user's zone; UTC users get UTC values.
     cal = ical.build_event({"summary": "x", "start": "2026-10-19T09:00:00", "tz": "America/New_York"}, LONDON)
-    assert "DTSTART;TZID=America/New_York:20261019T040000" in ical.serialize(cal)
+    assert "DTSTART;TZID=America/New_York:20261019T090000" in ical.serialize(cal)
+    cal = ical.build_event({"summary": "x", "start": "2026-10-19T09:00:00"}, LONDON)
+    assert "DTSTART;TZID=Europe/London:20261019T090000" in ical.serialize(cal)
     cal = ical.build_event({"summary": "x", "start": "2026-10-19T09:00:00"}, UTC)
     assert "DTSTART:20261019T090000Z" in ical.serialize(cal)
     cal = ical.build_event({"summary": "x", "start": "2026-10-19", "end": "2026-10-20"}, LONDON)
@@ -259,3 +262,60 @@ async def test_master_counts_its_changed_occurrences(client, user):
             "start": moved.isoformat(), "end": (moved + timedelta(minutes=15)).isoformat(), "scope": "this", "occurrence": occ})
         assert r.status_code == 200, r.text
     assert (await client.get(f"/api/v1/calendar/events/{uid}")).json()["override_count"] == 2
+
+
+async def test_one_occurrence_edit_needs_a_real_occurrence(client, user):
+    """A "this occurrence" edit or delete at a time the series has no instance is refused, so no
+    extra event appears; deleting an occurrence already removed is a no-op."""
+    from helpers.calendar_sync import _connect
+
+    await _connect(client)
+    start = datetime.now(UTC).replace(hour=9, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    r = await client.post("/api/v1/calendar/events", json={"summary": "Sync", "start": start.isoformat(),
+                                                           "end": (start + timedelta(minutes=30)).isoformat(),
+                                                           "recurrence": "FREQ=WEEKLY;COUNT=5"})
+    assert r.status_code == 200, r.text
+    uid = r.json()["uid"]
+    off = ical.canonical_occurrence(start + timedelta(days=3))
+    r = await client.patch(f"/api/v1/calendar/events/{uid}", json={"summary": "X", "scope": "this", "occurrence": off})
+    assert r.status_code == 400 and r.json()["code"] == "calendar.no_such_occurrence", r.text
+    r = await client.delete(f"/api/v1/calendar/events/{uid}", params={"scope": "this", "occurrence": off})
+    assert r.status_code == 400, r.text
+    real = ical.canonical_occurrence(start + timedelta(days=7))
+    r = await client.patch(f"/api/v1/calendar/events/{uid}", json={"summary": "Moved", "scope": "this", "occurrence": real})
+    assert r.status_code == 200, r.text
+    second = ical.canonical_occurrence(start + timedelta(days=14))
+    for _ in range(2):
+        r = await client.delete(f"/api/v1/calendar/events/{uid}", params={"scope": "this", "occurrence": second})
+        assert r.status_code == 200, r.text
+
+
+async def test_cancelled_occurrences_of_my_series_are_left_out(client, user):
+    """A cancelled occurrence of the user's own series is not in the agenda or the delta; the
+    other occurrences say how many were cancelled."""
+    from helpers.calendar_sync import _connect
+
+    from mailr.calendar import client as cal
+    from mailr.db import sessionmaker
+    from mailr.models import User
+
+    await _connect(client)
+    start = datetime.now(UTC).replace(hour=9, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    r = await client.post("/api/v1/calendar/events", json={"summary": "Sync", "start": start.isoformat(),
+                                                           "end": (start + timedelta(minutes=30)).isoformat(),
+                                                           "recurrence": "FREQ=WEEKLY;COUNT=4"})
+    uid = r.json()["uid"]
+    gone = ical.canonical_occurrence(start + timedelta(days=7))
+    async with sessionmaker()() as db:
+        uid_user = (await db.get(User, user.id)).id
+        await cal.update_event(db, uid_user, uid, {"status": "CANCELLED"}, "this", gone)
+        await db.commit()
+    lo, hi = (start - timedelta(days=1)).isoformat(), (start + timedelta(days=30)).isoformat()
+    got = (await client.get("/api/v1/calendar/agenda", params={"from": lo, "to": hi})).json()
+    events = got["events"] if isinstance(got, dict) else got
+    mine = [e for e in events if e["uid"] == uid]
+    assert len(mine) == 3 and gone not in {e["occurrence"] for e in mine}
+    assert all(e.get("cancelled_count") == 1 for e in mine)
+    d = (await client.get("/api/v1/calendar/delta", params={"cursor": 0, "from": lo[:10], "to": hi[:10]})).json()
+    insts = d["instances"].get(uid, [])
+    assert len(insts) == 3 and gone not in {i["occurrence"] for i in insts}

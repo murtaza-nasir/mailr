@@ -4,7 +4,7 @@
 // the theme and the space allow.
 
 import type { LayoutTab } from '../api/types'
-import { t, appLocale, dateLocale } from '../i18n'
+import { t, dateLocale, appLocale } from '../i18n'
 
 export type TabIndicatorKind = 'unread' | 'all' | 'due'
 
@@ -41,8 +41,8 @@ export interface TabIndicator {
 
 /** Above this the server stops counting a tab's conversations (TOTAL_CAP in mail_read.py). */
 const TOTAL_CAP = 200_000
-const SHORT_DAY = new Intl.DateTimeFormat(dateLocale('en-US'), { month: 'short', day: 'numeric' })
-const LONG_DAY = new Intl.DateTimeFormat(dateLocale('en-GB'), { weekday: 'short', day: 'numeric', month: 'short' })
+const SHORT_DAY = new Intl.DateTimeFormat(dateLocale(), { month: 'short', day: 'numeric' })
+const LONG_DAY = new Intl.DateTimeFormat(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
 
 function fmtAll(n: number): string {
   return n > TOTAL_CAP ? `${TOTAL_CAP.toLocaleString(appLocale())}+` : n.toLocaleString(appLocale())

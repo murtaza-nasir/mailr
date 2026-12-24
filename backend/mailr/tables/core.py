@@ -5,6 +5,7 @@ and the reader's settings. The actions are in tables/actions.py, history in tabl
 from __future__ import annotations
 
 import json
+import logging
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -42,6 +43,8 @@ HISTORY_DAYS = 30
 PREVIEW_ROWS = 4
 LWW_FIELDS = ("color", "local_only", "primary_column")
 _PID = "23456789abcdefghjkmnpqrstuvwxyz"
+
+log = logging.getLogger("mailr.tables")
 
 
 def new_pid() -> str:
@@ -633,15 +636,21 @@ async def table_cards(db: AsyncSession, user: User, tables: list[DataTable]) -> 
     for x in tables:
         cols = allcols.get(x.id, [])
         cmap = cols_map(cols)
-        spec = (defaults.get(x.id).spec if defaults.get(x.id) else {}) or {}
+        # A part of the view that no longer fits the columns (a filter on a retyped column) is
+        # left out here as in the grid (tables/query.py).
+        dv = defaults.get(x.id)
+        spec, _ = vw.fit_spec((dv.spec if dv is not None else {}) or {}, cmap, x.primary_column)
         hidden = set(spec.get("hidden") or [])
         shown = [c for c in cols if c.col_id not in hidden][:4]
         if x.primary_column in cmap and all(c.col_id != x.primary_column for c in shown):
             shown = [c for c in cols if c.col_id == x.primary_column] + shown[:3]
         rows = list((await db.execute(select(TableRow).where(TableRow.table_id == x.id, TableRow.deleted_at.is_(None))
                                       .limit(2000))).scalars()) if x.deleted_at is None else []
-        rows = vw.sort_rows(vw.apply_filters(rows, spec.get("filters") or [], cmap, Ctx()), spec.get("sort") or [],
-                            cmap, {})
+        try:
+            rows = vw.sort_rows(vw.apply_filters(rows, spec.get("filters") or [], cmap, Ctx()), spec.get("sort") or [],
+                                cmap, {})
+        except Exception:  # one table's view never empties the whole Notes grid
+            log.warning("table %s: preview rows in the stored order", x.id, exc_info=True)
         card = base_out(x, user, nm, 0, states.get(x.id), {"rows": int(counts.get(x.id, 0)), "columns": len(cols)},
                         lnks.get(x.id, []))
         card["version"] = None

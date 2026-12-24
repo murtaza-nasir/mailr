@@ -27,7 +27,8 @@ data class NotesLink(val target: NotesTarget, val host: String? = null)
  * - `mailr-notes://table/<id>`, `mailr-notes://table/<id>/row/<row>` (short: `t/<id>`, `t/<id>/r/<row>`)
  * - `mailr-notes://new?kind=text|checklist|table`; `new?kind=list&list=<id>` opens that list
  * - `mailr-notes://setup?server=https%3A%2F%2Fmail.example.com`
- * - `https://<host>/notes/n/<id>[#i-<item>]`, `https://<host>/tables/t/<id>[/r/<row>]` (the web's routes)
+ * - `https://<host>/notes/n/<id>[#i-<item>]`, `https://<host>/notes/tables/<id>[/r/<row>]` (the web's routes;
+ *   the older `/tables/t/<id>` too)
  *
  * Ids are letters, digits and `-_`; anything else is not a link of ours (null).
  */
@@ -85,7 +86,8 @@ object DeepLinks {
         val target = when {
             parts.size >= 3 && parts[0] == "notes" && parts[1] == "n" && ok(parts[2]) ->
                 NotesTarget.Note(parts[2], uri.rawFragment?.removePrefix("i-")?.takeIf { uri.rawFragment.startsWith("i-") && ok(it) })
-            parts.size >= 3 && parts[0] == "tables" && parts[1] == "t" && ok(parts[2]) ->
+            // /notes/tables/<id>[/r/<row>] since December 2026 (one root for tables); /tables/t/<id> before.
+            parts.size >= 3 && ((parts[0] == "notes" && parts[1] == "tables") || (parts[0] == "tables" && parts[1] == "t")) && ok(parts[2]) ->
                 if (parts.getOrNull(3) == "r" && ok(parts.getOrNull(4))) NotesTarget.Row(parts[2], parts[4]) else NotesTarget.Table(parts[2])
             else -> return null
         }

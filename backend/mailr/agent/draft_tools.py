@@ -488,14 +488,11 @@ def _edit_window_locally(ctx: ToolCtx, w: dict[str, Any], args: dict[str, Any], 
 
 # Revising a draft in place (ACT draft.save above covers the assistant surface).
 @tool("update_draft",
-      "Change a draft in place. Revising (\"change it\", \"make it shorter\", \"fix that\") always means this: never "
-      "create a new draft for a revision. Give the draft's `draft_id` (an open compose window shows one; `window` "
-      "only for a window that is not saved yet) and `base_version`, the version you read (get_draft, the screen or "
-      "your working set): anything the user saved since then is merged in, and if you both changed the same "
-      "paragraph nothing changes and you are told so. For small changes pass `edits` (exact find/replace pairs, "
-      "e.g. [Your name] -> the user's name) and keep the rest; pass `body` only to replace the whole text. Quoted "
-      "history and the signature are kept. The open window shows the change at once, with Undo. Recipient "
-      "changes to an open window are shown to the user to accept.",
+      "Change a draft in place; every revision (\"make it shorter\", \"fix that\") uses this, never a new draft. "
+      "Give `draft_id` (or `window` for an unsaved window) and `base_version` (the version you read): the "
+      "user's later saves merge in; a clash on the same paragraph changes nothing and says so. Small changes: "
+      "`edits` (exact find/replace pairs). Whole new text: `body`. Quoted history and the signature stay. "
+      "Recipient changes to an open window wait for the user to accept.",
       _obj({**_PAYLOAD_PROPS, "draft_id": {"type": "integer"}, "window": {"type": "string"}, "edits": _EDITS,
             "base_version": {"type": "integer", "description": "the version of the draft you read"}}),
       scope="draft")

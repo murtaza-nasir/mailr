@@ -382,6 +382,9 @@ export function ListToolbar({ view, items, onRefresh, refreshing, pager, pagerLa
           void run({ ids: items.filter((c) => c.unread_count > 0).map((c) => c.id), action: 'read' })
         }} />
     </div>
+    {/* The banner lies over the top of the list area (select-all-anchor has no height), so the rows
+        stay where they were while the selection grows. */}
+    <div className="select-all-anchor">
     {otherAll && (
       <div className="select-all-banner" role="status">
         <span>
@@ -427,6 +430,7 @@ export function ListToolbar({ view, items, onRefresh, refreshing, pager, pagerLa
         )}
       </div>
     )}
+    </div>
     </>
   )
 }

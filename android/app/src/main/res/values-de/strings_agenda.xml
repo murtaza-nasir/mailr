@@ -11,7 +11,7 @@
     <string name="agenda_nothing_today">Nichts weiter heute</string>
     <string name="agenda_empty">Nichts bald geplant</string>
     <string name="agenda_no_tasks">Keine fälligen Aufgaben</string>
-    <string name="agenda_sign_in">Melde dich an, um deine Agenda zu sehen</string>
+    <string name="agenda_sign_in">Anmelden, um die Agenda anzuzeigen</string>
     <string name="agenda_talk_cd">Mit %1$s sprechen. %2$s %3$s %4$s</string>
     <string name="agenda_weather_cd">%1$s, Höchstwert %2$s, Tiefstwert %3$s. Öffnet die Wetter-App</string>
     <string name="agenda_day_cd">%s. Öffnet diesen Tag im Kalender</string>
@@ -65,9 +65,9 @@
     <string name="agenda_settings_app_any">Beliebige App auswählen</string>
     <string name="agenda_settings_app_weather">Wetter-Apps</string>
     <string name="agenda_settings_app_all">Alle Apps</string>
-    <string name="agenda_settings_privacy">Wettervorhersagen werden von Open-Meteo von diesem Telefon angefordert, ohne ein Konto. Nur der gerundete Standort oder die Stadt wird gesendet. Wetterdaten werden niemals über deinen Server oder an ein Sprachmodell gesendet.</string>
+    <string name="agenda_settings_privacy">Wettervorhersagen werden von diesem Telefon bei Open-Meteo angefordert, ohne Konto, nur mit dem gerundeten Standort oder der Stadt. Wetterdaten werden niemals über den Mailr-Server oder an ein Sprachmodell gesendet.</string>
     <string name="agenda_settings_done">Fertig</string>
-    <string name="agenda_settings_search_failed">Die Stadtsuche erfordert eine Verbindung. Versuche es erneut, wenn du wieder online bist.</string>
+    <string name="agenda_settings_search_failed">Keine Verbindung für die Stadtsuche. Versuche es erneut, wenn du online bist.</string>
     <string name="agenda_weather_word">Wetter</string>
     <string name="agenda_no_weather_app">Keine Wetter-App gefunden</string>
 </resources>

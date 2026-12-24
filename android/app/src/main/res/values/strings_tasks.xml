@@ -31,20 +31,20 @@
     <string name="tasks_chip_tomorrow_at">Tomorrow %1$s</string>
     <string name="tasks_qa_after_done">%1$s, after done</string>
     <string name="tasks_qa_priority">%1$s priority</string>
-    <string name="tasks_qa_new_list">New list %1$s</string>
+    <string name="tasks_qa_new_list">New task list %1$s</string>
     <string name="tasks_qa_remind">Remind %1$s</string>
     <string name="tasks_swipe_complete">Complete</string>
     <string name="tasks_swipe_reschedule">Reschedule</string>
     <string name="tasks_swipe_delete">Delete</string>
     <string name="tasks_swipe_move">Move to list</string>
     <string name="tasks_share_sign_in">Sign in to Mailr, then share again.</string>
-    <string name="tasks_share_queued">Task saved. Queued until you\'re back online.</string>
+    <string name="tasks_share_queued">Task saved. Queued until online.</string>
     <string name="tasks_share_added">Task added</string>
     <string name="tasks_drawer_title">Tasks</string>
-    <string name="tasks_my_lists">My lists</string>
+    <string name="tasks_my_lists">My task lists</string>
     <string name="tasks_edit">Edit</string>
     <string name="tasks_read_only">Read-only</string>
-    <string name="tasks_new_list">New list</string>
+    <string name="tasks_new_list">New task list</string>
     <string name="tasks_tags">Tags</string>
     <string name="tasks_manage">Manage</string>
     <string name="tasks_qa_placeholder">Add task: Call Dana fri 3pm</string>
@@ -130,7 +130,7 @@
     <string name="tasks_colour_grape">Grape</string>
     <string name="tasks_colour_graphite">Graphite</string>
     <string name="tasks_colour_cocoa">Cocoa</string>
-    <string name="tasks_edit_lists">Edit lists</string>
+    <string name="tasks_edit_lists">Edit task lists</string>
     <string name="tasks_close">Close</string>
     <string name="tasks_move_up">Move up</string>
     <string name="tasks_move_down">Move down</string>
@@ -158,7 +158,7 @@
     <string name="tasks_no_colour">No colour</string>
     <string name="tasks_delete_tag_title">Delete @%1$s?</string>
     <string name="tasks_delete_tag_text">The tag is removed from all tasks. The tasks stay.</string>
-    <string name="tasks_edit_list">Edit list</string>
+    <string name="tasks_edit_list">Edit task list</string>
     <string name="tasks_name">Name</string>
     <string name="tasks_auto_colour">Automatic colour</string>
     <string name="tasks_create">Create</string>
@@ -168,14 +168,14 @@
         <item quantity="other">Move %d tasks to another list</item>
     </plurals>
     <string name="tasks_chosen">Chosen</string>
-    <string name="tasks_delete_them_too">Delete them too</string>
+    <string name="tasks_delete_them_too">Delete the tasks too</string>
     <plurals name="tasks_delete_list_and_tasks">
         <item quantity="one">Deletes the list and its %d task. This can\'t be undone.</item>
         <item quantity="other">Deletes the list and its %d tasks. This can\'t be undone.</item>
     </plurals>
     <string name="tasks_delete_list_only">Deletes the list.</string>
     <string name="tasks_delete_again">Tap Delete again to confirm.</string>
-    <string name="tasks_delete_list">Delete list</string>
+    <string name="tasks_delete_list">Delete task list</string>
     <string name="tasks_a11y_move_up">Move up</string>
     <string name="tasks_a11y_move_down">Move down</string>
     <string name="tasks_a11y_make_subtask">Make subtask</string>
@@ -185,10 +185,10 @@
     <string name="tasks_a11y_drag">Drag to reorder</string>
     <string name="tasks_add">Add</string>
     <string name="tasks_a11y_open_task">Open task</string>
-    <string name="tasks_state_done">Done</string>
-    <string name="tasks_state_not_done">Not done</string>
-    <string name="tasks_mark_not_done">Mark not done</string>
-    <string name="tasks_mark_done">Mark done</string>
+    <string name="tasks_state_done">Completed</string>
+    <string name="tasks_state_not_done">Not completed</string>
+    <string name="tasks_mark_not_done">Reopen</string>
+    <string name="tasks_mark_done">Complete</string>
     <string name="tasks_open_email">Open email</string>
     <string name="tasks_open_tag">Open @%1$s</string>
     <string name="tasks_repeats">Repeats</string>
@@ -200,8 +200,8 @@
     <string name="tasks_hide_subtasks">Hide subtasks</string>
     <string name="tasks_show_subtasks">Show subtasks</string>
     <plurals name="tasks_subtasks_done">
-        <item quantity="one">%1$d of %2$d subtask done</item>
-        <item quantity="other">%1$d of %2$d subtasks done</item>
+        <item quantity="one">%1$d of %2$d subtask completed</item>
+        <item quantity="other">%1$d of %2$d subtasks completed</item>
     </plurals>
     <string name="tasks_repeating">Repeating task</string>
     <string name="tasks_follow_up">Follow up %1$s</string>
@@ -212,5 +212,5 @@
     <string name="tasks_fu_open">Open</string>
     <string name="tasks_fu_change">Change date</string>
     <string name="tasks_fu_cancel">Cancel follow-up</string>
-    <string name="tasks_fu_to_task">Make it a task</string>
+    <string name="tasks_fu_to_task">Make a task</string>
 </resources>

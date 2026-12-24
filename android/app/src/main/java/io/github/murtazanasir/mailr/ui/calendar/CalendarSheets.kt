@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.murtazanasir.mailr.data.cal.CalConflict
+import io.github.murtazanasir.mailr.data.cal.ConflictAction
 import io.github.murtazanasir.mailr.ui.util.Format
 import java.time.LocalDate
 import java.time.ZoneId
@@ -168,11 +169,32 @@ fun ConflictSheet(c: CalConflict, onDismiss: () -> Unit, onTheirs: () -> Unit, o
             val mine = c.mine
             fun str(k: String) = (mine?.get(k) as? kotlinx.serialization.json.JsonPrimitive)?.let { if (it.isString) it.content else null }
             val mineWhen = str("start")?.let { s -> Format.parse(s)?.let { d -> d.format(LocaleFormats.date("EEEdMMMhmma", "EEE d MMM, h:mm a")) } }
-            VersionCard(stringResource(R.string.cal_conflict_yours), str("summary") ?: theirs?.summary.orEmpty(), mineWhen ?: c.detail)
+            val title = str("summary") ?: theirs?.summary ?: c.serverTask?.summary.orEmpty()
+            val answer = when (str("response")) {
+                "accepted" -> stringResource(R.string.cal_rsvp_yes)
+                "tentative" -> stringResource(R.string.cal_partstat_maybe)
+                "declined" -> stringResource(R.string.cal_rsvp_no)
+                else -> str("response").orEmpty()
+            }
+            // A delete, an answer, a move or a completion says what this phone did; only an edit has times to show.
+            val done = when (c.action) {
+                ConflictAction.EDIT -> mineWhen ?: c.detail
+                ConflictAction.DELETE -> stringResource(R.string.cal_conflict_deleted_here)
+                ConflictAction.ANSWER -> stringResource(R.string.cal_conflict_answered_here, answer)
+                ConflictAction.MOVE -> stringResource(R.string.cal_conflict_moved_here)
+                ConflictAction.SKIP -> stringResource(R.string.cal_conflict_skipped_here)
+                ConflictAction.COMPLETE -> stringResource(R.string.cal_conflict_completed_here)
+                ConflictAction.REOPEN -> stringResource(R.string.cal_conflict_reopened_here)
+            }
+            VersionCard(stringResource(R.string.cal_conflict_yours), title, done)
             Column(Modifier.fillMaxWidth().padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onTheirs, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cal_conflict_keep_theirs)) }
-                FilledTonalButton(onClick = onMine, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cal_conflict_use_mine)) }
-                OutlinedButton(onClick = onBoth, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cal_conflict_keep_both)) }
+                FilledTonalButton(onClick = onMine, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text(stringResource(if (c.action == ConflictAction.DELETE) R.string.cal_conflict_delete_anyway else R.string.cal_conflict_use_mine))
+                }
+                if (c.action == ConflictAction.EDIT) {
+                    OutlinedButton(onClick = onBoth, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text(stringResource(R.string.cal_conflict_keep_both)) }
+                }
             }
         }
     }
@@ -328,11 +350,6 @@ fun AccountErrorBanner(name: String, error: String, authFailed: Boolean = false,
 @Composable
 fun AllHiddenBanner(onShowAll: () -> Unit) {
     CalBanner(Icons.Outlined.VisibilityOff, stringResource(R.string.cal_all_hidden), listOf(stringResource(R.string.cal_grid_show_all) to onShowAll))
-}
-
-@Composable
-fun SyncErrorBanner(text: String, onRetry: () -> Unit) {
-    CalBanner(Icons.Outlined.ErrorOutline, text, listOf(stringResource(R.string.cal_retry) to onRetry), error = true)
 }
 
 /** "Synced 6 min ago", shown when sync is behind (more than 5 minutes). */

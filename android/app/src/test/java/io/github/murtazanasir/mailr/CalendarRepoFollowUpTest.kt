@@ -8,6 +8,8 @@ import io.github.murtazanasir.mailr.data.api.CalendarEvent
 import io.github.murtazanasir.mailr.data.api.MailrJson
 import io.github.murtazanasir.mailr.data.api.TaskItem
 import io.github.murtazanasir.mailr.data.cal.WriteResult
+import io.github.murtazanasir.mailr.ui.calendar.showUiMessage
+import kotlinx.coroutines.launch
 import io.github.murtazanasir.mailr.data.db.CalCollectionEntity
 import io.github.murtazanasir.mailr.data.db.CalEventEntity
 import io.github.murtazanasir.mailr.data.db.CalTaskEntity
@@ -78,6 +80,17 @@ class CalendarRepoFollowUpTest {
         assertTrue(f.db.cache().get("cal_defaults")!!.contains("https://dav/list/"))
     }
 
+    /** Sign-out: the next account starts without this one's default calendar or sync status. */
+    @Test fun clearForgetsTheAccountsDefaultsAndStatus() = runBlocking {
+        f.on("PUT", "calendar/defaults") { _, _ -> f.json("""{"calendar":"https://dav/home/","task_list":null}""") }
+        f.repo.setDefaultCalendar(home.url)
+        assertEquals(home.url, f.repo.defaults.value.calendar)
+        f.repo.clear()
+        assertEquals(null, f.repo.defaults.value.calendar)
+        assertEquals(null, f.repo.lastSyncAt.value)
+        assertTrue(f.repo.accounts.value.isEmpty())
+    }
+
     /** event.rsvp: "this" changes only that occurrence here at once; the note, scope and occurrence go to the server. */
     @Test fun rsvpShowsAtOnceForTheScope() = runBlocking {
         assertEquals(WriteResult.SENT, f.repo.rsvp(ev, "declined", "Out that week", "this"))
@@ -98,6 +111,32 @@ class CalendarRepoFollowUpTest {
         assertEquals("calendar/events/e1/rsvp", op.path)
         assertEquals("ACCEPTED", f.repo.eventInstance(next.key)!!.myStatus)
         assertEquals(1, f.repo.waiting.first())
+    }
+
+    /** A 503 from the proxy during a restart: the answer is queued for the retry, not thrown away. */
+    @Test fun aServerErrorQueuesTheWriteInsteadOfDroppingIt() = runBlocking {
+        f.on("POST", "calendar/events/e1/rsvp") { _, _ -> f.json("""{"detail":"Bad gateway"}""", code = 503) }
+        assertEquals(WriteResult.QUEUED, f.repo.rsvp(ev, "accepted", scope = "all"))
+        val op = f.db.pending().next(10).single()
+        assertEquals("calendar/events/e1/rsvp", op.path)
+        assertEquals("ACCEPTED", f.repo.eventInstance(ev.key)!!.myStatus)
+    }
+
+    /** The calendar reads the same rows again on each change: an unchanged row is not parsed again. */
+    @Test fun anUnchangedEventIsParsedOnce() = runBlocking {
+        org.junit.Assert.assertSame(f.repo.eventInstance(ev.key), f.repo.eventInstance(ev.key))
+    }
+
+    /** Undo of a delete whose delayed DELETE already went to the queue: nothing comes back, so nothing vanishes later. */
+    @Test fun anUndoAfterTheDeleteWasSentLeavesTheEventDeleted() = runBlocking {
+        val token = f.repo.deleteEvent(ev, "this")
+        f.repo.delayedRan(token)
+        assertEquals(false, f.repo.undoDeleteEvent(token))
+        assertTrue(f.db.calendar().eventsNow(0, Long.MAX_VALUE).none { it.key == ev.key })
+        // In the window, Undo brings the other occurrence back.
+        val again = f.repo.deleteEvent(next, "this")
+        assertEquals(true, f.repo.undoDeleteEvent(again))
+        assertTrue(f.db.calendar().eventsNow(0, Long.MAX_VALUE).any { it.key == next.key })
     }
 
     /** event.move_calendar: POST …/move with the version; every occurrence shows the new calendar at once and is pending. */

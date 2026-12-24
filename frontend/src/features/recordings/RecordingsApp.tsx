@@ -36,7 +36,7 @@ import * as recorder from './recorder'
 import { clock, useRecorder } from './recorderStore'
 import './recordings.css'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
-import { t as tr, tx, appLocale } from '../../i18n'
+import { t as tr, tx, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 
 const key = (r: { connector_id: number; recording_id: number }) => `${r.connector_id}:${r.recording_id}`
@@ -230,7 +230,7 @@ function Body({ speakrUrl }: { speakrUrl: string }) {
           <div className="rx-list" ref={listRef} role="list" aria-label={q ? tr('recordings.recordingsApp.recordingsMatching', { q }) : title} aria-busy={loading}>
             {loading ? (
               [0, 1, 2, 3, 4].map((i) => <div key={i} className="rx-skel"><Skeleton width={56} height={14} /><Skeleton height={14} style={{ width: `${70 - i * 9}%` }} /></div>)
-            ) : !shown.length ? (
+            ) : !shown.length && !error ? (
               <Empty q={q} filter={filter} who={who} total={base.length} onNew={newRecording} onAll={() => { setWho([]); go({ kind: 'all' }) }} />
             ) : (
               groups.map((g) => (
@@ -483,7 +483,7 @@ function Row({ r, q, active, focused, onOpen, onPerson }: { r: RecItem; q: strin
         <div className="rx-line1">
           <span className="rx-title">{r.title || tr('common.untitledRecording')}</span>
           {kind !== 'done' && <span className={`rx-status ${kind}`}>{statusLabel(r.status)}</span>}
-          {r.local_only && <span className="rx-lock" data-tip={tr('recordings.recordingsApp.localOnlyOnlyLocalModels')} aria-label={tr('common.localOnly2')}><Lock size={13} /></span>}
+          {r.local_only && <span className="rx-lock" data-tip={tr('recordings.recordingsApp.localOnlyOnlyLocalModels')} aria-label={tr('common.localOnly')}><Lock size={13} /></span>}
         </div>
         <div className="rx-line2">
           {ev && (
@@ -551,7 +551,7 @@ function PendingBanner() {
   const [asking, setAsking] = useState(false)
   const p = pending[0]
   if (!p) return null
-  const when = new Date(p.startedAt).toLocaleString(appLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() })
+  const when = new Date(p.startedAt).toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() })
   return (
     <div className="rx-banner" role="status" data-testid="pending-recording">
       <Mic size={16} aria-hidden />

@@ -41,8 +41,10 @@ export function NotesPanel() {
   const add = async () => {
     const t = text.trim()
     if (!t) return
-    setText('')
+    // Cleared only once saved: a failed save (the error toast says why) keeps the typed items.
     const r = await capture(qc, t, target?.id ?? null).catch(() => null)
+    if (!r) return
+    setText((now) => (now.trim() === t ? '' : now))
     if (r?.note?.id) {
       setListId(r.note.id)
       try {
@@ -67,7 +69,7 @@ export function NotesPanel() {
           {!all.length && <option value="">{tr('common.newList')}</option>}
           {all.map((n) => <option key={n.id} value={n.id}>{n.title || tr('common.untitledList')}</option>)}
         </select>
-        <input value={text} dir="auto" placeholder={target ? tr('rail.notesPanel.addToMilkEggs', { targetTitle: target.title || tr('rail.notesPanel.theList') }) : tr('rail.notesPanel.newListMilkEggs')} aria-label={tr('rail.notesPanel.addItems')}
+        <input value={text} dir="auto" disabled={lists.isError} placeholder={target ? tr('rail.notesPanel.addToMilkEggs', { targetTitle: target.title || tr('rail.notesPanel.theList') }) : tr('rail.notesPanel.newListMilkEggs')} aria-label={tr('rail.notesPanel.addItems')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -76,7 +78,12 @@ export function NotesPanel() {
             }
           }} />
       </div>
-      {lists.isLoading ? <Skeleton height={60} /> : !pinned.length ? (
+      {lists.isLoading ? <Skeleton height={60} /> : lists.isError ? (
+        <p className="muted tp-empty" role="alert">
+          {tr('rail.notesPanel.couldntLoadLists')}{' '}
+          <button type="button" className="btn text sm" onClick={() => void lists.refetch()}>{tr('common.retry')}</button>
+        </p>
+      ) : !pinned.length ? (
         <EmptyState icon={<ListChecks />} title={tr('rail.notesPanel.noPinnedLists')}>{tr('rail.notesPanel.pinAListInNotes')}</EmptyState>
       ) : pinned.map((n) => <PanelList key={n.id} note={n} onOpen={close} onCheck={(i) => void patchItem(qc, n.id, i, { checked: true })} />)}
     </div>

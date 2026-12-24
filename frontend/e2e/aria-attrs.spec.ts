@@ -13,7 +13,7 @@ import { openApp } from './helpers'
 test('Settings page links: aria-current, no aria-pressed', async ({ page }) => {
   await page.goto('/settings/mail/labels')
   const nav = page.getByRole('navigation', { name: 'Mail pages' })
-  await expect(nav.getByRole('link', { name: 'Labels', exact: true })).toHaveAttribute('aria-current', 'page')
+  await expect(nav.getByRole('link', { name: 'Labels & folders', exact: true })).toHaveAttribute('aria-current', 'page')
   expect(await nav.locator('[aria-pressed]').count()).toBe(0)
 })
 

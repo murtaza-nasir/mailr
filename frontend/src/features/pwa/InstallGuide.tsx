@@ -1,7 +1,7 @@
 // How to put mailr on the home screen (web.install): on an iPhone or iPad the Share → Add to Home
 // Screen steps with a picture, in Chrome and Edge the browser's own install dialog, elsewhere the
 // browser menu. Nothing shows once mailr runs as the installed app. Reused by the phone banner,
-// More, Settings → You → Password & devices → Install the app and the onboarding.
+// More, Settings → You → Devices & apps → App installation and the onboarding.
 import { Download, MoreVertical, PlusSquare, Share, Smartphone, X } from 'lucide-react'
 import { useSyncExternalStore } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
@@ -12,6 +12,7 @@ import {
 } from '../../lib/pwa'
 import { toast } from '../../stores/ui'
 import { t, tx } from '../../i18n'
+import { PHONE_QUERY } from '../../lib/breakpoints'
 
 function subscribeDisplayMode(cb: () => void) {
   const mq = window.matchMedia('(display-mode: standalone)')
@@ -175,7 +176,7 @@ export function InstallSheet() {
 /** The phone banner over the mail list: once, until installed or dismissed (30 days). */
 export function InstallBanner() {
   const standalone = useStandalone()
-  const narrow = useMediaQuery('(max-width: 900px)')
+  const narrow = useMediaQuery(PHONE_QUERY)
   const hasPrompt = useInstall((s) => !!s.prompt)
   const setGuide = useInstall((s) => s.setGuide)
   const dismissedNow = useInstall((s) => s.bannerDismissed)

@@ -130,7 +130,7 @@ class ApprovalNotificationTest {
     @Test fun approveAndDenyNeedAnUnlockedDevice() {
         runBlocking { pollApprovals(g) }
         val n = posted(41)!!
-        assertEquals(listOf("Allow once", "Deny"), n.actions.map { it.title.toString() })
+        assertEquals(listOf("Approve", "Deny"), n.actions.map { it.title.toString() })
         n.actions.forEach { a ->
             assertTrue("${a.title} must require authentication", a.isAuthenticationRequired)
             assertTrue(shadowOf(a.actionIntent).isBroadcastIntent)

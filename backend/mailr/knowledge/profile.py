@@ -19,7 +19,6 @@ FIELDS = ("about", "preferred_name", "signoff_name", "role", "timezone", "langua
 # `timezone` is an alias (7 Oct 2026): the one time zone is the account setting `timezone`
 # (Settings → You → Region). GET /assistant/profile shows it, and a PUT or the update_profile tool
 # that sends it changes the setting. The profile row no longer stores it (migration d1e5a9c3f7b2).
-STORED = tuple(k for k in FIELDS if k != "timezone")
 LIMITS = {"about": 2000, "writing": 1000, "preferred_name": 100, "signoff_name": 200, "role": 200,
           "timezone": 64, "languages": 200}
 DEFAULT_OPTIONS: dict[str, Any] = {
@@ -85,6 +84,21 @@ async def get(db: AsyncSession, user_id: int, *, create: bool = True) -> Assista
             db.add(row)
             await db.flush()
     return row
+
+
+async def set_state_keys(db: AsyncSession, prof: AssistantProfile, values: dict[str, Any]) -> None:
+    """Write some keys of `prof.state` in one UPDATE that leaves the other keys as they are in the
+    database: several jobs and requests keep their own keys there (held notifications, away
+    replies, seeded skills), and writing back the whole dict lost what another wrote meanwhile."""
+    import json
+
+    from sqlalchemy import text
+    from sqlalchemy.orm.attributes import set_committed_value
+
+    await db.flush()  # a profile made just now exists before the UPDATE
+    await db.execute(text("UPDATE assistant_profiles SET state = coalesce(state, '{}'::jsonb) || CAST(:v AS jsonb) "
+                          "WHERE user_id = :u"), {"v": json.dumps(values, default=str), "u": prof.user_id})
+    set_committed_value(prof, "state", {**(prof.state or {}), **values})
 
 
 def clean(data: dict[str, Any]) -> dict[str, str]:

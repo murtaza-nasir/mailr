@@ -68,7 +68,7 @@ test('Edit draft answered after a new reply was started: the reply keeps its tex
   await page.getByRole('button', { name: 'Edit draft' }).first().click()
   await page.getByRole('article', { name: 'Message from Dana Tester' }).getByRole('button', { name: 'Reply', exact: true }).click()
   // Reply resumes the thread's draft; its notice offers a new reply, which is what is wanted here.
-  await page.locator('.toast').getByRole('button', { name: 'Start a new reply' }).click()
+  await page.locator('.toast').getByRole('button', { name: 'New reply' }).click()
   const box = page.locator('[data-inline-reply]')
   await box.locator('[contenteditable="true"]').first().click()
   await page.keyboard.type('A new reply.')
@@ -86,7 +86,7 @@ test('a window opened on an older copy is read-only until the stored copy arrive
   // Edit cancels the send and opens the window on the outbox's copy, without its version: the
   // window asks for the stored copy (GET /live/draft/…), which is slow here.
   await slowGets(page, /\/api\/v1\/live\/draft\//, 4000)
-  const cancelled = page.waitForResponse((r) => /\/outbox\/\d+\/cancel$/.test(r.url()))
+  const cancelled = page.waitForResponse((r) => /\/outbox\/\d+\/cancel(\?|$)/.test(r.url()))
   await page.getByRole('button', { name: 'Edit' }).first().click()
   const id = (await (await cancelled).json()).draft_id as number
   const form = page.locator('.compose-win .compose-form')

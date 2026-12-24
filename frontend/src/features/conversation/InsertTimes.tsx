@@ -78,7 +78,8 @@ function Picker({ onInsert }: { onInsert: (html: string) => void }) {
       {q.isLoading ? (
         <div className="it-wait"><Spinner small /></div>
       ) : q.isError ? (
-        <p className="muted it-note">{t('conversation.insertTimes.freeTimesNeedAConnected')}</p>
+        // 409: no calendar is connected; anything else is a failed load.
+        <p className="muted it-note">{(q.error as { status?: number } | null)?.status === 409 ? t('conversation.insertTimes.freeTimesNeedAConnected') : t('conversation.insertTimes.couldNotLoadFreeTimes')}</p>
       ) : !slots.length ? (
         <p className="muted it-note">{t('conversation.insertTimes.noFreeTimeInYour')}</p>
       ) : (

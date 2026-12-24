@@ -65,7 +65,8 @@ def test_attachment_type_sniffing():
 
 
 def test_citation_quotes_may_contain_quotes_and_ellipses():
-    from mailr.intel.citations import find_markers
+    from helpers.dead_code_moved import find_markers
+
     from mailr.intel.highlight import locate
 
     t = 'x [[m:11726 "wall: "Itna zor parhai par" said"]] y [[m:5 "plain"]] [[c:3]]'

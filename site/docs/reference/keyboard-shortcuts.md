@@ -32,7 +32,7 @@ Press `?` anywhere for the shortcuts of the page you are on. Turn shortcuts on o
 
 ### Formatting
 
-These keys work in a message you write.
+These keys can be used in a message you write.
 
 | Action | Keys |
 |---|---|
@@ -74,7 +74,7 @@ These keys work in a message you write.
 | Go to Snoozed | `g then b` |
 | Go to Sent | `g then t` |
 | Go to Drafts | `g then d` |
-| Go to All Mail | `g then a` |
+| Go to All mail | `g then a` |
 | Go to Important | `g then m` |
 | Go to favourite 1–9 | `g then 1–9` |
 
@@ -103,7 +103,7 @@ These keys work in a message you write.
 | Move to folder (or drag onto a folder) | `v` |
 | Snooze | `b` |
 | Mute | `m` |
-| Create a task, event, note or checklist from this email | `Shift + t` |
+| Create a task, event, note or list from this email | `Shift + t` |
 | Mark as read | `Shift + i` |
 | Mark as unread | `Shift + u` |
 | Mark as important | `+` or `=` |

@@ -350,7 +350,7 @@ function TaskPaneBody({ task, lastSeen, loading, subtasks, lists, tags, now, pre
             <Undo2 size={14} aria-hidden />{' '}{tr('tasks.taskPane.undo', { field: history[history.length - 1].field })}
           </button>
         )}
-        <button type="button" className="icon-btn" aria-label={tr('common.close')} title={tr('common.closeEsc')} onClick={() => {
+        <button type="button" className="icon-btn" aria-label={tr('common.close')} data-tip={tr('common.closeEsc')} onClick={() => {
           flushTitle()
           onClose()
         }}><X size={18} /></button>
@@ -535,11 +535,11 @@ function TaskPaneBody({ task, lastSeen, loading, subtasks, lists, tags, now, pre
         </span>
         <span className="tk-pane-actions">
           {/* ACT agent.ask_about @web.pane */}
-          <button type="button" className="icon-btn" aria-label={tr('tasks.taskPane.ask', { name: assistantNameNow() })} title={tr('tasks.taskPane.askShiftA', { name: assistantNameNow() })} onClick={(e) => openAsk({ kind: 'task', uid: t.uid, title: t.summary }, e.currentTarget)}><Bot size={17} /></button>
+          <button type="button" className="icon-btn" aria-label={tr('tasks.taskPane.ask', { name: assistantNameNow() })} data-tip={tr('tasks.taskPane.askShiftA', { name: assistantNameNow() })} onClick={(e) => openAsk({ kind: 'task', uid: t.uid, title: t.summary }, e.currentTarget)}><Bot size={17} /></button>
           {/* ACT task.duplicate @web.pane */}
-          <button type="button" className="icon-btn" aria-label={tr('common.duplicate')} title={tr('tasks.taskPane.duplicateCtrlD')} disabled={readOnly} onClick={() => void acts.duplicate(t)}><Copy size={17} /></button>
+          <button type="button" className="icon-btn" aria-label={tr('common.duplicate')} data-tip={tr('tasks.taskPane.duplicateCtrlD')} disabled={readOnly} onClick={() => void acts.duplicate(t)}><Copy size={17} /></button>
           {/* ACT task.delete @web.pane */}
-          <button type="button" className="icon-btn danger" aria-label={tr('common.delete2')} title={tr('tasks.taskPane.delete')} disabled={readOnly} onClick={() => {
+          <button type="button" className="icon-btn danger" aria-label={tr('common.delete2')} data-tip={tr('tasks.taskPane.delete')} disabled={readOnly} onClick={() => {
             acts.remove([t])
             onClose()
           }}><Trash2 size={17} /></button>

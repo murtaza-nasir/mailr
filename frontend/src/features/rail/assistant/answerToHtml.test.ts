@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { answerToHtml } from './AssistantPanel'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { answerElement } from './AssistantPanel'
+
+// The same element the panel renders into a detached box in the browser (answerToHtml).
+const answerToHtml = async (md: string) => renderToStaticMarkup(await answerElement(md))
 
 describe('answerToHtml', () => {
   it('turns the Markdown answer into email HTML', async () => {

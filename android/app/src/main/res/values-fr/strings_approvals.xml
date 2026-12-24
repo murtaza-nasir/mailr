@@ -7,7 +7,7 @@
     <string name="appr_verb_mail_delete">supprimer définitivement le message</string>
     <string name="appr_verb_mail_label">étiqueter et organiser les messages</string>
     <string name="appr_verb_mail_unsubscribe">se désabonner des listes de diffusion</string>
-    <string name="appr_verb_rules_write">modifier vos filtres</string>
+    <string name="appr_verb_rules_write">modifier les filtres</string>
     <string name="appr_verb_calendar_create">créer des événements d\'agenda</string>
     <string name="appr_verb_calendar_update">modifier des événements d\'agenda</string>
     <string name="appr_verb_calendar_delete">supprimer des événements d\'agenda</string>
@@ -59,14 +59,14 @@
     </plurals>
     <string name="appr_session_help_12h">Cet agent peut %1$s pendant 12 heures, avec n\'importe quelle entrée, sans demander. Les demandes en attente de ce type sont également approuvées.</string>
     <string name="appr_session_help_chat">Cet agent peut %1$s dans cette conversation, avec n\'importe quelle entrée, sans demander. Les demandes en attente de ce type sont également approuvées.</string>
-    <string name="appr_always_help">Une consigne permanente pour cet agent et cette action. Modifiez-la sur le web, dans Paramètres → Agents et API. Les demandes en attente de ce type sont également approuvées.</string>
+    <string name="appr_always_help">Une règle permanente pour cet agent et cette action. Modifiez-la sur le web, dans Paramètres → Agents et API → Autorisations. Les demandes en attente de ce type sont aussi approuvées.</string>
     <string name="appr_outcome_done">Terminé</string>
     <string name="appr_outcome_running">En cours</string>
     <string name="appr_outcome_failed">Échec</string>
     <string name="appr_outcome_denied">Refusée</string>
     <string name="appr_outcome_expired">Expirée</string>
     <string name="appr_sending_again">Envoi en cours…</string>
-    <string name="appr_allowed">Autorisée</string>
+    <string name="appr_allowed">Approuvée</string>
     <string name="appr_denied">Refusée</string>
     <plurals name="appr_waiting_description">
         <item quantity="one">%d action d\'agent en attente</item>
@@ -75,8 +75,8 @@
     <string name="appr_source_this_chat">cette conversation</string>
     <string name="appr_source_an_agent">un agent</string>
     <plurals name="appr_allowed_count">
-        <item quantity="one">%d demande autorisée.</item>
-        <item quantity="other">%d demandes autorisées.</item>
+        <item quantity="one">%d demande approuvée.</item>
+        <item quantity="other">%d demandes approuvées.</item>
     </plurals>
     <plurals name="appr_skipped">
         <item quantity="one"> %d avait déjà été traitée.</item>
@@ -98,16 +98,14 @@
         <item quantity="one">%1$d rappel (%2$d manqué)</item>
         <item quantity="other">%1$d rappels (%2$d manqués)</item>
     </plurals>
-    <string name="appr_nothing_waiting">Rien en attente</string>
-    <string name="appr_waiting_for_you_list">En attente de votre validation : %1$s</string>
+    <string name="appr_nothing_waiting">Rien à traiter</string>
+    <string name="appr_waiting_for_you_list">À traiter : %1$s</string>
     <string name="appr_an_agent_action">Une action d\'agent</string>
     <string name="appr_review">Vérifier</string>
     <string name="appr_an_agent">Un agent</string>
     <string name="appr_arrival_line">Demande d\'approbation de %1$s</string>
     <string name="appr_arrival_more">%1$s · %2$d autres</string>
-    <string name="appr_allow_each_once">Autoriser chacune de ces actions une fois ?</string>
-    <string name="appr_allow_all_n">Autoriser les %1$d</string>
-    <string name="appr_allow_all">Tout autoriser</string>
+    <string name="appr_allow_all">Tout approuver</string>
     <string name="appr_deny_all">Tout refuser</string>
     <plurals name="appr_deny_all_title">
         <item quantity="one">Refuser %d demande ?</item>
@@ -120,7 +118,7 @@
     <string name="appr_group_fold">Replier ces demandes</string>
     <string name="appr_group_unfold">Afficher ces demandes</string>
     <string name="appr_cancel">Annuler</string>
-    <string name="appr_waiting_for_you">En attente de votre validation</string>
+    <string name="appr_waiting_for_you">À traiter</string>
     <string name="appr_back">Retour</string>
     <string name="appr_cant_load">Impossible de charger les approbations</string>
     <string name="appr_try_again">Réessayer</string>

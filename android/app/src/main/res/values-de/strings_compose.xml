@@ -14,11 +14,12 @@
     <string name="compose_image_unreadable">\"%1$s\" konnte nicht als Bild gelesen werden.</string>
     <string name="compose_image_not_inserted">\"%1$s\" konnte nicht eingefügt werden: %2$s</string>
     <string name="compose_template_failed">Die Vorlage konnte nicht eingefügt werden: %1$s</string>
+    <string name="compose_help_failed">Die Nachricht konnte nicht geschrieben werden: %1$s</string>
     <string name="compose_attach_failed">Die Datei konnte nicht angehängt werden: %1$s</string>
     <string name="compose_need_recipient">Füge mindestens einen Empfänger hinzu.</string>
     <string name="compose_wait_images">Bilder werden noch hochgeladen.</string>
     <string name="compose_wait_attachments">Anhänge werden noch hochgeladen.</string>
-    <string name="compose_offline_not_sent">Nicht gesendet: Du bist offline. Auf diesem Telefon gespeichert.</string>
+    <string name="compose_offline_not_sent">Nicht gesendet: offline. Auf diesem Telefon gespeichert.</string>
     <string name="compose_title_draft">Entwurf</string>
     <string name="compose_title_forward">Weiterleiten</string>
     <string name="compose_title_reply_all">Allen antworten</string>
@@ -42,6 +43,13 @@
     <string name="compose_send">Senden</string>
     <string name="compose_more">Mehr</string>
     <string name="compose_insert_template">Vorlage einfügen…</string>
+    <string name="compose_help_me_write">Beim Schreiben helfen …</string>
+    <string name="compose_insert_free_times">Freie Zeiten einfügen …</string>
+    <string name="compose_help_hint">Was soll die Nachricht sagen?</string>
+    <string name="compose_help_write">Schreiben</string>
+    <string name="compose_help_from">Text von %1$s</string>
+    <string name="compose_help_keep">Behalten</string>
+    <string name="compose_close_help">„Beim Schreiben helfen“ schließen</string>
     <string name="compose_schedule_send">Senden planen</string>
     <string name="compose_discard">Verwerfen</string>
     <string name="compose_pick_date_time">Datum &amp; Uhrzeit wählen</string>

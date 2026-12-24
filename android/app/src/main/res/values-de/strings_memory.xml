@@ -24,9 +24,9 @@
     <string name="memory_review_open_all">Auf der Gedächtnis-Seite überprüfen</string>
     <string name="memory_review_other">Andere</string>
     <string name="memory_review_retire">Verwerfen</string>
-    <string name="memory_review_keep_note">Notiz behalten</string>
-    <string name="memory_review_retires">Ambrose schlägt vor, diese gespeicherte Erinnerung nicht mehr zu verwenden.</string>
-    <string name="memory_review_retires_why">Ambrose schlägt vor, diese gespeicherte Erinnerung nicht mehr zu verwenden: %1$s</string>
+    <string name="memory_review_keep_note">Gedächtniseintrag behalten</string>
+    <string name="memory_review_retires">%1$s schlägt vor, diese gespeicherte Erinnerung nicht mehr zu verwenden.</string>
+    <string name="memory_review_retires_why">%1$s schlägt vor, diese gespeicherte Erinnerung nicht mehr zu verwenden: %2$s</string>
     <plurals name="memory_review_merges">
         <item quantity="one">Das Behalten ersetzt %d gespeicherte Erinnerung:</item>
         <item quantity="other">Das Behalten ersetzt %d gespeicherte Erinnerungen:</item>
@@ -36,14 +36,17 @@
     <string name="memory_tidy_queued">Aufräumen gestartet. Alles, was zusammengeführt oder verworfen werden kann, wird unter „Zu überprüfen“ angezeigt.</string>
     <string name="memory_review_merge">Zusammenführen</string>
     <plurals name="memory_merged_from">
-        <item quantity="one">Zusammengeführt aus %d Notiz</item>
-        <item quantity="other">Zusammengeführt aus %d Notizen</item>
+        <item quantity="one">Zusammengeführt aus %d Gedächtniseintrag</item>
+        <item quantity="other">Zusammengeführt aus %d Gedächtniseinträgen</item>
     </plurals>
-    <string name="memory_updates_saved">Wenn du das beibehältst, wird deine gespeicherte Notiz geändert: „%1$s“</string>
-    <string name="memory_learning_paused">Geprüft: %1$s. 15 Vorschläge warten auf Überprüfung, daher wurde nichts Neues hinzugefügt. Überprüfe sie, um das Lernen fortzusetzen.</string>
+    <string name="memory_updates_saved">Wenn du das behältst, wird der gespeicherte Gedächtniseintrag geändert: „%1$s“</string>
+    <plurals name="memory_learning_paused">
+        <item quantity="one">Geprüft: %1$s. %2$d Vorschlag wartet auf Überprüfung, daher wurde nichts Neues hinzugefügt. Überprüfe ihn, um das Lernen fortzusetzen.</item>
+        <item quantity="other">Geprüft: %1$s. %2$d Vorschläge warten auf Überprüfung, daher wurde nichts Neues hinzugefügt. Überprüfe sie, um das Lernen fortzusetzen.</item>
+    </plurals>
     <string name="memory_learning_off">Lernen aus E-Mails ist deaktiviert.</string>
     <string name="memory_never_learned">Noch nichts aus E-Mails gelernt.</string>
-    <string name="memory_error_model_failed">Das Modell hat nicht geantwortet. Erneuter Versuch in einer Stunde.</string>
+    <string name="memory_error_model_failed">Keine Antwort vom Modell. Erneuter Versuch in einer Stunde.</string>
     <string name="memory_error_cut_off">Die Antwort wurde abgeschnitten. Erneuter Versuch in einer Stunde.</string>
     <string name="memory_error_unreadable">Die Antwort konnte nicht gelesen werden. Erneuter Versuch in einer Stunde.</string>
     <string name="memory_error_gave_up">Diese E-Mail wurde nach drei Versuchen übersprungen.</string>
@@ -53,7 +56,7 @@
     <string name="memory_filter_all">Alle</string>
     <string name="memory_kind_fact">Fakt</string>
     <string name="memory_kind_preference">Präferenz</string>
-    <string name="memory_kind_routine">Routine</string>
+    <string name="memory_kind_routine">Gewohnheit</string>
     <string name="memory_kind_commitment">Zusage</string>
     <string name="memory_kind_fact_example">Arbeitet bei Northwind</string>
     <string name="memory_kind_preference_example">Bevorzugt kurze Antworten</string>
@@ -79,7 +82,7 @@
     </plurals>
     <string name="memory_sure">%1$d%% Sicherheit</string>
     <string name="memory_about_you">Über dich</string>
-    <string name="memory_about_you_empty">Notizen über dich werden hier angezeigt.</string>
+    <string name="memory_about_you_empty">Gedächtniseinträge über dich werden hier angezeigt.</string>
     <string name="memory_people">Personen</string>
     <string name="memory_topics">Themen</string>
     <string name="memory_open_card">Karte öffnen</string>
@@ -131,7 +134,7 @@
     <string name="memory_settings_sub">Gedächtnis von %1$s über dich und die Personen, an die du schreibst.</string>
     <string name="person_card_title">Person</string>
     <string name="person_knows">Gedächtnis von %1$s</string>
-    <string name="person_knows_nothing">Notizen über diese Person werden hier angezeigt.</string>
+    <string name="person_knows_nothing">Gedächtniseinträge über diese Person werden hier angezeigt.</string>
     <string name="person_no_mail">Keine E-Mails</string>
     <string name="person_vip">VIP</string>
     <string name="person_mail">E-Mails</string>
@@ -151,6 +154,6 @@
     <string name="person_close">Schließen</string>
     <string name="person_card_chip">Karte: %1$s</string>
     <string name="memory_open_chat">Chat öffnen, aus dem dies stammt</string>
-    <string name="memory_chat_still_answering">%1$s antwortet noch. Versuche es erneut, wenn es fertig ist.</string>
+    <string name="memory_chat_still_answering">%1$s antwortet noch. Versuche es erneut, wenn die Antwort vollständig ist.</string>
     <string name="memory_chat_open_failed">Chat konnte nicht geöffnet werden. Überprüfe die Verbindung.</string>
 </resources>

@@ -66,9 +66,6 @@ async def test_password_cannot_be_planted_when_local_login_is_off(client, monkey
     monkeypatch.setattr(get_settings(), "local_login", False)
     r = await client.post("/api/v1/me/password", json={"current": "", "new": "attacker-password-1"})
     assert r.status_code == 403
-    monkeypatch.setattr(get_settings(), "allow_signup", True)
-    r = await client.post("/api/v1/auth/signup", json={"email": "x@example.com", "password": "long-enough-pw"})
-    assert r.status_code == 403
 
 
 async def test_session_revoke_needs_an_exact_id(client):
@@ -160,3 +157,17 @@ async def test_idempotency_does_not_store_refusals_or_secrets(app, client):
         after = (await db.execute(text("select count(*) from idempotency_keys"))).scalar()
         leaked = (await db.execute(text("select count(*) from idempotency_keys where response::text like '%mlr_%'"))).scalar()
     assert after == before and leaked == 0
+
+
+async def test_there_is_no_self_service_sign_up(client, app):
+    """No screen offered sign-up, so the setting, the route and the config flag are gone
+    (invites add people)."""
+    from httpx import ASGITransport, AsyncClient
+
+    from mailr.config import Settings
+
+    assert "allow_signup" not in Settings.model_fields
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        assert "signup" not in (await c.get("/api/v1/auth/config")).json()
+        r = await c.post("/api/v1/auth/signup", json={"email": "x@example.com", "password": "long-enough-pw"})
+    assert r.status_code in (404, 405)

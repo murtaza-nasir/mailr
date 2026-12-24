@@ -70,8 +70,8 @@ async def test_backfill_and_passage_lookups(mailbox):
         await tr.start()
         try:
             await raw.execute(
-                "INSERT INTO message_passages (user_id, message_id, conversation_id, idx, start, \"end\", text, "
-                "content_hash) SELECT user_id, id, conversation_id, 0, 0, 0, '', md5(id::text) "
+                "INSERT INTO message_passages (user_id, message_id, idx, start, \"end\", text, "
+                "content_hash) SELECT user_id, id, 0, 0, 0, '', md5(id::text) "
                 "FROM messages WHERE user_id = $1 AND id % 10 <> 3", uid)
             await raw.execute("UPDATE messages SET intel_state = 'backfill' WHERE user_id = $1 AND id % 2 = 0", uid)
             await raw.execute("ANALYZE messages")

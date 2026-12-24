@@ -36,6 +36,15 @@ describe('sidebar counts', () => {
     expect(c.inbox_count.count).toBe(1)
   })
 
+  it('a move into the Inbox raises the Inbox count as a move out lowers it', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(sidebarCountsKey, counts(1, 0, 4))
+    adjustCounts(qc, 'trash', 'inbox', 2, 1)
+    const c = qc.getQueryData<SidebarCounts>(sidebarCountsKey)!
+    expect(c.views.inbox).toEqual({ unread: 3, total: 7 })
+    expect(c.inbox_count.count).toBe(3)
+  })
+
   it('role labels open their system view', () => {
     expect(labelView({ id: 3, role: 'junk' })).toBe('spam')
     expect(labelView({ id: 3, role: null })).toBe('label:3')

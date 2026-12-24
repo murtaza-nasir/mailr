@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest'
+// English dates in a test run (no browser) are day first, the app's own form (lib/dateOrder.test.ts).
 import { detailRoom, fitDetail, pickIndicators, stripRoom, tabIndicators } from './tabIndicators'
 
 const now = new Date(2026, 9, 1, 15, 0) // Thu 1 Oct 2026
 const tab = (indicators: Array<'unread' | 'all' | 'due'>) => ({ indicators, badge: 'none' as const })
 
 describe('tabIndicators', () => {
-  it('says "Due Oct 4 · 2" for a later deadline, with the full text for the tooltip', () => {
+  it('says "Due 4 Oct · 2" for a later deadline, with the full text for the tooltip', () => {
     const [due] = tabIndicators(tab(['due']), { due_count: 2, earliest_due: '2026-10-04', earliest_due_from: 'Wells Fargo' }, now)
-    expect(due).toMatchObject({ kind: 'due', text: 'Due Oct 4 · 2', tone: 'warning', title: '2 due · earliest Sun 4 Oct (Wells Fargo)' })
+    expect(due).toMatchObject({ kind: 'due', text: 'Due 4 Oct · 2', tone: 'warning', title: '2 due · earliest Sun 4 Oct (Wells Fargo)' })
   })
   it('turns red within two days and says "Overdue" once the date has passed', () => {
-    expect(tabIndicators(tab(['due']), { due_count: 1, earliest_due: '2026-10-03' }, now)[0]).toMatchObject({ text: 'Due Oct 3', tone: 'urgent' })
+    expect(tabIndicators(tab(['due']), { due_count: 1, earliest_due: '2026-10-03' }, now)[0]).toMatchObject({ text: 'Due 3 Oct', tone: 'urgent' })
     expect(tabIndicators(tab(['due']), { due_count: 3, earliest_due: '2026-09-29' }, now)[0]).toMatchObject({ text: 'Overdue · 3', tone: 'urgent' })
   })
   it('shows "N new" for unread and the plain number for all, with the caps of the list totals', () => {
@@ -51,7 +52,7 @@ describe('show more on tabs when there is room (layout.tab_detail)', () => {
     expect(detailRoom('full', true)).toBeNull()
     expect(detailRoom('minimal', false)).toBeNull()
     const list = tabIndicators(tab(['unread', 'all', 'due']), { unread: 3, all: 12, due_count: 1, earliest_due: '2026-10-04' }, now)
-    expect(pickIndicators(list, detailRoom('full', false)!).map((i) => i.text)).toEqual(['3 new', 'Due Oct 4', '12'])
+    expect(pickIndicators(list, detailRoom('full', false)!).map((i) => i.text)).toEqual(['3 new', 'Due 4 Oct', '12'])
   })
 
   const w = (compact: number, detail: number) => ({ compact, detail })

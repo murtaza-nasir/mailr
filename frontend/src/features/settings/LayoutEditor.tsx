@@ -223,7 +223,7 @@ export function LayoutEditor({ open, initial, isNew, active, busy, error, onSave
                 type="button"
                 className="icon-btn sm"
                 aria-label={tr('settings.layoutEditor.moveTabLeft')}
-                data-tip={tr('settings.layoutEditor.moveLeft', { count: tabIdx })}
+                data-tip={tabIdx === 1 ? tr('settings.layoutEditor.moveLeftBecomesFirst') : tr('settings.layoutEditor.moveLeft')}
                 disabled={tabIdx === 0}
                 onClick={() => moveTab(tabIdx, -1)}
               >

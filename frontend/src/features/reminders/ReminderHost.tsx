@@ -10,6 +10,7 @@
 
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
+import { useModalFocus } from '../../hooks/useModalFocus'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '../../api/client'
@@ -22,7 +23,7 @@ import { useActiveReminders, useReminderActions, useReminderSettings, useReminde
 import {
   EXPAND_PARAM, itemFromPayload, kindOfKey, newMissed, planBurst, SHEET_PARAM, stackOrder, staleTags, TRIAGE_PARAM, whenLine, type ReminderItem, type ReminderPayload,
 } from './logic'
-import { chimeOnce, claim, closeTag, permission, setOpener, showMissed, showReminder, showSummary, shownTags, viaWorker } from './notify'
+import { chimeOnce, claim, closeTag, permission, setOpener, setReminderSound, showMissed, showReminder, showSummary, shownTags, viaWorker } from './notify'
 import { ReminderSheet, useReminderPrefs } from './ReminderSheet'
 import { t as tr } from '../../i18n'
 
@@ -61,14 +62,6 @@ async function joinLink(p: ReminderPayload): Promise<string | null> {
   }
 }
 
-/** Settings → Notifications → "Missed reminders notice" (this device). */
-function missedNoticeOn(): boolean {
-  try {
-    return localStorage.getItem('mailr.reminders.missedNotice') !== '0'
-  } catch {
-    return true
-  }
-}
 
 /**
  * Without desktop notifications (no permission, or turned off for this browser), a reminder that
@@ -115,8 +108,11 @@ export function ReminderHost() {
   const seen = useRef(new Set<string>())
   const burst = useRef<ReminderPayload[]>([])
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const ctx = useRef({ prefs, desktop: true, items: [] as ReminderItem[], actions })
-  ctx.current = { prefs, desktop: settings.data?.web?.desktop !== false, items: active.data ?? [], actions }
+  const ctx = useRef({ prefs, desktop: true, missed: true, items: [] as ReminderItem[], actions })
+  // The missed-reminders notice and the sound are account settings (Settings → Notifications →
+  // Reminders), the same on every browser and on the phone.
+  ctx.current = { prefs, desktop: settings.data?.web?.desktop !== false, missed: settings.data?.missed !== false, items: active.data ?? [], actions }
+  useEffect(() => setReminderSound(settings.data?.sound === true), [settings.data?.sound])
 
   // A click on a notification opens the sheet (one key) or the triage queue (null).
   useEffect(() => {
@@ -171,7 +167,7 @@ export function ReminderHost() {
       // and then only the tab that claims the delivery.
       const rest: ReminderPayload[] = []
       for (const p of batch) {
-        if (p.missed && !missedNoticeOn()) continue
+        if (p.missed && !ctx.current.missed) continue
         if (await viaWorker(p)) {
           if (!p.missed) await chimeOnce(p.delivery ?? `${p.key}.${Math.floor(Date.now() / 60_000)}`)
         } else if (!p.delivery || (await claim(p.delivery))) rest.push(p)
@@ -216,7 +212,7 @@ export function ReminderHost() {
       firstLoad.current = false
       const announced = readAnnounced()
       const fresh = newMissed(items, announced)
-      if (fresh.length && permission() === 'granted' && ctx.current.desktop && missedNoticeOn()) void showMissed(fresh.length)
+      if (fresh.length && permission() === 'granted' && ctx.current.desktop && ctx.current.missed) void showMissed(fresh.length)
       for (const r of fresh) announced.add(r.key)
       if (fresh.length) writeAnnounced(announced)
     }
@@ -255,20 +251,13 @@ function SheetDialog({ k, mode, items, loading }: { k: string; mode: 'offset' | 
       toast({ message: tr('reminders.reminderHost.thatReminderWasAlreadyHandled') })
     }
   }, [loading, items, item])
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        close()
-      }
-    }
-    document.addEventListener('keydown', onKey, true)
-    return () => document.removeEventListener('keydown', onKey, true)
-  }, [])
+  // A modal: the focus moves in, Tab stays inside, Escape closes, the focus goes back on close.
+  const ref = useRef<HTMLDivElement>(null)
+  useModalFocus(ref, !!item, close)
   if (!item) return null
   return (
     <div className="scrim rm-triage-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="rm-triage rm-single" role="dialog" aria-modal="true" aria-label={item.title}>
+      <div ref={ref} className="rm-triage rm-single" role="dialog" aria-modal="true" aria-label={item.title}>
         <ReminderSheet key={`${item.key}|${mode ?? ''}`} item={item} actions={actions} onDone={close} onOpen={close} initialMode={mode} />
       </div>
     </div>

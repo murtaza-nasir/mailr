@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 
 /**
  * approval.approve_many and approval.deny on the Approvals screen: consecutive requests from one
- * requester of one kind are listed under one header ("claude-code wants to add 2 tasks") with Allow
+ * requester of one kind are listed under one header ("claude-code asks to add 2 tasks") with Allow
  * all and Deny all, each deciding exactly the listed requests once. Deny all asks first.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -67,10 +67,10 @@ class AllowAllTest {
     }
 
     @Test fun theHeaderNamesTheRequesterAndCountsTheKind() {
-        assertEquals("claude-code wants to add 2 tasks", groupHeader(pending.take(2)))
+        assertEquals("claude-code asks to add 2 tasks", groupHeader(pending.take(2)))
         assertEquals("this chat", groupSource(Approval(1, "session:x", chatSessionId = "x")))
         assertEquals("chat:x", MailrJson.decodeFromString(Approval.serializer(), """{"id":1,"subject":"session:x","chat_session_id":"x"}""").requesterKey)
-        assertEquals("Allowed 3 requests. 1 had already been decided.", allowedText(3, 1))
+        assertEquals("Approved 3 requests. 1 had already been decided.", allowedText(3, 1))
         assertEquals("Denied 2 requests.", allowedText(2, 0, approve = false))
     }
 
@@ -82,7 +82,7 @@ class AllowAllTest {
                     onDecideMany = { g, ok -> decided += g.map { it.id } to ok })
             }
         }
-        compose.onNodeWithText("claude-code wants to add 2 tasks").assertExists()
+        compose.onNodeWithText("claude-code asks to add 2 tasks").assertExists()
         assertEquals(1, compose.onAllNodesWithTag("approval-group").fetchSemanticsNodes().size)
         compose.onNodeWithTag("allow-all").performClick()
         assertEquals(listOf(listOf(53L, 54L) to true), decided)

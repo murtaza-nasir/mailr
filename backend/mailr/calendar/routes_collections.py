@@ -12,6 +12,7 @@ the tasks of a list to another list first. Token writes use the classes `calenda
 from __future__ import annotations
 
 import builtins
+import logging
 import re
 import uuid
 from datetime import UTC, datetime, timedelta, tzinfo
@@ -19,7 +20,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.calendar import client as cal
@@ -28,6 +29,7 @@ from mailr.calendar import tz as tzmod
 from mailr.calendar.describe import calendar_name
 from mailr.calendar.routes import (
     EXECUTORS,
+    Reminder,
     _collection_visible,
     _etag,
     _gated,
@@ -44,6 +46,7 @@ from mailr.db import get_db
 from mailr.i18n import ApiError
 from mailr.models import CalCollection, CalObject, Connector, User
 
+log = logging.getLogger("mailr.calendar")
 router = APIRouter(tags=["calendar"])
 
 _COLOR = r"^(#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?|)$"
@@ -65,10 +68,6 @@ async def _visible(db: AsyncSession, user_id: int, p: Any, calendar_id: int) -> 
 
 async def collection_dict(db: AsyncSession, user_id: int, coll: CalCollection, conn: Connector) -> dict[str, Any]:
     return mirror.collection_out(coll, conn, await mirror.kind_overrides(db, user_id))
-
-
-def _prefs(user: User) -> dict[str, dict[str, Any]]:
-    return {k: dict(v) for k, v in ((user.settings or {}).get("collection_prefs") or {}).items()}
 
 
 async def _set_prefs(db: AsyncSession, user_id: int, href: str, **kw: Any) -> None:
@@ -299,7 +298,7 @@ class CollectionIn(BaseModel):
     color: str | None = Field(None, pattern=_COLOR)
     connector_id: int | None = None
     # Minutes before; a list, or {"timed": [...], "all_day": [...]} for calendars.
-    default_reminders: builtins.list[int] | dict[str, builtins.list[int]] | None = None
+    default_reminders: builtins.list[Reminder] | dict[str, builtins.list[Reminder]] | None = None
 
 
 # ACT calendar.create @api, ACT list.create @api
@@ -320,7 +319,7 @@ class CollectionPatch(BaseModel):
     busy: bool | None = None
     notify: bool | None = None
     sort_order: int | None = None
-    default_reminders: builtins.list[int] | dict[str, builtins.list[int]] | None = None
+    default_reminders: builtins.list[Reminder] | dict[str, builtins.list[Reminder]] | None = None
     clear_default_reminders: bool = False
 
 
@@ -362,8 +361,8 @@ async def delete_collection_route(calendar_id: int, confirm: str = "", move_to: 
         raise ApiError(404, "calendar.calendar_not_found") from None
     if confirm != _name(coll):
         raise ApiError(400, "calendar.confirm_calendar_name")
-    count = len((await db.execute(select(CalObject.id).where(CalObject.collection_id == coll.id,
-                                                             CalObject.deleted_at.is_(None)))).all())
+    count = (await db.execute(select(func.count()).select_from(CalObject).where(
+        CalObject.collection_id == coll.id, CalObject.deleted_at.is_(None)))).scalar_one()
     cls = _class_for(coll)
     payload = {"op": "delete", "calendar_id": calendar_id, "confirm": confirm, "move_to": move_to}
     return await gated(db, p, cls, payload, target=coll.href,
@@ -601,7 +600,10 @@ async def import_ics(body: ImportIn, p: Principal = Depends(scope("calendar")), 
             skipped.append({"uid": uid, "summary": summary, "reason": "exists"})
         except Exception as e:  # noqa: BLE001
             await sp.rollback()
-            failed.append({"uid": uid, "summary": summary, "detail": str(e)[:200]})
+            failed.append({"uid": uid, "summary": summary,
+                           "detail": str(e)[:200] if isinstance(e, ValueError) else dav.public_reason(e)})
+            if not isinstance(e, ValueError):
+                log.warning("import of %s failed: %s", uid, str(e)[:500])
     from mailr.core.audit import audit
 
     result = {"calendar": coll.href, "calendar_id": coll.id, "imported": imported, "skipped": skipped,

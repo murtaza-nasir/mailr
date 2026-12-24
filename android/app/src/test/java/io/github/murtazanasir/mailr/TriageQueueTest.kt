@@ -1,6 +1,9 @@
 // ACT-SURFACES: android.triage
 package io.github.murtazanasir.mailr
 
+import io.github.murtazanasir.mailr.data.api.MailrJson
+import io.github.murtazanasir.mailr.data.api.TaskItem
+import kotlinx.coroutines.runBlocking
 import android.app.Application
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.semantics.Role
@@ -101,6 +104,20 @@ class TriageQueueTest {
         assertEquals(h.now.toLocalDate().plusDays(1), due.toLocalDate())
         assertEquals(h.now.plusHours(2).toLocalTime(), due.toLocalTime())
         h.until("the reminder ends") { h.reminder(h.taskReminder.key)!!.state == RState.DISMISSED }
+    }
+
+    /** task.reschedule of a repeating task from its reminder: this occurrence moves, the next ones keep their day. */
+    @Test fun aRepeatingTaskRescheduledFromItsReminderMovesThisOccurrence() {
+        val weekly = h.task.copy(recurring = true, rrule = "FREQ=WEEKLY")
+        runBlocking {
+            h.g.db.calendar().putTasks(listOf(io.github.murtazanasir.mailr.data.db.CalTaskEntity(weekly.uid, null, null, false,
+                h.now.plusHours(2).toInstant().toEpochMilli(), MailrJson.encodeToString(TaskItem.serializer(), weekly))))
+        }
+        queue(SheetTarget(h.taskReminder, task = weekly))
+        tap("Reschedule")
+        tile("same-tomorrow")
+        val rule = h.sent("PATCH", "/api/v1/tasks/t1")["recurrence"]!!.jsonPrimitive.content
+        assertEquals("FREQ=WEEKLY;BYDAY=" + h.now.plusHours(2).dayOfWeek.name.take(2), rule)
     }
 
     /** task.open_email: Email opens the conversation and leaves the card (and its reminder) as they were. */

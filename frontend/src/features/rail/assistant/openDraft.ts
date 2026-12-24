@@ -7,6 +7,7 @@ import { t as tr } from '../../../i18n'
 import { focusOpen } from '../../../lib/live/editors'
 import { useCompose } from '../../../stores/compose'
 import { toastError } from '../../../stores/ui'
+import { cancelPendingSend, type DraftRead } from '../../mail/outbox'
 
 export interface DraftToOpen {
   payload: ComposePayload
@@ -34,7 +35,8 @@ export async function openDraftById(draftId: number, conversationId: number | nu
     return
   }
   try {
-    const got = await api.get<{ payload: ComposePayload; version?: number | null }>(`/drafts/${draftId}`)
+    const got = await api.get<DraftRead>(`/drafts/${draftId}`)
+    await cancelPendingSend(got)
     st.open({ draftId, payload: got.payload, version: got.version ?? null, conversationId })
   } catch (e) {
     toastError(e, tr('rail.assistant.assistantPanel.couldNotOpenTheDraft'))

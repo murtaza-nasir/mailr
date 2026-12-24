@@ -5,8 +5,8 @@ const s = (status: Step['status']): Step => ({ id: String(Math.random()), name: 
 
 describe('step labels', () => {
   it('describes tool calls in plain words', () => {
-    expect(fallbackLabel('search_conversations', { q: 'budget' })).toBe('Searching your mail for “budget”')
-    expect(fallbackLabel('search_conversations', {})).toBe('Looking through your mail')
+    expect(fallbackLabel('search_conversations', { q: 'budget' })).toBe('Searching mail for “budget”')
+    expect(fallbackLabel('search_conversations', {})).toBe('Reading mail')
     expect(fallbackLabel('find_passages', { q: 'deadline' })).toBe('Finding passages about “deadline”')
     expect(fallbackLabel('get_person', { email: 'a@b.org' })).toBe('Looking up a@b.org')
     expect(fallbackLabel('create_event', {})).toBe('Create event')
@@ -34,10 +34,10 @@ describe('stepResult', () => {
     const bad = st('1', 'send_draft', 'failed', undefined, "'draft_id' is required")
     expect(stepResult(bad, [bad])).toBeUndefined()
   })
-  it('says retried when a later call of the same tool worked', () => {
+  it('says tried again when a later call of the same tool worked', () => {
     const bad = st('1', 'get_draft', 'failed', undefined, "'draft_id' is required")
     const ok = st('2', 'get_draft', 'done', 'draft read')
-    expect(stepResult(bad, [bad, ok])).toBe('retried')
+    expect(stepResult(bad, [bad, ok])).toBe('tried again')
     expect(stepResult(ok, [bad, ok])).toBe('draft read')
   })
 })

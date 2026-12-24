@@ -7,9 +7,9 @@ import type { AlsoCovers } from './grant'
 import type { CardHead } from './cardHead'
 import type { ApprovalOpen } from './openTarget'
 import type { Display, DisplayField, Outcome } from '../rail/assistant/present/types'
-import { cardToRef } from '../rail/assistant/cardRef'
-import type { ApprovalPreview, ApprovalRef } from '../rail/assistant/useAssistant'
+import type { ApprovalPreview } from '../rail/assistant/useAssistant'
 import { t } from '../../i18n'
+import { livePoll } from '../../api/livePoll'
 
 export interface PendingApproval {
   id: number
@@ -45,14 +45,10 @@ export function useApprovals(status = 'pending', opts: { refetchInterval?: numbe
   return useQuery<PendingApproval[]>({
     queryKey: approvalsKey(status),
     queryFn: ({ signal }) => api.get<PendingApproval[]>('/approvals', { status, limit: opts.limit ?? 100 }, signal),
-    refetchInterval: opts.refetchInterval ?? 30_000,
+    // The live stream refreshes the cards on every approval event; polling is the fallback.
+    refetchInterval: livePoll(opts.refetchInterval ?? 30_000),
     staleTime: 5_000,
   })
-}
-
-/** Adapt a pending action to the card the assistant also uses. */
-export function toRef(p: PendingApproval): ApprovalRef {
-  return cardToRef(p)
 }
 
 /** "Claude Code", Ambrose (the assistant's name), or the token name the backend recorded. */

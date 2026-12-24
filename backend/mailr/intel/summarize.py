@@ -11,12 +11,15 @@ a model call.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
+import time
 from pathlib import Path
 from typing import Any
 
+import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -74,6 +77,25 @@ async def _live(db: AsyncSession, user_id: int, msgs: list[Message]) -> list[Mes
 
 
 NOT_A_CONVERSATION = {"available": False, "reason": "There is no conversation to summarise."}
+MODEL_FAILED = {"available": False, "reason": "The language model did not answer. Try again later."}
+# How long a failed model call is remembered for a conversation: meanwhile the card stays hidden
+# and no new summary job is queued for it.
+FAILED_FOR_SECONDS = 600
+
+
+def _read_cache(path: Path, key: str) -> dict[str, Any] | None:
+    """The cached value for `key`, or None. A failure is kept only FAILED_FOR_SECONDS."""
+    if not path.exists():
+        return None
+    try:
+        c = json.loads(path.read_text())
+        if c.get("key") != key:
+            return None
+        if c.get("until") is not None and float(c["until"]) < time.time():
+            return None
+        return c["value"]
+    except (ValueError, KeyError, TypeError):
+        return None
 
 
 def summarizable(msgs: list[Message]) -> bool:
@@ -98,10 +120,15 @@ def drop_cached(user_id: int, conv_ids: list[int]) -> int:
     return n
 
 
-def _cache_path(user_id: int, conv_id: int) -> Path:
+def _cache_path(user_id: int, conv_id: int, subset: list[int] | None = None) -> Path:
+    """The owner's summary of a conversation, or (`subset`: the messages an API token may see)
+    a summary of part of it, kept apart so neither overwrites the other."""
     d = Path(get_settings().data_dir) / "cache" / "summaries" / str(user_id)
     d.mkdir(parents=True, exist_ok=True)
-    return d / f"{conv_id}.json"
+    if subset is None:
+        return d / f"{conv_id}.json"
+    tag = hashlib.sha256(",".join(map(str, sorted(subset))).encode()).hexdigest()[:12]
+    return d / f"{conv_id}.part-{tag}.json"
 
 
 def _transcript(msgs: list[Message]) -> str:
@@ -135,19 +162,14 @@ async def cached(db: AsyncSession, user: User, conv_id: int,
         raise LookupError(conv_id)
     if not summarizable(live):
         return dict(NOT_A_CONVERSATION)
-    path = _cache_path(user.id, conv_id)
-    if path.exists():
-        try:
-            c = json.loads(path.read_text())
-            if c.get("key") == f"v4:{ids[-1]}:{len(ids)}":
-                return c["value"]
-        except (ValueError, KeyError):
-            pass
-    return None
+    path = _cache_path(user.id, conv_id, ids if visible_ids is not None else None)
+    return _read_cache(path, f"v4:{ids[-1]}:{len(ids)}")
 
 
 async def summarize(db: AsyncSession, user: User, conv_id: int, *, force: bool = False,
-                    visible_ids: list[int] | None = None) -> dict[str, Any]:
+                    visible_ids: list[int] | None = None, principal: Any = None) -> dict[str, Any]:
+    """`visible_ids` and `principal`: an API token's call, summarising only the messages it may
+    see; its citations resolve with its own visibility."""
     conv = await db.get(Conversation, conv_id)
     if conv is None or conv.user_id != user.id:
         raise LookupError(conv_id)
@@ -162,14 +184,9 @@ async def summarize(db: AsyncSession, user: User, conv_id: int, *, force: bool =
     if not summarizable(msgs):
         return dict(NOT_A_CONVERSATION)
     key = f"v4:{msgs[-1].id}:{len(msgs)}"
-    path = _cache_path(user.id, conv_id)
-    if not force and path.exists():
-        try:
-            cached = json.loads(path.read_text())
-            if cached.get("key") == key:
-                return cached["value"]
-        except (ValueError, KeyError):
-            pass
+    path = _cache_path(user.id, conv_id, [m.id for m in msgs] if visible_ids is not None else None)
+    if not force and (hit := _read_cache(path, key)) is not None:
+        return hit
     sensitive = await touches_local_only(db, user.id, message_ids=[m.id for m in msgs])
     messages = [
         {"role": "system", "content": SYSTEM + await _reader(db, user)},
@@ -183,20 +200,44 @@ async def summarize(db: AsyncSession, user: User, conv_id: int, *, force: bool =
         return {"available": False, "reason": "No language model is configured."}
     except llm.LocalOnlyViolation as e:
         return {"available": False, "reason": str(e)}
-    text = out.get("content") or ""
-    try:
-        a, b = text.find("{"), text.rfind("}")
-        data = json.loads(text[a:b + 1])
-    except ValueError:
-        data = {"summary": [text.strip()[:800]], "action_items": [], "dates": []}
-    summary, actions, cites = await _cite(db, user, [str(x) for x in data.get("summary", [])[:6]],
-                                          [str(x) for x in data.get("action_items", [])[:8]])
+    except (llm.ModelError, httpx.HTTPError, TimeoutError) as e:
+        # Remembered for a while, so the card hides instead of waiting, and an open conversation
+        # does not queue a new job with every poll.
+        log.info("summary of conversation %s: the model failed (%s)", conv_id, e)
+        path.write_text(json.dumps({"key": key, "value": MODEL_FAILED, "until": time.time() + FAILED_FOR_SECONDS}))
+        return dict(MODEL_FAILED)
+    data = _parse_answer(out.get("content") or "")
+    summary, actions, cites = await _cite(db, principal or _Owner(user), data["summary"], data["action_items"], msgs)
     value = {"available": True, "summary": summary, "action_items": actions, "citations": cites,
-             "dates": data.get("dates", [])[:8],
+             "dates": data["dates"],
              "model": out.get("_model"), "endpoint": out.get("_endpoint"), "message_count": len(msgs),
              "local_only": sensitive}
     path.write_text(json.dumps({"key": key, "value": value}))
     return value
+
+
+def _parse_answer(content: str) -> dict[str, list]:
+    """The model's JSON answer in the shape the card reads, whatever an endpoint that ignores the
+    schema sent: a string is one item, an answer that is not an object is shown as text, and
+    dates keep only {what, when} strings. A thinking block is left out first."""
+    text = llm.strip_think(content)
+    try:
+        a, b = text.find("{"), text.rfind("}")
+        data = json.loads(text[a:b + 1]) if a >= 0 and b > a else None
+    except ValueError:
+        data = None
+    if not isinstance(data, dict):
+        return {"summary": [text.strip()[:800]], "action_items": [], "dates": []}
+
+    def items(v: Any, n: int) -> list[str]:
+        if isinstance(v, str):
+            v = [v]
+        return [str(x) for x in v[:n]] if isinstance(v, list) else []
+
+    dates = [{"what": d["what"], "when": d["when"]} for d in (data.get("dates") or [])
+             if isinstance(d, dict) and isinstance(d.get("what"), str) and isinstance(d.get("when"), str)]
+    return {"summary": items(data.get("summary"), 6), "action_items": items(data.get("action_items"), 8),
+            "dates": dates[:8] if isinstance(data.get("dates"), list) else []}
 
 
 async def _reader(db: AsyncSession, user: User) -> str:
@@ -213,8 +254,8 @@ async def _reader(db: AsyncSession, user: User) -> str:
 
 
 class _Owner:
-    """Resolves citations with the owner's own visibility (summaries are per user; token
-    callers get them filtered to visible messages by the route)."""
+    """Resolves citations with the owner's own visibility (a token's call passes its own
+    principal instead)."""
 
     def __init__(self, user: User):
         self.user = user
@@ -222,12 +263,14 @@ class _Owner:
         self.token = None
 
 
-async def _cite(db: AsyncSession, user: User, summary: list[str], actions: list[str]):
-    """Verify the model's citations in every item; numbering is shared across the summary."""
+async def _cite(db: AsyncSession, principal: Any, summary: list[str], actions: list[str], msgs: list[Message]):
+    """Verify the model's citations in every item; numbering is shared across the summary. Only
+    the summarised messages can be cited (`known`): a stray id never links to another email."""
     from mailr.intel import citations
 
     joined = "\n\u241e\n".join(summary + actions)  # a separator that never occurs in text
-    text, cites = await citations.resolve(db, _Owner(user), joined)
+    known = "\n".join(f"message {m.id}" for m in msgs)
+    text, cites = await citations.resolve(db, principal, joined, known=known)
     parts = text.split("\n\u241e\n")
     if len(parts) != len(summary) + len(actions):
         return summary, actions, []

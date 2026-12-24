@@ -98,6 +98,6 @@ class LanguageScreenshotTest(private val tag: String, private val qualifier: Str
 
     @Test fun settings() = shot("settings") {
         SettingsScreen(Prefs(), "Alex Morgan", "me@example.com", "https://mail.example.com", emptyList(),
-            SettingsCallbacks({}, {}, {}, {}, {}))
+            SettingsCallbacks({}, {}, {}, {}, {}), appVersion = SHOT_VERSION)
     }
 }

@@ -73,7 +73,3 @@ export function focusOpen(kind: LiveKind, id: string | number | null | undefined
   return false
 }
 
-export function isOpen(kind: LiveKind, id: string | number | null | undefined): boolean {
-  if (id == null) return false
-  return [...editors.values()].some((e) => e.kind === kind && e.id() != null && String(e.id()) === String(id))
-}

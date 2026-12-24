@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.models import AuditLog, Label
@@ -277,6 +277,46 @@ def _conv_summary(c: dict[str, Any], labels: dict[int, str]) -> dict[str, Any]:
     }
 
 
+async def visible_identities(db: AsyncSession, p: Any) -> list[tuple[Any, Any]]:
+    """The user's send-as identities the caller may see, with their account (or None): a token
+    limited to some accounts, or without local-only access, sees only those accounts'."""
+    from mailr.models import Connector, Identity
+
+    rows = (await db.execute(select(Identity).where(Identity.user_id == p.user_id).order_by(Identity.id))).scalars().all()
+    out = []
+    for i in rows:
+        c = await db.get(Connector, i.connector_id) if i.connector_id else None
+        if c is not None and not p.can_see_connector(c):
+            continue
+        out.append((i, c))
+    return out
+
+
+async def hidden_account_names(db: AsyncSession, p: Any) -> set[str]:
+    """Ids and addresses of the user's accounts the caller may not see, as `account:` takes them."""
+    from mailr.models import Connector, Identity
+
+    names: set[str] = set()
+    for c in (await db.execute(select(Connector).where(Connector.user_id == p.user_id))).scalars():
+        if p.can_see_connector(c):
+            continue
+        cfg = c.config or {}
+        names |= {str(c.id), str(cfg.get("email") or "").lower(), str((cfg.get("imap") or {}).get("username") or "").lower()}
+        names |= {str(e).lower() for e in (await db.execute(select(Identity.email).where(
+            Identity.connector_id == c.id))).scalars()}
+    return names - {""}
+
+
+async def label_named(db: AsyncSession, uid: int, name: str) -> Label | None:
+    """The user's label with this name, ignoring case. The name is compared as text, never as a
+    LIKE pattern, so `a_b` or `%` match only themselves."""
+    name = (name or "").strip()
+    if not name:
+        return None
+    return (await db.execute(select(Label).where(Label.user_id == uid, func.lower(Label.name) == name.lower())
+                             .order_by(Label.id))).scalars().first()
+
+
 async def _label_names(db: AsyncSession, uid: int) -> dict[int, str]:
     return dict((await db.execute(select(Label.id, Label.name).where(Label.user_id == uid))).all())
 
@@ -330,6 +370,10 @@ ADDITIVE_TOOLS = frozenset({"create_draft", "create_task", "create_event", "crea
                             "link_recording", "send_to_speakr", "draft_follow_up"})
 # Notes (agent/note_tools.py): reads change nothing; a new note only adds.
 READ_ONLY_TOOLS = READ_ONLY_TOOLS | {"list_notes", "get_note", "search_notes"}
+# Reads that were announced to MCP clients as destructive. note_history and table_history
+# can restore, so they stay out.
+READ_ONLY_TOOLS = READ_ONLY_TOOLS | {"meeting_prep", "list_screened_senders", "list_tables", "get_table",
+                                     "table_stats"}
 ADDITIVE_TOOLS = ADDITIVE_TOOLS | {"create_note"}
 OPEN_WORLD_TOOLS = frozenset({"send_draft", "rsvp", "create_event", "update_event", "cancel_event", "delete_event",
                               "share_recording", "send_to_speakr", "ask_recording", "manage_filter", "unsubscribe",
@@ -570,7 +614,6 @@ from mailr.agent.calendar_common import (  # noqa: E402,F401
 from mailr.agent.calendar_tools import (  # noqa: E402,F401
     get_calendar_defaults,
     _WHEN_ARGS,
-    _TIMES_NOTE,
     _tool_range,
     search_events,
     list_calendar,

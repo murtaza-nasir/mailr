@@ -55,7 +55,17 @@ def mailto_allowed(m: Message, address: str) -> bool:
 
 
 def mailto_address(url: str) -> str:
-    return unquote(urlsplit(url).path).strip().lower()
+    """The one address of a mailto link, or "" when it names several (RFC 6068 allows a comma
+    list) or is not a plain address: such a link is not used (`_choose` offers the web link)."""
+    from mailr.core.compose import AddressError, canonical_address
+
+    raw = unquote(urlsplit(url).path).strip()
+    if "," in raw:
+        return ""
+    try:
+        return canonical_address(raw)
+    except AddressError:
+        return ""
 
 
 def _parse(header: str) -> tuple[list[str], list[str]]:

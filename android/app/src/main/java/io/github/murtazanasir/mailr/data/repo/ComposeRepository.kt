@@ -17,8 +17,6 @@ class ComposeRepository(private val api: MailrApi, private val mail: MailReposit
 
     suspend fun prefill(messageId: Long, mode: String): ComposePayload = api.replyPrefill(messageId, mode)
 
-    suspend fun loadDraft(id: Long): ComposePayload = api.draft(id).payload
-
     /** The draft with its live version (live editing: the composer's base). */
     suspend fun loadDraftDetail(id: Long): io.github.murtazanasir.mailr.data.api.DraftDetail = api.draft(id)
 

@@ -454,4 +454,3 @@ function AddressBookSection() {
   )
 }
 
-export default PeopleTab

@@ -52,14 +52,14 @@
     </plurals>
     <string name="appr_session_help_12h">此代理可在 12 小时内执行 %1$s，无需询问，且接受任何输入。此类待处理请求也将被批准。</string>
     <string name="appr_session_help_chat">此代理可在本次对话中执行 %1$s，无需询问，且接受任何输入。此类待处理请求也将被批准。</string>
-    <string name="appr_always_help">此代理和操作的常设规则。请在网页版的“设置”→“代理与 API”中更改。此类待处理请求也会被批准。</string>
+    <string name="appr_always_help">此代理和操作的常设规则。请在网页版的“设置 → 代理与 API → 权限”中更改。此类待处理请求也会被批准。</string>
     <string name="appr_outcome_done">已完成</string>
     <string name="appr_outcome_running">运行中</string>
     <string name="appr_outcome_failed">失败</string>
     <string name="appr_outcome_denied">已拒绝</string>
     <string name="appr_outcome_expired">已过期</string>
     <string name="appr_sending_again">正在重新发送…</string>
-    <string name="appr_allowed">已允许</string>
+    <string name="appr_allowed">已批准</string>
     <string name="appr_denied">已拒绝</string>
     <plurals name="appr_waiting_description">
         <item quantity="other">%d 项代理操作待处理</item>
@@ -67,7 +67,7 @@
     <string name="appr_source_this_chat">此对话</string>
     <string name="appr_source_an_agent">某个智能体</string>
     <plurals name="appr_allowed_count">
-        <item quantity="other">已允许 %d 个请求。</item>
+        <item quantity="other">已批准 %d 个请求。</item>
     </plurals>
     <plurals name="appr_skipped">
         <item quantity="other"> %d 个已决定。</item>
@@ -85,15 +85,13 @@
         <item quantity="other">%1$d 个提醒（%2$d 个已错过）</item>
     </plurals>
     <string name="appr_nothing_waiting">无待处理事项</string>
-    <string name="appr_waiting_for_you_list">等待您处理：%1$s</string>
+    <string name="appr_waiting_for_you_list">待处理：%1$s</string>
     <string name="appr_an_agent_action">一项智能体操作</string>
     <string name="appr_review">查看</string>
     <string name="appr_an_agent">某个智能体</string>
     <string name="appr_arrival_line">来自 %1$s 的审批请求</string>
     <string name="appr_arrival_more">%1$s · 还有 %2$d 项</string>
-    <string name="appr_allow_each_once">允许这些操作各一次？</string>
-    <string name="appr_allow_all_n">允许全部 %1$d 项</string>
-    <string name="appr_allow_all">全部允许</string>
+    <string name="appr_allow_all">全部批准</string>
     <string name="appr_deny_all">全部拒绝</string>
     <plurals name="appr_deny_all_title">
         <item quantity="other">拒绝全部 %d 个请求？</item>
@@ -104,7 +102,7 @@
     <string name="appr_group_fold">折叠这些请求</string>
     <string name="appr_group_unfold">显示这些请求</string>
     <string name="appr_cancel">取消</string>
-    <string name="appr_waiting_for_you">等待您处理</string>
+    <string name="appr_waiting_for_you">待处理</string>
     <string name="appr_back">返回</string>
     <string name="appr_cant_load">无法加载审批</string>
     <string name="appr_try_again">重试</string>

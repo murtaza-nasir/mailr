@@ -226,6 +226,9 @@
   min-width: 240px;
   max-width: 300px;
 }
+.desk-app .d-header {
+  display: contents;
+}
 .desk-app .d-toolbar .search-box {
   height: 30px;
   border-radius: var(--radius-sm);
@@ -300,7 +303,7 @@
   color: var(--on-primary-container);
 }
 /* Calendar and Tasks draw their own left column: on wide screens the folder pane steps aside. */
-@media (min-width: 901px) {
+@media (min-width: 720px) {
   .desk-app.on-app .d-folders {
     display: none;
   }
@@ -344,6 +347,9 @@
 }
 .desk-app .d-folders-head .n {
   text-align: end;
+}
+.desk-app .d-folders-head .n > svg {
+  vertical-align: -2px;
 }
 .desk-app .d-account {
   display: flex;
@@ -482,6 +488,10 @@
 .desk-app .d-labels-tree .nav-item {
   margin-inline-start: 16px;
   width: calc(100% - 16px);
+}
+/* The caret and ⋮ beside a label's link sit over the link, which starts 16 px in. */
+.desk-app .d-labels-tree .nav-row > .caret {
+  margin-inline-start: 16px;
 }
 
 /* ---------- main: table over preview ---------- */
@@ -1022,8 +1032,13 @@
   margin-block: 8px 12px;
   margin-inline: 16px 12px;
 }
-.desk-app .inline-compose > span {
-  width: 32px !important;
+.desk-app .inline-compose-gap {
+  width: 32px;
+}
+@media (max-width: 600px) {
+  .desk-app .inline-compose {
+    margin: 8px;
+  }
 }
 
 /* status bar */
@@ -1129,7 +1144,7 @@
 
 /* ---------- phones ---------- */
 
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   [data-ui-theme='desk'] .desk-app {
     grid-template-rows: 48px 1fr;
     grid-template-columns: 1fr;
@@ -1198,7 +1213,7 @@
     bottom: 0;
   }
 }
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   .desk-app .d-row.narrow .d-dot {
     display: none;
   }

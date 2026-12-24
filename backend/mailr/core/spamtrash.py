@@ -11,8 +11,6 @@ still find its signals.
 
 from __future__ import annotations
 
-HIDDEN_ROLES = ("junk", "trash")
-
 
 def live_sql(alias: str = "m") -> str:
     """SQL condition: the message `alias` (a messages row) is in neither Spam nor Trash."""

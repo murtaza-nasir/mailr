@@ -6,7 +6,7 @@
 // ACT event.search @web.calendar, ACT task.search @web.tasks, ACT note.search @web.notes (the box pre-scoped to the app)
 
 import { ArrowLeft, ChevronDown, Clock, Folder, Search, SlidersHorizontal, Tag, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useLabels, usePeople } from '../../api/hooks'
 import { Avatar } from '../../components/bits'
@@ -51,6 +51,21 @@ export function focusSearch(scope?: SearchScope) {
 type Suggestion = { kind: 'person' | 'recent' | 'search' | 'complete'; text: string; q: string; email?: string; name?: string; icon?: 'person' | 'label' | 'folder' }
 type AppScope = 'calendar' | 'tasks' | 'notes'
 const isAppScope = (s: SearchScope): s is AppScope => s === 'calendar' || s === 'tasks' || s === 'notes'
+
+/** "Search calendar": a sentence of its own per scope, so each language words it whole. */
+function searchText(scope: SearchScope): string {
+  if (scope === 'calendar') return tr('search.searchBar.searchCalendar')
+  if (scope === 'tasks') return tr('search.searchBar.searchTasks')
+  if (scope === 'notes') return tr('search.searchBar.searchNotes')
+  return tr('search.searchBar.searchMail')
+}
+
+function searchForText(scope: SearchScope, trimmed: string): string {
+  if (scope === 'calendar') return tr('search.searchBar.searchCalendarFor', { trimmed })
+  if (scope === 'tasks') return tr('search.searchBar.searchTasksFor', { trimmed })
+  if (scope === 'notes') return tr('search.searchBar.searchNotesFor', { trimmed })
+  return tr('search.searchBar.searchMailFor', { trimmed })
+}
 
 export function SearchBar() {
   const [params] = useSearchParams()
@@ -124,7 +139,7 @@ export function SearchBar() {
         out.push({ kind: 'person', text: displayName(p), email: p.email, name: p.name, q: `${head}from:${p.email}`.trim() })
       }
     }
-    out.push({ kind: 'search', text: scope === 'all' ? tr('search.searchBar.searchEverythingFor', { trimmed }) : tr('search.searchBar.searchFor', { scopeLabel: scopeLabel(scope).toLowerCase(), trimmed }), q: trimmed })
+    out.push({ kind: 'search', text: scope === 'all' ? tr('search.searchBar.searchEverythingFor', { trimmed }) : searchForText(scope, trimmed), q: trimmed })
     return out
   }, [focused, adv, trimmed, lastWord, people.data, mailLike, scope, opWord, labels, value])
 
@@ -189,7 +204,9 @@ export function SearchBar() {
       return
     }
     if (!t) {
-      nav(mailPath('inbox'))
+      // An empty Enter clears a mail search on screen (as the Back arrow does) and otherwise
+      // does nothing: it never leaves the page for the inbox.
+      if (app === 'mail' && urlQ) nav(mailPath('inbox'))
       return
     }
     saveRecent(t)
@@ -220,7 +237,8 @@ export function SearchBar() {
   }
 
   const open = (focused && suggestions.length > 0) || adv
-  const label = scope === 'all' ? tr('common.search') : tr('search.searchBar.search', { scopeLabel: scopeLabel(scope).toLowerCase() })
+  const panelId = `search-panel${useId().replace(/:/g, '')}`
+  const label = scope === 'all' ? tr('common.search') : searchText(scope)
 
   return (
     <div className="search" ref={wrapRef} role="search">
@@ -241,7 +259,9 @@ export function SearchBar() {
           aria-label={label}
           role="combobox"
           aria-autocomplete="list"
-          aria-expanded={open}
+          aria-expanded={open && !adv}
+          aria-controls={open && !adv ? panelId : undefined}
+          aria-activedescendant={open && !adv && active >= 0 ? `${panelId}-${active}` : undefined}
           data-testid="search-input"
           onChange={(e) => {
             typed.current = true
@@ -302,7 +322,8 @@ export function SearchBar() {
         )}
       </div>
       {open && (
-        <div className="search-panel" role="listbox">
+        // The suggestions are a listbox; the search options form is not.
+        <div className="search-panel" id={panelId} role={adv ? undefined : 'listbox'} aria-label={adv ? undefined : tr('common.search')}>
           {adv ? (
             <AdvancedSearchForm
               initialQuery={value}
@@ -317,6 +338,7 @@ export function SearchBar() {
               <button
                 type="button"
                 key={`${s.kind}-${s.q}`}
+                id={`${panelId}-${i}`}
                 className="menu-item"
                 role="option"
                 aria-selected={i === active}

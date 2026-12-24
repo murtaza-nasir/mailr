@@ -35,7 +35,7 @@ for (const theme of ['classic', 'cards'] as const) {
       await expect(card(page, 'Weekly Letters')).toContainText('Mailing list')
 
       await nora.getByRole('button', { name: 'Allow' }).click()
-      const toast = page.getByText('Allowed Nora Pitch: their mail is in your Inbox')
+      const toast = page.getByText('Allowed Nora Pitch: their mail goes to the Inbox')
       await expect(toast).toBeVisible()
       await expect(nora).toHaveCount(0)
       // On a phone the toast sits over the cards' buttons until it goes.

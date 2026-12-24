@@ -126,7 +126,13 @@ class ReminderAlertActivity : ComponentActivity() {
             var now by remember { mutableLongStateOf(AppClock.millis()) }
             var locked by remember { mutableStateOf(isLocked()) }
             LaunchedEffect(key) {
+                val opened = AppClock.millis()
                 while (true) {
+                    // The screen stays lit for a minute, then times out as usual; after five minutes the
+                    // full-screen alert closes and the reminder waits in the shade.
+                    val shown = AppClock.millis() - opened
+                    if (shown >= ALERT_LIT_MS) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    if (shown >= ALERT_OPEN_MS) { finish(); return@LaunchedEffect }
                     val r = g.reminders.reminder(key)
                     // Handled here, on another device or in the shade: the screen goes too.
                     if (r == null || r.state != RState.SHOWN) { finish(); return@LaunchedEffect }
@@ -183,6 +189,9 @@ class ReminderAlertActivity : ComponentActivity() {
     }
 
     companion object {
+        /** How long the alert keeps the screen lit, and how long it stays open. */
+        internal const val ALERT_LIT_MS = 60_000L
+        internal const val ALERT_OPEN_MS = 5 * 60_000L
         const val EXTRA_KEY = "key"
 
         fun intent(context: Context, key: String): Intent = Intent(context, ReminderAlertActivity::class.java).putExtra(EXTRA_KEY, key)

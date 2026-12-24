@@ -103,14 +103,10 @@ async def list_attachments(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 
 @tool("get_attachment",
-      "Fetch one attachment of a message in a form you can read. Images (PNG, JPEG, GIF, WebP) come back "
-      "as an image, upright, scaled so the long side is at most max_px, without metadata. PDFs come "
-      "back as their text plus one page as an image (`page`, default 1; with `page`, only that page's "
-      "text). Text, Markdown, CSV, JSON, calendar files, HTML and attached emails come back as text "
-      "(at most 200,000 characters), and so do Word, Excel and PowerPoint files and their OpenDocument "
-      "counterparts (.docx, .xlsx, .pptx, .odt, .ods, .odp) and RTF: sheets as comma-separated lines per "
-      "sheet (capped), slides with their notes. Other types return only name, size and type. Files over 25 MB "
-      "are refused. " + UNTRUSTED,
+      "Fetch one attachment in a form you can read: images as an image (long side at most max_px, no "
+      "metadata); PDFs as text plus one page as an image (`page`); text, HTML, attached emails and office "
+      "files (Word, Excel, PowerPoint, OpenDocument, RTF) as text, at most 200,000 characters. Other types: "
+      "name, size and type only. Over 25 MB: refused. " + UNTRUSTED,
       _obj({"message_id": {"type": "integer"},
             "attachment": {"type": ["integer", "string"],
                            "description": "the index from list_attachments or get_message_body, or the file name"},

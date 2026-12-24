@@ -17,7 +17,7 @@
     <string name="chats_open_failed">Couldn\'t open the chat. Check the connection.</string>
     <string name="chats_empty_title">No chats yet</string>
     <!-- %1$s is Ambrose's name. -->
-    <string name="chats_empty_hint">Your chats with %1$s show here.</string>
+    <string name="chats_empty_hint">Chats with %1$s are listed here.</string>
     <string name="chats_load_failed">Couldn\'t load chats.</string>
     <string name="chats_offline_title">You\'re offline</string>
     <string name="chats_offline_hint">Chats show when you\'re connected.</string>

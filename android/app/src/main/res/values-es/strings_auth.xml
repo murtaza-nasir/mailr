@@ -4,5 +4,5 @@
     <string name="auth_handover_not_notes">Solo la aplicación Notas puede usar esta sesión.</string>
     <string name="auth_handover_invalid">Solicitud de inicio de sesión no válida.</string>
     <string name="auth_handover_signed_out">La aplicación Mailr no tiene sesión iniciada.</string>
-    <string name="auth_handover_unreachable">No se pudo conectar con tu servidor. %1$s</string>
+    <string name="auth_handover_unreachable">No se pudo conectar con el servidor. %1$s</string>
 </resources>

@@ -201,3 +201,7 @@ object PhoneBusy {
             }
         })
 }
+
+/** The body of POST /api/v1/calendar/phone-calendars/remove: the calendars this phone sent, at sign-out. */
+@kotlinx.serialization.Serializable
+data class PhoneCalendarRemove(val keys: List<String>)

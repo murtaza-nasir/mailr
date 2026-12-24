@@ -388,7 +388,7 @@ async def test_citations_resolve_tables_and_rows(client, user, app):
         text, cites = await citations.resolve(db, p, f"Best set [[table:{t['id']}#{row['id']}]] in [[table:{t['id']}]].")
         assert text == "Best set [1](mailr-cite:1) in [2](mailr-cite:2)."
         assert cites[0]["kind"] == "table" and cites[0]["title"] == "Squat day" and cites[0]["row"] == row["id"]
-        assert cites[0]["url"].endswith(f"/tables/t/{t['id']}/r/{row['id']}") and cites[1]["title"] == "Workouts"
+        assert cites[0]["url"].endswith(f"/notes/tables/{t['id']}/r/{row['id']}") and cites[1]["title"] == "Workouts"
         from mailr.core.users import create_user
 
         other = await create_user(db, f"o-{uuid.uuid4().hex[:8]}@example.com", "Other", password="test-password-123")

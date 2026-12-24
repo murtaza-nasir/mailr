@@ -110,7 +110,7 @@ private fun GrantItem(label: String, help: String) {
 
 /** "claude-code · 1 hr ago": who asked and when, for the card's head line. */
 fun requestedLine(a: Approval): String =
-    listOfNotNull(a.actor.ifBlank { AppText.get(R.string.more_an_agent) }, Format.parse(a.createdAt)?.let { Format.relative(it) })
+    listOfNotNull(a.actor.ifBlank { AppText.get(R.string.appr_an_agent) }, Format.parse(a.createdAt)?.let { Format.relative(it) })
         .joinToString(" · ")
 
 /** How many other waiting requests the card's grants also approve: "Allow for 12 hours" first, else "Always allow". */

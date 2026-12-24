@@ -150,7 +150,6 @@ _SCHEMA = {
 }
 
 # How a run went, as a code the clients turn into words (Settings → Ambrose → Memory).
-ERRORS = ("model_failed", "cut_off", "unreadable", "gave_up")
 
 
 @handler("kb.embed")
@@ -540,7 +539,7 @@ async def extract_for_user(user_id: int, *, force: bool = False) -> dict[str, An
             # The mail stays unread (the cursor does not move) until the owner reviews some.
             now = datetime.now(UTC)
             state["extract_at"] = now.isoformat()
-            _record(state, {"at": now.isoformat(), "messages": 0, "suggested": 0, "error": None, "full": True,
+            _record(state, {"at": now.isoformat(), "messages": 0, "suggested": 0, "error": None, "full": True, "waiting": MAX_WAITING,
                             **({"expired": expired} if expired else {})})
             prof.state = state
             return {"messages": 0, "suggested": 0, "full": True}

@@ -94,7 +94,10 @@ def settings_for(user: User) -> tuple[str, float]:
     mode = st.get("spam_classifier", DEFAULT_MODE)
     if mode not in ("off", "score", "junk"):
         mode = DEFAULT_MODE
-    return mode, float(st.get("spam_junk_score", DEFAULT_JUNK_SCORE))
+    try:
+        return mode, float(st.get("spam_junk_score", DEFAULT_JUNK_SCORE))
+    except (TypeError, ValueError):
+        return mode, DEFAULT_JUNK_SCORE
 
 
 def suspect_score(user: User | None) -> float | None:

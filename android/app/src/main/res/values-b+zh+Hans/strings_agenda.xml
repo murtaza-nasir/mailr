@@ -11,7 +11,7 @@
     <string name="agenda_nothing_today">今天没有其他安排</string>
     <string name="agenda_empty">近期无安排</string>
     <string name="agenda_no_tasks">无到期任务</string>
-    <string name="agenda_sign_in">登录以查看您的日程</string>
+    <string name="agenda_sign_in">登录以显示日程</string>
     <string name="agenda_talk_cd">与 %1$s 对话。%2$s %3$s %4$s</string>
     <string name="agenda_weather_cd">%1$s，最高 %2$s，最低 %3$s。打开天气应用</string>
     <string name="agenda_day_cd">%s。在日历中打开此日期</string>
@@ -64,9 +64,9 @@
     <string name="agenda_settings_app_any">选择任意应用</string>
     <string name="agenda_settings_app_weather">天气应用</string>
     <string name="agenda_settings_app_all">所有应用</string>
-    <string name="agenda_settings_privacy">天气预报由 Open-Meteo 提供，无需注册账号。仅发送四舍五入后的位置或城市名称。天气数据绝不会通过您的服务器或语言模型传输。</string>
+    <string name="agenda_settings_privacy">天气预报由此手机向 Open-Meteo 请求，无需账户，仅发送四舍五入后的位置或城市名称。天气数据绝不会经过 Mailr 服务器传输，也不会发送给语言模型。</string>
     <string name="agenda_settings_done">完成</string>
-    <string name="agenda_settings_search_failed">城市搜索需要网络连接。请在恢复联网后重试。</string>
+    <string name="agenda_settings_search_failed">无网络连接，无法搜索城市。请在联网后重试。</string>
     <string name="agenda_weather_word">天气</string>
     <string name="agenda_no_weather_app">未找到天气应用</string>
 </resources>

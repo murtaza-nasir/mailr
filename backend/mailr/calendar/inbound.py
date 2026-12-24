@@ -51,14 +51,15 @@ from typing import Any
 from icalendar import Calendar
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from mailr import i18n
 from mailr.calendar import ical, itip, tz
 from mailr.core.jobs import handler
 from mailr.models import Message, User
 
 log = logging.getLogger("mailr.calendar.inbound")
 
-VERB = {"ACCEPTED": "accepted", "DECLINED": "declined", "TENTATIVE": "tentatively accepted",
-        "DELEGATED": "delegated", "NEEDS-ACTION": "has not answered"}
+REPLIED = {"ACCEPTED": "reply_accepted", "DECLINED": "reply_declined", "TENTATIVE": "reply_tentative",
+           "DELEGATED": "reply_delegated", "NEEDS-ACTION": "reply_no_answer_yet"}
 STAMP_PARAM = "X-MAILR-REPLY-STAMP"
 
 
@@ -101,16 +102,12 @@ def _verified(auth: dict[str, str], sender: str) -> bool:
     return authres.verified_for(auth, dom)
 
 
-UNVERIFIED = {
-    "REPLY": "An answer from an unverified sender; your calendar was not changed",
-    "REQUEST": "An update from an unverified sender; your calendar was not changed",
-    "CANCEL": "A cancellation from an unverified sender; your calendar was not changed",
-    "ADD": "An invitation from an unverified sender; it was not added to your calendar",
-}
+UNVERIFIED = {"REPLY": "unverified_reply", "REQUEST": "unverified_request", "CANCEL": "unverified_cancel",
+              "ADD": "unverified_add"}
 
 
 def _pending(method: str, uid: str, **kw: Any) -> dict[str, Any]:
-    return _result(False, UNVERIFIED["ADD" if kw.pop("add", False) else method], method, uid, pending=True,
+    return _result(False, _t(UNVERIFIED["ADD" if kw.pop("add", False) else method]), method, uid, pending=True,
                    verified=False, **kw)
 
 
@@ -136,9 +133,26 @@ def _times(comp: Any, cal: Any, tz: Any) -> tuple[Any, ...]:
                  for k in ("dtstart", "dtend")) + (ical.rrule_str(comp),)
 
 
+def _t(key: str, **params: Any) -> i18n.Text:
+    return i18n.text(f"calendar_inbound.{key}", **params)
+
+
 def _result(applied: bool, detail: str, method: str, uid: str = "", **kw: Any) -> dict[str, Any]:
-    return {"applied": applied, "detail": detail, "method": method, "uid": uid,
-            "at": datetime.now(UTC).isoformat(), **kw}
+    """The outcome kept on the message: `detail` in English, `detail_msg` to show it in the
+    reader's language (`localized`)."""
+    out = {"applied": applied, "detail": str(detail), "method": method, "uid": uid,
+           "at": datetime.now(UTC).isoformat(), **kw}
+    if (m := i18n.msg_of(detail)) is not None:
+        out["detail_msg"] = m
+    return out
+
+
+def localized(itip_out: Any, lang: str) -> Any:
+    """A stored outcome with `detail` in `lang` (outcomes kept before translation stay English)."""
+    if not isinstance(itip_out, dict) or not i18n.is_msg(itip_out.get("detail_msg")):
+        return itip_out
+    return {**{k: v for k, v in itip_out.items() if k != "detail_msg"},
+            "detail": i18n.render(itip_out["detail_msg"], lang, fallback=itip_out.get("detail"))}
 
 
 async def handle(db: AsyncSession, user: User, m: Message, raw: bytes, *, confirmed: bool = False,
@@ -157,20 +171,20 @@ async def handle(db: AsyncSession, user: User, m: Message, raw: bytes, *, confir
         return await forwarded.handle(db, user, m, raw, fwd, approved=approved, confirmed=confirmed)
     ics = itip.find_calendar_part(raw)
     if ics is None:
-        return _result(False, "No calendar data", "")
+        return _result(False, _t("no_data"), "")
     inc = await parse_incoming(ics)
     if inc is None:
-        return _result(False, "Couldn't read the calendar data", "")
+        return _result(False, _t("unreadable"), "")
     method = str(inc.get("method", "") or "").upper()
     comps = list(inc.walk("VEVENT"))
     if not comps:
-        return _result(False, "No event in the calendar data", method)
+        return _result(False, _t("no_event"), method)
     uid = str(comps[0].get("uid", "") or "")
     auth = _auth_of(raw)
     if _auth_failed(auth):
-        return _result(False, "Couldn't verify the sender; the calendar was not changed", method, uid)
+        return _result(False, _t("sender_unverified"), method, uid)
     if len(_senders(raw)) > 1:
-        return _result(False, "The message names more than one sender; the calendar was not changed", method, uid)
+        return _result(False, _t("many_senders"), method, uid)
     sender = (m.from_email or "").lower()
     verified = confirmed or _verified(auth, sender)
     me = await mirror.my_addresses(db, user.id)
@@ -183,11 +197,11 @@ async def handle(db: AsyncSession, user: User, m: Message, raw: bytes, *, confir
         if obj is None:
             if method == "REQUEST":
                 return await _maybe_add(db, user, inc, sender, me, uid, verified)
-            return _result(False, "Not in your calendar", method, uid)
+            return _result(False, _t("not_in_calendar"), method, uid)
         return await _from_organizer(db, user, obj, inc, comps, sender, me, user_tz, method, uid, verified)
     if method == "COUNTER":
         return _counter(obj, inc, comps[0], sender, user_tz, uid, verified)
-    return _result(False, f"{method or 'This message'} is not applied", method, uid)
+    return _result(False, _t("method_not_applied", method=method) if method else _t("message_not_applied"), method, uid)
 
 
 async def parse_incoming(ics: bytes) -> Calendar | None:
@@ -213,12 +227,12 @@ def _counter(obj: Any, inc: Calendar, c: Any, sender: str, user_tz: Any, uid: st
     proposed = {"start": ical.out_when(start), "end": ical.out_when(end),
                 "recurrence_id": itip._occurrence(c.get("recurrence-id"))}
     if not ok:
-        return _result(False, "A proposal for an event you do not organise", "COUNTER", uid, proposed=proposed,
+        return _result(False, _t("counter_not_organiser"), "COUNTER", uid, proposed=proposed,
                        counter=False, verified=verified)
     if not verified:
-        return _result(False, f"A proposal from an unverified sender ({sender})", "COUNTER", uid,
+        return _result(False, _t("counter_unverified", sender=sender), "COUNTER", uid,
                        proposed=proposed, counter=True, verified=False, sender=sender)
-    return _result(False, "Proposed a new time", "COUNTER", uid, proposed=proposed, counter=True, verified=True,
+    return _result(False, _t("counter"), "COUNTER", uid, proposed=proposed, counter=True, verified=True,
                    sender=sender)
 
 
@@ -227,17 +241,17 @@ def _structure_problem(comps: list[Any], uid: str, organizer: str, me: set[str])
     has the UID, names the organizer as ORGANIZER (never one of my addresses), and there is at
     most one master."""
     if organizer in me:
-        return "The organiser is one of your own addresses"
+        return _t("own_organiser")
     masters = 0
     for c in comps:
         if str(c.get("uid", "") or "") != uid:
-            return "The message mixes components of different events"
+            return _t("mixed_events")
         if c.get("organizer") is None or ical.addr(c.get("organizer")).lower() != organizer:
-            return "Every part of the event must name the same organiser"
+            return _t("organiser_differs")
         if c.get("recurrence-id") is None:
             masters += 1
     if masters > 1:
-        return "The message describes the event twice"
+        return _t("event_twice")
     return None
 
 
@@ -252,36 +266,36 @@ async def _reply(db: AsyncSession, user: User, obj: Any, inc: Calendar, comp: An
     from mailr.calendar import writer
 
     if obj is None:
-        return _result(False, "Not in your calendar", "REPLY", uid)
+        return _result(False, _t("not_in_calendar"), "REPLY", uid)
     if not obj.is_organizer or (obj.organizer or "").lower() not in me:
-        return _result(False, "You do not organise this event", "REPLY", uid)
+        return _result(False, _t("not_organiser"), "REPLY", uid)
     atts = ical.as_list(comp.get("attendee"))
     if len(atts) != 1:
-        return _result(False, "The reply must name exactly one guest", "REPLY", uid)
+        return _result(False, _t("reply_one_guest"), "REPLY", uid)
     who = ical.addr(atts[0]).lower()
     if who != sender:
-        return _result(False, "The sender is not the guest named in the reply", "REPLY", uid)
+        return _result(False, _t("reply_wrong_sender"), "REPLY", uid)
     partstat = str(atts[0].params.get("PARTSTAT", "")).upper()
-    if partstat not in VERB:
-        return _result(False, "The reply has no answer", "REPLY", uid)
+    if partstat not in REPLIED:
+        return _result(False, _t("reply_no_answer"), "REPLY", uid)
     rid = _rid_key(comp, inc, user_tz)
     stored = Calendar.from_ical(obj.ics)
     target = _find_comp(stored, rid, user_tz) if rid else _find_comp(stored, "", user_tz)
     master = _find_comp(stored, "", user_tz)
     ref = target if target is not None else master
     if ref is None:
-        return _result(False, "Not in your calendar", "REPLY", uid)
+        return _result(False, _t("not_in_calendar"), "REPLY", uid)
     guests = {ical.addr(a).lower(): a for a in ical.as_list(ref.get("attendee"))}
     if who not in guests:
-        return _result(False, "Not on the guest list", "REPLY", uid, attendee=who)
+        return _result(False, _t("not_a_guest"), "REPLY", uid, attendee=who)
     if int(comp.get("sequence", 0) or 0) < int(ref.get("sequence", 0) or 0):
-        return _result(False, "Outdated: the event changed after this reply", "REPLY", uid, attendee=who)
+        return _result(False, _t("reply_outdated"), "REPLY", uid, attendee=who)
     stamp = _stamp(comp) or datetime.now(UTC)
     prev = guests[who].params.get(STAMP_PARAM)
     if prev:
         try:
             if stamp <= datetime.strptime(str(prev), "%Y%m%dT%H%M%SZ").replace(tzinfo=UTC):
-                return _result(False, "An older reply; a newer one was applied", "REPLY", uid, attendee=who)
+                return _result(False, _t("reply_older"), "REPLY", uid, attendee=who)
         except ValueError:
             pass
     comment = ical.text_of(comp, "comment")[:1000]
@@ -311,7 +325,7 @@ async def _reply(db: AsyncSession, user: User, obj: Any, inc: Calendar, comp: An
             tgt.add("attendee", a, encode=0)
 
     await writer.rmw(db, user.id, None, obj, apply)
-    return _result(True, f"{name} {VERB[partstat]} — calendar updated", "REPLY", uid, attendee=who,
+    return _result(True, _t(REPLIED[partstat], name=name), "REPLY", uid, attendee=who,
                    partstat=partstat, comment=comment or None, recurrence_id=rid or None)
 
 
@@ -319,17 +333,17 @@ def organizer_problem(obj: Any, inc: Calendar, comps: list[Any], sender: str, me
                       method: str, uid: str) -> dict[str, Any] | None:
     """Why an organizer's REQUEST or CANCEL may not change my copy (the result to record), or None."""
     if obj.is_organizer:
-        return _result(False, "You organise this event", method, uid)
+        return _result(False, _t("you_organise"), method, uid)
     org_in = next((ical.addr(c.get("organizer")).lower() for c in comps if c.get("organizer") is not None), "")
     if not org_in or org_in != (obj.organizer or "").lower() or org_in != sender:
-        return _result(False, "Not from the organiser of your copy", method, uid)
+        return _result(False, _t("not_from_organiser_copy"), method, uid)
     bad = _structure_problem(comps, uid, sender, me)
     if bad:
         return _result(False, bad, method, uid)
     if method == "REQUEST":
         why = _rule_problem(inc, user_tz)
         if why:
-            return _result(False, f"Not applied: {why}", method, uid)
+            return _result(False, _t("not_applied_why", why=i18n.msg_of(why) or why), method, uid)
     stored = Calendar.from_ical(obj.ics)
     for c in comps:
         rid = _rid_key(c, inc, user_tz)
@@ -338,7 +352,7 @@ def organizer_problem(obj: Any, inc: Calendar, comps: list[Any], sender: str, me
         seq_in, seq = int(c.get("sequence", 0) or 0), int(ref.get("sequence", 0) or 0)
         st_in, st = _stamp(c), _stamp(ref)
         if seq_in < seq or (seq_in == seq and not (st_in and st and st_in > st)):
-            return _result(False, "Outdated: your copy is newer", method, uid)
+            return _result(False, _t("copy_newer"), method, uid)
     return None
 
 
@@ -375,7 +389,7 @@ async def _from_organizer(db: AsyncSession, user: User, obj: Any, inc: Calendar,
 
         await writer.rmw(db, user.id, None, obj, cancel)
         rid = _rid_key(comps[0], inc, user_tz)
-        return _result(True, "Cancelled by the organiser — calendar updated", method, uid, recurrence_id=rid or None)
+        return _result(True, _t("cancelled"), method, uid, recurrence_id=rid or None)
 
     time_changed = False
     previous: dict[str, Any] | None = None
@@ -435,9 +449,9 @@ async def _from_organizer(db: AsyncSession, user: User, obj: Any, inc: Calendar,
     # The organizer's zone: the one their start is written in (null for all-day and floating times).
     _, org_tz, floating = ical.value(comps[0].get("dtstart"), inc, user_tz)
     await writer.rmw(db, user.id, None, obj, update)
-    detail = "Updated by the organiser — calendar updated"
+    detail = _t("updated")
     if time_changed:
-        detail = "The organiser changed the time — calendar updated"
+        detail = _t("time_changed")
     return _result(True, detail, method, uid, time_changed=time_changed, previous=previous,
                    organizer_tz=None if floating else tz.iana(org_tz))
 
@@ -449,21 +463,21 @@ async def _maybe_add(db: AsyncSession, user: User, inc: Calendar, sender: str, m
     from mailr.calendar import writer
 
     if (user.settings or {}).get("calendar_add_new_invites", "off") != "needs_action":
-        return _result(False, "Not in your calendar", "REQUEST", uid)
+        return _result(False, _t("not_in_calendar"), "REQUEST", uid)
     comps = list(inc.walk("VEVENT"))
     org = next((ical.addr(c.get("organizer")).lower() for c in comps if c.get("organizer") is not None), "")
     if not org or org != sender:
-        return _result(False, "Not from the organiser", "REQUEST", uid)
+        return _result(False, _t("not_from_organiser"), "REQUEST", uid)
     bad = _structure_problem(comps, uid, sender, me)
     if bad:
         return _result(False, bad, "REQUEST", uid)
     why = _rule_problem(inc)
     if why:
-        return _result(False, f"Not added: {why}", "REQUEST", uid)
+        return _result(False, _t("not_added_why", why=i18n.msg_of(why) or why), "REQUEST", uid)
     mine = next((ical.addr(a) for c in comps for a in ical.as_list(c.get("attendee")) if ical.addr(a).lower() in me),
                 None)
     if mine is None:
-        return _result(False, "You are not on the guest list", "REQUEST", uid)
+        return _result(False, _t("you_not_guest"), "REQUEST", uid)
     if not verified:
         return _pending("REQUEST", uid, add=True)
     out = ical.new_calendar()
@@ -476,7 +490,7 @@ async def _maybe_add(db: AsyncSession, user: User, inc: Calendar, sender: str, m
         out.add_component(x)
     coll = await writer.target_collection(db, user.id, None, None, "event")
     await writer.create(db, user.id, coll, out, uid)
-    return _result(True, "Added to your calendar as Needs reply", "REQUEST", uid)
+    return _result(True, _t("added"), "REQUEST", uid)
 
 
 @handler("calendar.itip_incoming")
@@ -499,5 +513,5 @@ async def itip_incoming(payload: dict[str, Any], ctx) -> None:
             log.warning("iTIP message %s not applied: %s", payload["message_id"], e)
             await db.rollback()
             m = await db.get(Message, payload["message_id"])
-            out = _result(False, "The calendar server did not accept the change", "")
+            out = _result(False, _t("server_refused"), "")
         m.upstream = {**(m.upstream or {}), "itip": out}

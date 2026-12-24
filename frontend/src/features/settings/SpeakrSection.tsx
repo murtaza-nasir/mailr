@@ -1,5 +1,5 @@
 import { assistantNameNow } from '../rail/assistant/useAssistantName'
-// Settings → Mail → Mail accounts → Speakr (speakr.connect, speakr.sync).
+// Settings → Mail → Accounts → Mail accounts → Speakr (speakr.connect, speakr.sync).
 // In the wizard, you enter the Speakr address and an API token, test them, and connect with the
 // data class chosen beside its reason (local-only by default). The card has the sync status and
 // counts, Sync now, Pause or Resume, Keep away from hosted models, the switches for edits,

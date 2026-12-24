@@ -14,7 +14,7 @@
     <string name="chats_delete_failed">Suppression impossible. Vérifiez la connexion.</string>
     <string name="chats_open_failed">Impossible d\'ouvrir la conversation. Vérifiez la connexion.</string>
     <string name="chats_empty_title">Aucune conversation</string>
-    <string name="chats_empty_hint">Vos conversations avec %1$s s\'affichent ici.</string>
+    <string name="chats_empty_hint">Les discussions avec %1$s s\'affichent ici.</string>
     <string name="chats_load_failed">Impossible de charger les conversations.</string>
     <string name="chats_offline_title">Vous êtes hors ligne</string>
     <string name="chats_offline_hint">Les conversations s\'affichent lorsque vous êtes connecté.</string>

@@ -202,8 +202,7 @@ async def seed(db: AsyncSession, user_id: int) -> None:
         if n not in have:
             db.add(Skill(user_id=user_id, name=n, builtin=True, source="builtin", enabled=True,
                          **{k: v for k, v in BUILTINS[n].items()}))
-    prof.state = {**(prof.state or {}), "skills_seeded": sorted(seeded | set(missing))}
-    await db.flush()
+    await profile.set_state_keys(db, prof, {"skills_seeded": sorted(seeded | set(missing))})
 
 
 def reset_fields(name: str) -> dict[str, Any]:
@@ -267,7 +266,7 @@ def _tokens(text: str) -> list[tuple[str, bool]]:
 async def _skills_place(db: AsyncSession, user_id: int) -> str:
     from mailr.knowledge import profile
 
-    return f"Settings → {await profile.name_of(db, user_id)} → Skills"
+    return f"Settings → {await profile.name_of(db, user_id)} → Routines → Skills"
 
 
 async def resolve(db: AsyncSession, user_id: int, text: str) -> Invocation:
@@ -277,7 +276,7 @@ async def resolve(db: AsyncSession, user_id: int, text: str) -> Invocation:
         return Invocation(text=text)
     rows = {s.name: s for s in await all_for(db, user_id)}
     inv = Invocation(text=text)
-    where = None  # "Settings → Ambrose → Skills", with the user's name for the assistant
+    where = None  # "Settings → Ambrose → Routines → Skills", with the user's name for the assistant
     from mailr.agent.commands import RESERVED
 
     for n, explicit in toks:

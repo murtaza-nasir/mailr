@@ -1,6 +1,6 @@
 """The slow-request log (8 Oct 2026).
 
-An API request that takes longer than MAILR_SLOW_REQUEST_MS (default 2000; 0 turns it off) is
+An API request that takes longer than MAILR_SLOW_REQUEST_MS (default 1000; 0 turns it off) is
 logged as one warning line on the `mailr.slow` logger:
 
     slow request: GET /api/v1/conversations/{cid} 200 in 2345 ms; db 2100 ms in 14 queries; pool wait 0 ms

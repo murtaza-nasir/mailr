@@ -289,7 +289,7 @@
   gap: 4px 16px;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 719px) {
   .set-row {
     grid-template-columns: 1fr;
     gap: 8px;
@@ -939,3 +939,15 @@
 .vision-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; max-width: 240px; }
 .vision-row > span { max-width: 100%; color: var(--text-2); }
 .vision-row .select { width: auto; padding-block: 2px; font-size: 12px; }
+
+/* Admin → Users on a phone: each user is a card, its fields labelled, its actions in
+   one wrapping row, so nothing sits off screen. */
+@media (max-width: 640px) {
+  .users-table thead { display: none; }
+  .users-table, .users-table tbody, .users-table tr, .users-table td { display: block; width: 100%; }
+  .users-table tr { border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; margin-bottom: 10px; }
+  .users-table td { border: 0; padding: 4px 0; }
+  .users-table td[data-label] { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  .users-table td[data-label]::before { content: attr(data-label); color: var(--text-3); font-size: 12.5px; }
+  .users-table .users-actions { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 6px; }
+}

@@ -1,7 +1,7 @@
 // ACT-SURFACES: web.recordings
 // The Recordings app's list logic (web.recordings: recording.search, recording.view): filters,
 // counts, day groups and the highlighted summary line.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { applyFilter, counts, dayTitle, filterTitle, groupByDay, highlight, identities, nameKey, statusKind, statusLabel, type RecItem } from './model'
 import { parseRecordingsPath, recordingsPath } from '../../lib/routes'
 
@@ -88,11 +88,18 @@ describe('participant.merge grouping', () => {
 
 describe('recording.view list', () => {
   it('groups by local day, newest first, undated last', () => {
-    const groups = groupByDay([...ITEMS].reverse(), NOW)
-    expect(groups.map((g) => g.title.split(',')[0])).toEqual(['Today', 'Yesterday', dayTitle(new Date(2026, 8, 25), NOW).split(',')[0], 'Thu', 'Sat', 'No date'])
-    expect(groups.map((g) => g.items.map((r) => r.recording_id))).toEqual([[1], [2], [3], [4], [5], [6]])
-    expect(dayTitle(new Date(2026, 8, 25, 9), NOW)).toBe(new Date(2026, 8, 25).toLocaleDateString(undefined, { weekday: 'long' }))
-    expect(dayTitle(new Date(2025, 11, 30), NOW)).toContain('2025')
+    // A US browser: English dates follow its region (month first, 12-hour clock).
+    vi.stubGlobal('window', {})
+    vi.stubGlobal('navigator', { language: 'en-US', languages: ['en-US'] })
+    try {
+      const groups = groupByDay([...ITEMS].reverse(), NOW)
+      expect(groups.map((g) => g.title.split(',')[0])).toEqual(['Today', 'Yesterday', dayTitle(new Date(2026, 8, 25), NOW).split(',')[0], 'Thu', 'Sat', 'No date'])
+      expect(groups.map((g) => g.items.map((r) => r.recording_id))).toEqual([[1], [2], [3], [4], [5], [6]])
+      expect(dayTitle(new Date(2026, 8, 25, 9), NOW)).toBe(new Date(2026, 8, 25).toLocaleDateString(undefined, { weekday: 'long' }))
+      expect(dayTitle(new Date(2025, 11, 30), NOW)).toContain('2025')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('two recordings on one day share a group, the later one first', () => {

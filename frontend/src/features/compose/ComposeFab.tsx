@@ -32,3 +32,13 @@ export function ComposeFab() {
     </button>
   )
 }
+
+/** Compose in the top bar of a short phone-width screen (200 % zoom on a laptop), where the
+ *  floating button would sit on a row; styles/phone.css shows one or the other. */
+export function TopBarCompose() {
+  return (
+    <button type="button" className="icon-btn short-compose no-print" onClick={() => useCompose.getState().open()} aria-label={t('common.compose')} data-tip={t('common.composeC')}>
+      <Pencil />
+    </button>
+  )
+}

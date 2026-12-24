@@ -71,7 +71,7 @@ class AccountHealthTest(private val dark: Boolean) {
 
     @Test fun theSummaryLineMatchesTheWeb() {
         assertNull(AccountHealthText.summary(emptyList(), now, rel))
-        assertEquals(AccountHealth("ok", "Your account is syncing. Last synced 5 min ago."),
+        assertEquals(AccountHealth("ok", "The account is syncing. Last synced 5 min ago."),
             AccountHealthText.summary(listOf(acct(1, "Home", "ok", "Up to date")), now, rel))
         assertEquals("All 2 accounts are syncing. Last synced 5 min ago.",
             AccountHealthText.summary(listOf(acct(1, "Home", "ok", "Up to date"), acct(2, "Work", "syncing", "Syncing")), now, rel)?.text)

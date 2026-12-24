@@ -14,6 +14,54 @@
     <string name="cal_op_move_task">Переместить задачу %s</string>
     <string name="cal_op_skip">Пропустить %s</string>
     <string name="cal_op_change_calendar">Изменить %s</string>
+    <plurals name="cal_op_bulk_complete">
+        <item quantity="one">Выполнить %d задачу</item>
+        <item quantity="few">Выполнить %d задачи</item>
+        <item quantity="many">Выполнить %d задач</item>
+        <item quantity="other">Выполнить %d задачи</item>
+    </plurals>
+    <plurals name="cal_op_bulk_reopen">
+        <item quantity="one">Вернуть в работу %d задачу</item>
+        <item quantity="few">Вернуть в работу %d задачи</item>
+        <item quantity="many">Вернуть в работу %d задач</item>
+        <item quantity="other">Вернуть в работу %d задачи</item>
+    </plurals>
+    <plurals name="cal_op_bulk_reschedule">
+        <item quantity="one">Изменить срок %d задачи</item>
+        <item quantity="few">Изменить срок %d задач</item>
+        <item quantity="many">Изменить срок %d задач</item>
+        <item quantity="other">Изменить срок %d задачи</item>
+    </plurals>
+    <plurals name="cal_op_bulk_move">
+        <item quantity="one">Переместить %d задачу</item>
+        <item quantity="few">Переместить %d задачи</item>
+        <item quantity="many">Переместить %d задач</item>
+        <item quantity="other">Переместить %d задачи</item>
+    </plurals>
+    <plurals name="cal_op_bulk_tag">
+        <item quantity="one">Добавить тег к %d задаче</item>
+        <item quantity="few">Добавить тег к %d задачам</item>
+        <item quantity="many">Добавить тег к %d задачам</item>
+        <item quantity="other">Добавить тег к %d задачам</item>
+    </plurals>
+    <plurals name="cal_op_bulk_untag">
+        <item quantity="one">Убрать тег у %d задачи</item>
+        <item quantity="few">Убрать тег у %d задач</item>
+        <item quantity="many">Убрать тег у %d задач</item>
+        <item quantity="other">Убрать тег у %d задачи</item>
+    </plurals>
+    <plurals name="cal_op_bulk_priority">
+        <item quantity="one">Изменить приоритет %d задачи</item>
+        <item quantity="few">Изменить приоритет %d задач</item>
+        <item quantity="many">Изменить приоритет %d задач</item>
+        <item quantity="other">Изменить приоритет %d задачи</item>
+    </plurals>
+    <plurals name="cal_op_bulk_delete">
+        <item quantity="one">Удалить %d задачу</item>
+        <item quantity="few">Удалить %d задачи</item>
+        <item quantity="many">Удалить %d задач</item>
+        <item quantity="other">Удалить %d задачи</item>
+    </plurals>
     <string name="cal_op_keep_my_change">Сохранить мои изменения</string>
     <string name="cal_op_snooze_reminder">Отложить напоминание</string>
     <string name="cal_op_restore_reminder">Восстановить напоминание</string>
@@ -57,7 +105,7 @@
     <string name="today_date_summary">%1$s · %2$s</string>
     <string name="today_undo">Отменить</string>
     <string name="today_undo_cd">Отмена: %s снова открыт</string>
-    <string name="today_sign_in">Войдите, чтобы увидеть свой день</string>
+    <string name="today_sign_in">Войдите, чтобы показать сегодняшний день</string>
     <string name="today_now">Сейчас</string>
     <string name="today_next_line">%1$s · %2$s</string>
     <string name="today_next_overdue">Просрочено · %s</string>
@@ -90,11 +138,14 @@
     <string name="cal_banner_reminders_off">Напоминания отключены</string>
     <string name="cal_banner_reminders_off_body">Разрешите уведомления, чтобы получать напоминания о мероприятиях и задачах.</string>
     <string name="cal_banner_turn_on">Включить</string>
+    <string name="cal_banner_event_reminders_off">Напоминания о событиях отключены</string>
+    <string name="cal_banner_task_reminders_off">Напоминания о задачах отключены</string>
+    <string name="cal_banner_channel_off_body">Этот тип уведомлений отключён в настройках Android, поэтому эти напоминания не показываются.</string>
     <string name="cal_banner_late">Напоминания могут поступать с задержкой</string>
     <string name="cal_banner_late_body">Разрешите будильники и напоминания, чтобы они приходили вовремя.</string>
     <string name="cal_banner_allow">Разрешить</string>
     <string name="cal_banner_offline">Нет подключения</string>
-    <string name="cal_banner_offline_body">Показаны данные с этого телефона. Изменения будут отправлены, когда вы снова будете в сети.</string>
+    <string name="cal_banner_offline_body">Показаны данные с этого телефона. Изменения будут отправлены, когда появится сеть.</string>
     <string name="cal_could_not_do">Не удалось выполнить действие: %s</string>
     <string name="cal_error_fallback">ошибка</string>
     <string name="cal_undo">Отменить</string>
@@ -141,7 +192,7 @@
     <string name="cal_quick_keep_as_text">Оставить как текст</string>
     <string name="cal_alert_close_cd">Закрыть; напоминание останется</string>
     <string name="cal_alert_unlock">Разблокировать</string>
-    <string name="cal_alert_unlock_to_see">Разблокируйте телефон, чтобы увидеть это напоминание</string>
+    <string name="cal_alert_unlock_to_see">Разблокируйте, чтобы показать это напоминание</string>
     <string name="cal_alert_snooze_10_min">Отложить на 10 мин</string>
     <string name="cal_alert_more_choices">Другие варианты</string>
     <plurals name="cal_alert_starts_in">
@@ -236,7 +287,7 @@
     <string name="cal_cancel">Отмена</string>
     <string name="cal_custom_more">Настроить…</string>
     <string name="cal_moment_relative">%1$s (%2$s)</string>
-    <string name="cal_moment_remind">Напоминание за %s</string>
+    <string name="cal_moment_remind">Напоминание %s</string>
     <string name="cal_moment_arrow">→ %s</string>
     <string name="cal_wheel_day">День</string>
     <string name="cal_wheel_hour">Час</string>
@@ -296,8 +347,8 @@
     <string name="cal_prep_counts"> · %s</string>
     <string name="cal_prep_nothing_yet">Пока ничего нет</string>
     <string name="cal_prep_gathering">Сбор данных…</string>
-    <string name="cal_prep_empty">Нечего готовить: нет записей, цепочек, задач или заметок с этими участниками.</string>
-    <string name="cal_prep_empty_hidden">Нечего готовить: нет записей, цепочек, задач или заметок с этими участниками. Некоторые элементы, доступные только локально, скрыты.</string>
+    <string name="cal_prep_empty">Нечего готовить: нет более ранних записей, цепочек, задач или заметок с этими гостями.</string>
+    <string name="cal_prep_empty_hidden">Нечего готовить: нет более ранних записей, цепочек, задач или заметок с этими гостями. Некоторые элементы с режимом «только локально» скрыты.</string>
     <string name="cal_prep_summary_failed">Не удалось составить краткое содержание.</string>
     <string name="cal_prep_summarising">Сводка…</string>
     <string name="cal_prep_summarise">Краткое содержание</string>
@@ -395,7 +446,7 @@
     <string name="cal_scope_this_event">Это мероприятие</string>
     <string name="cal_scope_following">Это и последующие</string>
     <string name="cal_scope_all_events">Все мероприятия</string>
-    <string name="cal_scope_all_task_hint">Последующие тоже перенесутся на новый день.</string>
+    <string name="cal_scope_all_task_hint">Последующие повторения тоже переносятся на новый день.</string>
     <string name="cal_scope_all_event_hint">Изменённые события сохранят своё время.</string>
     <plurals name="cal_send_cancellation">
         <item quantity="one">Отправить уведомление об отмене %d гостю?</item>
@@ -416,23 +467,30 @@
         <item quantity="other">Отправить обновление %d гостям?</item>
     </plurals>
     <string name="cal_send_cancellation_body">Гости получат письмо об отмене.</string>
-    <string name="cal_send_invitation_body">Гости получат приглашение по электронной почте. Правила подтверждения для исходящих применяются.</string>
+    <string name="cal_send_invitation_body">Гости получат приглашение по электронной почте. Действуют правила подтверждения для исходящих.</string>
     <string name="cal_send_update_body">Гости получат новые данные по электронной почте.</string>
     <string name="cal_dont_send">Не отправлять</string>
     <string name="cal_conflict_title">Изменено в другом месте</string>
-    <string name="cal_conflict_body_task">Эта задача изменилась на другом устройстве, пока ваше изменение ожидало отправки.</string>
-    <string name="cal_conflict_body_event">Это мероприятие изменилось на другом устройстве, пока ваше изменение ожидало отправки.</string>
+    <string name="cal_conflict_body_task">Эта задача изменилась на другом устройстве до отправки этого изменения.</string>
+    <string name="cal_conflict_body_event">Это событие изменилось на другом устройстве до отправки этого изменения.</string>
     <string name="cal_conflict_theirs">Их версия</string>
-    <string name="cal_conflict_yours">Ваша версия</string>
+    <string name="cal_conflict_yours">Версия этого телефона</string>
     <string name="cal_conflict_keep_theirs">Оставить их</string>
     <string name="cal_conflict_use_mine">Использовать мою</string>
     <string name="cal_conflict_keep_both">Оставить обе</string>
+    <string name="cal_conflict_delete_anyway">Всё равно удалить</string>
+    <string name="cal_conflict_deleted_here">Удалено на этом телефоне</string>
+    <string name="cal_conflict_answered_here">Ответ с этого телефона: %s</string>
+    <string name="cal_conflict_moved_here">Перемещено на этом телефоне</string>
+    <string name="cal_conflict_skipped_here">Пропущено на этом телефоне</string>
+    <string name="cal_conflict_completed_here">Выполнено на этом телефоне</string>
+    <string name="cal_conflict_reopened_here">Возвращено в работу на этом телефоне</string>
     <string name="cal_calendar_colour">Цвет календаря</string>
     <string name="cal_previous_year">Предыдущий год</string>
     <string name="cal_next_year">Следующий год</string>
     <string name="cal_go_to_month">Перейти к %1$s %2$d</string>
     <string name="cal_pick_a_day">Выберите день…</string>
-    <string name="cal_travel_banner">Ваш телефон находится в %s. Показывать время в:</string>
+    <string name="cal_travel_banner">Этот телефон находится в %s. Показывать время в:</string>
     <string name="cal_travel_home">Дом (%s)</string>
     <plurals name="cal_offline_waiting">
         <item quantity="one">Нет сети · ожидает %d изменение</item>
@@ -441,18 +499,18 @@
         <item quantity="other">Нет сети · ожидают %d изменений</item>
     </plurals>
     <string name="cal_offline_showing">Нет сети · показаны данные с этого телефона</string>
-    <string name="cal_sync_problem_auth">Сервер календаря по адресу %1$s отклонил имя пользователя или пароль. Если пароль был изменен, отключите эту учетную запись в веб-интерфейсе и подключите ее заново с новым паролем.</string>
-    <string name="cal_sync_problem_not_found">Сервер календаря по адресу %1$s больше не содержит календарей по этому адресу. Возможно, он перемещен или отключен. Проверьте адрес или отключите эту учетную запись, если вы больше ею не пользуетесь.</string>
+    <string name="cal_sync_problem_auth">Сервер календаря %1$s отклонил имя пользователя или пароль. Если пароль был изменен, отключите эту учетную запись в веб-версии и подключите ее заново с новым паролем.</string>
+    <string name="cal_sync_problem_not_found">На %1$s по этому адресу больше нет календарей. Возможно, сервер календаря перемещен или отключен. Проверьте адрес или отключите эту учетную запись, если она больше не используется.</string>
     <string name="cal_sync_problem_tls">Не удалось проверить сертификат безопасности %1$s, поэтому соединение не установлено. Возможно, срок действия сертификата истек или адрес теперь указывает на другой сервер. Проверьте адрес или попросите администратора сервера продлить сертификат.</string>
     <string name="cal_sync_problem_unreachable">Не удалось связаться с сервером календаря по адресу %1$s. Возможно, он отключен или указан неверный адрес. Синхронизация возобновится, когда сервер снова станет доступен.</string>
-    <string name="cal_sync_problem_server">Сервер календаря по адресу %1$s сообщил об ошибке. Обычно это временное явление. Синхронизация возобновится, когда сервер снова заработает.</string>
-    <string name="cal_sync_problem_blocked">Этот сервер Mailr не подключается к %1$s: адрес частный или локальный либо не использует https. Укажите публичный адрес https сервера календаря или обратитесь к администратору.</string>
+    <string name="cal_sync_problem_server">Сервер календаря %1$s вернул ошибку, обычно временную. Синхронизация возобновится, когда сервер снова заработает.</string>
+    <string name="cal_sync_problem_blocked">Подключение к %1$s не выполняется: адрес частный или локальный либо не использует HTTPS. Укажите публичный адрес HTTPS сервера календаря или обратитесь к администратору.</string>
     <string name="cal_sync_problem_partial">Сервер календаря по адресу %1$s предоставил только часть календаря. Ничего не было удалено, и календарь будет снова прочитан при следующей синхронизации.</string>
     <string name="cal_sync_problem_unknown">Не удалось выполнить синхронизацию с %1$s. Техническое сообщение находится в разделе «Сведения».</string>
     <string name="cal_sync_problem_somewhere">адрес учетной записи</string>
     <string name="cal_group_mailr">Календарь Mailr</string>
-    <string name="cal_group_shared">Общие с вами</string>
-    <string name="cal_group_phone">Календари с вашего телефона</string>
+    <string name="cal_group_shared">Общие</string>
+    <string name="cal_group_phone">Календари телефона</string>
     <string name="cal_group_links">Ссылки на календари</string>
     <string name="cal_remove_from_my_calendar">Удалить из моего календаря</string>
     <string name="cal_open_on_web">Открыть в веб-версии</string>
@@ -501,7 +559,7 @@
     <string name="cal_find_needs_connection">Для поиска времени требуется подключение.</string>
     <string name="cal_find_failed">Не удалось найти свободное время.</string>
     <string name="cal_find_title">Найти время</string>
-    <string name="cal_find_subtitle">Свободно в ваших календарях, в рабочее время.</string>
+    <string name="cal_find_subtitle">Свободное время в рабочие часы</string>
     <string name="cal_find_no_buffer">Без резерва</string>
     <plurals name="cal_find_buffer">
         <item quantity="one">Резерв %d мин</item>
@@ -533,7 +591,7 @@
     <string name="cal_fab_event">Мероприятие</string>
     <string name="cal_fab_task">Задача</string>
     <string name="cal_not_set_up">Календарь ещё не настроен</string>
-    <string name="cal_not_set_up_body">Завершите настройку в веб-версии (Настройки → Календарь и задачи).</string>
+    <string name="cal_not_set_up_body">Завершите настройку в веб-версии (Настройки → Календарь и задачи → Аккаунты).</string>
     <string name="cal_check_again">Проверить снова</string>
     <string name="cal_scope_change_task">Изменить повторяющуюся задачу</string>
     <string name="cal_move_to">Переместить в</string>
@@ -542,7 +600,7 @@
     <string name="cal_scope_change_event">Изменить повторяющееся мероприятие</string>
     <string name="cal_no_guests_to_email">Нет гостей для отправки письма</string>
     <string name="cal_discard_title">Отменить изменения?</string>
-    <string name="cal_discard_body">Ваши изменения будут потеряны.</string>
+    <string name="cal_discard_body">Изменения не сохраняются.</string>
     <string name="cal_discard">Не сохранять</string>
     <string name="cal_keep_editing">Продолжить редактирование</string>
     <string name="cal_view_schedule">Расписание</string>
@@ -555,25 +613,25 @@
     <string name="cal_calendars">Календари</string>
     <string name="cal_offline_showing_full">Нет подключения. Показаны данные с этого телефона.</string>
     <string name="cal_overlaps">Пересекается с %1$s %2$s–%3$s</string>
-    <string name="cal_saved_offline_invites">Сохранено на этом телефоне. Приглашения будут отправлены, когда вы снова будете в сети.</string>
-    <string name="cal_saved_offline">Сохранено на этом телефоне. Отправлено в очередь до восстановления подключения.</string>
+    <string name="cal_saved_offline_invites">Сохранено на этом телефоне. Приглашения будут отправлены, когда появится сеть.</string>
+    <string name="cal_saved_offline">Сохранено на этом телефоне. В очереди до появления сети.</string>
     <string name="cal_event_added_invites">Мероприятие добавлено · приглашения отправлены</string>
     <string name="cal_event_added">Мероприятие добавлено</string>
     <string name="cal_event_updated">Мероприятие обновлено</string>
     <string name="cal_event_deleted">Мероприятие удалено</string>
     <string name="cal_deleted">Удалено</string>
-    <string name="cal_rsvp_queued">%s · организатор будет уведомлен при восстановлении подключения</string>
+    <string name="cal_rsvp_queued">%s · организатор получит уведомление, когда появится сеть</string>
     <string name="cal_rsvp_sent">%s · организатор будет уведомлен</string>
     <string name="cal_moved_to">Перемещено в %s</string>
-    <string name="cal_moved_to_queued">Перемещено в %s · отправлено в очередь до восстановления подключения</string>
+    <string name="cal_moved_to_queued">Перемещено в %s · в очереди до появления сети</string>
     <string name="cal_deleted_elsewhere">Мероприятие удалено в другом месте</string>
     <string name="cal_restored_as_new">Восстановлено как новое мероприятие</string>
     <string name="cal_ends_at">Завершается %s</string>
     <string name="cal_all_day_on">Весь день %s</string>
     <string name="cal_rescheduled_to">Перенесено на %s</string>
-    <string name="cal_rescheduled_to_queued">Перенесено на %s · отправлено в очередь до восстановления подключения</string>
+    <string name="cal_rescheduled_to_queued">Перенесено на %s · в очереди до появления сети</string>
     <string name="cal_event_deleted_cancellation">Мероприятие удалено · уведомление об отмене отправлено</string>
-    <string name="cal_syncs_when_online">отправлено в очередь до восстановления подключения</string>
+    <string name="cal_syncs_when_online">в очереди до появления сети</string>
     <string name="cal_duplicated">Дублировано</string>
     <string name="cal_colour_named">Цвет: %s</string>
     <string name="cal_completed_task">Выполнено: «%s»</string>
@@ -585,7 +643,7 @@
     <string name="cal_renamed_to">Переименовано в %s</string>
     <string name="cal_colour_from_server">Цвет с сервера</string>
     <string name="cal_new_events_go_to">Новые мероприятия добавляются в %s</string>
-    <string name="cal_offline_try_again">Нет подключения. Повторите попытку, когда снова будете в сети.</string>
+    <string name="cal_offline_try_again">Нет сети. Повторите попытку, когда она появится.</string>
     <string name="cal_default_reminders_saved">Настройки напоминаний по умолчанию сохранены</string>
     <string name="cal_cannot_delete_read_only">Этот календарь доступен только для чтения.</string>
     <string name="cal_cannot_delete_default">Невозможно удалить календарь по умолчанию. Сначала выберите другой календарь по умолчанию.</string>
@@ -593,7 +651,7 @@
     <string name="cal_deleted_named">Удалено: «%s»</string>
     <string name="cal_offline_delete_calendar">Нет подключения. Для удаления календаря требуется подключение.</string>
     <string name="cal_could_not_delete_calendar">Не удалось удалить календарь</string>
-    <string name="cal_change_saved">Изменения сохранены</string>
+    <string name="cal_change_saved">Изменение сохранено</string>
     <string name="cal_kept_both">Оставлены оба</string>
     <string name="cal_previous_month">Предыдущий месяц</string>
     <string name="cal_next_month">Следующий месяц</string>
@@ -639,10 +697,10 @@
     <string name="cal_delete_counting">Подсчёт мероприятий…</string>
     <string name="cal_delete_no_events">На этом устройстве нет мероприятий.</string>
     <plurals name="cal_delete_events">
-        <item quantity="one">Его %d мероприятие также будет удалено с сервера.</item>
-        <item quantity="few">Его %d мероприятия также будут удалены с сервера.</item>
-        <item quantity="many">Его %d мероприятий также будут удалены с сервера.</item>
-        <item quantity="other">Его %d мероприятий также будут удалены с сервера.</item>
+        <item quantity="one">%d мероприятие календаря также удаляется с сервера.</item>
+        <item quantity="few">%d мероприятия календаря также удаляются с сервера.</item>
+        <item quantity="many">%d мероприятий календаря также удаляются с сервера.</item>
+        <item quantity="other">%d мероприятия календаря также удаляются с сервера.</item>
     </plurals>
     <string name="cal_delete_type_name">Введите название для подтверждения</string>
     <string name="cal_shared_by">Доступно: %s</string>
@@ -851,7 +909,7 @@
     <string name="cal_task_created">Создано %s</string>
     <string name="cal_task_changed">изменено %s</string>
     <string name="cal_task_remind_me_at">Напомнить в</string>
-    <string name="cal_tasks_create_list_failed">Не удалось создать список %1$s: %2$s</string>
+    <string name="cal_tasks_create_list_failed">Не удалось создать список задач %1$s: %2$s</string>
     <string name="cal_tasks_fail_duplicate">Не удалось дублировать</string>
     <string name="cal_tasks_duplicated">Дубликат «%s» создан</string>
     <string name="cal_tasks_fail_complete">Не удалось завершить</string>
@@ -932,17 +990,17 @@
         <item quantity="many">Удалено выполненных задач (%d)</item>
         <item quantity="other">Удалено выполненных задач (%d)</item>
     </plurals>
-    <string name="cal_tasks_fail_create_list">Не удалось создать список</string>
-    <string name="cal_tasks_list_created">Список «%s» создан</string>
-    <string name="cal_tasks_fail_change_list">Не удалось изменить список</string>
-    <string name="cal_tasks_list_updated">Список обновлен</string>
-    <string name="cal_tasks_fail_default_list">Не удалось изменить список по умолчанию</string>
+    <string name="cal_tasks_fail_create_list">Не удалось создать список задач</string>
+    <string name="cal_tasks_list_created">Список задач «%s» создан</string>
+    <string name="cal_tasks_fail_change_list">Не удалось изменить список задач</string>
+    <string name="cal_tasks_list_updated">Список задач обновлен</string>
+    <string name="cal_tasks_fail_default_list">Не удалось изменить список задач по умолчанию</string>
     <string name="cal_tasks_new_go_to">Новые задачи добавляются в %s</string>
     <string name="cal_tasks_fail_colour">Не удалось изменить цвет</string>
     <string name="cal_tasks_colour_removed">Цвет удален из @%s</string>
     <string name="cal_tasks_fail_reorder">Не удалось изменить порядок</string>
-    <string name="cal_tasks_lists_reordered">Порядок списков изменен</string>
-    <string name="cal_tasks_list_deleted">Список «%s» удален</string>
+    <string name="cal_tasks_lists_reordered">Порядок списков задач изменен</string>
+    <string name="cal_tasks_list_deleted">Список задач «%s» удален</string>
     <string name="cal_tasks_fail_rename_tag">Не удалось переименовать тег</string>
     <string name="cal_tasks_tag_renamed">Переименовано в @%s</string>
     <string name="cal_tasks_fail_delete_tag">Не удалось удалить тег</string>
@@ -960,7 +1018,7 @@
     <string name="cal_tasks_follow_up_title">Напоминание: %s</string>
     <string name="cal_tasks_task_added">Задача добавлена</string>
     <string name="cal_tasks_fail_resolve">Не удалось выполнить</string>
-    <string name="cal_tasks_change_kept">Изменения сохранены</string>
+    <string name="cal_tasks_change_kept">Изменение сохранено</string>
     <string name="cal_tasks_copy_title">%s (копия)</string>
     <string name="cal_tasks_gone">Задача не найдена. Она была удалена или у этой учетной записи нет к ней доступа.</string>
     <string name="cal_tasks_clear_selection">Снять выделение</string>
@@ -986,7 +1044,7 @@
     <string name="cal_tasks_hide_deferred">Скрыть отложенные</string>
     <string name="cal_tasks_show_deferred">Показать отложенные</string>
     <string name="cal_tasks_delete_completed">Удалить выполненные</string>
-    <string name="cal_tasks_edit_lists">Изменить списки</string>
+    <string name="cal_tasks_edit_lists">Изменить списки задач</string>
     <string name="cal_tasks_swipe_actions">Действия при смахивании</string>
     <string name="cal_tasks_list_read_only">Этот список доступен только для чтения.</string>
     <string name="cal_tasks_none_selected">Задача не выбрана</string>
@@ -1001,7 +1059,7 @@
         <item quantity="other">%d задач изменились в другом месте</item>
     </plurals>
     <string name="cal_tasks_not_set_up">Списки задач ещё не настроены</string>
-    <string name="cal_tasks_not_set_up_body">Завершите настройку в веб-версии (Настройки → Календарь и задачи).</string>
+    <string name="cal_tasks_not_set_up_body">Завершите настройку в веб-версии (Настройки → Календарь и задачи → Аккаунты).</string>
     <string name="cal_tasks_nobody_to_wait">Никого не нужно ждать</string>
     <string name="cal_tasks_nobody_to_wait_body">Здесь отображаются письма, о которых вы просили напомнить, до указанной даты.</string>
     <string name="cal_tasks_no_match">Нет подходящих задач</string>
@@ -1032,7 +1090,6 @@
         <item quantity="many">Удалить %d задач?</item>
         <item quantity="other">Удалить %d задач?</item>
     </plurals>
-    <string name="cal_tasks_undo_seconds">Действие можно отменить в течение нескольких секунд.</string>
     <plurals name="cal_tasks_complete_subtasks">
         <item quantity="one">Также выполнить %d подзадачу?</item>
         <item quantity="few">Также выполнить %d подзадачи?</item>
@@ -1052,5 +1109,5 @@
     <string name="cal_tasks_nothing_to_delete">Нет задач для удаления.</string>
     <string name="cal_tasks_deleted_on_server">Удалено с сервера. Отменить это действие нельзя.</string>
     <string name="cal_tasks_not_found">Задача не найдена</string>
-    <string name="cal_tasks_not_found_body">Возможно, она была выполнена или удалена в другом месте.</string>
+    <string name="cal_tasks_not_found_body">Возможно, задача была завершена или удалена в другом месте.</string>
 </resources>

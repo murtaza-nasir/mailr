@@ -20,7 +20,6 @@ import numpy as np
 import pytest
 from embedfake import embedding_endpoint
 from helpers.core_flow import _ingest
-from sklearn.linear_model import LogisticRegression
 from sqlalchemy import select
 
 from mailr.core.store import user_store
@@ -39,12 +38,10 @@ def _now_hdr():
     return datetime.now(UTC).strftime("%a, %d %b %Y %H:%M:%S +0000")
 
 
-def _always(p: float) -> LogisticRegression:
+def _always(p: float) -> learn.LogReg:
+    """A real (storable) model that answers p for every message."""
     width = EMBED_DIM + len(features.FEATURES)
-    m = LogisticRegression().fit(np.vstack([np.zeros(width), np.ones(width)]), [0, 1])
-    m.coef_ = np.zeros_like(m.coef_)
-    m.intercept_ = np.asarray([np.log(p / (1 - p))])
-    return m
+    return learn.LogReg([0, 1], np.zeros((1, width)), np.asarray([np.log(p / (1 - p))]))
 
 
 GOOD = {"version": classify.LABEL_MODEL_VERSION, "precision": 1.0, "positives": 60, "hand_positives": 60,

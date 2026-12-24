@@ -541,3 +541,23 @@ async def test_the_environment_egress_wins_over_the_admin_setting(app, client, m
     finally:
         monkeypatch.delenv("MAILR_IMAGE_PROXY_EGRESS")
         get_settings.cache_clear()
+
+
+def _jpeg(w: int, h: int) -> bytes:
+    import io
+
+    from PIL import Image
+
+    b = io.BytesIO()
+    Image.new("RGB", (w, h)).save(b, "JPEG")
+    return b.getvalue()
+
+
+def test_jpeg_fill_bytes_do_not_hide_the_size():
+    """0xFF fill bytes before a marker are legal JPEG: the size is still read, so the limits hold."""
+    small = _jpeg(1, 1)
+    filled = small[:2] + b"\xff" * 3 + small[2:]
+    assert imageproxy.dimensions(filled, "image/jpeg") == (1, 1)
+    big = _jpeg(17000, 8)
+    with pytest.raises(imageproxy.Refused):
+        imageproxy.check_image(big[:2] + b"\xff" * 3 + big[2:], "image/jpeg")

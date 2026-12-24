@@ -32,6 +32,9 @@
     <string name="notes_colour">Colour</string>
     <string name="notes_done">Done</string>
     <string name="notes_cancel">Cancel</string>
+    <string name="notes_pick_date_time">Pick a date and time</string>
+    <string name="notes_pick_time">Pick a time</string>
+    <string name="notes_next">Next</string>
     <string name="notes_labels">Labels</string>
     <string name="notes_find_label">Find a label</string>
     <string name="notes_new_label">New label</string>
@@ -84,7 +87,7 @@
     <string name="notes_op_row_copied">Row copied</string>
     <string name="notes_op_row_deleted">Row deleted</string>
     <string name="notes_notice_stopped_sharing">%1$s stopped sharing “%2$s”</string>
-    <string name="notes_notice_no_longer_shared">A note is no longer shared with you</string>
+    <string name="notes_notice_no_longer_shared">A note is no longer shared</string>
     <string name="notes_op_reminder_set">Reminder set</string>
     <plurals name="notes_op_reminders_set">
         <item quantity="one">%d reminder set</item>
@@ -158,9 +161,7 @@
     <string name="notes_local_only">Local models only</string>
     <string name="notes_local_only_locked">Only the owner can turn this off</string>
     <string name="notes_local_only_on">Never sent to hosted models</string>
-    <string name="notes_local_only_off_note">Keep away from hosted models</string>
-    <string name="notes_local_only_off_list">Keep away from hosted models</string>
-    <string name="notes_local_only_off_table">Keep away from hosted models</string>
+    <string name="notes_local_only_off">Keep away from hosted models</string>
     <string name="notes_names_and">%1$s and %2$s</string>
     <string name="notes_names_separator">", "</string>
     <plurals name="notes_presence_note">
@@ -188,7 +189,7 @@
     <string name="notes_view_shared">Shared with me</string>
     <string name="notes_view_archive">Archive</string>
     <string name="notes_view_trash">Trash</string>
-    <string name="notes_offline_changes_wait">Offline. Changes are sent when you\'re back online.</string>
+    <string name="notes_offline_changes_wait">Offline. Changes are sent once online.</string>
     <string name="notes_untitled_table">Untitled table</string>
     <string name="notes_untitled_list">Untitled list</string>
     <string name="notes_untitled_note">Untitled note</string>
@@ -206,6 +207,8 @@
     <!-- Note editor (NoteEditor.kt) -->
     <string name="notes_share">Share</string>
     <string name="notes_remind_me">Remind me</string>
+    <string name="notes_reminders_notifications_off">Notifications are off for this app, so reminders will not show.</string>
+    <string name="notes_reminders_turn_on">Turn on</string>
     <string name="notes_more_options">More options</string>
     <string name="notes_move_to_trash">Move to Trash?</string>
     <string name="notes_notes_in_trash_are_deleted_after_30_days">Notes in Trash are deleted after 30 days.</string>
@@ -215,17 +218,19 @@
     <string name="notes_use_mine">Use mine</string>
     <string name="notes_try_again">Try again</string>
     <string name="notes_discard">Discard</string>
+    <string name="notes_discard_row">Discard this row?</string>
+    <string name="notes_keep_editing">Keep editing</string>
     <string name="notes_title">Title</string>
     <string name="notes_note">Note</string>
     <string name="notes_rename">Rename</string>
-    <string name="notes_order_manual">Order: Manual</string>
+    <string name="notes_order_manual">Order: manual</string>
     <string name="notes_reset_learned_order">Reset learned order</string>
     <string name="notes_move_up">Move up</string>
     <string name="notes_move_down">Move down</string>
     <string name="notes_delete">Delete</string>
-    <string name="notes_its_items_can_stay_on_the_list_in_the_top_group">Its items stay on the list, in the top group.</string>
+    <string name="notes_its_items_can_stay_on_the_list_in_the_top_group">The section\'s items stay on the list, in the top group.</string>
     <string name="notes_keep_the_items">Keep the items</string>
-    <string name="notes_delete_them_too">Delete them too</string>
+    <string name="notes_delete_them_too">Delete the items too</string>
     <string name="notes_check">Check</string>
     <string name="notes_uncheck">Uncheck</string>
     <string name="notes_move_to_section">Move to section</string>
@@ -233,7 +238,7 @@
     <string name="notes_edit">Edit</string>
     <string name="notes_task_badge">☐ Task</string>
     <string name="notes_move_to_section_ellipsis">Move to section…</string>
-    <string name="notes_make_it_a_task">Make it a task</string>
+    <string name="notes_make_it_a_task">Make a task</string>
     <string name="notes_keep_both">Keep both</string>
     <string name="notes_add_item">Add item</string>
     <string name="notes_usual">Usual:</string>
@@ -270,10 +275,16 @@
     <string name="notes_op_labels_saved">Labels saved</string>
     <string name="notes_view_only_shared_by">View only · shared by %1$s</string>
     <string name="notes_view_only">View only</string>
-    <string name="notes_note_conflict">This note changed elsewhere while you were editing.</string>
+    <string name="notes_note_conflict">This note changed on another device.</string>
     <string name="notes_op_failed">%1$s: %2$s</string>
     <string name="notes_not_saved">not saved</string>
     <string name="notes_remove_link">Remove link to %1$s</string>
+    <string name="notes_add_link">Add link</string>
+    <string name="notes_link_search">Search mail, events and tasks</string>
+    <string name="notes_link_none">Nothing found</string>
+    <string name="notes_link_group_mail">Mail</string>
+    <string name="notes_link_group_events">Events</string>
+    <string name="notes_link_group_tasks">Tasks</string>
     <string name="notes_tick_on_fold">%1$s: %2$s</string>
     <string name="notes_expand">Expand</string>
     <string name="notes_collapse">Collapse</string>
@@ -282,10 +293,10 @@
     <string name="notes_section_learned">learned</string>
     <string name="notes_section_options">Section options for %1$s</string>
     <plurals name="notes_order_learned_trips">
-        <item quantity="one">Order: Learned (from %d trip)</item>
-        <item quantity="other">Order: Learned (from %d trips)</item>
+        <item quantity="one">Order: learned (from %d trip)</item>
+        <item quantity="other">Order: learned (from %d trips)</item>
     </plurals>
-    <string name="notes_order_learned">Order: Learned</string>
+    <string name="notes_order_learned">Order: learned</string>
     <string name="notes_rename_section">Rename section</string>
     <string name="notes_delete_section_title">Delete section %1$s?</string>
     <string name="notes_item_options">Options for %1$s</string>
@@ -295,10 +306,12 @@
     <string name="notes_top_of_list">Top of the list</string>
     <string name="notes_changed_elsewhere_theirs">Changed elsewhere: “%1$s”</string>
     <string name="notes_already_on_list">%1$s is already on the list</string>
+    <string name="notes_add_anyway">Add anyway</string>
+    <string name="notes_added_but_already_on_list">%1$s · %2$s is already on the list</string>
     <string name="notes_hide_usual">Hide %1$s</string>
     <string name="notes_count_checked">%1$d checked</string>
-    <string name="notes_make_it_text">Make it text</string>
-    <string name="notes_make_it_a_list">Make it a list</string>
+    <string name="notes_make_it_text">Make into text</string>
+    <string name="notes_make_it_a_list">Make into a list</string>
     <string name="notes_repeat_ellipsis">Repeat…</string>
     <string name="notes_saved_as_template">Saved as a template</string>
     <string name="notes_removed_from_your_notes">Removed from your notes</string>
@@ -388,7 +401,7 @@
     <string name="notes_save_and_add_another">Save and add another</string>
     <string name="notes_none">None</string>
     <string name="notes_links_on_web">Edit links on the web.</string>
-    <string name="notes_row_conflict">This row changed elsewhere while you were editing.</string>
+    <string name="notes_row_conflict">This row changed on another device.</string>
     <string name="notes_restore_the_row_to_this_point">Restore row to this point</string>
     <string name="notes_use_this_value">Use this value</string>
     <string name="notes_link">Link</string>
@@ -410,7 +423,7 @@
     <string name="notes_value_restored">Value restored</string>
 
     <!-- Sharing, history, labels, reminders, templates (NoteSheets.kt) -->
-    <string name="notes_share_policy_groups">On this server, you can only add people in your groups.</string>
+    <string name="notes_share_policy_groups">Sharing is limited to people in the same groups.</string>
     <string name="notes_share_policy_nobody">Sharing is off on this server.</string>
     <string name="notes_add_people_or_groups">Add people or groups</string>
     <string name="notes_name_or_address">Name or address</string>

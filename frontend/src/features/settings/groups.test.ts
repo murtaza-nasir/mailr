@@ -32,10 +32,20 @@ describe('the settings map (web.settings)', () => {
     expect(Object.keys(SECTION_COMPONENTS).sort()).toEqual([...ids].sort())
   })
 
-  it('has the nine groups in order', () => {
+  it('has the eight groups in order', () => {
     expect(SETTINGS_GROUPS.map((g) => g.title)).toEqual([
-      'You', 'Look', 'Mail', 'Calendar & tasks', 'Notes & tables', 'Notifications', 'Ambrose', 'Agents & API', 'Admin',
+      'You', 'Look', 'Mail', 'Calendar & tasks', 'Notifications', 'Ambrose', 'Agents & API', 'Admin',
     ])
+  })
+
+  it('places every registry key in exactly one section', () => {
+    const where = new Map<string, string[]>()
+    for (const { section } of allSections()) for (const k of section.keys ?? []) where.set(k, [...(where.get(k) ?? []), section.id])
+    const twice = [...where].filter(([, ids]) => ids.length > 1)
+    expect(twice).toEqual([])
+    const registry = new Set(registryKeys())
+    const unknown = [...where.keys()].filter((k) => !registry.has(k))
+    expect(unknown).toEqual([])
   })
 
   it('maps every user setting of the registry to a section', () => {
@@ -97,8 +107,13 @@ describe('old settings addresses', () => {
     expect(to('/settings/screener')).toBe('/settings/mail/spam#screener')
     expect(to('/settings/access')).toBe('/settings/admin/access')
     expect(to('/settings/assistant')).toBe('/settings/ambrose/about')
-    expect(to('/settings/activity')).toBe('/settings/you/activity')
-    expect(to('/settings/agents/activity')).toBe('/settings/you/activity')
+    expect(to('/settings/activity')).toBe('/settings/you/data#activity')
+    expect(to('/settings/agents/activity')).toBe('/settings/you/data#activity')
+    expect(to('/settings/notes')).toBe('/settings/you/data#notes-export')
+    expect(to('/settings/you/security')).toBe('/settings/you/sign-in')
+    expect(to('/settings/calendar/calendar')).toBe('/settings/calendar/accounts')
+    expect(to('/settings/ambrose/orders')).toBe('/settings/ambrose/routines#orders')
+    expect(to('/settings/ambrose/forwards')).toBe('/settings/ambrose/mail-help#trusted-addresses')
   })
 
   it('keeps queries and anchors', () => {
@@ -106,14 +121,18 @@ describe('old settings addresses', () => {
     expect(to('/settings/people?person=ross%40example.com')).toBe('/settings/mail/people?person=ross%40example.com')
     expect(to('/settings/accounts?add=1')).toBe('/settings/mail/accounts?add=1')
     expect(to('/settings/accounts#speakr')).toBe('/settings/mail/accounts#speakr')
+    expect(to('/settings/you/devices#imap')).toBe('/settings/you/devices#app-passwords')
+    expect(to('/settings/notifications#push-mail')).toBe('/settings/notifications/notifications#this-device')
+    expect(to('/settings/mail/inbox#set-account-folders')).toBe('/settings/mail/labels#account-folders')
     expect(to('/settings/assistant?section=models')).toBe('/settings/ambrose/models')
-    expect(to('/settings/assistant?section=orders&run=5')).toBe('/settings/ambrose/orders?run=5')
+    expect(to('/settings/assistant?section=orders&run=5')).toBe('/settings/ambrose/routines?run=5#orders')
     expect(to('/settings/assistant?part=lab')).toBe('/settings/ambrose/lab')
   })
 
   it('leaves the new addresses and the groups that kept their name alone', () => {
-    expect(to('/settings/agents#approvals')).toBeNull()
+    expect(to('/settings/agents')).toBeNull()
     expect(to('/settings/calendar')).toBeNull()
+    expect(to('/settings/you/devices#app-passwords')).toBeNull()
     expect(to('/settings/notifications')).toBeNull()
     expect(to('/settings/admin')).toBeNull()
     expect(to('/settings/mail/inbox')).toBeNull()
@@ -121,9 +140,17 @@ describe('old settings addresses', () => {
   })
 
   it('sends a section id used as a page to its page', () => {
-    expect(to('/settings/agents/approvals')).toBe('/settings/agents/agents#approvals')
-    expect(to('/settings/mail/vip')).toBe('/settings/mail/inbox#vip')
+    expect(to('/settings/mail/vip')).toBe('/settings/mail/importance#vip')
+    expect(to('/settings/mail/blocked')).toBe('/settings/mail/spam#blocked')
+    expect(to('/settings/mail/inbox#vip')).toBe('/settings/mail/importance#vip')
     expect(to('/settings/nonsense')).toBe('/settings')
+  })
+
+  it('sends approvals and failed messages out of Settings', () => {
+    expect(to('/settings/agents#approvals')).toBe('/approvals')
+    expect(to('/settings/agents/agents#approvals')).toBe('/approvals')
+    expect(to('/settings/agents/approvals')).toBe('/approvals')
+    expect(to('/settings/agents#failed')).toBe('/mail/outbox')
   })
 
   it('knows where each section is', () => {

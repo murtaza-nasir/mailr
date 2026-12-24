@@ -7,7 +7,7 @@ Two parts:
   X-Envelope-To; only when none of these is present, the `for <address>` clause of the top-most
   Received headers (the hops the user's own receivers stamped; lower ones any sender can write).
   As with Authentication-Results (core/mime._auth_results), the headers are read once and the
-  result is stored; `mailr delivered-to-backfill` re-reads stored mail (core/reparse.py).
+  result is stored; `mailr maintenance delivered-to-backfill` re-reads stored mail (core/reparse.py).
 - On read, `Receipt` (one per request) turns the stored list into what the details show:
   `account`, the mail accounts the message came through (Message.connector_id and the copies in
   Message.upstream["copies"]); `delivered_to`, the stored addresses that are the user's own (their

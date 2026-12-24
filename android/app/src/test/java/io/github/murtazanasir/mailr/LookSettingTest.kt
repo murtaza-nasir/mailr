@@ -76,7 +76,7 @@ class LookSettingTest {
                 web = LocalLook.current.web
                 Surface(Modifier.fillMaxSize()) {
                     SettingsScreen(p, "Alex Morgan", "me@example.com", "https://mail.example.com", emptyList(),
-                        SettingsCallbacks({}, { f -> p = f(p) }, {}, {}, {}))
+                        SettingsCallbacks({}, { f -> p = f(p) }, {}, {}, {}), group = io.github.murtazanasir.mailr.ui.settings.SettingsGroup.LOOK)
                 }
             }
         }

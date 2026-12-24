@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, Download, ExternalLink, FileIcon, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
+import { useModalFocus } from '../../hooks/useModalFocus'
 import type { Attachment } from '../../api/types'
 import { formatSize } from '../../lib/format'
 import { t as tr } from '../../i18n'
@@ -32,17 +33,14 @@ export function AttachmentViewer({ items, index, urlFor, onIndex, onClose }: Pro
   const a = items[index]
   const url = urlFor(a)
   const kind = previewKind(a)
-  const closeRef = useRef<HTMLButtonElement>(null)
+  const ref = useRef<HTMLDivElement>(null)
   const has = items.length > 1
+  // Focus starts on Close, Tab stays inside, Escape closes, and the focus goes back on close.
+  useModalFocus(ref, true, onClose, { initialFocus: '[data-viewer-close]' })
 
   useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null
-    closeRef.current?.focus()
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        onClose()
-      } else if (arrowStep(e.key) === -1 && has) {
+      if (arrowStep(e.key) === -1 && has) {
         e.stopPropagation()
         onIndex((index - 1 + items.length) % items.length)
       } else if (arrowStep(e.key) === 1 && has) {
@@ -51,17 +49,14 @@ export function AttachmentViewer({ items, index, urlFor, onIndex, onClose }: Pro
       }
     }
     document.addEventListener('keydown', onKey, true)
-    return () => {
-      document.removeEventListener('keydown', onKey, true)
-      prev?.focus?.()
-    }
-  }, [index, items.length, has, onClose, onIndex])
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [index, items.length, has, onIndex])
 
   return createPortal(
-    <div className="att-viewer" role="dialog" aria-modal="true" aria-label={tr('conversation.attachmentViewer.previewOf', { filename: a.filename })}
+    <div ref={ref} className="att-viewer" role="dialog" aria-modal="true" aria-label={tr('conversation.attachmentViewer.previewOf', { filename: a.filename })}
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className="att-viewer-bar">
-        <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label={tr('conversation.attachmentViewer.closePreview')} data-tip={tr('common.closeEsc')}>
+        <button type="button" data-viewer-close className="icon-btn" onClick={onClose} aria-label={tr('conversation.attachmentViewer.closePreview')} data-tip={tr('common.closeEsc')}>
           <X />
         </button>
         <div className="att-viewer-title">

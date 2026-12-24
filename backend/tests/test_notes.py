@@ -344,6 +344,31 @@ async def test_checkitem_check_later_tap_wins(client):
     assert r.json()["ignored"] is True and r.json()["item"]["checked"] is True
 
 
+async def test_a_fast_phone_clock_does_not_block_later_taps(client):
+    """A check from a phone whose clock is a day ahead counts as made now: an uncheck from a
+    device with the right time a moment later wins."""
+    from datetime import UTC, datetime, timedelta
+
+    lst = await new(client, kind="checklist", title="Shop", lines="milk")
+    pid, iid = lst["id"], lst["items"][0]["id"]
+    ahead = datetime.now(UTC) + timedelta(days=1)
+    await client.patch(f"{API}/notes/{pid}/items/{iid}", json={"checked": True, "device_at": ahead.isoformat()})
+    r = await client.patch(f"{API}/notes/{pid}/items/{iid}", json={
+        "checked": False, "device_at": (datetime.now(UTC) + timedelta(seconds=1)).isoformat()})
+    assert not r.json().get("ignored") and r.json()["item"]["checked"] is False
+
+
+async def test_taps_close_together_go_to_the_later_arrival(client):
+    """Two taps less than two minutes apart by their device clocks count as a tie: the one that
+    reaches the server later wins, as phone clocks are seldom exactly in step."""
+    lst = await new(client, kind="checklist", title="Shop", lines="milk")
+    pid, iid = lst["id"], lst["items"][0]["id"]
+    await client.patch(f"{API}/notes/{pid}/items/{iid}", json={"checked": True, "device_at": "2026-10-05T10:05:00+00:00"})
+    r = await client.patch(f"{API}/notes/{pid}/items/{iid}", json={"checked": False,
+                                                                   "device_at": "2026-10-05T10:04:30+00:00"})
+    assert not r.json().get("ignored") and r.json()["item"]["checked"] is False
+
+
 async def test_checkitem_edit_conflict_per_field(client):
     """Items merge field by field: text and quantity changed by two writers merge; the same field
     changed two ways is a 409 on that item."""
@@ -783,3 +808,29 @@ async def test_long_notes_are_embedded_local_only_locally(client, user, monkeypa
         rows = {n.pid: n for n in (await db.execute(select(Note).where(Note.owner_user_id == user.id))).scalars()}
     assert rows[long["id"]].embedding is not None
     assert rows[secret["id"]].embedding is None and rows[short["id"]].embedding is None
+
+
+async def test_too_long_texts_get_a_catalogue_code(client):
+    """The limits answer with a code the apps translate, not Pydantic's English."""
+    r = await client.post(f"{API}/notes", json={"kind": "text", "body": "x" * 25_000})
+    assert r.status_code == 422 and r.json()["code"] == "notes.body_too_long", r.text
+    r = await client.post(f"{API}/notes", json={"kind": "text", "title": "t" * 600})
+    assert r.status_code == 422 and r.json()["code"] == "notes.title_too_long", r.text
+    n = await new(client, kind="text", body="short")
+    r = await client.patch(f"{API}/notes/{n['id']}", json={"body": "y" * 20_001})
+    assert r.status_code == 422 and r.json()["code"] == "notes.body_too_long", r.text
+    lst = await new(client, kind="checklist", title="Shop", lines="milk")
+    r = await client.patch(f"{API}/notes/{lst['id']}/items/{lst['items'][0]['id']}", json={"text": "z" * 1_001})
+    assert r.status_code == 422 and r.json()["code"] == "notes.item_too_long", r.text
+
+
+async def test_undo_labels_follow_the_askers_language(client):
+    """An undo label is in the language of the person who asks (the browser's, with the language
+    setting on Automatic)."""
+    lst = await new(client, kind="checklist", title="Shop", lines="milk")
+    pid, iid = lst["id"], lst["items"][0]["id"]
+    r = await client.patch(f"{API}/notes/{pid}/items/{iid}", json={"checked": True},
+                           headers={"Accept-Language": "de"})
+    assert r.json()["undo"]["label"] == "milk abgehakt"
+    r = await client.patch(f"{API}/notes/{pid}/items/{iid}", json={"checked": False})
+    assert r.json()["undo"]["label"] == "Unchecked milk"

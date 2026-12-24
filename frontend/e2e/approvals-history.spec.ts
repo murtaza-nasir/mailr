@@ -1,16 +1,16 @@
-// ACT-SURFACES: web.settings
-// Settings → Agents & API → Approvals: the recent decisions show the latest five, with "Show N
-// more" and "Show fewer", so a long history does not push the sections below it down (17 Dec 2026).
+// ACT-SURFACES: web.nav
+// The Waiting panel's approval history (features/approvals/ApprovalHistory.tsx): the latest ten
+// decisions, newest first, and "Show more" for the rest. Until 23 Dec 2026 it was in Settings.
 import { request as pwRequest } from '@playwright/test'
 import { expect, test } from './fixtures'
 
-test('recent decisions show five at first and open more on request', async ({ page }) => {
+test('recent decisions show ten at first and open more on request', async ({ page }) => {
   const tok = await (await page.request.post('/api/v1/tokens', { data: { name: 'claude-code', scopes: ['read', 'calendar'] } })).json()
   const agent = await pwRequest.newContext({
     baseURL: process.env.E2E_BASE ?? 'http://localhost:5173',
     extraHTTPHeaders: { Authorization: `Bearer ${tok.token as string}` },
   })
-  for (let i = 1; i <= 8; i++) {
+  for (let i = 1; i <= 12; i++) {
     const r = await agent.post('/api/v1/tasks', { data: { summary: `E2E history task ${i}` } })
     expect(r.status(), await r.text()).toBe(202)
     const j = await r.json()
@@ -20,14 +20,13 @@ test('recent decisions show five at first and open more on request', async ({ pa
   }
   await agent.dispose()
 
-  await page.goto('/settings/agents')
-  const table = page.locator('table').filter({ hasText: 'E2E history task' })
-  const rows = table.locator('tbody tr')
-  await expect(rows).toHaveCount(5)
-  await expect(rows.first()).toContainText('E2E history task 8')
-  await page.getByTestId('decisions-more').click()
-  await expect(rows).toHaveCount(8)
-  await expect(page.getByTestId('decisions-more')).toHaveCount(0)
-  await page.getByTestId('decisions-fewer').click()
-  await expect(rows).toHaveCount(5)
+  await page.goto('/mail/inbox')
+  await page.getByTestId('waiting-bell').click()
+  await page.getByTestId('bell-history').click()
+  const history = page.getByTestId('approval-history')
+  const rows = history.getByTestId('approval-history-row').filter({ hasText: 'E2E history task' })
+  await expect(rows.first()).toContainText('E2E history task 12')
+  await expect(history.getByTestId('approval-history-row')).toHaveCount(10)
+  await history.getByTestId('decisions-more').click()
+  await expect(rows).toHaveCount(12)
 })

@@ -30,14 +30,14 @@ sealed interface Destination {
     data class Notes(val kind: String, val id: String, val sub: String? = null) : Destination
 }
 
-/** A note or table address: the web's `/notes/n/<id>` and `/tables/t/<id>` (an item after `#i-`), or `mailr://notes/n/<id>?item=…`. */
+/** A note or table address: the web's `/notes/n/<id>` and `/notes/tables/<id>` (formerly `/tables/t/<id>`) (an item after `#i-`), or `mailr://notes/n/<id>?item=…`. */
 fun notesLink(segments: List<String>, fragment: String?, item: String?): Destination.Notes? {
     val s = segments.filter { it.isNotBlank() }
     val id = s.getOrNull(2)?.takeIf { Regex("^[nt][A-Za-z0-9]+$").matches(it) } ?: return null
     val sub = item?.takeIf { it.isNotBlank() } ?: fragment?.removePrefix("i-")?.removePrefix("r-")?.takeIf { it.isNotBlank() }
     return when {
         s.getOrNull(1) == "n" && id.startsWith("n") -> Destination.Notes("note", id, sub)
-        s.getOrNull(1) == "t" && id.startsWith("t") -> Destination.Notes("table", id, sub)
+        (s.getOrNull(1) == "t" || (s.getOrNull(0) == "notes" && s.getOrNull(1) == "tables")) && id.startsWith("t") -> Destination.Notes("table", id, sub)
         else -> null
     }
 }

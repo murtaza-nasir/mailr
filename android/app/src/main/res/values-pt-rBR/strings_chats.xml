@@ -14,7 +14,7 @@
     <string name="chats_delete_failed">Não foi possível excluir. Verifique a conexão.</string>
     <string name="chats_open_failed">Não foi possível abrir a conversa. Verifique a conexão.</string>
     <string name="chats_empty_title">Nenhuma conversa ainda</string>
-    <string name="chats_empty_hint">Suas conversas com %1$s aparecem aqui.</string>
+    <string name="chats_empty_hint">Os chats com %1$s aparecem aqui.</string>
     <string name="chats_load_failed">Não foi possível carregar as conversas.</string>
     <string name="chats_offline_title">Você está offline</string>
     <string name="chats_offline_hint">As conversas aparecem quando você está conectado.</string>

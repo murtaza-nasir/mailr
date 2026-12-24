@@ -182,6 +182,9 @@ class NotesScreenshotTest(private val dark: Boolean) {
     }
 
     @Test fun remindSheet() {
+        // Notifications allowed: the sheet as most people see it (no "Notifications are off" line).
+        org.robolectric.Shadows.shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val shop = seed()
         show()
         compose.runOnIdle { vm.open(NotesPage.OpenNote(shop.id)) }

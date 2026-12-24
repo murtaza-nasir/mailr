@@ -747,26 +747,26 @@ open class DocsShotsTest {
     /** The chat's slash commands as GET /agent/commands lists them in English (backend agent/commands.py), and two skills. */
     private val docsCommands = listOf(
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("new", listOf("clear"), "app", "chat", summary = "Start a new chat"),
-        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("chats", kind = "app", group = "chat", arg = "optional", summary = "Open your chats, or search them"),
+        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("chats", kind = "app", group = "chat", arg = "optional", summary = "Open or search chats"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("rename", kind = "app", group = "chat", arg = "required", summary = "Rename this chat", example = "/rename Fitness log"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("retitle", kind = "app", group = "chat", summary = "Make a new short title for this chat"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("delete", kind = "app", group = "chat", summary = "Delete this chat"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("retry", kind = "app", group = "chat", summary = "Write the last answer again"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("copy", kind = "app", group = "chat", summary = "Copy the last answer"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("note", kind = "app", group = "chat", summary = "Save the last answer to a note"),
-        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("local", kind = "app", group = "chat", summary = "Keep this chat on your local model"),
-        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("model", kind = "info", group = "chat", summary = "Show which model answers in this chat"),
-        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("help", kind = "app", group = "chat", summary = "List the commands and your skills"),
+        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("local", kind = "app", group = "chat", summary = "Keep this chat on the local model"),
+        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("model", kind = "info", group = "chat", summary = "Show the model used in this chat"),
+        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("help", kind = "app", group = "chat", summary = "List commands and skills"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("task", kind = "ask", group = "add", arg = "required", summary = "Add a task", example = "/task call the bank fri 3pm"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("event", kind = "ask", group = "add", arg = "required", summary = "Add a calendar event", example = "/event dentist tue 10am for 45 min"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("remember", kind = "ask", group = "add", arg = "required", summary = "Ask Ambrose to remember something", example = "/remember my gym closes at 9pm on Sundays"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("forget", kind = "ask", group = "add", arg = "required", summary = "Ask Ambrose to forget something", example = "/forget my old phone number"),
-        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("today", kind = "ask", group = "ask", summary = "Today: calendar, tasks due and mail that needs you"),
-        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("week", kind = "ask", group = "ask", summary = "This week: events, deadlines and mail waiting for you"),
-        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("summarize", kind = "ask", group = "ask", arg = "optional", summary = "Summarize the open conversation"),
+        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("today", kind = "ask", group = "ask", summary = "Today: calendar, tasks due and mail to act on"),
+        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("week", kind = "ask", group = "ask", summary = "This week: events, deadlines and mail to act on"),
+        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("summarize", kind = "ask", group = "ask", arg = "optional", summary = "Summarise the open conversation"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("reply", kind = "ask", group = "ask", arg = "optional", summary = "Draft a reply to the open conversation"),
-        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("waiting", kind = "ask", group = "ask", summary = "Mail you sent that still waits for an answer"),
-        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("find", kind = "ask", group = "ask", arg = "required", summary = "Search your mail", example = "/find invoice from the plumber"),
+        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("waiting", kind = "ask", group = "ask", summary = "Sent mail still without an answer"),
+        io.github.murtazanasir.mailr.ui.assistant.ChatCommand("find", kind = "ask", group = "ask", arg = "required", summary = "Search mail", example = "/find invoice from the plumber"),
         io.github.murtazanasir.mailr.ui.assistant.ChatCommand("sweep", listOf("cleanup"), "ask", "ask", "optional", "Review the whole list on screen and propose what to clear out, on one card"),
     )
     private val docsSkills = listOf(
@@ -902,11 +902,12 @@ open class DocsShotsTest {
             io.github.murtazanasir.mailr.data.api.MailAccount(id, "imap", name, true, io.github.murtazanasir.mailr.data.api.AccountHealth(state, text), ago(4))
         SettingsScreen(Prefs(), myName, myEmail, server, emptyList(), SettingsCallbacks({}, {}, {}, {}, {}, openActivity = {},
             accounts = listOf(acct(1, "Northwind (alex@northwind.example)", "ok", "Up to date"),
-                acct(2, "Studio (hello@studio.example)", "signin", "Needs its password again"))))
+                acct(2, "Studio (hello@studio.example)", "signin", "Needs its password again"))),
+            group = io.github.murtazanasir.mailr.ui.settings.SettingsGroup.MAIL)
     }
 
     @Test fun settings() = shot("android-settings") {
-        SettingsScreen(Prefs(look = if (webLook) io.github.murtazanasir.mailr.data.settings.AppLook.WEB else io.github.murtazanasir.mailr.data.settings.AppLook.MATERIAL), myName, myEmail, server, emptyList(), SettingsCallbacks({}, {}, {}, {}, {}, openActivity = {}))
+        SettingsScreen(Prefs(look = if (webLook) io.github.murtazanasir.mailr.data.settings.AppLook.WEB else io.github.murtazanasir.mailr.data.settings.AppLook.MATERIAL), myName, myEmail, server, emptyList(), SettingsCallbacks({}, {}, {}, {}, {}, openActivity = {}), appVersion = SHOT_VERSION)
     }
 
     /** On android.widget: the Today widget (task.complete, agent.dictate) and the 1x1 Talk to Ambrose widget on a home screen. */

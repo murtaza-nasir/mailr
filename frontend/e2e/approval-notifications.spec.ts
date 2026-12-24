@@ -2,7 +2,7 @@
 // approval.sync on the web: an approval decided anywhere closes its browser notification. The
 // notifications the service worker showed (Web Push, tag a<id>) are kept by a stand-in
 // registration so the test can see them; the event stream is the real one, so the server's
-// approval.decided event is what closes them. One decision closes one notification; Allow all
+// approval.decided event is what closes them. One decision closes one notification; Approve all
 // closes the whole batch with one event; the other notifications stay.
 import { request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
 import { expect, test } from './fixtures'
@@ -87,7 +87,7 @@ test('approval.sync: a decision made elsewhere closes that approval notification
   await expect.poll(() => open(page)).toEqual([`a${two}`, 'c12345'])
 })
 
-test('approval.sync: Allow all closes every notification of the batch at once', async ({ page }) => {
+test('approval.sync: Approve all closes every notification of the batch at once', async ({ page }) => {
   await fakeWorker(page)
   const ids = await labelRequests(page.request, ['E2E Batch A', 'E2E Batch B', 'E2E Batch C'])
   await page.goto('/mail/inbox')

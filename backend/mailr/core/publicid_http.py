@@ -1,6 +1,6 @@
 """The HTTP edge of public ids (core/publicid.py): one ASGI middleware.
 
-In:  conversation/message ids in the path (/conversations/{id}, /messages/{id}[/cid/{id}],
+In:  conversation/message ids in the path (/conversations/{id}, /messages/{id},
      /drafts/{id}), in the query string and in JSON bodies (by key name; `ids` by route) are
      decoded to internal ids. An invalid id is a 404, like a missing object.
 Out: JSON responses under /api/ are encoded by key name. Conversation and message objects
@@ -20,7 +20,6 @@ from fastapi.responses import JSONResponse
 
 from mailr.core import publicid
 
-# (/messages/{id}/cid/{cid}: that cid is an inline image's Content-ID, not a conversation.)
 _PATH = [
     (re.compile(r"^(/api/v1/conversations/)(\d+)(/.*)?$"), ("conversation",)),
     (re.compile(r"^(/api/v1/messages/)(\d+)(/.*)?$"), ("message",)),

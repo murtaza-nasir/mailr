@@ -101,7 +101,7 @@ export function itemFromPayload(p: ReminderPayload, now = new Date()): ReminderI
 }
 
 /** The title of a reminder that names nothing (a local-only record). */
-export const GENERIC_TITLE: Record<ReminderKind, string> = { event: 'Event reminder', task: tr('reminders.logic.taskReminder'), note: tr('reminders.logic.noteReminder') }
+export const GENERIC_TITLE: Record<ReminderKind, string> = { event: tr('reminders.logic.eventReminder'), task: tr('reminders.logic.taskReminder'), note: tr('reminders.logic.noteReminder') }
 
 /** When a start (or due) falls, as a Date; date-only values are local midnight in the zone. */
 export function anchorOf(start: string | null | undefined, zone: string): Date | null {

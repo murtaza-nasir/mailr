@@ -340,11 +340,6 @@ def _split_url(url: str) -> tuple[str, int | None]:
     return u.hostname, port or (443 if u.scheme == "https" else 80)
 
 
-def check_url_sync(url: str, public_only: bool = False, private_ok: bool | None = None) -> None:
-    host, port = _split_url(url)
-    check_host_sync(host, port, public_only, private_ok)
-
-
 async def check_url(url: str, public_only: bool = False, private_ok: bool | None = None) -> None:
     host, port = _split_url(url)
     await check_host(host, port, public_only, private_ok)

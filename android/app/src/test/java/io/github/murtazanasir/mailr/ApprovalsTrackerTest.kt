@@ -210,7 +210,7 @@ class ApprovalsTrackerTest {
         scope.launch { t.messages.collect { got += it } }
         t.decide(Fixtures.approvals[1], approve = true, scope = "once")
         eventually("the decision's notice") { got.isNotEmpty() }
-        assertEquals(ApprovalNotice("Allowed"), got.first())
+        assertEquals(ApprovalNotice("Approved"), got.first())
     }
 
     /** ACT approval.deny on the Approvals screen: Deny sends "deny" for this one action, then the notification goes. */

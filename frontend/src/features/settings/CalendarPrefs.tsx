@@ -1,5 +1,5 @@
 // Settings → You → Region (time zone, clock, first day of the week, date order, currency) and
-// Settings → Calendar & tasks, the preferences: working hours and default event length, reminder defaults (GET/PUT /reminders/settings, which the
+// Settings → Calendar & tasks → Preferences: working hours and default event length, reminder defaults (GET/PUT /reminders/settings, which the
 // phone plans with too), new invitations (`calendar_add_new_invites`) and the
 // completed copy of a repeating task. Every control saves on change, with Undo (save.ts).
 // ACT invite.auto_add @web.settings, ACT calendar.default_reminders @web.settings, ACT notification.subscribe @web.settings
@@ -7,7 +7,7 @@
 import { useMemo } from 'react'
 import { useSettings } from '../../api/hooks'
 import type { Settings } from '../../api/types'
-import { browserZone, resolveDatePrefs, WEEKDAY_LONG, WEEKDAY_SHORT } from '../../lib/dates'
+import { browserZone, formatHour, resolveDatePrefs, WEEKDAY_LONG, WEEKDAY_SHORT } from '../../lib/dates'
 import { offsetLabel } from '../../lib/quickChoices'
 import { useReminderSettings } from '../reminders/api'
 import { Check, Radio, Section, SetRow } from './common'
@@ -101,7 +101,7 @@ export function RegionSection() {
   )
 }
 
-/** Settings → Calendar & tasks: working hours and the length of a new event. */
+/** Settings → Calendar & tasks → Preferences: working hours and the length of a new event. */
 export function WorkingHoursSection() {
   const { s, save } = useCalSettings()
   const wh = s.calendar_working_hours ?? { start: '09:00', end: '17:00', days: [1, 2, 3, 4, 5] }
@@ -150,11 +150,14 @@ export function RemindersSection() {
   const save = { mutate: (p: Parameters<typeof saveReminders>[0]) => void saveReminders(p) }
   const s = q.data
   const morning = s?.morning_hour ?? 9
+  // The hours in the user's clock: "7 AM" or "07:00", as the working hours above.
+  const hour12 = resolveDatePrefs(useSettings() as unknown as CalSettings).hour12
+  const at = (h: number) => formatHour(h, hour12)
   const allDay: { v: number | null; label: string }[] = [
     { v: null, label: t('common.none') },
-    { v: -morning * 60, label: t('settings.calendarPrefs.onTheDayAt00', { morning }) },
-    { v: 1440 - morning * 60, label: t('settings.calendarPrefs.n1DayBeforeAt00', { morning }) },
-    { v: 2880 - morning * 60, label: t('settings.calendarPrefs.n2DaysBeforeAt00', { morning }) },
+    { v: -morning * 60, label: t('settings.calendarPrefs.onTheDayAt00', { time: at(morning) }) },
+    { v: 1440 - morning * 60, label: t('settings.calendarPrefs.n1DayBeforeAt00', { time: at(morning) }) },
+    { v: 2880 - morning * 60, label: t('settings.calendarPrefs.n2DaysBeforeAt00', { time: at(morning) }) },
   ]
   return (
     <Section title={t('settings.calendarPrefs.reminderDefaults')} desc={t('settings.calendarPrefs.usedWhenAnEventOr')}>
@@ -181,7 +184,7 @@ export function RemindersSection() {
       <SetRow k={t('settings.calendarPrefs.morningHour')} sub={t('settings.calendarPrefs.tomorrowMorningAndDateOnly')}>
         <select className="select" style={{ width: 120 }} aria-label={t('settings.calendarPrefs.morningHour2')} disabled={!s} value={morning}
           onChange={(e) => save.mutate({ morning_hour: Number(e.target.value) })}>
-          {[5, 6, 7, 8, 9, 10, 11].map((h) => <option key={h} value={h}>{h}:00</option>)}
+          {[5, 6, 7, 8, 9, 10, 11].map((h) => <option key={h} value={h}>{at(h)}</option>)}
         </select>
       </SetRow>
     </Section>

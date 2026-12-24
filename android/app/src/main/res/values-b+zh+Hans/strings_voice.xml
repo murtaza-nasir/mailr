@@ -5,13 +5,12 @@
     <string name="voice_order_server">始终使用服务器</string>
     <string name="voice_phone_has_recognizer">支持设备端识别。</string>
     <string name="voice_phone_no_recognizer">不支持设备端识别。</string>
-    <string name="voice_server_can_transcribe">您的服务器支持转录；不会保留音频片段。</string>
+    <string name="voice_server_can_transcribe">服务器支持转录；不会保留音频片段。</string>
     <string name="voice_server_none">未设置语音服务器。</string>
     <string name="voice_now_on_device">语音听写在此手机上处理。</string>
-    <string name="voice_now_server">语音听写由您自己的语音服务器处理。</string>
+    <string name="voice_now_server">语音听写由语音服务器处理。</string>
     <string name="voice_now_none">听写不可用。请改用输入。</string>
-    <string name="voice_hosted_rule">您的服务器可能会使用托管语音服务进行普通聊天。在聊天中朗读仅限本地内容的语音片段仅会发送到本地语音服务器。</string>
-    <string name="voice_no_speech">未听到语音。请重试。</string>
+    <string name="voice_hosted_rule">普通聊天可能会使用托管语音服务。在包含仅限本地项目的聊天中，语音片段只会发送到本地语音服务器。</string>
     <string name="voice_err_no_match">未听到语音。请重试。</string>
     <string name="voice_err_permissions">语音听写需要麦克风权限。</string>
     <string name="voice_err_network">语音识别需要网络连接。请改用键盘输入或重试。</string>
@@ -21,5 +20,5 @@
     <string name="voice_err_language_unavailable">此手机上还没有该语言的语音输入。</string>
     <string name="voice_err_other">听写已停止（错误 %1$d）。请改用输入或重试。</string>
     <string name="voice_server_failed">无法转录音频片段。</string>
-    <string name="voice_server_unreachable">无法连接到您的服务器。请改用输入或重试。</string>
+    <string name="voice_server_unreachable">无法连接到服务器。请改为打字输入或重试。</string>
 </resources>

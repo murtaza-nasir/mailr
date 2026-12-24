@@ -105,15 +105,14 @@ class NotificationModelTest {
             MailrTheme(ThemeMode.LIGHT, dynamic = false) {
                 Surface(Modifier.fillMaxSize()) {
                     SettingsScreen(prefs, "Alex Morgan", "me@example.com", "https://mail.example.com", emptyList(),
-                        SettingsCallbacks({}, { f -> prefs = f(prefs) }, {}, {}, {}, setApprovals = { approvals += it }))
+                        SettingsCallbacks({}, { f -> prefs = f(prefs) }, {}, {}, {}, setApprovals = { approvals += it }), group = io.github.murtazanasir.mailr.ui.settings.SettingsGroup.NOTIFICATIONS)
                 }
             }
         }
-        compose.onNodeWithText("As on the web (Always show)", substring = true).assertExists()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Mail on this phone"))
         compose.onNodeWithText("All devices: this phone, the web and other browsers", substring = true).assertExists()
         compose.onRoot().captureRoboImage("screenshots/settings-notifications-light.png")
-        compose.onNodeWithText("Waiting for you").performClick()
+        compose.onNodeWithText("Approvals and failed sends").performClick()
         compose.runOnIdle { assertEquals(listOf(false), approvals) }
         compose.onNodeWithText("Mail on this phone").performClick()
         compose.runOnIdle { assertTrue(prefs.phoneMailOff) }

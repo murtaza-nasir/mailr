@@ -123,6 +123,16 @@ class QuickSheetTest {
         assertEquals("tentative", h.sent("POST", "/api/v1/calendar/events/e1/rsvp")["response"]!!.jsonPrimitive.content)
     }
 
+    /** event.rsvp on one occurrence of a series: the answer is for that occurrence only. */
+    @Test fun eventRsvpOnASeriesAnswersThatOccurrence() {
+        val e = h.event.copy(recurring = true, rrule = "FREQ=WEEKLY", occurrenceId = h.event.start)
+        card(SheetTarget(h.eventReminder, event = e))
+        tap("Maybe")
+        val body = h.sent("POST", "/api/v1/calendar/events/e1/rsvp")
+        assertEquals("tentative", body["response"]!!.jsonPrimitive.content)
+        assertEquals("this", body["scope"]!!.jsonPrimitive.content)
+    }
+
     /** event.open_email: the conversation the event was made from. */
     @Test fun eventOpenEmail() {
         card(eventSheet)

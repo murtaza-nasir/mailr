@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarCheck, CalendarClock, CalendarPlus, CircleCheck, Info, MapPin, MessageSquare, TriangleAlert, Users } from 'lucide-react'
 import { useMemo, useState, lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router'
-import { api, API } from '../../api/client'
+import { api } from '../../api/client'
 import { useSettings } from '../../api/hooks'
 import type { EventChange, Message } from '../../api/types'
 import { Skeleton } from '../../components/bits'
@@ -17,11 +17,11 @@ import { RSVP_TEXT } from '../../lib/calendarForm'
 import { eventPath } from '../../lib/routes'
 import { addDaysISO, formatDate, formatTime, isISODate, parseISO, resolveDatePrefs, startOfDay } from '../../lib/dates'
 import { toast, toastError } from '../../stores/ui'
-import { isMissingRoute, useCollections, useRange } from '../calendar/data'
+import { useCollections, useRange } from '../calendar/data'
 import type { ApiEvent } from '../calendar/types'
 // The task editor loads when "Add to tasks" first opens it.
 const TaskEditor = lazy(() => import('../rail/QuickSheet').then((m) => ({ default: m.TaskEditor })))
-import { isInvitationMethod, parseIcs } from './icsImport'
+import { isInvitationMethod } from './icsImport'
 import { conflictText, dayOf, diffLines, guestName, moment, organizerTime, overlaps, previousLine, proposalText, timeline, type Invite, type Itip } from './inviteLogic'
 import { MailEventEditor } from './ScheduleMeeting'
 import './calendar-bits.css'
@@ -50,6 +50,15 @@ function whenText(inv: Pick<Invite, 'start' | 'end'>, p: ReturnType<typeof usePr
 }
 
 /** The invitation card above an iMIP message. ACT invite.view @web.reader */
+/** "Ann accepted — calendar updated": a guest's answer, in the app language. */
+function replyOutcome(guest: string, partstat: string | null | undefined): string | null {
+  const k = String(partstat ?? '').toUpperCase()
+  if (k === 'ACCEPTED') return t('conversation.calendarBits.guestAccepted', { guestName: guest })
+  if (k === 'DECLINED') return t('conversation.calendarBits.guestDeclined', { guestName: guest })
+  if (k === 'TENTATIVE') return t('conversation.calendarBits.guestTentative', { guestName: guest })
+  return null
+}
+
 export function InviteCard({ m }: { m: Message }) {
   const q = useQuery<Invite>({ queryKey: ['invite', m.id], queryFn: ({ signal }) => api.get<Invite>(`/messages/${m.id}/invite`, undefined, signal), retry: false, staleTime: 60_000 })
   if (q.isLoading)
@@ -190,26 +199,17 @@ function InviteBody({ m, i }: { m: Message; i: Invite }) {
     onError: (e) => toastError(e, t('conversation.calendarBits.theNewTimeWasNot')),
   })
 
-  // ACT event.decline_proposal @web.reader: the guest gets a DECLINECOUNTER (POST …/counter/decline); a
-  // server without the route keeps the time and the user may reply in words.
+  // ACT event.decline_proposal @web.reader: the guest gets a DECLINECOUNTER (POST …/counter/decline).
   const decline = useMutation({
-    mutationFn: async () => {
-      try {
-        await api.post(`/calendar/events/${enc(i.uid)}/counter/decline`, { message_id: m.id })
-        return true
-      } catch (e) {
-        if (isMissingRoute(e)) return false
-        throw e
-      }
-    },
-    onSuccess: (sent) => {
+    mutationFn: () => api.post(`/calendar/events/${enc(i.uid)}/counter/decline`, { message_id: m.id }),
+    onSuccess: () => {
       setDeclinedProposal(true)
       try {
         localStorage.setItem(`mailr.counter.kept.${m.id}`, '1')
       } catch {
         /* private mode */
       }
-      toast({ message: sent ? t('conversation.calendarBits.theTimeStaysAsIt', { guestName: guestName(i, m.from.email) }) : t('conversation.calendarBits.theTimeStaysAsIt2') })
+      toast({ message: t('conversation.calendarBits.theTimeStaysAsIt', { guestName: guestName(i, m.from.email) }) })
       refresh()
     },
     onError: (e) => toastError(e, t('conversation.calendarBits.theProposalWasNotDeclined')),
@@ -229,7 +229,7 @@ function InviteBody({ m, i }: { m: Message; i: Invite }) {
   const proposal = !declinedProposal ? proposalText(i, m.from.email, p) : null
   const guests = i.attendees.length
   const outcome = it?.detail && !(it.method === 'COUNTER' && proposal)
-    ? it.method === 'REPLY' && it.applied && !it.detail.includes('—') ? t('conversation.calendarBits.calendarUpdated', { guestName: guestName(i, it.attendee), string: String(it.partstat ?? '').toLowerCase() }) : it.detail
+    ? it.method === 'REPLY' && it.applied && !it.detail.includes('—') ? replyOutcome(guestName(i, it.attendee), it.partstat) ?? it.detail : it.detail
     : null
 
   return (
@@ -241,7 +241,7 @@ function InviteBody({ m, i }: { m: Message; i: Invite }) {
           <div className="muted">
             {whenText(i, p)}
             {theirTime ? t('conversation.calendarBits.forTheOrganizer', { theirTime }) : ''}
-            {i.recurring ? ' · repeats' : ''}
+            {i.recurring ? t('conversation.calendarBits.repeats') : ''}
           </div>
           {i.location && (
             <div className="muted invite-where">
@@ -251,8 +251,12 @@ function InviteBody({ m, i }: { m: Message; i: Invite }) {
           {i.organizer.email && (
             <div className="muted invite-where" data-testid="invite-organizer">
               {/* The address always, beside the name the invitation gives. */}
-              <Users size={14} aria-hidden /> {orgName ? <><bdi>{orgName}</bdi> &lt;<bdi>{i.organizer.email}</bdi>&gt;</> : <bdi>{i.organizer.email}</bdi>}
-              {guests ? t('conversation.calendarBits.guests', { count: guests }) : ''}
+              {/* One run of text, so it wraps as text on a phone (a flex row split it into columns). */}
+              <Users size={14} aria-hidden />
+              <span className="invite-org-text">
+                <span data-testid="invite-organizer-text">{orgName ? <><bdi>{orgName}</bdi> &lt;<bdi>{i.organizer.email}</bdi>&gt;</> : <bdi>{i.organizer.email}</bdi>}</span>
+                {guests ? t('conversation.calendarBits.guests', { count: guests }) : ''}
+              </span>
             </div>
           )}
           {orgWarning && (
@@ -445,25 +449,12 @@ function ImportCard({ m, inv }: { m: Message; inv: Invite }) {
       let created: { uid: string }[] = []
       let skipped = 0
       const att = m.attachments.find((a) => /^(text\/calendar|application\/ics)$/i.test(a.type) || /\.ics$/i.test(a.filename))
-      try {
-        // POST /calendar/import: every VEVENT as the file wrote it; UIDs already there are skipped.
-        const part = att && /^\d+$/.test(String(att.part)) ? Number(att.part) : undefined
-        const r = await api.post<{ imported?: { uid: string }[]; skipped?: unknown[]; items?: { uid: string }[] }>('/calendar/import',
-          { message_id: m.id, calendar: target || undefined, ...(part != null ? { part } : {}) })
-        created = r.imported ?? r.items ?? []
-        skipped = r.skipped?.length ?? 0
-      } catch (e) {
-        if (!isMissingRoute(e)) throw e
-        // The server cannot import yet: read the file here and add each event.
-        if (!att) throw new Error(t('conversation.calendarBits.theCalendarFileWasNot'), { cause: e })
-        const res = await fetch(`${API}/messages/${m.id}/attachments/${att.part}`, { credentials: 'include' })
-        if (!res.ok) throw new Error(t('conversation.calendarBits.theCalendarFileCouldNot', { status: res.status }), { cause: e })
-        const events = parseIcs(await res.text())
-        for (const ev of events) {
-          const { uid: _uid, ...body } = ev
-          created.push(await api.post<{ uid: string }>('/calendar/events', { ...body, calendar: target || undefined, conversation_id: m.conversation_id }))
-        }
-      }
+      // POST /calendar/import: every VEVENT as the file wrote it; UIDs already there are skipped.
+      const part = att && /^\d+$/.test(String(att.part)) ? Number(att.part) : undefined
+      const r = await api.post<{ imported?: { uid: string }[]; skipped?: unknown[]; items?: { uid: string }[] }>('/calendar/import',
+        { message_id: m.id, calendar: target || undefined, ...(part != null ? { part } : {}) })
+      created = r.imported ?? r.items ?? []
+      skipped = r.skipped?.length ?? 0
       setDone(created.length)
       void qc.invalidateQueries({ queryKey: ['calendar'] })
       const name = writable.find((c) => (c.url ?? c.id) === target)?.name ?? t('conversation.calendarBits.yourCalendar')
@@ -538,11 +529,15 @@ export function FromMessageDialog({ m, kind, onClose }: { m: Message; kind: 'eve
   if (!kind) return null
   if (suggest.isLoading)
     return (
-      <div className="scrim" role="presentation">
+      // Cancel (or Escape) leaves the wait; the suggestion stays cached for the next try.
+      <div className="scrim" role="presentation" onKeyDown={(e) => e.key === 'Escape' && onClose()}>
         <div className="dialog fm-wait" role="status" aria-label={t('conversation.calendarBits.readingTheEmail')}>
           <Skeleton width="70%" />
           <Skeleton width="50%" style={{ marginTop: 8 }} />
           <p className="muted small">{t('conversation.calendarBits.readingTheEmailForA')}</p>
+          <div className="row" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn text" autoFocus onClick={onClose}>{t('common.cancel')}</button>
+          </div>
         </div>
       </div>
     )

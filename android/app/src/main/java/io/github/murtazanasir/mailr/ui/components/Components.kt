@@ -286,10 +286,3 @@ fun LabelPickerSheet(
     }
 }
 
-@Composable
-fun BadgeCount(n: Int, modifier: Modifier = Modifier) {
-    if (n <= 0) return
-    Text(if (n > 999) "999+" else n.toString(), style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
-}
-

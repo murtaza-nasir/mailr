@@ -24,3 +24,19 @@ test('mail.translate: translate a message, then show the original', async ({ pag
   await expect(page.locator('.translated-text')).toContainText('is attached')
   expect(calls).toBe(1)
 })
+
+test('mail.translate: in a French app the translation goes to French', async ({ page }) => {
+  expect((await page.request.patch('/api/v1/me/settings', { data: { language: 'fr' } })).ok()).toBeTruthy()
+  let asked: unknown = null
+  await page.route('**/api/v1/messages/*/translate', async (r) => {
+    asked = r.request().postDataJSON()
+    await r.fulfill({ json: { status: 'ready', source: 'Spanish', to: 'French', text: 'La **facture** est jointe.', truncated: false } })
+  })
+  await page.goto('/mail/inbox')
+  await page.locator('[data-mail-list] [role="row"]').filter({ hasText: 'E2E Reply to me' }).first().click()
+  await page.locator('.msg-head').last().waitFor()
+  await page.locator('article').last().getByRole('button', { name: /^Plus$|^More$/ }).click()
+  await page.getByRole('menuitem', { name: 'Traduire en français' }).click()
+  await expect(page.locator('.translated-text strong')).toHaveText('facture')
+  expect(asked).toEqual({ to: 'French' })
+})

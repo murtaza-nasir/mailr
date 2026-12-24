@@ -939,9 +939,6 @@
   font-size: 13px;
   color: var(--danger);
 }
-.btn.text.rx-danger {
-  color: var(--danger);
-}
 .rx-fields {
   display: grid;
   gap: 14px;

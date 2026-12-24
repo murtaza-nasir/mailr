@@ -81,7 +81,6 @@ class Settings(BaseSettings):
 
     # Sign-in.
     local_login: bool = True
-    allow_signup: bool = False
     oidc_issuer: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
@@ -262,7 +261,7 @@ class Settings(BaseSettings):
     # string), on the mailr.access logger. Off: only the slow-request lines.
     access_log: bool = True
     # An API request slower than this is logged as one warning line (core/slowlog.py); 0 = off.
-    slow_request_ms: int = 2000
+    slow_request_ms: int = 1000
     dev: bool = False
     # Tests only: hash passwords with the cheapest Argon2 parameters (core/auth.py). Ignored
     # unless MAILR_DEV is on; the test suite sets both.

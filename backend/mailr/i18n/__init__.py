@@ -125,9 +125,27 @@ def clean_language(v: Any) -> str | None:
 _request: ContextVar[tuple[Any, str | None] | None] = ContextVar("mailr_i18n_request", default=None)
 
 
-def set_request_language(user_id: Any, header: str | None) -> None:
-    """Remember who asks in this request and the languages their browser accepts."""
+def set_request_language(user_id: Any, header: str | None, settings: Mapping[str, Any] | None = None) -> None:
+    """Remember who asks in this request and the languages their browser accepts; with their
+    settings, also the language their answers are written in (`request_language`)."""
     _request.set((user_id, header))
+    settings = settings or {}
+    _request_lang.set(match(settings.get("language"))
+                      or (DEFAULT if chosen_language(settings) else accept_language(header) or DEFAULT))
+
+
+_request_lang: ContextVar[str | None] = ContextVar("mailr_i18n_request_lang", default=None)
+
+
+def request_language() -> str:
+    """The language of the signed-in person who makes this request (their setting, else their
+    browser's); English outside a request. For texts an answer holds, such as undo labels."""
+    return _request_lang.get() or DEFAULT
+
+
+def says(key: str, /, **params: Any) -> str:
+    """`key` in the language of this request (`request_language`)."""
+    return t(key, request_language(), **params)
 
 
 def user_language(user_or_settings: Any) -> str:
@@ -291,11 +309,6 @@ def render(m: Any, lang: str | None = None, fallback: str | None = None) -> str:
     raw = m.get("params") if isinstance(m.get("params"), Mapping) else {}
     params = {k: (render(v, lang) if is_msg(v) else v) for k, v in raw.items()}
     return t(key, lang, **params)
-
-
-def render_params(params: Mapping[str, Any] | None, lang: str | None = None) -> dict[str, Any]:
-    """`params` with every msg among them rendered (for a client that fills a key of its own)."""
-    return {k: (render(v, lang) if is_msg(v) else v) for k, v in (params or {}).items()}
 
 
 class Text(str):

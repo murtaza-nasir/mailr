@@ -39,7 +39,7 @@ test('spam asks before loading images, then loads them through Mailr', async ({ 
   const frame = page.frameLocator('iframe[title="Message body"]').last()
   await expect(frame.locator('img[alt="Hero"]')).not.toHaveAttribute('src', /images/)
   await banner.getByRole('button', { name: 'Display images below' }).click()
-  await expect(banner).toContainText('the sender can see that this address is active')
+  await expect(banner).toContainText('Loading images shows the sender that this address is active.')
   await banner.getByRole('button', { name: 'Load images' }).click()
   await expect(frame.locator('img[alt="Hero"]')).toHaveAttribute('src', /\/images\/[0-9a-f]{32}$/)
   await expect(page.getByRole('button', { name: '2 trackers blocked' })).toBeVisible()

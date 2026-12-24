@@ -146,7 +146,7 @@ accessTest('compose.deeplink @web.settings: the invite dialog\'s Email it fills 
   await expect(chip(win, email)).toBeVisible()
   await expect(win.getByLabel('Subject')).toHaveValue('Your Mailr invite')
   await expect(win.locator('.ProseMirror')).toContainText(url)
-  await expect(win.locator('.ProseMirror')).toContainText('It works once, until')
+  await expect(win.locator('.ProseMirror')).toContainText('The link can be used once, until')
   expect(await outbox(page.request)).toEqual([])
 })
 
@@ -159,14 +159,14 @@ test('settings.mail_handler: Use Mailr for email links asks the browser for <ori
   await page.goto('/settings/mail/writing#email-links')
   const sec = page.getByTestId('email-links')
   await expect(sec).toHaveAttribute('data-support', 'chromium')
-  await expect(sec).toContainText('Look for the icon at the right end of the address bar.')
+  await expect(sec).toContainText('look for the icon at the right end of the address bar.')
   // The test link is left to the browser: it shows what a link from another site does.
   await expect(sec.getByTestId('email-links-test')).toHaveAttribute('data-mailto', 'native')
   await sec.getByTestId('email-links-use').click()
   const calls = await page.evaluate(() => (window as unknown as { __handlerCalls: unknown[][] }).__handlerCalls)
   const origin = new URL(page.url()).origin
   expect(calls).toEqual([['mailto', `${origin}/compose?mailto=%s`]])
-  await expect(sec).toContainText('Browsers do not tell websites your answer')
+  await expect(sec).toContainText("Websites can't see the answer")
 })
 
 test.describe('settings.mail_handler in Safari', () => {
@@ -175,7 +175,7 @@ test.describe('settings.mail_handler in Safari', () => {
     await page.goto('/settings/mail/writing#email-links')
     const sec = page.getByTestId('email-links')
     await expect(sec).toHaveAttribute('data-support', 'safari')
-    await expect(sec.getByTestId('email-links-unsupported')).toContainText('Safari cannot open email links in a website.')
+    await expect(sec.getByTestId('email-links-unsupported')).toContainText("Safari can't open email links in a website.")
     await expect(sec.getByTestId('email-links-use')).toHaveCount(0)
   })
 })

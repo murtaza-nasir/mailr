@@ -83,7 +83,7 @@ class SpeakrScopeError(SpeakrError):
         self.token_scopes = [str(x) for x in token_scopes or []]
         need = ", ".join(self.required) or "another"
         super().__init__(f"This Speakr token does not have the {need} scope. In Speakr, create a token with "
-                         f"the {need} scope (Account Settings → API Tokens) and paste it in Settings → Mail → Mail accounts → "
+                         f"the {need} scope (Account Settings → API Tokens) and paste it in Settings → Mail → Accounts → "
                          "Speakr.")
 
 

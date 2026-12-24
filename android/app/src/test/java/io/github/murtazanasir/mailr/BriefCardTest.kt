@@ -82,7 +82,7 @@ class BriefCardTest {
             RunApproval(title = "Send to sam@example.org", status = "pending", url = "https://mail.example.com/approvals/aB12")))
         reader(b)
         compose.onNodeWithText("Save a draft to sam@example.org · Approved: Draft saved").assertIsDisplayed()
-        compose.onNodeWithText("Send to sam@example.org · Waiting for your approval").assertIsDisplayed()
+        compose.onNodeWithText("Send to sam@example.org · Waiting for approval").assertIsDisplayed()
         assertEquals("aB12", b.approvals[1].key)
         assertEquals(listOf(false, true), b.approvals.map { it.open })
     }

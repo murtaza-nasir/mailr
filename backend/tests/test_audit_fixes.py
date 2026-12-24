@@ -5,6 +5,7 @@ content, spoofed From, store sync after a restart, send/undo race, poison messag
 import uuid
 
 from helpers.audit_fixes import _conn, _ingest, _token
+from helpers.dead_code_moved import check_url_sync
 from sqlalchemy import select, update
 
 from mailr.core.store import user_store
@@ -67,23 +68,10 @@ async def test_outbound_guard(monkeypatch):
     for url in ("http://169.254.169.254/latest/meta-data", "http://127.0.0.1:8080/", "http://[::1]/",
                 "ftp://example.com/", "http://user:pw@example.com/"):
         with pytest.raises(netguard.UnsafeTarget):
-            netguard.check_url_sync(url)
+            check_url_sync(url)
     assert netguard.same_origin("https://ntfy.example.com/t", "https://ntfy.example.com")
     assert not netguard.same_origin("https://ntfy.example.com.evil.net/t", "https://ntfy.example.com")
     netguard._allow_list.cache_clear()
-
-
-async def test_inline_svg_is_not_served_inline(client, user):
-    raw = (b"From: a@b.c\r\nTo: me@x.org\r\nSubject: svg\r\nMessage-ID: <svg1@x.org>\r\nMIME-Version: 1.0\r\n"
-           b"Content-Type: multipart/related; boundary=B\r\n\r\n--B\r\nContent-Type: text/html\r\n\r\n"
-           b"<img src=\"cid:x\">\r\n--B\r\nContent-Type: image/svg+xml\r\nContent-ID: <x>\r\n\r\n"
-           b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>\r\n--B--\r\n")
-    mid, _, _ = await _ingest(user, raw)
-    r = await client.get(f"/api/v1/messages/{mid}/cid/x")
-    assert r.status_code == 200
-    assert r.headers["content-type"] == "application/octet-stream"
-    assert r.headers.get("content-disposition") == "attachment"
-    assert "sandbox" in r.headers["content-security-policy"]
 
 
 async def test_search_multi_operator_binds(client, user, raw):

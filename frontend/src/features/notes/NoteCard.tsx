@@ -174,7 +174,7 @@ function NoteCardImpl({ note, focused, selected, open, draggable, onOpen, onSele
           <CardPeople item={note} />
           {!!note.links?.length && <Link2 size={14} aria-label={t('notes.noteCard.hasLinks')} />}
           {!!note.repeat?.rule && <Repeat size={14} aria-label={t('notes.noteCard.repeats', { repeatPhrase: repeatPhrase(note.repeat.rule) })} data-tip={repeatWords(note.repeat.rule)} />}
-          {note.local_only && <Lock size={14} aria-label={t('common.localOnly2')} />}
+          {note.local_only && <Lock size={14} aria-label={t('common.localOnly')} />}
         </div>
       )}
       {trashed && <div className="nt-card-trash muted">{trashLine(note)}</div>}

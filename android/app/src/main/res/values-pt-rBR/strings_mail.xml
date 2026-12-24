@@ -21,7 +21,7 @@
     <string name="mail_favorites_empty">Pressione e segure uma pasta ou marcador para adicioná-lo aqui.</string>
     <string name="mail_screener">Screener</string>
     <string name="mail_outbox">Caixa de saída</string>
-    <string name="mail_approvals">Aguardando você</string>
+    <string name="mail_approvals">Aguardando</string>
     <string name="mail_labels">Marcadores</string>
     <string name="mail_settings">Configurações</string>
     <string name="mail_favorites_options">Opções de favoritos</string>
@@ -112,8 +112,8 @@
     <string name="mail_try_again">Tentar novamente</string>
     <string name="mail_screener_no_senders">Nenhum novo remetente</string>
     <string name="mail_screener_off">O Screener está desativado</string>
-    <string name="mail_screener_no_senders_body">E-mails de remetentes inéditos aguardam aqui sua decisão.</string>
-    <string name="mail_screener_off_body">Ative-o no aplicativo web: Configurações → E-mail → Spam e Screener.</string>
+    <string name="mail_screener_no_senders_body">E-mails de remetentes pela primeira vez ficam aqui até serem permitidos ou bloqueados.</string>
+    <string name="mail_screener_off_body">Ative o Screener no aplicativo web: Configurações → E-mail → Spam e Screener.</string>
     <string name="mail_screener_read">Ler</string>
     <string name="mail_screener_allow">Permitir</string>
     <string name="mail_screener_block">Bloquear</string>
@@ -152,7 +152,7 @@
     <string name="mail_empty_other">Nada aqui</string>
     <string name="mail_empty_body_search">Tente outras palavras ou menos filtros.</string>
     <string name="mail_empty_body_inbox">Novos e-mails aparecem aqui.</string>
-    <string name="mail_empty_body_snoozed">As conversas adiadas retornam à Caixa de entrada no horário escolhido.</string>
+    <string name="mail_empty_body_snoozed">As conversas adiadas voltam para a Caixa de entrada no horário escolhido.</string>
     <string name="mail_compose">Escrever</string>
     <string name="mail_cant_load">Não foi possível carregar os e-mails</string>
     <string name="mail_search_mail">Pesquisar e-mails</string>
@@ -242,7 +242,7 @@
         <item quantity="one">%d conversas atualizadas</item>
         <item quantity="other">%d conversas atualizadas</item>
     </plurals>
-    <string name="mail_will_sync_online"> (na fila até você voltar a ficar online)</string>
+    <string name="mail_will_sync_online">\" · aguardando sincronização\"</string>
     <string name="mail_couldnt_sync">Não foi possível sincronizar: %1$s</string>
     <string name="mail_favorites_added">Adicionado aos favoritos.</string>
     <string name="mail_favorites_removed">Removido dos favoritos.</string>

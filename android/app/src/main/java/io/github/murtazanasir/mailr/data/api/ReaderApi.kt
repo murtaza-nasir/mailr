@@ -181,6 +181,26 @@ suspend fun MailrApi.expandTemplate(id: Long, to: List<Address>, identityId: Lon
         identityId?.let { put("identity_id", it) }
     }), idempotencyKey = null)
 
+/**
+ * Help me write (POST /agent/draft), as the web composer's bar: a reply, forward or new message
+ * drafted from [instructions], or the current text edited by them. The answer's `payload` is a
+ * compose payload (subject, html or text).
+ */
+// ACT draft.help_write @android.editor
+suspend fun MailrApi.helpMeWrite(mode: String, messageId: Long?, instructions: String, subject: String, to: List<String>,
+                                 cc: List<String>, text: String, identityId: Long?): JsonObject =
+    client.send("POST", "agent/draft", JsonObject.serializer(), MailrJson.encodeToString(buildJsonObject {
+        put("mode", mode)
+        messageId?.let { put("message_id", it) }
+        put("instructions", instructions)
+        if (mode == "new") put("to", JsonArray(to.map(::JsonPrimitive)))
+        put("current", buildJsonObject {
+            put("subject", subject); put("text", text)
+            put("to", JsonArray(to.map(::JsonPrimitive))); put("cc", JsonArray(cc.map(::JsonPrimitive)))
+            identityId?.let { put("identity_id", it) }
+        })
+    }), idempotencyKey = null)
+
 // ACT note.from_email @android.reader: a note or a checklist made from the conversation, linked to it.
 suspend fun MailrApi.noteFromEmail(conversationId: Long, kind: String): NoteMade =
     client.send("POST", "notes/from-email", NoteMade.serializer(), MailrJson.encodeToString(buildJsonObject {

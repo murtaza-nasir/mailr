@@ -48,7 +48,7 @@ class CalendarGroupsTest {
     @Test fun groupsBySourceInAFixedOrder() {
         val groups = CalendarGroups.group(cols, emptyList())
         assertEquals(listOf("builtin", "account", "shared", "phone", "link"), groups.map { it.kind })
-        assertEquals(listOf("Mailr calendar", "Studio · cal.example.org", "Shared with you", "Calendars from your phone · Pixel 9", "Calendar links"),
+        assertEquals(listOf("Mailr calendar", "Studio · cal.example.org", "Shared", "Phone calendars · Pixel 9", "Calendar links"),
             groups.map { it.heading })
         assertEquals(listOf("Default Calendar", "family"), groups[1].collections.map { it.name })
         // New calendars go to the Mailr calendar or an account, never to a shared, phone or link group.
@@ -94,8 +94,8 @@ class CalendarGroupsTest {
     }
 
     @Test fun everyKindHasItsOwnPlainText() {
-        assertEquals("The calendar server at cal.example.org no longer has calendars at this address. It may have moved or been switched off. " +
-            "Check the address, or disconnect this account if you no longer use it.", SyncProblems.text("not_found", "cal.example.org"))
+        assertEquals("No calendars at this address on cal.example.org any more. The calendar server may have moved or been switched off. " +
+            "Check the address, or disconnect this account if it is no longer used.", SyncProblems.text("not_found", "cal.example.org"))
         val texts = SyncProblems.KINDS.map { SyncProblems.text(it, "cal.example.org") }
         assertEquals(SyncProblems.KINDS.size, texts.toSet().size)
         texts.forEach { assertTrue(it, "cal.example.org" in it && "PROPFIND" !in it) }
@@ -105,7 +105,7 @@ class CalendarGroupsTest {
     @Test fun theBannerSaysWhatToDoAndKeepsTheTechnicalTextBehindDetails() {
         val raw = "PROPFIND https://cal.example.org/dav/: not found"
         compose.setContent { MaterialTheme { AccountErrorBanner("Studio", raw, kind = "not_found", host = "cal.example.org") {} } }
-        compose.onNodeWithText("no longer has calendars at this address", substring = true).assertExists()
+        compose.onNodeWithText("No calendars at this address on", substring = true).assertExists()
         compose.onNodeWithText(raw, substring = true).assertDoesNotExist()
         compose.onNodeWithText("Details").performClick()
         compose.onNodeWithText(raw, substring = true).assertExists()

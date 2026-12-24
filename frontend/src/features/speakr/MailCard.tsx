@@ -19,12 +19,12 @@ import { speakrKeys, transcribeAttachment, useLinkedConversations, useMailCard, 
 import { fmtDuration, fmtT, isMedia, recordingQuery } from './format'
 import { useRecordingSheet } from './store'
 import './speakr.css'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
 
 function whenOf(r: Recording): string {
   const v = r.meeting_date ?? r.created_at
-  return v ? new Date(v).toLocaleString(appLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() }) : ''
+  return v ? new Date(v).toLocaleString(dateLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clockOpts() }) : ''
 }
 
 // ACT recording.view @web.reader, ACT recording.follow_up @web.reader, ACT recording.to_tasks @web.reader
@@ -51,7 +51,7 @@ function OneCard({ r }: { r: Recording }) {
       {ev && (
         <div className="rec-mail-ev muted">
           <CalendarDays size={13} aria-hidden /> {ev.state === 'suggested' ? t('speakr.mailCard.probably') : t('speakr.mailCard.linkedTo')} {ev.title || t('speakr.mailCard.anEvent')}
-          {ev.start ? ` · ${new Date(ev.start).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' })}` : ''}
+          {ev.start ? ` · ${new Date(ev.start).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })}` : ''}
         </div>
       )}
       {r.summary_excerpt && !r.failed && <p className="cal-rec-excerpt">{r.summary_excerpt}</p>}

@@ -153,6 +153,11 @@ class ApiClient(
 
     /** Emits when the server says the session is gone (401). The UI returns to sign-in. */
     val signedOut: SharedFlow<Unit> get() = _signedOut
+
+    /** A 401 seen outside [execute] (the event stream): the session ended on the server. */
+    fun unauthorized() {
+        if (sessions.session.value != null) _signedOut.tryEmit(Unit)
+    }
     private val _signedOut = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
 
     /** The API root. No usable server address (none set yet) fails like an unreachable server. */
@@ -194,15 +199,22 @@ class ApiClient(
     suspend fun raw(request: Request): Response = request.await()
 
     suspend fun <T> execute(request: Request, ser: KSerializer<T>): T {
+        val text = executeText(request)
+        // Parsed off the caller's thread: a screen's view model calls this from the main thread.
+        return withContext(Dispatchers.Default) { MailrJson.decodeFromString(ser, text) }
+    }
+
+    /** The body of a successful answer as text ("{}" when empty); a failed one throws [ApiException]. */
+    suspend fun executeText(request: Request): String {
         val resp = request.await()
         resp.use { r ->
             val text = withContext(Dispatchers.IO) { r.body?.string().orEmpty() }
             if (!r.isSuccessful) {
-                if (r.code == 401 && sessions.session.value != null) _signedOut.tryEmit(Unit)
+                if (r.code == 401) unauthorized()
                 throw ApiException(r.code, detailOf(text) ?: r.message.ifBlank { "HTTP ${r.code}" }, text,
                     messageCode = messageCodeOf(text), params = paramsOf(text))
             }
-            return MailrJson.decodeFromString(ser, text.ifBlank { "{}" })
+            return text.ifBlank { "{}" }
         }
     }
 

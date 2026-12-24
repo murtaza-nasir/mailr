@@ -14,7 +14,7 @@ import { notePath, tableRoutePath } from '../../lib/routes'
 import { toast, toastError } from '../../stores/ui'
 import { offerUndo } from './api'
 import type { AccessLevel, ShareLevel, SharingSummary, Undo } from './types'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 
 export type ShareKind = 'note' | 'table'
 
@@ -317,7 +317,7 @@ export function ShareDialog({ kind, id, name, onClose, onLeft }: { kind: ShareKi
                     <li key={p.id} className="share-person">
                       <span className="share-who">
                         <b>{p.name}</b>
-                        <span className="muted">{p.email} · {new Date(p.left_at).toLocaleDateString(appLocale(), { day: 'numeric', month: 'short' })}{p.via_group ? t('notes.sharing.hadItThroughAGroup') : ''}</span>
+                        <span className="muted">{p.email} · {new Date(p.left_at).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })}{p.via_group ? t('notes.sharing.hadItThroughAGroup') : ''}</span>
                       </span>
                       {editable && s.policy !== 'nobody' && (
                         <button type="button" className="btn text sm" disabled={busy} aria-label={t('notes.sharing.shareAgainWith', { itemName: p.name })}

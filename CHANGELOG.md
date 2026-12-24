@@ -4,6 +4,405 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.68
+
+- Filters can forward mail again. **Settings → Mail → Filters** has a new **Forwarding addresses**
+  list: add an address, enter the code sent to it, and filters can forward to it. Before, no screen
+  could confirm an address, so a filter with **Forward it to:** could not be saved.
+- Admins can let filters forward to any address without a code: untick **Filters forward only to
+  verified addresses** under **Settings → Admin → Data & privacy → Data policies**. Local-only mail,
+  Spam, Trash and mail from blocked senders are never forwarded.
+- The assistant: **Stop** also stops a search or tool that is still running. A tool that keeps
+  failing ends the answer with a short note instead of more attempts. An answer that was cut off
+  says so, and an empty answer is asked for once more.
+- The assistant asks before it creates a skill, or makes a skill run on its own or on more mail,
+  after it has read email in the same conversation.
+- The assistant finds labels whatever their capitals, and an assistant without access to local-only
+  mail no longer sees the addresses and signatures of local-only accounts.
+- An assistant conversation can be continued only by the person or app that started it.
+- `MAILR_ALLOW_SIGNUP` is gone: no screen offered sign-up. Admins add people or send invites.
+- Requests slower than one second are now logged (`MAILR_SLOW_REQUEST_MS`, was two seconds).
+- The server image is about 260 MB smaller. Learned models (importance, categories and label
+  suggestions) are retrained once after the upgrade; until then Mailr uses its built-in rules for
+  them.
+- Settings has eight groups instead of nine, and fewer, clearer pages. You: Profile (picture and
+  all your names), Region, Sign-in, Devices & apps (signed-in devices, app installation and every
+  app password), Data (activity, notes export, recent imports). Mail: Importance and Junk &
+  Screener are pages of their own; blocked addresses are under Junk & Screener, and Speakr is
+  under Mail → Accounts. Calendar & tasks: Accounts and Preferences. Notifications: one page,
+  with quiet hours. Ambrose: six pages, with Routines (automatic routines, skills and sweep rules)
+  and Mail help. Admin: Calendars & sharing and Phones & apps. Old links and bookmarks still open
+  the right place.
+- Approvals and failed messages are no longer in Settings. Pending approvals and the approval
+  history are in the Waiting panel; failed messages are in the Outbox. Both are there in simple
+  mode too.
+- Reminder sound and the missed-reminders notice are one setting for the account, the same in every
+  browser and on the phone. "Tomorrow morning" uses the morning hour from Settings, and the
+  morning hour follows the 12- or 24-hour clock.
+- Settings → You → Data → Recent imports lists the last imports of notes, events and contacts, each
+  with Undo.
+- Change password shows only to people who sign in with a password.
+- Admin → Users asks before making someone an admin or turning off their sign-in, and says when it
+  is done. On a phone, each user is a card with its actions in view.
+- Label list choices are menus, so the choice is read out and visible in every style.
+- Unblocking one address no longer leaves it selected, and a failed unblock says so.
+- The setup card counts the steps the guide shows (seven when the assistant is off).
+- Buttons and labels in Settings are in sentence case, row labels have no colons, and the last
+  English words in the translated settings pages are translated.
+- The memory kind "Routine" is now "Habit", so it is not mixed up with the assistant's routines.
+
+- Someone who leaves a group no longer keeps access to the group's "Can view" and "Free/busy only"
+  calendars they were an editor of. Before, they could still see and change those calendars, on
+  the web and on their phone.
+- Changing a table column's type no longer breaks a saved view that filters or totals on it.
+  Filters and totals that do not work with the new type are taken out of the view, and Undo puts
+  them back. Before, the table did not open, the Notes page looked empty, and the nightly copy of
+  notes and tables stopped.
+- Android calendar: changing the colour or reminders of "All events" from one event of a repeating
+  series keeps the series' first date. Moving it with "All events" moves every event by the same
+  change. Before, the series started again at the event you changed, and the earlier events were gone.
+- Android Notes: a note you leave right after typing keeps its last words.
+- Android Notes: undoing a change made offline, such as a new colour, keeps the earlier edits to the
+  same note or row.
+- Notes app: signing out removes the account's notes, unsent changes and reminders from the phone.
+- Notes app: the first reminder you set asks to allow notifications, so reminders show on Android 13
+  and later. When notifications are off, the reminder window says so and has "Turn on".
+- Android: signing out stops sending the phone's calendars, and the next account to sign in on the
+  phone does not send them.
+- Android Settings has the same groups as the web: You, Look, Mail, Calendar & tasks,
+  Notifications and Ambrose, each on a page of its own. Reminder alerts and the privacy switches
+  are under Notifications.
+- Android composer: **Help me write…** in the ⋮ menu asks Ambrose to write the message or edit the
+  text already there, with Undo. **Insert free times…** adds a free time from the calendar as a line.
+- Android Notes: **Remind me** has **Pick a date and time**, and **Add link** under a note links it
+  to an email, event or task.
+- Android: a reply in a conversation that was already notified notifies again, and an expired
+  sign-in is noticed in the background with a notification.
+- Android: Back from a search or folder returns to the view before it, and the search bar has a
+  clear button. Back on a Calendar, Tasks, Notes or Ambrose tab opened in the app returns to Mail.
+- Android: email text follows the phone's font size.
+- Android: when push messages stop arriving for three days, mail is checked every 15 minutes, and
+  Settings says that no push message arrived.
+- Android calendar and tasks: a change that fails because the server is busy is sent again later
+  instead of being lost. Undo after a delete is offered only while it can still work.
+- Android calendar: the side pane's editors ask before closing with unsaved changes, and keep what
+  was typed after a rotation. An RSVP or new date from a reminder applies to that one occurrence.
+- Android calendar: the hour column fits a large font size, widgets show each event's own colour and
+  update at once, and a full-screen reminder lets the screen turn off after a minute.
+- Android calendar: when event or task reminders are switched off in Android settings, Calendar and
+  Tasks say so, with a button to that setting. A refused change names what was refused, such as a
+  delete or a completion.
+- Android Notes: a list title or line typed just before leaving is kept, a duplicate line offers
+  **Add anyway**, and **Add all** has one Undo. Deleting a table or a section asks first.
+- Notes app: shared text keeps its hashtags as text, the counts after sharing or speaking say how
+  many lines were added, and **Continue as** still signs in when Android closed the app during
+  the question.
+- A scheduled email is no longer listed in Drafts, where changes to it were saved but the earlier
+  version went out and the changed draft was then deleted. Editing it from the conversation now
+  cancels the scheduled send first and says so; send or schedule it again when it is ready. The
+  same holds for an email during the seconds before it is sent.
+- Undo of an email sent before it was saved as a draft now keeps it in Drafts. Before, the text
+  was lost when the page was reloaded or closed.
+- Changing "This and following events" of a repeating event keeps the number of times it repeats.
+  An event set to repeat 10 times used to repeat without end after such a change. Moved, edited and
+  deleted single occurrences after that point now stay as they were, and a change that fails part
+  way leaves the event as it was.
+- Shorter, plainer wording throughout the app, and one word for each idea on the web, the phone
+  and in the help pages.
+- A reply that arrives at the same moment as the email it answers now joins that email's
+  conversation. Before, the two could end up in separate conversations.
+- Deleting a label with _ or % in its name no longer removes other labels' folders on Gmail and
+  IMAP accounts.
+- Merging two conversations keeps their linked events, assistant work and waiting sends.
+- Emails with a very long sender name or address are stored. Before, they were left out.
+- Searching for text with _ or % in it finds only that text.
+- An away message replies once to each sender. It does not reply to mail that does not name you
+  in To or Cc, nor to mail that came in before the away period started.
+- Approving a scheduled send from the assistant keeps its scheduled time.
+- Moving held mail from the Screener to the Inbox allows its sender. "Forget" on a blocked domain
+  unblocks every address in that domain.
+- Importing a contact card keeps every email address on the card. A card with one address that is
+  too long no longer stops the import.
+- A calendar import that stops part way can still be undone for the events it added.
+- A mail file import that restarts after an interruption reports the counts of the whole import.
+- Removing a mail file import also removes its uploaded file. Uploads nobody imported are removed
+  after 7 days.
+- Deleting a label on an IMAP account no longer waits for good when some of its mail was never
+  synced. That mail is kept in Archive.
+- A send that stopped half way is marked "may have been sent" and checked against Sent mail,
+  instead of staying in the Outbox.
+- A reply still goes out in its conversation when the email it answers was deleted for good.
+- Wrong current passwords on the change-password form count towards the sign-in limits.
+- Confirmation codes for forwarding addresses can no longer be sent again after too many wrong
+  tries, and the code email is in your language.
+- Unsubscribe uses the web link when the mail address in the unsubscribe header lists several
+  addresses.
+- Summaries link only to emails in the conversation they summarise. A summary that fails says
+  so, and tries again after ten minutes.
+- Zip codes, course numbers and tax numbers in an email are no longer shown as sign-in codes.
+- Action buttons from an email's built-in markup show only for verified senders that link to
+  their own site.
+- Admin → Models: an empty, long or repeated endpoint name is refused with a reason. Renaming an
+  endpoint keeps the models that people chose on it. A model removed from an endpoint's list is no
+  longer used for people who chose it.
+- Admin: deleting a model endpoint is recorded in the audit log.
+- `mailr rethread` is removed; `mailr rethread-split` does the same work and keeps mute, snooze
+  and follow-ups. Repair commands are now under `mailr maintenance`, and the one-off repairs of
+  a new version run once on their own after the upgrade.
+
+- Compose: a file that failed to upload now has a **Retry** button, and **Send** asks before the
+  message goes out without it. Before, the file was left out without a word.
+- Compose: turning the signature off is kept when the draft is opened again or a send is undone.
+- Compose: **Discard** right after typing now deletes the draft. Before, a save still on its way
+  could bring the draft back.
+- An inline reply is saved when the conversation is left with **Back** or another conversation is
+  opened at once.
+- **Send and archive** archives the conversation once the message has gone. An undone or failed
+  send leaves the conversation in the Inbox.
+- **Undo** after sending a saved draft opens it as it was sent, without an "Updated by" notice.
+- The assistant: **Stop** followed at once by a new question no longer stops the new answer.
+
+- Long conversations keep every unread message in view. Before, unread messages in the middle
+  could be hidden behind the "older messages" button.
+- Plain-text emails with answers written between quoted lines show all of the answers. Before,
+  everything after the first quoted line was folded away.
+- Dark mode: emails coloured with old-style font colours are shown on a light background, so dark
+  text stays readable.
+
+- Advanced search: sizes in megabytes or kilobytes work in French and Russian. Before, the size
+  was read as bytes, so the search (or a filter made from it) matched almost every message.
+- Image attachments show as small previews in a message, so opening a message with many photos
+  no longer downloads every photo at full size.
+
+- A message from an account without an outgoing server now says "This account has no outgoing
+  server" and offers **Mail accounts** instead of a **Retry** that could not work.
+
+- Signing out now also clears recent searches, folded labels, the pinned notes list and other
+  things remembered for that person, so the next person on the same browser does not see them.
+
+- Side panels: the Tasks panel asks to connect a calendar when none is connected. When tasks,
+  calendars or lists fail to load, the panels say so and offer **Retry**, instead of asking to
+  connect a calendar that is already connected.
+- Notes panel: items typed into the add line stay there when saving them fails.
+- Tasks panel: **Completed** shows "20+" when there are more completed tasks than it lists.
+- Calendar panel and quick add: "Nothing today", "Next:" and "(new)" are translated.
+
+- Tasks panel: **Delete** in a task's sheet or editor now offers **Undo**, as the Tasks app does.
+
+- Command palette: **New event**, **New task**, **New list** and **Go to** work in every app
+  language. Before, they worked only with the English words.
+
+- Sidebar labels: the arrow that folds a nested label works with the keyboard and tells screen
+  readers whether the label is open. A folded label stays folded after a rename.
+- Sidebar labels: **Enter** in the rename dialog saves. The menu now says **Rename** and **Delete
+  label**. Deleting the label that is open goes back to the Inbox.
+
+- Mail review card: two senders with the same name (two "Amazon" addresses) get a row each, with
+  the address shown, so **Always …** applies to the sender it names.
+
+- **Reply all** to a message I sent leaves out my own other addresses.
+- Forwarding a message with many attachments no longer slows the app for a moment.
+
+- A very wide HTML message on a phone no longer shrinks to unreadable size: it shrinks to half size
+  at most, and the rest scrolls sideways. A long unbroken string in a table no longer makes the
+  message tiny or cuts it off.
+- The organiser line of an invitation reads as one line of text on a phone.
+
+- The mail list leaves a gap between the names and the message count.
+- Outbox and Scheduled no longer show a "0 of 0" counter over their list.
+- Every theme says "No conversation open" when the reader is empty.
+
+- An image that is held back or does not load shows a muted box with a picture sign, not the
+  browser's broken-image icon.
+- The reader's "to" line says "me" for the account's own addresses.
+
+- Texts in the sidebar, the palette and Ambrose that stayed in English now follow the app
+  language: "Open note", "Open event", "Open task", "tried again", task hints and more. File sizes
+  and account counts use the language's number format.
+- Quick settings headings are in sentence case; "Text & spacing" is now "Density".
+
+- Ambrose with a screen reader: a streaming answer is no longer read again on every change; one
+  "Answer ready" line says when it is complete. The / list says which option the arrow keys reach.
+
+- Ambrose: two quick pastes no longer go past the five-file limit, and files attached but never
+  sent are deleted when the panel closes. An edit Ambrose made to a draft is not made a second
+  time when the chat reconnects.
+- The calendar beside mail becomes editable again as soon as the connection returns.
+- Moving mail into the Inbox raises the Inbox count at once.
+
+- Ambrose's finished answers show how long they took and how many conversations Ambrose looked at.
+- Search across apps: a long note match is cut with an ellipsis and leaves the title its room.
+
+- Ambrose's Chats list has **Show older** at its end, so chats past the newest 50 can be opened
+  without a search.
+
+- On a phone the inline reply takes the whole width.
+- A send that may have gone out shows as not sent in the conversation, with its choices, not as
+  "Sending".
+- Invitation replies ("Ann accepted"), "repeats", "me" and the Back tip follow the app language.
+
+- The wait while Mailr reads an email for **Create event** or **Add to tasks** has **Cancel**, and
+  Escape leaves it.
+- A conversation summary that does not arrive stops being asked for after two minutes and offers
+  **Retry**.
+
+- **Translate** puts a message into the app's language, not always into English.
+
+- Compose uses the server's attachment limit (35 MB unless the server says otherwise), not a
+  fixed 25 MB, and asks before sending files that add up to more than that.
+
+- Compose: when **Replace image** or **Send at full size** cannot upload, the image that was
+  there stays in the message.
+
+- **Always display images from** is saved to the account, so every browser and device shows that
+  sender's images. Senders chosen earlier in this browser are added to the list once.
+
+- A message's **⋮** menu has the same **Create from email** choices as the reader's toolbar
+  (Event, Task, Note, List), for that message. A new note opens at once in both places.
+
+- Remote images fetched through the egress proxy are refused when their host name points at a
+  local or private address.
+
+- An email that Ambrose or an agent asked to send, once approved, waits the same undo window as
+  a normal Send, with **Sending… Undo**; Undo opens it to edit.
+
+- Search box texts such as "Search calendar" are worded whole in each language, so German nouns
+  keep their capitals; section names keep their own capitals in "No … conversations".
+
+- Enter in an empty search box no longer jumps to the Mail inbox from Calendar, Settings or
+  People.
+
+- Approval grant messages ("Allowed for 12 hours", "Undone for …") read correctly in every
+  language.
+
+- **Print** in a message's menu prints that message only; **Print all** opens every message
+  before printing.
+
+- A send whose attempt failed says **Retrying at …** with the reason in the Outbox, the thread
+  and the toast, instead of **Sending…**; a Retry that works ends with **Message sent.**
+
+- A reply scheduled for later says **Scheduled for …** in its conversation, with **Edit**, which
+  cancels the scheduled send and opens the draft.
+
+- Settings → Activity names a conversation by the subject the list shows, not the latest
+  message's "Re: …".
+
+- Offline: the **Queued until online** toast and its Undo go once the change is sent; a
+  conversation opened offline shows one offline notice (the page's), and a cut preview ends
+  with "…". Shorter offline and install texts.
+
+- Shorter, plainer texts in the reader, invitations and compose ("Opened the saved draft.",
+  "New reply", "Added to calendar", "Sender not verified …"); Help me write's button reads
+  **Write** or **Rewrite**; Insert free times says when the times could not load.
+
+- Plainer assistant and panel texts; the assistant's intro now says that sending and changes
+  need approval unless allowed in Settings → Agents & API.
+- Nightly backups of calendars, contacts, notes and tables are much smaller: files are gzipped, a
+  file that did not change is not stored again, and a night with no change reads and writes
+  nothing. Opening, pinning or labelling a shared note no longer makes a new notes backup. Restore
+  reads old and new backups.
+- Group notes, lists and tables are backed up once per group, and stay in the backup (and open for
+  the group) when the person who made them is removed.
+- The calendar backup keeps calendar links (subscriptions), and `mailr calendars restore`
+  subscribes to them again. Restore no longer matches a backup to a user by number when the email
+  address differs.
+- Calendar: an event whose end is before its start, whose repeat ends before it starts, or with a
+  repeat count or interval of 0 is refused with a clear message, and so is a guest address that is
+  not an email address. Before, such events were saved and some vanished or failed later.
+- Calendar: an event at the hour the clocks change keeps its length. A 2:30 AM start on the
+  spring-forward night moves to 3:30 AM and stays an hour long; the repeated autumn hour no longer
+  makes a one-hour event two hours long.
+- Calendar: "this and following" on a series without a time zone no longer keeps the chosen day in
+  the old series.
+- Calendar API: a start or end without an offset is read in the zone named in `tz` (as the field
+  says), and an app token that sends an unknown field (such as `rrule` for `recurrence`) gets an
+  error instead of a plain event. Errors from the calendar server no longer show its addresses.
+- Calendar: when a shared calendar or task list becomes view-only, new events and tasks go to a
+  calendar you can change instead of failing, and a view-only calendar can no longer be chosen as
+  the default.
+- Reminders: "Done" on a notification for a repeating task completes that one occurrence and moves
+  the task to its next date, as the checkbox does. Before, it completed the whole series.
+- Calendar: after you remove a calendar account, the Android app drops its events and tasks.
+- API: a token's rule that blocks one task list now also holds for bulk actions and tag changes
+  that touch a task in that list.
+- Notes: Undo after removing a reminder that has already rung puts it back. Before, Undo failed
+  with "That time has passed".
+- Tables: a date and time typed or imported with a UTC offset (such as 14:30+05:00) is shown at
+  the right time in your time zone. Before, the offset was dropped.
+- Recordings: news from Speakr that arrives while Mailr is already reading recordings is picked
+  up at once, not at the next check ten minutes later.
+- Reminders: the reminder list no longer keeps reminders for tasks that were completed or deleted
+  in Tasks, on the phone or by the assistant.
+- Calendar links: a feed that changes only its download stamps (as Google's public calendars do)
+  no longer makes every event download again on each refresh, on the web and on phones.
+- Invitations: changing one occurrence of a repeating event sends an update that names that
+  occurrence, its new time and its old one. Cancelling an occurrence that was moved earlier now
+  reaches guests whose calendar apps had refused the cancellation as out of date.
+- Lists: a phone whose clock runs fast no longer blocks later ticks and unticks from other devices.
+- Calendar: a large .ics import runs on the server, and the import dialog shows how far it has
+  got. Undo takes back everything written, even when the import stops part way.
+- Notes: pasting more than 20,000 characters into a note keeps the first 20,000 and says so.
+  Before, the editor dropped the rest without a word, and the capture box showed an error in English.
+- Notes: when the notes cannot be loaded, the page says so and offers Retry, instead of "Notes
+  you add show here".
+- Calendar: an event without reminders of its own shows the default reminder that will ring, such
+  as "10 minutes before (default)", instead of "No reminders".
+- Calendar on phones: Today is an icon, so the header keeps room for the month or week shown.
+- Recordings: a paused recording is no longer offered for recovery or deletion in another tab.
+- Reminders: the result line of a custom reminder and its units ("hours before") are in your
+  language.
+- Tables: a double click on Save in the row form adds one row, not two, and "Save and add
+  another" shows one "Row added" message.
+- Recordings: when the list cannot be loaded, the page no longer also says "No recordings yet".
+- Lists: an item typed as "1/0 cup sugar" keeps its text as typed instead of reading a quantity of 1.
+- Tables: a "last N days" or "next N days" filter takes a whole number up to 3,650 days; a larger
+  number no longer breaks the table.
+- Calendar links: removing a link while it refreshes no longer brings its events back.
+- Reminders: an event or task without a title is shown as "(No title)" in your language.
+- Recording orders and assistant decisions: a model answer with a confidence of 0, or a test
+  threshold of 0, is taken as 0.
+- Tablets (720 to 1023 pixels wide) get their own layout: the side bar folds away and the menu
+  button opens it over the mail. Phone layout now starts below 720 pixels.
+- Dates follow your region when English is the language: "Dec 3" in the US, "3 Dec" in the UK.
+- On a short screen, such as a phone turned sideways, **Compose** is in the top bar instead of a
+  floating button that covered the mail.
+- Selecting a whole page of mail no longer pushes the list down when the "Select all" banner appears.
+- The tip about an account's own folders is now at the foot of the side bar, with a light bulb.
+- A search with parts Mailr does not understand says so under the search box ("Not understood:
+  …"); before, those parts were quietly ignored.
+- Compose on a phone: the window buttons that do nothing there are hidden, and **Send** and
+  **Discard** stay in view at the two ends of the button row.
+- The command palette finds settings by the start of any word in their name.
+- Mailr opens faster: the first download is about 15% smaller, and the command palette, the date
+  pickers and **Insert as draft** load only when needed. Archiving no longer reloads the counts and
+  labels each time, and an open tab asks the server for changes less often.
+- Typing in a long message no longer slows down.
+- Tables show counts in your language ("3 Zeilen", not "3 rows").
+- Keyboard and screen reader fixes: every button shows a focus ring, the arrow keys move into a
+  row's buttons, dialogs keep the focus inside and give it back when they close, a dialog no longer
+  closes on a stray click after you typed in it, and buttons and areas have names that match what
+  they show. In Tasks, **Delete** questions put the focus on **Cancel**.
+- Phone: buttons are at least 44 pixels tall, and the screen no longer jumps when the keyboard opens.
+- Quick add takes a weekday next to a time from the middle of the text: "Call Dana fri 3pm 1400"
+  is due Friday at 15:00, titled "Call Dana 1400".
+- Calendar: a cancelled occurrence of a series you organise is left out of the calendar views. The
+  details of the series give the number cancelled.
+- Calendar: changing or deleting one occurrence at a time where the series has none is refused
+  with a message, not saved as a stray change.
+- Calendar: time zone ids with a vendor prefix that ends in a one-word zone, such as
+  `/mozilla.org/20070129_1/Japan`, are read correctly.
+- Calendar: the outcome of an invitation, reply or cancellation on its card is in your language.
+- Notes: a person with view access sees only the versions saved since the note was shared with
+  them.
+- Undo labels, table history, note approval cards and the errors of sharing, lists and edit
+  conflicts are in your language.
+- Tables: a CSV value such as "1.2.3" or "1,234,56" stays text and is no longer read as a number.
+- Lists: checks that reach the server late, from a phone that was offline, are learned as a trip
+  of their own, and of two taps within two minutes the later one counts.
+- French: the Waiting panel is "À traiter", so it no longer shares a word with snoozed mail.
+  Brazilian Portuguese: a digest is a "compilado", distinct from briefs and summaries.
+- The assistant sends only the tools a question needs, so a question costs fewer tokens.
+
 ## 0.40.67
 
 - New email from someone who writes often no longer waits behind other emails from the same

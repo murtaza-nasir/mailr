@@ -26,7 +26,7 @@
     <string name="rec_hide_details">Скрыть сведения</string>
     <string name="rec_show_details">Показать сведения</string>
     <string name="rec_title_label">Название</string>
-    <string name="rec_title_sub">Оставьте пустым, чтобы назвать по сводке</string>
+    <string name="rec_title_sub">Оставьте пустым, чтобы использовать название из сводки</string>
     <string name="rec_participants">Участники</string>
     <string name="rec_meeting_date">Дата встречи</string>
     <string name="rec_change_date">Изменить дату встречи</string>
@@ -112,7 +112,7 @@
     <string name="rec_events_then">Мероприятия в это время</string>
     <string name="rec_link">Связать</string>
     <string name="rec_followup_reply">Черновик напоминания создан как ответ.</string>
-    <string name="rec_followup_drafted">Черновик напоминания создан. Ничего не будет отправлено, пока вы не отправите его.</string>
+    <string name="rec_followup_drafted">Черновик продолжения создан. Еще не отправлен.</string>
     <string name="rec_followup_failed">Не удалось создать черновик напоминания: %1$s</string>
     <plurals name="rec_tasks_added">
         <item quantity="one">Добавлена %d задача.</item>

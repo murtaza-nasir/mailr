@@ -10,17 +10,17 @@ search:
 
 **Self-hosted webmail with a mail store, calendar, tasks, notes and an AI assistant.**
 
-Mailr is a webmail application for hosting your mail inbox and mail storage on your own server.
+Mailr is a webmail application for hosting a mail inbox and mail storage on a self-hosted server.
 Mail accounts from one or more providers are connected over IMAP and SMTP, and a copy of the mail
 from each account is kept in the Mailr mail store. Mail can be read and written in a web browser or
 in the Android app, and the stored mail can also be read by other mail applications over IMAP.
 
 Mailr also includes a calendar, task lists, notes and an AI assistant named Ambrose. Ambrose works
-as a personal assistant across your mail, calendar, tasks and notes. Ambrose can find messages and
+as a personal assistant across the mail, calendar, tasks and notes. Ambrose can find messages and
 events, compile summaries, draft replies and clean up the inbox. Sending, deleting and rule changes
-are held for your approval. Mailr offers a wider range of customization and AI assistance than most
+are held until they are approved. Mailr has a wider range of customisation and AI assistance than most
 webmail applications, and the language and embedding models used by Ambrose and by search can be
-run on your own hardware.
+run on local hardware.
 
 [Install Mailr](getting-started/install.md){ .md-button .md-button--primary }
 [I have an account](getting-started/start-here.md){ .md-button }
@@ -30,10 +30,10 @@ run on your own hardware.
 
 ## Main differences
 
-- **Your mail accounts stay with your providers.** Accounts from several providers can be connected,
-  such as a personal Gmail address, a work account or an address on your own domain. Mail for each
+- **Mail accounts are kept with their providers.** Accounts from several providers can be connected,
+  such as a personal Gmail address, a work account or an address on a personal domain. Mail for each
   address is still received and sent by the provider of that address, and a copy of the mail is kept
-  in Mailr. With the mode "Mailr keeps the mail", the copy in Mailr becomes the long-term home of an
+  in Mailr. With the mode "Mailr keeps the mail", the copy in Mailr is the long-term home of an
   account's mail.
 - **Approvals for sending, deleting and rule changes.** When Ambrose or an agent with an API token
   sends mail, deletes something or changes a rule, the action is held on an approval card on the
@@ -60,7 +60,7 @@ docker compose up -d
 
 Place a TLS reverse proxy in front of port 8025. For a local test, set
 `MAILR_BASE_URL=http://localhost:8025` instead. Then open the address set in `MAILR_BASE_URL`, sign
-in as the first admin, and add a mail account under **Settings → Mail → Mail accounts**. Each step
+in as the first admin, and add a mail account under **Settings → Mail → Accounts**. Each step
 is explained in [Install with Docker Compose](getting-started/install.md). The reverse proxy, single
 sign-on, models and backups are described in the [Admin guide](admin/index.md).
 
@@ -73,7 +73,7 @@ sign-on, models and backups are described in the [Admin guide](admin/index.md).
     ---
 
     IMAP accounts can be connected, and Gmail accounts can be imported with their labels and
-    threads. Mail archives in mbox and Maildir format can be imported through the API. The stored
+    conversations. Mail archives in mbox and Maildir format can be imported through the API. The stored
     mail can be read by other mail applications over IMAP.
 
     [Connect your accounts](getting-started/connect-accounts.md)
@@ -82,7 +82,7 @@ sign-on, models and backups are described in the [Admin guide](admin/index.md).
 
     ---
 
-    Mail is shown as conversations and can be organized with labels, categories, custom inbox
+    Mail is shown as conversations and can be organised with labels, categories, custom inbox
     sections and tabs. Messages can be snoozed, given follow-up reminders or recalled with undo
     send. Five interface styles are available, each in a light and a dark theme.
 
@@ -102,9 +102,9 @@ sign-on, models and backups are described in the [Admin guide](admin/index.md).
 
     ---
 
-    Questions about your mail, calendar and tasks can be asked in the Ambrose panel. Ambrose can
-    also take dictation, follow standing orders and review a view of mail with `/sweep`. Sending,
-    deleting and rule changes are held for your approval.
+    Questions about mail, calendar and tasks can be asked in the Ambrose panel. Ambrose can
+    also take dictation, follow routines and review a view of mail with `/sweep`. Sending,
+    deleting and rule changes are held until they are approved.
 
     [Ask Ambrose](user-guide/assistant.md)
 
@@ -121,7 +121,7 @@ sign-on, models and backups are described in the [Admin guide](admin/index.md).
 
     ---
 
-    The web app, the Android app, Ambrose and external agents use the same API. MCP clients are
+    The same API is used by the web app, the Android app, Ambrose and external agents. MCP clients are
     connected with a scoped token.
 
     [Agents & API](agents/index.md)
@@ -144,7 +144,7 @@ sign-on, models and backups are described in the [Admin guide](admin/index.md).
 
 === "Ambrose"
 
-    ![The Ambrose panel answering with citations to emails](assets/shots/home-assistant.png)
+    ![The Ambrose panel with an answer that cites emails](assets/shots/home-assistant.png)
 
 === "Dark"
 

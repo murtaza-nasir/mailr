@@ -1,4 +1,4 @@
-// Settings → Mail → Spam & Screener (web.settings; backend core/screener.py, PUT /screener/settings): turn the
+// Settings → Mail → Junk & Screener (web.settings; backend core/screener.py, PUT /screener/settings): turn the
 // sender screener on or off, choose the accounts it covers, and change or undo past decisions.
 
 import { Link } from 'react-router'
@@ -53,7 +53,7 @@ export function ScreenerTab() {
                 disabled={save.isPending}
                 onChange={(on) => change({ accounts: { [String(a.id)]: on } }, { accounts: { [String(a.id)]: a.screened } }, t('common.saved2'))}
                 label={<>{a.name}{a.address && a.address !== a.name ? <span className="muted"> · {a.address}</span> : null}</>}
-                desc={a.chosen ? t('settings.screenerTab.yourChoice') : t('settings.screenerTab.default', { value: a.default ? 'screened' : t('settings.screenerTab.notScreened'), reason: a.reason })}
+                desc={a.chosen ? t('settings.screenerTab.yourChoice') : t('settings.screenerTab.default', { value: a.default ? t('settings.screenerTab.screened') : t('settings.screenerTab.notScreened'), reason: a.reason })}
               />
             ))}
           </div>

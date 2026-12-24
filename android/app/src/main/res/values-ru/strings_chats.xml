@@ -14,7 +14,7 @@
     <string name="chats_delete_failed">Не удалось удалить. Проверьте подключение.</string>
     <string name="chats_open_failed">Не удалось открыть чат. Проверьте подключение.</string>
     <string name="chats_empty_title">Чатов пока нет</string>
-    <string name="chats_empty_hint">Ваши чаты с %1$s будут отображаться здесь.</string>
+    <string name="chats_empty_hint">Здесь отображаются чаты с %1$s.</string>
     <string name="chats_load_failed">Не удалось загрузить чаты.</string>
     <string name="chats_offline_title">Нет подключения</string>
     <string name="chats_offline_hint">Чаты отображаются при наличии подключения.</string>

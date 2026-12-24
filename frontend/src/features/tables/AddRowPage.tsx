@@ -1,5 +1,5 @@
 // The members-only "Add a row" form of a table: a link,
-// /tables/t/<id>/add, that opens only the row form, for a household member to add a row quickly
+// /notes/tables/<id>/add, that opens only the row form, for a household member to add a row quickly
 // (a chore done, a reading taken, a book lent). It is never public: the link opens the app, which asks
 // for sign-in first, and the server lets in only the people who can edit the table. Anyone else sees
 // why they cannot add a row.

@@ -1,5 +1,6 @@
 package io.github.murtazanasir.mailr.ui.calendar
 
+import io.github.murtazanasir.mailr.data.api.toDraft
 import io.github.murtazanasir.mailr.time.AppClock
 import androidx.compose.ui.res.stringResource
 import io.github.murtazanasir.mailr.R
@@ -145,13 +146,14 @@ class QuickActions(private val g: AppGraph, private val context: Context) {
     /** ACT task.reschedule @android.sheet @android.triage */
     suspend fun rescheduleTask(t: SheetTarget, at: ZonedDateTime, dateOnly: Boolean): Done {
         val uid = t.task?.uid ?: t.reminder?.itemUid ?: return Done("", null)
-        val before = g.calendar.task(uid)?.due
+        val old = g.calendar.task(uid)
         val due = if (dateOnly) at.toLocalDate().toString() else at.toOffsetDateTime().toString()
-        g.calendar.rescheduleTask(uid, due)
+        // The reminder is for one occurrence: a repeating task moves this one, and the series keeps its rule.
+        g.calendar.rescheduleTask(uid, due, scope = if (old?.recurring == true) "this" else null)
         t.reminder?.let { g.reminders.dismiss(it.key) }
         val prev = t.reminder
         return Done(AppText.get(R.string.rem_due_date, describeMoment(at, AppClock.now(zone), dateOnly, relative = false))) {
-            g.calendar.rescheduleTask(uid, before)
+            g.calendar.task(uid)?.let { cur -> g.calendar.updateTask(cur, cur.toDraft().copy(due = old?.due, recurrence = old?.rrule?.takeIf { it != cur.rrule })) }
             prev?.let { g.reminders.restore(it) }
         }
     }
@@ -189,7 +191,8 @@ class QuickActions(private val g: AppGraph, private val context: Context) {
     /** ACT event.rsvp @android.sheet @android.triage */
     suspend fun rsvp(t: SheetTarget, response: String): Done {
         val e = t.event ?: return Done("", null)
-        g.calendar.rsvp(e, response)
+        // The reminder is for one occurrence: the answer is for that one (the in-app detail asks for a series).
+        g.calendar.rsvp(e, response, scope = if (e.recurring) "this" else "all")
         return Done(when (response) { "accepted" -> AppText.get(R.string.cal_partstat_going); "declined" -> AppText.get(R.string.cal_partstat_not_going); else -> AppText.get(R.string.cal_partstat_maybe) }, null)
     }
 

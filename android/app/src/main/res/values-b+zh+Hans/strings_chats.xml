@@ -14,7 +14,7 @@
     <string name="chats_delete_failed">无法删除。请检查连接。</string>
     <string name="chats_open_failed">无法打开聊天。请检查连接。</string>
     <string name="chats_empty_title">暂无聊天</string>
-    <string name="chats_empty_hint">您与 %1$s 的聊天将显示在此处。</string>
+    <string name="chats_empty_hint">与 %1$s 的聊天会列在此处。</string>
     <string name="chats_load_failed">无法加载聊天。</string>
     <string name="chats_offline_title">您处于离线状态</string>
     <string name="chats_offline_hint">连接后可查看聊天。</string>

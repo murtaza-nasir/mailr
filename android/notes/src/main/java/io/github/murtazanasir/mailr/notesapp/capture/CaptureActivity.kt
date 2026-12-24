@@ -56,7 +56,7 @@ class CaptureActivity : ComponentActivity() {
         onSpoken = onText
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Say your note")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, AppText.get(R.string.notesapp_say_your_note))
         catching { speech.launch(i) }.onFailure {
             Toast.makeText(this, AppText.get(R.string.notesapp_no_speech_recognizer), Toast.LENGTH_SHORT).show()
         }
@@ -121,13 +121,30 @@ class CaptureActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    // A rotation or another change that recreates the activity: the words kept as a note, or the
+    // reason listening stopped, come back; listening starts again (the recognizer went with the
+    // old activity).
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        voiceNote?.let { outState.putString(K_VOICE_NOTE, it) }
+        (voice as? VoiceUi.Stopped)?.let { outState.putString(K_VOICE_STOPPED, it.message); outState.putBoolean(K_VOICE_RETRY, it.retry) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val g = (application as NotesApplication).graph
         followHideContent(g.prefs)
         val voiceMode = intent.getStringExtra(EXTRA_MODE) == "voice"
-        if (voiceMode && savedInstanceState == null && g.sessions.session.value != null) startVoice()
+        if (voiceMode && g.sessions.session.value != null) {
+            val keptNote = savedInstanceState?.getString(K_VOICE_NOTE)
+            val stopped = savedInstanceState?.getString(K_VOICE_STOPPED)
+            when {
+                keptNote != null -> voiceNote = keptNote
+                stopped != null -> voice = VoiceUi.Stopped(stopped, savedInstanceState.getBoolean(K_VOICE_RETRY))
+                else -> startVoice()
+            }
+        }
         val mode = when (intent.getStringExtra(EXTRA_MODE)) {
             "list" -> CaptureMode.LIST
             "add" -> CaptureMode.ADD
@@ -158,6 +175,9 @@ class CaptureActivity : ComponentActivity() {
         const val EXTRA_MODE = "mode"
         const val EXTRA_LIST = "list"
         const val EXTRA_DICTATE = "dictate"
+        private const val K_VOICE_NOTE = "voice_note"
+        private const val K_VOICE_STOPPED = "voice_stopped"
+        private const val K_VOICE_RETRY = "voice_retry"
 
         fun intent(context: Context, mode: String = "note", list: String? = null, dictate: Boolean = false): Intent =
             Intent(context, CaptureActivity::class.java).putExtra(EXTRA_MODE, mode).putExtra(EXTRA_DICTATE, dictate)

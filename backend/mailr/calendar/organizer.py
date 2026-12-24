@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -60,6 +61,7 @@ class ItipMsg:
     ics: str
     recurrence_id: str | None = None
     comp: Any = field(default=None, repr=False)  # the VEVENT the mail text describes
+    previous: Any = field(default=None, repr=False)  # an occurrence's copy before a change ("Was: …")
 
 
 # ---------------- reading ----------------
@@ -214,23 +216,30 @@ def plan(old_ics: str | bytes | Calendar | None, new_ics: str | bytes | Calendar
     gone |= {r for r, c in new_by.items() if r and _cancelled(c) and not (r in old_by and _cancelled(old_by[r]))}
     for r in sorted(gone):
         msgs.append(_cancel_occurrence(new, r, to(new_g, new_g), uid, summary, tz))
-    changed = False
+    changed: list[str] = []
     for r in set(old_by) | set(new_by):
         if r in gone:
             continue
         o, n = old_by.get(r), new_by.get(r)
-        if o is None or n is None:
-            if r and r in gone:
-                continue
-            changed = True
-            break
-        if _visible_change(o, n):
-            changed = True
-            break
+        if o is None or n is None or _visible_change(o, n):
+            changed.append(r)
     kept = set(new_g) & set(old_g)
     added = set(new_g) - set(old_g)
     if changed and kept:
-        msgs.append(_request(new, to(kept, new_g), uid, summary, "update"))
+        msg = _request(new, to(kept, new_g), uid, summary, "update")
+        master_rid = _rid(new_m, new)
+        if len(changed) == 1 and changed[0] != master_rid and changed[0] in new_by:
+            # One occurrence changed (moved or edited): the mail names it and its new time, and the
+            # old time when it moved, instead of the series' first date.
+            r = changed[0]
+            msg.recurrence_id, msg.comp = r, new_by[r]
+            msg.previous = old_by.get(r)
+            first = new_m.get("dtstart")
+            if msg.previous is None and first is not None:
+                when = ical.parse_when(r, tz or UTC)
+                if when is not None:
+                    msg.previous = _occurrence_stub(new_m, ical.in_zone_of(first, when, tz or UTC))
+        msgs.append(msg)
     if added:
         msgs.append(_request(new, to(added, new_g), uid, summary, "invitation"))
     return msgs
@@ -295,6 +304,16 @@ def _cancel(cal: Calendar, rcpts: list[dict[str, str]], uid: str, summary: str, 
     return ItipMsg("CANCEL", "cancel", uid, summary, rcpts, ical.serialize(out), comp=_master(cal))
 
 
+def _occurrence_stub(master: Any, start: Any) -> Event:
+    """An occurrence as the series has it (no override yet): its start and end, for "Was: …"."""
+    x = Event()
+    x.add("dtstart", start)
+    s, e = master.get("dtstart"), master.get("dtend")
+    if s is not None and e is not None:
+        x.add("dtend", start + (e.dt - s.dt))
+    return x
+
+
 def _cancel_occurrence(cal: Calendar, rid: str, rcpts: list[dict[str, str]], uid: str, summary: str,
                        tz: tzinfo | None) -> ItipMsg:
     """CANCEL with RECURRENCE-ID: one occurrence of the series is gone."""
@@ -318,8 +337,11 @@ def _cancel_occurrence(cal: Calendar, rid: str, rcpts: list[dict[str, str]], uid
         x.add("dtstart", rv)
     x.pop("status", None)
     x.add("status", "CANCELLED")
+    # Above what the guest has for this occurrence (a moved one has its own, higher SEQUENCE): a
+    # receiver takes a CANCEL at a lower or equal number as out of date (RFC 5546 2.1.4).
+    seq = max(int(master.get("sequence", 0) or 0), int((ov.get("sequence", 0) if ov is not None else 0) or 0))
     x.pop("sequence", None)
-    x.add("sequence", int(master.get("sequence", 0) or 0))
+    x.add("sequence", seq + 1)
     out.add_component(x)
     return ItipMsg("CANCEL", "cancel", uid, summary, rcpts, ical.serialize(out), recurrence_id=rid, comp=x)
 
@@ -425,25 +447,29 @@ async def sending_identity(db: AsyncSession, user_id: int, identity_id: int | No
                              .order_by(Identity.is_default.desc(), Identity.id))).scalars().first()
 
 
+_OPTIONS_RETRY_S = 86400  # a failed OPTIONS is asked again after a day
+
+
 async def auto_schedule(db: AsyncSession, conn: Connector) -> bool:
     """Does the CalDAV server schedule by itself (RFC 6638)? Asked once with OPTIONS and kept
-    in the connector state."""
+    in the connector state. A failed OPTIONS counts as a plain server and is asked again after
+    a day (`auto_schedule_failed_at`)."""
     st = (conn.state or {}).get("caldav") or {}
-    if "auto_schedule" in st:
+    failed_at = st.get("auto_schedule_failed_at")
+    if "auto_schedule" in st and not (failed_at and time.time() - float(failed_at) > _OPTIONS_RETRY_S):
         return bool(st["auto_schedule"])
-    from mailr.calendar import dav
     from mailr.calendar.sync import dav_client
 
     user = await db.get(User, conn.user_id)
-    found = False
     try:
         async with dav_client(conn, user) as client:
             found = "calendar-auto-schedule" in await client.options()
     except Exception as e:  # noqa: BLE001  unknown: assume a plain server
         log.info("OPTIONS on connector %s failed: %s", conn.id, e)
-        if isinstance(e, dav.DavError):
-            return False
+        conn.state = {**(conn.state or {}), "caldav": {**st, "auto_schedule": False,
+                                                        "auto_schedule_failed_at": time.time()}}
         return False
+    st = {k: v for k, v in st.items() if k != "auto_schedule_failed_at"}
     conn.state = {**(conn.state or {}), "caldav": {**st, "auto_schedule": found}}
     return found
 
@@ -497,8 +523,7 @@ async def invite_context(db: AsyncSession, p: Any, action: str, payload: dict[st
         return None
     ident = await sending_identity(db, p.user_id, payload.get("identity_id"))
     if ident is None:
-        raise ValueError("add a sending address with an outgoing mail server before inviting guests "
-                         "(or save with send_updates=false)")
+        raise ical.Invalid("calendar.invite_needs_sending_address")
     ctx = await send_context(db, p.user_id, {}, rcpts, ident, None)
     # The write carries the checked list; Session.finish mails no one outside it.
     payload["_itip_to"] = list(rcpts)
@@ -668,14 +693,19 @@ def _when_text(comp: Any, tz: tzinfo | None, lang: str | None = None) -> str:
 
 def body_text(msg: ItipMsg, organizer: str, tz: tzinfo | None, message: str = "", lang: str | None = None) -> str:
     comp = msg.comp
-    kind = "cancel_occurrence" if msg.kind == "cancel" and msg.recurrence_id else msg.kind
-    if kind not in ("decline_counter", "cancel", "cancel_occurrence", "update"):
+    kind = msg.kind
+    if msg.recurrence_id and kind in ("cancel", "update"):
+        kind = f"{kind}_occurrence"
+    if kind not in ("decline_counter", "cancel", "cancel_occurrence", "update", "update_occurrence"):
         kind = "invitation"
     lines = [i18n.t(f"mail.itip.body.{kind}", lang, organizer=organizer), ""]
-    lines.append(msg.summary or i18n.t("mail.itip.untitled", lang))
+    lines.append(ical.text_of(comp, "summary") or msg.summary or i18n.t("mail.itip.untitled", lang))
     when = _when_text(comp, tz, lang)
     if when:
         lines.append(i18n.t("mail.itip.when", lang, when=when))
+    was = _when_text(msg.previous, tz, lang) if msg.previous is not None else ""
+    if was and was != when:
+        lines.append(i18n.t("mail.itip.was", lang, when=was))
     loc = ical.text_of(comp, "location") if comp is not None else ""
     if loc:
         lines.append(i18n.t("mail.itip.where", lang, where=loc))

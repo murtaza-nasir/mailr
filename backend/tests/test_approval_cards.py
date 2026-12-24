@@ -29,9 +29,9 @@ def test_head_of_a_task_from_a_token():
     # The whole title, never the card title's 80 characters.
     assert h["name"] == long
     # A token's text: the short line says so; the whole reason stays on the display.
-    assert h["reason_short"] == "Asks first: written through an API token"
+    assert h["reason_short"] == "Held for approval: written through an API token"
     h = present.card_head(_pa("tasks.create"), pv)
-    assert h["reason_short"] == "Asks first: written after reading email"
+    assert h["reason_short"] == "Held for approval: written after reading email"
 
 
 @pytest.mark.parametrize(("action", "payload", "pv", "kind", "name"), [
@@ -144,9 +144,9 @@ def test_people_outside_the_conversation_stay_on_the_short_line():
     names them instead of hiding them behind ⓘ."""
     raw = "hard rule: an agent that read email (or an API token) writes to people outside the conversation"
     one = present.reason_short(raw, False, {"outsiders": ["Marco Silva"]})
-    assert i18n.render(one) == "Asks first: Marco Silva was not in that conversation"
+    assert i18n.render(one) == "Held for approval: Marco Silva was not in that conversation"
     two = present.reason_short(raw, False, {"outsiders": ["Marco Silva", "Dana", "Lee"]})
-    assert i18n.render(two) == "Asks first: Marco Silva, Dana and Lee were not in that conversation"
+    assert i18n.render(two) == "Held for approval: Marco Silva, Dana and Lee were not in that conversation"
     bcc = present.reason_short(raw, False, {"outsiders": [], "email": {"bcc": [{"email": "x@y.example"}]}})
     assert bcc["key"] == "approvals.reason_short.bcc"
 

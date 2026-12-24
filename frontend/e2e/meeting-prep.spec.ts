@@ -141,7 +141,7 @@ test('event.prep from a reminder: the sheet links to the prep (web.sheet)', asyn
     actions: ['snooze', 'dismiss'], prep: prepPath }] } }))
   await page.goto('/mail/inbox')
   await page.getByTestId('waiting-bell').click()
-  await page.getByRole('dialog', { name: 'Waiting for you' }).getByTestId('reminder-row').first().click()
+  await page.getByRole('dialog', { name: 'Waiting' }).getByTestId('reminder-row').first().click()
   await page.getByTestId('reminder-sheet').getByTestId('reminder-prep').click()
   await expect(page).toHaveURL(/prep=1/)
   await expect(page.getByTestId('meeting-prep').getByTestId('prep-notes')).toContainText('Prefers short decks')

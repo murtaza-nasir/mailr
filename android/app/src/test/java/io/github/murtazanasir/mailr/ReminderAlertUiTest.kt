@@ -193,7 +193,7 @@ class ReminderAlertUiTest {
             MaterialTheme { LockedAlert(event = false, now = 0L, unlock = { unlocks++ }, close = { closed = true }) }
         }
         compose.onNodeWithText("Task reminder").assertExists()
-        compose.onNodeWithText("Unlock your phone to see this reminder").assertExists()
+        compose.onNodeWithText("Unlock to show this reminder").assertExists()
         for (action in listOf("Done", "Dismiss", "More choices")) compose.onAllNodesWithText(action).assertCountEquals(0)
         compose.onAllNodesWithText("Snooze", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Unlock").performClick()

@@ -26,7 +26,14 @@ from mailr.api.schemas import user_out
 from mailr.config import get_settings
 from mailr.core import invites
 from mailr.core.audit import audit
-from mailr.core.auth import Principal, admin, create_session, hash_password, optional_principal
+from mailr.core.auth import (
+    Principal,
+    admin,
+    create_session,
+    hash_password,
+    optional_principal,
+    run_hashing,
+)
 from mailr.db import get_db
 from mailr.i18n import ApiError
 from mailr.models import HouseholdInvite, User
@@ -159,7 +166,7 @@ async def accept_invite(token: str, body: AcceptIn, request: Request, response: 
         acct = await create_user(db, inv.email, inv.name, password=body.password)
         onboarding.mark_new(acct)
     else:
-        acct.password_hash = hash_password(body.password)
+        acct.password_hash = await run_hashing(hash_password, body.password)
     result = await invites.accept(db, inv, acct)
     await db.commit()
     device = request.headers.get("x-mailr-device")

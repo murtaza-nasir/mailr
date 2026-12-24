@@ -236,32 +236,6 @@ fun WhenPicker(initial: ZonedDateTime, now: ZonedDateTime, presets: List<Choice>
     }
 }
 
-/** Reminder offsets from a notification: only the offsets still ahead, one tap each; Custom… opens the wheels. */
-@Composable
-fun OffsetPicker(start: ZonedDateTime, now: ZonedDateTime, onPick: (Int) -> Unit) {
-    var custom by remember { mutableStateOf(false) }
-    val offsets = QuickChoices.offsets(now, start)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        ChipFlow(Modifier.padding(horizontal = 16.dp)) {
-            offsets.forEach { m ->
-                FilterChip(selected = false, onClick = { onPick(m) }, label = {
-                    Column(Modifier.padding(vertical = 4.dp)) {
-                        Text(QuickChoices.offsetLabel(m), style = MaterialTheme.typography.labelLarge)
-                        Text(start.minusMinutes(m.toLong()).format(timeFmt), style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                })
-            }
-            FilterChip(selected = custom, onClick = { custom = !custom }, label = { Text(stringResource(R.string.cal_custom_more)) })
-        }
-        if (offsets.isEmpty()) Text(stringResource(R.string.cal_offset_too_soon), Modifier.padding(horizontal = 24.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (custom) DurationPicker(emptyList(), now, stringResource(R.string.cal_remind_me), before = start, onPick = { at ->
-            onPick(java.time.Duration.between(at, start).toMinutes().toInt().coerceAtLeast(0))
-        })
-    }
-}
-
 /**
  * The when picker in the editors, in place of the date and time dialogs. [onOtherDate]
  * opens the month grid for dates beyond the day wheel's 60 days.

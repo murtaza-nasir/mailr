@@ -32,7 +32,8 @@ export function ScheduledList({ account = null }: { account?: number | null }) {
 
   const cancel = async (o: Scheduled, reopen: boolean) => {
     try {
-      const r = await api.post<{ payload: ComposePayload; draft_id?: number | null }>(`/outbox/${o.id}/cancel`)
+      // Reopened, a message scheduled with no saved draft is saved as one.
+      const r = await api.post<{ payload: ComposePayload; draft_id?: number | null }>(`/outbox/${o.id}/cancel${reopen ? '?reopen=true' : ''}`)
       if (reopen) openCompose({ payload: r.payload ?? o.payload, draftId: r.draft_id ?? null, conversationId: o.conversation_id ?? undefined })
       toast({ message: reopen ? t('mail.scheduledList.scheduledSendCancelledEditAnd') : t('mail.scheduledList.scheduledSendCancelled') })
     } catch (e) {

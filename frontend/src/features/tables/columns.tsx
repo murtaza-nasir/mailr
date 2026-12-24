@@ -8,10 +8,11 @@ import { ArrowDown, ArrowUp, ArrowUpDown, Columns3, EyeOff, Filter, Group, KeyRo
 import { useEffect, useState } from 'react'
 import { ConfirmDialog, Dialog } from '../../components/Dialog'
 import { MenuItem, MenuSep, Popover } from '../../components/Popover'
+import { toast } from '../../stores/ui'
 import { useTables } from './api'
 import { addColumn, deleteColumn, exportCsv, patchColumn, patchTable, retypePreview } from './actions'
 import { OptionChip, TYPE_ICON } from './cells'
-import { LINK_TARGET_LABELS, OPTION_COLORS, TYPES, TYPE_LABELS, plural } from './model'
+import { LINK_TARGET_LABELS, OPTION_COLORS, TYPES, TYPE_LABELS, countText } from './model'
 import type { Column, ColumnType, SelectOption, Table, ViewSpec } from './types'
 import { t as tr } from '../../i18n'
 
@@ -106,7 +107,7 @@ export function ColumnDialog({ table, col, mode, where, onClose }: { table: Tabl
     return (
       <ConfirmDialog open danger title={tr('tables.columns.deleteColumn', { colName: col.name })}
         body={<>
-          <p>{tr('tables.columns.deleteColumnHoldAPlace', { colName: col.name, plural: plural(values, 'row') })}</p>
+          <p>{tr('tables.columns.deleteColumnHoldAPlace', { colName: col.name, plural: countText(values, 'row') })}</p>
           <button type="button" className="btn text sm" onClick={() => void exportCsv(table, { scope: 'all' })}>{tr('tables.columns.saveACsvCopyFirst')}</button>
         </>}
         confirmLabel={tr('tables.columns.deleteColumn2')} onClose={onClose} onConfirm={() => void run(() => deleteColumn(qc, table.id, col.id))} />
@@ -126,7 +127,11 @@ export function ColumnDialog({ table, col, mode, where, onClose }: { table: Tabl
     // ACT column.rename @web.table
     if (mode === 'rename') return run(() => patchColumn(qc, table.id, col.id, { name: name.trim(), base_name: col.name }, { label: tr('tables.columns.renamedTo', { itemName: name.trim() }) }))
     // ACT column.retype @web.table
-    if (mode === 'retype') return run(() => patchColumn<{ converted: number; kept_as_text: number }>(qc, table.id, col.id, { type }, { label: tr('tables.columns.changedTo', { colName: col.name, typeLabels: TYPE_LABELS[type].toLowerCase() }) }))
+    if (mode === 'retype') return run(async () => {
+      const r = await patchColumn<{ converted: number; kept_as_text: number; views_changed?: { view: string; name: string }[] }>(qc, table.id, col.id, { type }, { label: tr('tables.columns.changedTo', { colName: col.name, typeLabels: TYPE_LABELS[type].toLowerCase() }) })
+      // A filter, sort, group or total on this column that the new type does not allow left the views.
+      if (r.views_changed?.length) toast({ message: tr('tables.columns.viewsChangedByRetype', { colName: col.name }), duration: 8000 })
+    })
     // ACT column.options @web.table
     if (mode === 'options') return run(() => patchColumn(qc, table.id, col.id, { options: opts, merge }, { label: tr('tables.columns.optionsOfChanged', { colName: col.name }) }))
     // ACT column.config @web.table
@@ -150,7 +155,7 @@ export function ColumnDialog({ table, col, mode, where, onClose }: { table: Tabl
         )}
         {mode === 'retype' && type !== col.type && (
           <p className="tb-preview" role="status" data-testid="retype-preview">
-            {preview ? tr('tables.columns.convertDoNotKeptAs', { count: preview.fail, plural: plural(preview.convert, 'cell') }) : tr('tables.columns.countingTheCellsThatConvert')}
+            {preview ? tr('tables.columns.convertDoNotKeptAs', { count: preview.fail, plural: countText(preview.convert, 'cell') }) : tr('tables.columns.countingTheCellsThatConvert')}
             {preview?.examples.length ? <span className="muted"> · {preview.examples.slice(0, 3).map((x) => `“${x}”`).join(', ')}</span> : null}
           </p>
         )}

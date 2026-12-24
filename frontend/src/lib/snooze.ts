@@ -60,6 +60,6 @@ export function followUpOptions(now: Date = new Date()): TimeOption[] {
 
 export function formatOptionTime(d: Date, now: Date = new Date()): string {
   const sameWeek = d.getTime() - now.getTime() < 6 * 86_400_000
-  const day = sameWeek ? d.toLocaleDateString(dateLocale('en-US'), { weekday: 'short' }) : d.toLocaleDateString(dateLocale('en-US'), { month: 'short', day: 'numeric' })
-  return `${day}, ${d.toLocaleTimeString(dateLocale('en-US'), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}`
+  const day = sameWeek ? d.toLocaleDateString(dateLocale(), { weekday: 'short' }) : d.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })
+  return `${day}, ${d.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit', ...clockOpts() })}`
 }

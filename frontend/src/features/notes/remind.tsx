@@ -9,10 +9,11 @@ import { useMemo, useState } from 'react'
 import { useSettings } from '../../api/hooks'
 import { MenuHeader, MenuItem, MenuSep } from '../../components/Popover'
 import { addDaysISO, formatDate, formatTime, fromZoned, parseISODate, resolveDatePrefs, todayISO, toISODate, weekdayOf, zoneParts, type DatePrefs } from '../../lib/dates'
-import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/fields'
+import { DateTimeField, dayTimeOf, instantOf, isAhead, type DayTime } from '../calendar/dateTimeField'
 import { useFieldPrefs } from '../calendar/prefs'
 import { setReminders } from './actions'
 import type { Note, NoteReminder } from './types'
+import { useMorningHour } from '../reminders/api'
 import { t } from '../../i18n'
 
 export interface RemindPrefs extends Pick<DatePrefs, 'zone' | 'hour12'> {
@@ -20,8 +21,9 @@ export interface RemindPrefs extends Pick<DatePrefs, 'zone' | 'hour12'> {
 }
 
 export function useRemindPrefs(): RemindPrefs {
-  const s = useSettings() as unknown as { timezone?: string; week_start?: number | string; time_format?: string; morning_hour?: number }
-  return useMemo(() => ({ ...resolveDatePrefs(s), morningHour: s.morning_hour ?? 9 }), [s])
+  const s = useSettings() as unknown as { timezone?: string; week_start?: number | string; time_format?: string }
+  const morningHour = useMorningHour()
+  return useMemo(() => ({ ...resolveDatePrefs(s), morningHour }), [s, morningHour])
 }
 
 export interface RemindPreset {

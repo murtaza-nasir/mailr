@@ -25,6 +25,7 @@ import io.github.murtazanasir.mailr.data.sync.Channels
 import io.github.murtazanasir.mailr.data.sync.Notifier
 import io.github.murtazanasir.mailr.data.sync.notifiedApprovals
 import io.github.murtazanasir.mailr.data.sync.notifiedConversations
+import io.github.murtazanasir.mailr.data.sync.rememberHint
 import io.github.murtazanasir.mailr.data.sync.notifyAssistant
 import io.github.murtazanasir.mailr.data.sync.notifyLock
 import io.github.murtazanasir.mailr.data.sync.pollApprovals
@@ -192,7 +193,11 @@ object PushHandler {
         val id = e.conversationId ?: return
         val wanted = mode == NotifyMode.ALL || (mode == NotifyMode.IMPORTANT && e.important)
         if (!trusted || !wanted) return
-        notifyLock.withLock { if (id !in notifiedConversations(g)) Notifier.newMailHint(g.context, id, e.title) }
+        notifyLock.withLock {
+            if (!io.github.murtazanasir.mailr.data.sync.NotifyDecisions.hintWanted(id, e.messageId, notifiedConversations(g))) return@withLock
+            Notifier.newMailHint(g.context, id, e.title)
+            rememberHint(g, id, e.messageId)
+        }
     }
 
     private suspend fun approval(g: AppGraph, e: PushEvent.Approval, trusted: Boolean) {
@@ -203,7 +208,7 @@ object PushHandler {
             if (key in notifiedApprovals(g)) return@withLock
             val id = e.outboxId ?: e.pendingId ?: return@withLock
             Notifier.approval(g.context, Approval(id = id, outboxId = e.outboxId, actor = e.actor ?: actorFromTitle(e.title),
-                action = e.action.orEmpty(), preview = ApprovalPreview(e.title.ifBlank { g.context.getString(R.string.push_approval_waiting) },
+                action = e.action.orEmpty(), preview = ApprovalPreview(e.title.ifBlank { g.context.getString(R.string.sync_waiting_ok) },
                     listOf(e.body).filter { it.isNotBlank() })))
         }
     }

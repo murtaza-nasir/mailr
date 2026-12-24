@@ -114,9 +114,9 @@ for (const theme of ['classic', 'cards'] as const) {
     test('cleanup.read, cleanup.label, cleanup.category, cleanup.archive, cleanup.rule, cleanup.keep and cleanup.suggest', async ({ page }) => {
       await page.goto('/mail/cleanup')
       const old = groupRow(page, 'bulletin@oldnews.e2e.example')
-      await old.getByRole('button', { name: 'Mark read' }).click()
+      await old.getByRole('button', { name: 'Mark as read' }).click()
       await page.getByTestId('mg-confirm').click()
-      await expect(toast(page, 'Mark read: 3 conversations')).toBeVisible()
+      await expect(toast(page, 'Mark as read: 3 conversations')).toBeVisible()
 
       await old.getByRole('button', { name: 'Label' }).click()
       await page.getByRole('dialog').getByLabel('Label').selectOption({ label: 'E2E Other' })
@@ -147,7 +147,7 @@ for (const theme of ['classic', 'cards'] as const) {
       await expect(groupRow(page, 'offers@deals.e2e.example')).toContainText('Kept')
 
       await page.getByRole('button', { name: 'Suggest categories' }).click()
-      await expect(page.getByRole('dialog')).toContainText('Nothing changes until you apply a suggestion')
+      await expect(page.getByRole('dialog')).toContainText('Nothing changes until a suggestion is applied')
       await page.getByRole('dialog').getByRole('button', { name: 'Tonight' }).click()
       // Either it is queued for tonight, or the account has no sorting model.
       await expect(page.locator('.toast').filter({ hasText: /Suggestions start at|Couldn't ask for suggestions/ })).toBeVisible()

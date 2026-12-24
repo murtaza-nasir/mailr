@@ -21,7 +21,7 @@
     <string name="mail_favorites_empty">Долгое нажатие на папку или ярлык добавит его сюда.</string>
     <string name="mail_screener">Screener</string>
     <string name="mail_outbox">Исходящие</string>
-    <string name="mail_approvals">Ожидает вас</string>
+    <string name="mail_approvals">Ожидают</string>
     <string name="mail_labels">Ярлыки</string>
     <string name="mail_settings">Настройки</string>
     <string name="mail_favorites_options">Параметры избранного</string>
@@ -59,8 +59,8 @@
     <string name="mail_archive">Архивировать</string>
     <string name="mail_move_to_inbox">Переместить во «Входящие»</string>
     <string name="mail_delete">Удалить</string>
-    <string name="mail_mark_read">Прочитано</string>
-    <string name="mail_mark_unread">Не прочитано</string>
+    <string name="mail_mark_read">Отметить как прочитанное</string>
+    <string name="mail_mark_unread">Отметить как непрочитанное</string>
     <string name="mail_snooze">Отложить</string>
     <string name="mail_row_count">  %1$d</string>
     <string name="mail_row_draft">  Черновик</string>
@@ -114,8 +114,8 @@
     <string name="mail_try_again">Повторить попытку</string>
     <string name="mail_screener_no_senders">Нет новых отправителей</string>
     <string name="mail_screener_off">Screener отключен</string>
-    <string name="mail_screener_no_senders_body">Письма от новых отправителей ждут здесь вашего решения.</string>
-    <string name="mail_screener_off_body">Включите его в веб-приложении: Настройки → Почта → Спам и Screener.</string>
+    <string name="mail_screener_no_senders_body">Письма от новых отправителей ждут здесь, пока отправитель не будет разрешен или заблокирован.</string>
+    <string name="mail_screener_off_body">Включите Screener в веб-приложении: Настройки → Почта → Спам и Screener.</string>
     <string name="mail_screener_read">Прочитать</string>
     <string name="mail_screener_allow">Разрешить</string>
     <string name="mail_screener_block">Заблокировать</string>
@@ -166,7 +166,7 @@
     <string name="mail_empty_other">Здесь пусто</string>
     <string name="mail_empty_body_search">Попробуйте другие слова или меньше фильтров.</string>
     <string name="mail_empty_body_inbox">Новые письма появятся здесь.</string>
-    <string name="mail_empty_body_snoozed">Они вернутся во Входящие в выбранное вами время.</string>
+    <string name="mail_empty_body_snoozed">Отложенные цепочки возвращаются во Входящие в выбранное время.</string>
     <string name="mail_compose">Написать</string>
     <string name="mail_cant_load">Не удалось загрузить почту</string>
     <string name="mail_search_mail">Поиск в почте</string>
@@ -179,8 +179,8 @@
     <string name="mail_label_as">Пометить ярлыком…</string>
     <string name="mail_show_in_tab_menu">Показать во вкладке…</string>
     <string name="mail_category_menu">Категория…</string>
-    <string name="mail_mark_important">Пометить как важное</string>
-    <string name="mail_mark_not_important">Снять пометку «Важное»</string>
+    <string name="mail_mark_important">Отметить как важное</string>
+    <string name="mail_mark_not_important">Отметить как неважное</string>
     <string name="mail_mute">Без звука</string>
     <string name="mail_unmute">Включить уведомления</string>
     <string name="mail_report_spam">Пожаловаться на спам</string>
@@ -271,8 +271,8 @@
     <plurals name="mail_done_inbox">
         <item quantity="one">%d цепочка перемещена во «Входящие»</item>
         <item quantity="few">%d цепочки перемещены во «Входящие»</item>
-        <item quantity="many">%d цепочек перемещено во «Входящие»</item>
-        <item quantity="other">%d цепочки перемещено во «Входящие»</item>
+        <item quantity="many">%d цепочек перемещены во «Входящие»</item>
+        <item quantity="other">%d цепочки перемещены во «Входящие»</item>
     </plurals>
     <plurals name="mail_done_untrash">
         <item quantity="one">%d цепочка восстановлена</item>
@@ -292,7 +292,7 @@
         <item quantity="many">%d цепочек обновлены</item>
         <item quantity="other">%d цепочек обновлены</item>
     </plurals>
-    <string name="mail_will_sync_online"> (синхронизация возобновится при подключении к сети)</string>
+    <string name="mail_will_sync_online">\" · ожидание синхронизации\"</string>
     <string name="mail_couldnt_sync">Не удалось синхронизировать: %1$s</string>
     <string name="mail_favorites_added">Добавлено в избранное.</string>
     <string name="mail_favorites_removed">Удалено из избранного.</string>

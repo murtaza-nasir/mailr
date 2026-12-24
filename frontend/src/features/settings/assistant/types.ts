@@ -176,6 +176,8 @@ export interface LearningRun {
   cause?: string
   /** No new suggestions: MAX_WAITING are waiting for review (knowledge/tasks.py). */
   full?: boolean
+  /** With `full`: how many suggestions are waiting (MAX_WAITING). */
+  waiting?: number
   /** Suggestions dropped in this pass, unreviewed for 30 days or past their date. */
   expired?: number
 }

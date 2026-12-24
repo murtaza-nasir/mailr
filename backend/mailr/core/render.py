@@ -484,18 +484,34 @@ def _sanitize(body: str, mark: str = "") -> str:
                      link_rel=None, strip_comments=True)
 
 
-_CSS_HEX_ESCAPE = re.compile(r"\\([0-9a-fA-F]{1,6})\s?")
-_CSS_CHAR_ESCAPE = re.compile(r"\\(.)", re.DOTALL)
-_CSS_URLISH = re.compile(r"(?:url|image-set|-webkit-image-set|image|cross-fade|element)\s*\(", re.IGNORECASE)
-_CSS_FN_CALL = re.compile(r"(?:url|image-set|-webkit-image-set|image|cross-fade|element)\s*\((?:[^()]|\([^()]*\))*\)", re.IGNORECASE)
+_CSS_ESCAPE = re.compile(r"\\(?:([0-9a-fA-F]{1,6})\s?|(.))", re.DOTALL)
+# src() is the CSS Values 4 form of url() with a string argument.
+_CSS_URLISH = re.compile(r"(?:url|src|image-set|-webkit-image-set|image|cross-fade|element)\s*\(", re.IGNORECASE)
+_CSS_FN_CALL = re.compile(r"(?:url|src|image-set|-webkit-image-set|image|cross-fade|element)\s*\((?:[^()]|\([^()]*\))*\)", re.IGNORECASE)
 _CSS_IMPORT = re.compile(r"@import[^;{}]*(;|$)", re.IGNORECASE | re.MULTILINE)
 _CSS_FONT_FACE = re.compile(r"@font-face\s*\{[^}]*\}", re.IGNORECASE)
 _DATA_ONLY = re.compile(r"(?:url|image-set|-webkit-image-set)\s*\(\s*['\"]?\s*data:", re.IGNORECASE)
 
 
+# Characters that end or quote a url() or string: an escaped one stays escaped (as a hex escape),
+# so a kept call reads as the sender wrote it. Every other escape is decoded, so a function name
+# such as \75 rl( is seen for what it is.
+_CSS_KEEP_ESCAPED = frozenset("()'\"\\")
+
+
+def _css_char(c: str) -> str:
+    return f"\\{ord(c):x} " if c in _CSS_KEEP_ESCAPED else c
+
+
+def _decode_escape(m: re.Match) -> str:
+    if m.group(1) is not None:
+        n = int(m.group(1), 16)
+        return _css_char(chr(n)) if n < 0x110000 else ""
+    return _css_char(m.group(2))
+
+
 def _decode_css(css: str) -> str:
-    css = _CSS_HEX_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)) if int(m.group(1), 16) < 0x110000 else "", css)
-    return _CSS_CHAR_ESCAPE.sub(lambda m: m.group(1), css)
+    return _CSS_ESCAPE.sub(_decode_escape, css)
 
 
 _CSS_PLAIN_URL = re.compile(r"url\(\s*['\"]?([^'\")\s]+)['\"]?\s*\)", re.IGNORECASE)

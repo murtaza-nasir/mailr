@@ -11,7 +11,7 @@
     <string name="agenda_nothing_today">На сегодня больше ничего нет</string>
     <string name="agenda_empty">На ближайшее время ничего не запланировано</string>
     <string name="agenda_no_tasks">Нет задач со сроками</string>
-    <string name="agenda_sign_in">Войдите, чтобы увидеть свой план</string>
+    <string name="agenda_sign_in">Войдите, чтобы показать повестку</string>
     <string name="agenda_talk_cd">Поговорить с %1$s. %2$s %3$s %4$s</string>
     <string name="agenda_weather_cd">%1$s, макс. %2$s, мин. %3$s. Открывает приложение погоды</string>
     <string name="agenda_day_cd">%s. Открывает этот день в календаре</string>
@@ -67,9 +67,9 @@
     <string name="agenda_settings_app_any">Выбрать любое приложение</string>
     <string name="agenda_settings_app_weather">Приложения погоды</string>
     <string name="agenda_settings_app_all">Все приложения</string>
-    <string name="agenda_settings_privacy">Прогнозы поступают из Open-Meteo по запросу с этого телефона без использования аккаунта. Отправляются только округленные координаты или название города. Данные о погоде не проходят через ваш сервер или языковую модель.</string>
+    <string name="agenda_settings_privacy">Прогнозы запрашиваются у Open-Meteo с этого телефона без аккаунта, с передачей только округленных координат или названия города. Данные о погоде никогда не передаются через сервер Mailr или языковой модели.</string>
     <string name="agenda_settings_done">Готово</string>
-    <string name="agenda_settings_search_failed">Для поиска города нужно подключение к сети. Повторите попытку, когда снова будете в сети.</string>
+    <string name="agenda_settings_search_failed">Нет подключения для поиска города. Повторите попытку, когда появится сеть.</string>
     <string name="agenda_weather_word">погода</string>
     <string name="agenda_no_weather_app">Приложение погоды не найдено</string>
 </resources>

@@ -49,12 +49,12 @@ test('Mail: Enter on a focused row still opens it, and j/k still move', async ({
 
 test('Settings: Enter on a focused tab link and on a focused button', async ({ page }) => {
   await page.goto('/settings/mail/reading')
-  const labels = page.getByRole('navigation', { name: 'Mail pages' }).getByRole('link', { name: 'Labels', exact: true })
+  const labels = page.getByRole('navigation', { name: 'Mail pages' }).getByRole('link', { name: 'Labels & folders', exact: true })
   await labels.focus()
   await page.keyboard.press('Enter')
   await expect(page).toHaveURL(/\/settings\/mail\/labels$/)
 
-  await page.goto('/settings/mail/inbox')
+  await page.goto('/settings/mail/importance')
   await page.getByLabel('Add VIP sender').fill('vip-e2e@example.org')
   const add = page.getByRole('button', { name: 'Add', exact: true })
   await add.focus()

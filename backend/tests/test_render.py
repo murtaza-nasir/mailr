@@ -75,3 +75,22 @@ def test_allowed_remote_images_are_kept():
     out = render_body(raw, 1, allow_remote=True)
     assert "https://ok.test/a.png" in out["html"] and "https://ok.test/b.png" in out["html"]
     assert out["remote_images"]
+
+
+def test_css_src_function_is_treated_like_url():
+    from mailr.core.render import neutralize_css
+
+    out, remote = neutralize_css("background-image:src('https://evil.example/srcfn.png')", allow_remote=False)
+    assert remote and "evil.example" not in out
+
+
+def test_escaped_paren_inside_url_stays_escaped():
+    """An escaped ")" inside url() is decoded for the checks only; the kept call keeps it escaped,
+    so the url() does not end early."""
+    from mailr.core.render import neutralize_css
+
+    out, remote = neutralize_css(r"background:url(https://example.org/a\).png)", allow_remote=True)
+    assert remote
+    assert out == r"background:url(https://example.org/a\29 .png)"
+    out2, _ = neutralize_css(r"background:\75 rl(https://example.org/b.png)", allow_remote=False)
+    assert "example.org" not in out2

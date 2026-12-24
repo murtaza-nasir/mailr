@@ -1,6 +1,7 @@
 // ACT-SURFACES: android.notes
 package io.github.murtazanasir.mailr.notes
 
+import kotlinx.serialization.json.jsonObject
 import io.github.murtazanasir.mailr.time.AppClock
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
@@ -114,5 +115,23 @@ class NoteRemindersTest {
         val id = g.notes.repo.fromTemplate(list.single().id)!!
         assertEquals(listOf("socks", "charger"), g.notes.repo.itemsNow(id).map { it.text })
         assertEquals(JsonPrimitive("b-packing"), fake.log.last { it.path == "notes/from-template" }.body!!["template"])
+    }
+
+    /** note.link from the link picker: one search over mail, events and tasks, then the link on the note. */
+    @Test fun theLinkPickerFindsAndLinksAnEvent() = runBlocking {
+        val n = fake.note("text", "Plan")
+        g.notes.repo.pull()
+        val found = g.notes.repo.api.linkTargets("q4")
+        assertEquals(listOf("conversation", "event"), found.map { it.kind })
+        g.notes.repo.link(n.id, found.last())
+        assertEquals("ev-1", fake.linked.single()["target_ref"]!!.jsonObject["uid"]!!.jsonPrimitive.content)
+        assertEquals(1, g.notes.repo.noteNow(n.id)!!.links.size)
+    }
+
+    /** "Pick a date and time" in Remind me: the picked day and time mean that moment on the phone. */
+    @Test fun aPickedReminderIsThatMomentOnThePhone() {
+        val day = java.time.LocalDate.of(2026, 12, 4).atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli()
+        assertEquals(Instant.parse("2026-12-04T21:00:00Z"),
+            io.github.murtazanasir.mailr.notes.ui.pickedReminder(day, 15, 0, java.time.ZoneId.of("America/Chicago")))
     }
 }

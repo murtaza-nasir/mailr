@@ -212,7 +212,7 @@ test('Chats: failed with Retry, empty, and offline', async ({ page, context }) =
   f.list = []
   await failed.getByRole('button', { name: 'Retry' }).click()
   await expect(page.getByTestId('chats-empty')).toContainText('No chats yet')
-  await expect(page.getByTestId('chats-empty')).toContainText('Your chats with Ambrose show here.')
+  await expect(page.getByTestId('chats-empty')).toContainText('No chats yet.')
   if (SHOTS) await page.locator('.side-panel').screenshot({ path: `${SHOTS}/chats-empty.png` })
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('chats')).toHaveCount(0)
@@ -295,4 +295,26 @@ test('a list answer from before a rename does not undo the rename', async ({ pag
   await expect(page.locator('.toast', { hasText: 'Chat renamed.' })).toBeVisible()
   await page.waitForTimeout(800)
   await expect(rows(page).first()).toContainText('Lumen kickoff notes')
+})
+
+test('Chats: "Show older" brings the chats past the first 50', async ({ page }) => {
+  const all = Array.from({ length: 60 }, (_, i) => ({
+    id: `c${String(i).padStart(3, '0')}`, title: `E2E chat ${i}`, renamed: false, sensitive: false, context: null, preview: null,
+    updated_at: new Date(Date.UTC(2026, 11, 20, 12, 0) - i * 60_000).toISOString(),
+  }))
+  const asked: string[] = []
+  await page.route(/\/api\/v1\/agent\/sessions(\?.*)?$/, (route) => {
+    const u = new URL(route.request().url())
+    asked.push(u.search)
+    const before = u.searchParams.get('before')
+    const from = before ? all.findIndex((c) => c.id === u.searchParams.get('before_id')) + 1 : 0
+    return route.fulfill({ json: all.slice(from, from + Number(u.searchParams.get('limit') ?? 50)) })
+  })
+  await openAmbrose(page)
+  await chatsButton(page).click()
+  await expect(rows(page)).toHaveCount(50)
+  await page.getByTestId('chats-older').click()
+  await expect(rows(page)).toHaveCount(60)
+  await expect(page.getByTestId('chats-older')).toHaveCount(0)
+  expect(asked.at(-1)).toContain('before_id=c049')
 })

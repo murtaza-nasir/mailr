@@ -98,14 +98,14 @@ object QuickAddGrammar {
         }
         s.append(text.substring(at))
         return s.toString()
-            .replace(Regex("[$WS]*\u0000[$WS\u0000]*"), cut)
+            .replace(re("[$WS]*\u0000[$WS\u0000]*"), cut)
             .replace(",\u0000,", ",")
-            .replace(Regex("\u0000(?=[,.;:!?])"), "")
+            .replace(re("\u0000(?=[,.;:!?])"), "")
             .replace(cut, " ")
-            .replace(Regex("[$WS]+"), " ")
+            .replace(re("[$WS]+"), " ")
             .trim()
-            .replace(Regex("^[$WS,;:\\-–—]+"), "")
-            .replace(Regex("[$WS,;:\\-–—.]+\$"), "")
+            .replace(re("^[$WS,;:\\-–—]+"), "")
+            .replace(re("[$WS,;:\\-–—.]+\$"), "")
     }
 
     internal val WEEKDAYS = mapOf(
@@ -191,10 +191,10 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
             }
             i++
         }
-        words = Regex("[^$WS]+").findAll(text).map { m ->
+        words = re("[^$WS]+").findAll(text).map { m ->
             val raw = m.value
             val start = m.range.first
-            val core = raw.replace(Regex("[,.;:]+$"), "").ifEmpty { raw }
+            val core = raw.replace(re("[,.;:]+$"), "").ifEmpty { raw }
             QaWord(start, raw, core, prot.any { r -> start <= r.last && start + raw.length > r.first })
         }.toList()
         n = words.size
@@ -237,16 +237,16 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
     }
 
     private fun dayNum(s: String?): Int? {
-        val m = s?.let { Regex("^(\\d{1,2})(st|nd|rd|th)?$").find(it) } ?: return null
+        val m = s?.let { re("^(\\d{1,2})(st|nd|rd|th)?$").find(it) } ?: return null
         return m.groupValues[1].toInt().takeIf { it in 1..31 }
     }
 
     private fun ordinal(s: String?): Int? {
-        val m = s?.let { Regex("^(\\d{1,2})(st|nd|rd|th)$").find(it) } ?: return null
+        val m = s?.let { re("^(\\d{1,2})(st|nd|rd|th)$").find(it) } ?: return null
         return m.groupValues[1].toInt().takeIf { it in 1..31 }
     }
 
-    private fun yearAt(i: Int): Int? = lc(i)?.takeIf { Regex("^20\\d\\d$").matches(it) }?.toInt()
+    private fun yearAt(i: Int): Int? = lc(i)?.takeIf { re("^20\\d\\d$").matches(it) }?.toInt()
 
     /** A date expression at i, without prefix words. */
     fun dateAt(i: Int): QaDateHit? {
@@ -288,18 +288,18 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
             return QaDateHit(len, today.withDayOfMonth(today.lengthOfMonth()))
         }
         if (a == "in") return relAt(i + 1)?.let { it.copy(n = it.n + 1) }
-        Regex("^\\+(\\d{1,3})([dw])$").find(a)?.let { m ->
+        re("^\\+(\\d{1,3})([dw])$").find(a)?.let { m ->
             return QaDateHit(1, today.plusDays(m.groupValues[1].toLong() * if (m.groupValues[2] == "w") 7 else 1))
         }
         if (a in g.WEEKDAYS) {
             val wd = g.WEEKDAYS.getValue(a)
             return QaDateHit(1, nextStrict(wd), positional = true, weekday = wd)
         }
-        Regex("^(\\d{4})-(\\d{2})-(\\d{2})$").find(a)?.let { m ->
+        re("^(\\d{4})-(\\d{2})-(\\d{2})$").find(a)?.let { m ->
             val z = validDate(m.groupValues[1].toInt(), m.groupValues[2].toInt(), m.groupValues[3].toInt()) ?: return null
             return QaDateHit(1, z)
         }
-        Regex("^(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?$").find(a)?.let { m ->
+        re("^(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}|\\d{2}))?$").find(a)?.let { m ->
             val x = m.groupValues[1].toInt()
             val y = m.groupValues[2].toInt()
             val (mo, d) = if (opts.dayFirst) y to x else x to y
@@ -364,8 +364,8 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
 
     private fun clockUnit(u: String?): Int? = when {
         u == null -> null
-        Regex("^(m|min|mins|minute|minutes)$").matches(u) -> 1
-        Regex("^(h|hr|hrs|hour|hours)$").matches(u) -> 60
+        re("^(m|min|mins|minute|minutes)$").matches(u) -> 1
+        re("^(h|hr|hrs|hour|hours)$").matches(u) -> 60
         else -> null
     }
 
@@ -377,9 +377,9 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
         val a = lc(i) ?: return null
         fun dayUnit(u: String?): Pair<Int, String>? = when {
             !days || u == null -> null
-            Regex("^(d|day|days)$").matches(u) -> 1 to "day"
-            Regex("^(w|wk|wks|week|weeks)$").matches(u) -> 7 to "day"
-            Regex("^(month|months)$").matches(u) -> 1 to "month"
+            re("^(d|day|days)$").matches(u) -> 1 to "day"
+            re("^(w|wk|wks|week|weeks)$").matches(u) -> 7 to "day"
+            re("^(month|months)$").matches(u) -> 1 to "month"
             else -> null
         }
         if (a == "half" && lc(i + 1) == "an" && clockUnit(lc(i + 2)) == 60) return QaAmount(3, 30, "min")
@@ -388,10 +388,10 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
             val du = dayUnit(lc(i + 1)) ?: return null
             return QaAmount(2, du.first, du.second)
         }
-        Regex("^(\\d{1,2})h(\\d{1,2})m?$").find(a)?.let { m ->
+        re("^(\\d{1,2})h(\\d{1,2})m?$").find(a)?.let { m ->
             return QaAmount(1, m.groupValues[1].toInt() * 60 + m.groupValues[2].toInt(), "min")
         }
-        val m = Regex("^(\\d+(?:\\.\\d+)?)([a-z]+)$").find(a)
+        val m = re("^(\\d+(?:\\.\\d+)?)([a-z]+)$").find(a)
         val num: Double
         var k: Int
         val unitWord: String?
@@ -399,7 +399,7 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
             num = m.groupValues[1].toDouble()
             unitWord = m.groupValues[2]
             k = 1
-        } else if (Regex("^\\d+(?:\\.\\d+)?$").matches(a)) {
+        } else if (re("^\\d+(?:\\.\\d+)?$").matches(a)) {
             num = a.toDouble()
             unitWord = lc(i + 1)
             k = 2
@@ -411,7 +411,7 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
             // "1 hour 30 min"
             if (cu == 60 && whole) {
                 val more = lc(i + k)
-                val mm = more?.let { Regex("^(\\d{1,2})(m|min|mins|minutes?)?$").find(it) }
+                val mm = more?.let { re("^(\\d{1,2})(m|min|mins|minutes?)?$").find(it) }
                 if (mm != null && mm.groupValues[2].isNotEmpty()) {
                     value += mm.groupValues[1].toInt()
                     k += 1
@@ -432,7 +432,7 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
         var a = lc(i) ?: return null
         if (a == "noon") return QaClock(1, 720, true, 12)
         if (a == "midnight") return QaClock(1, 0, true, 0)
-        if (!bare && Regex("^@\\d").containsMatchIn(a)) a = a.substring(1)
+        if (!bare && re("^@\\d").containsMatchIn(a)) a = a.substring(1)
         val m = g.CLOCK.find(a) ?: return null
         val h = m.groupValues[1].toInt()
         val min = m.groupValues[2].ifEmpty { "0" }.toInt()
@@ -491,7 +491,7 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
             pre = true
         }
         val w = lc(j) ?: return null
-        val one = Regex("^([^-–—]+)[-–—]([^-–—]+)$").find(w)
+        val one = re("^([^-–—]+)[-–—]([^-–—]+)$").find(w)
         val a: QaPart?
         val b: QaPart?
         var k: Int
@@ -571,10 +571,10 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
 
     private fun unitFreq(u: String?): QaFreq? = when {
         u == null -> null
-        Regex("^days?$").matches(u) -> QaFreq.DAILY
-        Regex("^weeks?$").matches(u) -> QaFreq.WEEKLY
-        Regex("^months?$").matches(u) -> QaFreq.MONTHLY
-        Regex("^years?$").matches(u) -> QaFreq.YEARLY
+        re("^days?$").matches(u) -> QaFreq.DAILY
+        re("^weeks?$").matches(u) -> QaFreq.WEEKLY
+        re("^months?$").matches(u) -> QaFreq.MONTHLY
+        re("^years?$").matches(u) -> QaFreq.YEARLY
         else -> null
     }
 
@@ -592,7 +592,7 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
         } else if (s == "other" && unitFreq(s1) != null && !s1!!.endsWith("s")) {
             rule = QaRule(unitFreq(s1)!!, 2)
             k += 2
-        } else if (Regex("^\\d{1,3}$").matches(s) && unitFreq(s1) != null) {
+        } else if (re("^\\d{1,3}$").matches(s) && unitFreq(s1) != null) {
             val iv = s.toInt()
             if (iv < 1) return null
             rule = QaRule(unitFreq(s1)!!, iv)
@@ -711,7 +711,7 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
         // 2. Tags (tasks): @phone.
         if (!event) for (i in 0 until n) {
             val c = core(i) ?: continue
-            if (Regex("^@\\p{L}[\\p{L}\\p{N}_-]*$").matches(c) && take(i, 1, TokenKind.TAG)) {
+            if (re("^@\\p{L}[\\p{L}\\p{N}_-]*$").matches(c) && take(i, 1, TokenKind.TAG)) {
                 val t = c.substring(1)
                 if (tags.none { it.equals(t, ignoreCase = true) }) tags += t
             }
@@ -720,10 +720,10 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
         // 3. Calendar or list: #Work.
         scan { i ->
             val c = words[i].core
-            if (!Regex("^#\\p{L}[\\p{L}\\p{N}_\\-/]*$").matches(c)) return@scan false
+            if (!re("^#\\p{L}[\\p{L}\\p{N}_\\-/]*$").matches(c)) return@scan false
             val q = c.substring(1).lowercase()
             val pool = if (event) opts.calendars else opts.lists
-            fun squash(s: String) = s.lowercase().replace(Regex("[\\s_-]+"), "")
+            fun squash(s: String) = s.lowercase().replace(re("[\\s_-]+"), "")
             val found = pool.filter { it.name.lowercase() == q }
             val pick = found.ifEmpty {
                 pool.filter { it.name.lowercase().startsWith(q) || squash(it.name).startsWith(q) }
@@ -790,7 +790,7 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
             if (lc(j) == "from") j++
             val a = lc(j) ?: return@scan false
             var hit: Triple<Int, LocalDate, LocalDate>? = null
-            val dash = Regex("^(\\d{1,2})(?:st|nd|rd|th)?[-–—](\\d{1,2})(?:st|nd|rd|th)?$")
+            val dash = re("^(\\d{1,2})(?:st|nd|rd|th)?[-–—](\\d{1,2})(?:st|nd|rd|th)?$")
             val m1 = dash.find(a)
             val next = lc(j + 1)
             val m2 = if (m1 == null && a in g.MONTHS && next != null) dash.find(next) else null
@@ -884,13 +884,13 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
             val j: Int
             var atWord = false
             if (a == "at" || a == "@" || a == "in") j = i + 1
-            else if (Regex("^@\\p{Lu}").containsMatchIn(words[i].core)) {
+            else if (re("^@\\p{Lu}").containsMatchIn(words[i].core)) {
                 j = i
                 atWord = true
             } else return@scan false
             // A known place, longest first.
             for (p in opts.places.sortedByDescending { it.length }) {
-                val pw = p.lowercase().split(Regex("[$WS]+"))
+                val pw = p.lowercase().split(re("[$WS]+"))
                 var ok = true
                 var k = 0
                 while (k < pw.size && ok) {
@@ -974,7 +974,7 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
                 val tl = t.lowercase()
                 val matches = opts.people.filter { p ->
                     if (isEmail) p.email.lowercase() == tl
-                    else p.name.lowercase().startsWith(tl) || p.name.lowercase().split(Regex("[$WS]+")).any { it.startsWith(tl) }
+                    else p.name.lowercase().startsWith(tl) || p.name.lowercase().split(re("[$WS]+")).any { it.startsWith(tl) }
                 }
                 guests += QuickGuest(t, if (isEmail) t else null, isEmail, matches)
             }
@@ -989,8 +989,8 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
         }
 
         // 14. Positional words, right to left until nothing changes: a bare weekday or 12/10, and the bare
-        // repeat words, only at the end or before other tokens (a weekday also before "at"); bare "video"
-        // only after a token and at the end.
+        // repeat words, only at the end or before other tokens (a weekday also before "at", and next to
+        // a time anywhere); bare "video" only after a token and at the end.
         fun tailOk(j: Int, isDate: Boolean): Boolean {
             for (k in j until n) {
                 val w = words[k]
@@ -1003,6 +1003,10 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
                 return false
             }
             return true
+        }
+        // A bare weekday right before or after a time ("fri 3pm 1400") is a date wherever the pair sits.
+        fun nextToTime(i: Int, k: Int): Boolean = tokens.any { (t, _) ->
+            t.kind == TokenKind.TIME && ((i + k < n && t.start == words[i + k].start) || (i > 0 && t.end == words[i - 1].end))
         }
         var changed = true
         while (changed) {
@@ -1017,7 +1021,9 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
                 }
                 if (date == null && span == null) {
                     val d = dateAt(i)
-                    if (d != null && d.positional && tailOk(i + d.n, true) && take(i, d.n, TokenKind.DATE)) {
+                    if (d != null && d.positional && (tailOk(i + d.n, true) || (d.weekday != null && nextToTime(i, d.n))) &&
+                        take(i, d.n, TokenKind.DATE)
+                    ) {
                         date = d
                         changed = true
                         continue
@@ -1112,3 +1118,10 @@ private class QaParser(val text: String, val opts: QuickAddOptions) {
         )
     }
 }
+
+/**
+ * A pattern compiled once and kept: the parser runs on every keystroke and asks for the same
+ * patterns for each word.
+ */
+private val patterns = java.util.concurrent.ConcurrentHashMap<String, Regex>()
+private fun re(pattern: String): Regex = patterns.getOrPut(pattern) { Regex(pattern) }

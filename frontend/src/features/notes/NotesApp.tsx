@@ -28,14 +28,14 @@ import { focusSearch } from '../search/SearchBar'
 import { batch, noteKeys, runUndo, undoLast, useNote, useNoteLabels, useNotes, useNoteSearchAll, write } from './api'
 import { ImportDialog } from '../imports/ImportDialog'
 import { purgeTable, setTableState } from '../tables/actions'
-import { NewTableDialog } from '../tables/dialogs'
+import { ImportDialog as TableImportDialog, NewTableDialog } from '../tables/dialogs'
 import { TableCard, useTableVerbs } from '../tables/TableCard'
 import type { Table } from '../tables/types'
 import { ColorGrid, LabelsMenu } from './menus'
 import { Masonry } from './Masonry'
 import { NoteCard, type CardProps } from './NoteCard'
 import { NoteEditor } from './NoteEditor'
-import { colorHex, colorName, downloadText, notesMarkdown, sortLabels, sortNotes, splitPinned, type NoteSort } from './model'
+import { colorHex, colorName, downloadText, NOTE_BODY_MAX, notesMarkdown, sortLabels, sortNotes, splitPinned, withinBody, type NoteSort } from './model'
 import { remindLabel, remindPresets, useRemindPrefs } from './remind'
 import { ShareDialog, ShareNotices } from './sharing'
 import { SaveTemplateDialog, TemplatesDialog } from './templates'
@@ -124,6 +124,8 @@ export default function NotesApp() {
   const sortA = useAnchor<HTMLButtonElement>()
   const moreA = useAnchor<HTMLButtonElement>()
   const [importKeep, setImportKeep] = useState(false)
+  // Notes → Tables: Import CSV (a new table from a CSV file), from the bar and the header's ⋮.
+  const [importCsv, setImportCsv] = useState(false)
 
   const listView = view === 'search' ? 'all' : view === 'tables' || view === 'shared' ? view : view
   const notesQ = useNotes(listView, label, sort, view !== 'search')
@@ -169,6 +171,9 @@ export default function NotesApp() {
     return () => io.disconnect()
   }, [upTo, others.length])
   const loading = view === 'search' ? searchQ.isLoading : notesQ.isLoading
+  // A failed load is not an empty list: "Notes you add show here" read as "my notes are gone".
+  const failedQ = view === 'search' ? searchQ : notesQ
+  const failed = failedQ.isError && !cards.length
   const byId = (id: string | null) => notes.find((n) => n.id === id) ?? null
   const targets = (): Note[] => {
     if (ui.selected.size) return notes.filter((n) => ui.selected.has(n.id))
@@ -432,13 +437,16 @@ export default function NotesApp() {
                 pickSort(s.id)
               }}>{s.label}</MenuItem>)}
             </Popover>
-            {/* Notes ⋮: Import from Google Keep (ImportDialog). */}
+            {/* Notes ⋮: Import from Google Keep (ImportDialog); in Tables, Import CSV. */}
             <button type="button" className="icon-btn" aria-label={tr('notes.notesApp.moreNotesActions')} data-tip={tr('common.more')} aria-haspopup="menu" data-testid="notes-more"
               onClick={(e) => moreA.toggle(e.currentTarget)}><MoreVertical /></button>
             <Popover anchor={moreA.anchor} open={moreA.open} onClose={moreA.close} placement="bottom-end" label={tr('notes.notesApp.moreNotesActions')}>
-              <MenuItem icon={<FileUp size={18} />} disabled={!online} onSelect={() => { moreA.close(); setImportKeep(true) }}>{tr('notes.notesApp.importFromGoogleKeep2')}</MenuItem>
+              {view === 'tables'
+                ? <MenuItem icon={<FileUp size={18} />} disabled={!online} onSelect={() => { moreA.close(); setImportCsv(true) }}>{tr('notes.notesApp.importCsv')}</MenuItem>
+                : <MenuItem icon={<FileUp size={18} />} disabled={!online} onSelect={() => { moreA.close(); setImportKeep(true) }}>{tr('notes.notesApp.importFromGoogleKeep2')}</MenuItem>}
             </Popover>
           </header>
+          {importCsv && <TableImportDialog onClose={() => setImportCsv(false)} />}
           {importKeep && (
             <ImportDialog kind="keep" title={tr('notes.notesApp.importFromGoogleKeep')} onClose={() => setImportKeep(false)} refresh={[noteKeys.all]}
               intro={<>{tr('notes.notesApp.downloadYourNotesFromGoogle')}</>} />
@@ -447,7 +455,7 @@ export default function NotesApp() {
           <div ref={notesRef} className={`nt-scroll${layout === 'list' ? ' nt-layout-list' : ''}`}>
             {canCapture && (
               <div className={`nt-capture-slot${online ? '' : ' off'}`} inert={!online} title={online ? undefined : tr('notes.notesApp.newNotesNeedTheConnection')}>
-              <CaptureBar kind={capture} defaultKind={captureDefault} label={view === 'label' ? label : null} myGroups={notesQ.data?.groups ?? []} onKind={setCapture} onTable={() => setNewTable(true)}
+              <CaptureBar kind={capture} defaultKind={captureDefault} label={view === 'label' ? label : null} myGroups={notesQ.data?.groups ?? []} onKind={setCapture} onTable={() => setNewTable(true)} onImportCsv={() => setImportCsv(true)}
                 remind={view === 'reminders'} onTemplates={() => ui.set({ templates: true })}
                 onCreated={(n, openIt) => {
                   if (openIt) {
@@ -466,6 +474,11 @@ export default function NotesApp() {
             )}
             {loading ? (
               <Masonry min={cardW} gap={gap} list={layout === 'list'}>{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="nt-card nt-skel"><Skeleton height={14} /><Skeleton height={14} style={{ width: `${80 - i * 7}%` }} /></div>)}</Masonry>
+            ) : failed ? (
+              <div className="banner error" role="alert" data-testid="notes-load-error">
+                {tr('notes.notesApp.couldntLoadNotes')}{' '}
+                <button type="button" className="btn text sm" onClick={() => void failedQ.refetch()}>{tr('common.retry')}</button>
+              </div>
             ) : !cards.length ? (
               <Empty view={view} q={q} />
             ) : (
@@ -609,9 +622,9 @@ function Empty({ view, q }: { view: NotesView; q: string }) {
  * title and body, or title and an item line. Esc or a click outside saves; an empty card saves
  * nothing. A label view adds its label; a group list belongs to the group (every member edits). */
 // ACT note.create @web.notes
-function CaptureBar({ kind, defaultKind, label, myGroups, onKind, onTable, onCreated, remind, onTemplates }: {
+function CaptureBar({ kind, defaultKind, label, myGroups, onKind, onTable, onImportCsv, onCreated, remind, onTemplates }: {
   kind: 'text' | 'list' | null; defaultKind: 'text' | 'list' | 'table'; label: string | null; myGroups: string[]
-  onKind: (k: 'text' | 'list' | null) => void; onTable: () => void; onCreated: (n: Note, open: boolean) => void
+  onKind: (k: 'text' | 'list' | null) => void; onTable: () => void; onImportCsv: () => void; onCreated: (n: Note, open: boolean) => void
   /** The Reminders view: the new note gets a reminder (a text note with a reminder). */
   remind?: boolean
   onTemplates: () => void
@@ -689,6 +702,18 @@ function CaptureBar({ kind, defaultKind, label, myGroups, onKind, onTable, onCre
     return () => document.removeEventListener('mousedown', onDown)
   })
 
+  // Notes → Tables: the table verbs only, New table and Import CSV; the note, list,
+  // template and group-list buttons belong to the views of notes.
+  if (!kind && defaultKind === 'table') {
+    return (
+      <div className="nt-capture" data-testid="notes-capture" data-kind="table">
+        {/* ACT table.create @web.notes */}
+        <button type="button" className="nt-capture-take" onClick={onTable}>{tr('notes.notesApp.newTable')}</button>
+        {/* ACT table.import_csv @web.notes */}
+        <button type="button" className="icon-btn" aria-label={tr('notes.notesApp.importCsv')} data-tip={tr('notes.notesApp.importCsv')} data-testid="tables-import-csv" onClick={onImportCsv}><FileUp /></button>
+      </div>
+    )
+  }
   if (!kind) {
     return (
       <div className="nt-capture" data-testid="notes-capture">
@@ -735,7 +760,12 @@ function CaptureBar({ kind, defaultKind, label, myGroups, onKind, onTable, onCre
         }} />
       <textarea ref={bodyRef} className="nt-capture-body" value={body} autoFocus={kind === 'list'} rows={kind === 'list' ? 2 : 3}
         placeholder={kind === 'list' ? tr('notes.notesApp.itemsOnePerLineOr') : tr('notes.notesApp.takeANote')}
-        aria-label={kind === 'list' ? tr('notes.notesApp.items') : tr('common.note')} onChange={(e) => setBody(e.target.value)} />
+        aria-label={kind === 'list' ? tr('notes.notesApp.items') : tr('common.note')} onChange={(e) => {
+          if (kind === 'list') return setBody(e.target.value)
+          const w = withinBody(e.target.value)
+          if (w.cut) toast({ message: tr('notes.noteEditor.restNotAdded', { max: NOTE_BODY_MAX.toLocaleString() }) })
+          setBody(w.text)
+        }} />
       <div className="nt-capture-foot">
         {group && <span className="nt-label-chip" data-testid="capture-group"><Users size={12} aria-hidden /> {group}</span>}
         {remind && (

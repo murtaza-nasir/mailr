@@ -136,7 +136,11 @@ class NoteReminders(
             repeat(10) {
                 val q = buildMap { put("kinds", "n"); cursor?.let { put("since", it) } }
                 val page = client.get("reminders/state", StatesPage.serializer(), q)
-                page.items.forEach { putRemote(it) }
+                page.items.forEach { st ->
+                    putRemote(st)
+                    // Handled or snoozed on another device: its notification here goes too.
+                    if (st.state == "handled" || st.state == "snoozed") catching { NotificationManagerCompat.from(context).cancel(st.key, NOTIFICATION_ID) }
+                }
                 val next = page.next ?: cursor
                 if (next != null) prefs.edit().putString("cursor", next).apply()
                 cursor = next
@@ -148,7 +152,11 @@ class NoteReminders(
 
     /** Ring what is due, arm the alarm for the next one. */
     suspend fun plan() = lock.withLock {
-        val p = NotePlanner.plan(sources(), remote(), shown(), clock())
+        val sources = sources()
+        // A reminder removed from its note (here or elsewhere): a notification it left goes.
+        val live = sources.mapTo(HashSet()) { it.key }
+        shown().keys.filter { it !in live }.forEach { k -> catching { NotificationManagerCompat.from(context).cancel(k, NOTIFICATION_ID) } }
+        val p = NotePlanner.plan(sources, remote(), shown(), clock())
         val e = prefs.edit()
         p.due.forEach { r ->
             Notifier.post(context, r)

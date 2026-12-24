@@ -5,13 +5,13 @@
 // ACT draft.retry_send @web.reader @web.list, ACT draft.outbox @web.nav @web.list
 
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { AlertCircle, Check, Clock, Pencil, RotateCw, Send, ShieldCheck, Trash2 } from 'lucide-react'
+import { AlertCircle, Check, Clock, Pencil, RotateCw, Send, Settings, ShieldCheck, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { api } from '../../api/client'
 import { qk } from '../../api/hooks'
 import type { ComposePayload, Message, Outbox } from '../../api/types'
 import { EmptyState } from '../../components/bits'
-import { formatListDate } from '../../lib/format'
+import { formatFullDate, formatListDate } from '../../lib/format'
 import { useCompose } from '../../stores/compose'
 import { toast, toastError, useUI } from '../../stores/ui'
 import { RowSkeleton } from './ConversationRow'
@@ -20,6 +20,41 @@ import { mailPath } from '../../lib/views'
 import { t as tr } from '../../i18n'
 
 export type OutboxRow = Outbox & { payload?: ComposePayload }
+
+/** The send that waits to go out with a draft (GET /drafts/{id} `pending_send`). */
+export type PendingSend = { id: number; status: Outbox['status']; send_at: string | null }
+/** GET /drafts/{id}. */
+/** Where an account's servers are set. */
+export const ACCOUNTS_PATH = '/settings/mail/accounts'
+
+export type DraftRead = { payload: ComposePayload; version?: number | null; pending_send?: PendingSend | null }
+
+/** Cancel a waiting send and get what the compose window reopens: the saved draft by id with its
+ *  version (the server put the sent text into it), or the sent payload when it had no draft. */
+export async function cancelToReopen(outboxId: number, fallback?: ComposePayload): Promise<{ payload: ComposePayload; draftId: number | null; version?: number | null }> {
+  const r = await api.post<{ payload: ComposePayload; draft_id?: number | null }>(`/outbox/${outboxId}/cancel?reopen=true`)
+  const payload = r.payload ?? fallback
+  if (r.draft_id) {
+    const d = await api.get<DraftRead>(`/drafts/${r.draft_id}`).catch(() => null)
+    if (d) return { payload: d.payload, draftId: r.draft_id, version: d.version ?? null }
+  }
+  return { payload: payload!, draftId: r.draft_id ?? null }
+}
+
+/** A draft whose send waits to go out (the undo window, a scheduled send, an approval) cannot
+ *  change: the send goes out with the text it was given, so the server refuses the change. Before
+ *  the draft opens to edit, its send is cancelled, as Undo does; a scheduled send says so. When the
+ *  message is already on its way the cancel fails with the server's reason, and the draft stays
+ *  closed. */
+export async function cancelPendingSend(d: DraftRead): Promise<void> {
+  const ps = d.pending_send
+  if (!ps) return
+  await api.post(`/outbox/${ps.id}/cancel`)
+  if (ps.status === 'queued') {
+    const later = !!ps.send_at && new Date(ps.send_at).getTime() - Date.now() > 60_000
+    toast({ message: later ? tr('compose.composeForm.scheduledSendCancelled') : tr('compose.composeForm.sendingUndone') })
+  }
+}
 
 export const activeOutboxKey = ['outbox', 'active'] as const
 
@@ -31,6 +66,16 @@ export function useActiveOutbox() {
     queryFn: ({ signal }) => api.get<OutboxRow[]>('/outbox', { active: 'true' }, signal),
     staleTime: 10_000,
     refetchInterval: (q) => ((q.state.data ?? []).some((o) => o.status === 'queued' || o.status === 'sending') ? 5000 : 60_000),
+  })
+}
+
+/** The sends scheduled for later, for a thread whose drafts may be among them. */
+export function useScheduledOutbox(enabled: boolean) {
+  return useQuery<OutboxRow[]>({
+    queryKey: qk.outbox('scheduled'),
+    queryFn: ({ signal }) => api.get<OutboxRow[]>('/outbox', { scheduled: 'true' }, signal),
+    enabled,
+    staleTime: 30_000,
   })
 }
 
@@ -49,7 +94,7 @@ export function useOutboxCount(): { total: number; failed: number } {
   return { total: mine.length, failed: mine.filter(notSent).length }
 }
 
-export type SendState = { kind: 'sending' | 'not_sent' | 'approval' | 'sent'; row: OutboxRow }
+export type SendState = { kind: 'sending' | 'scheduled' | 'not_sent' | 'approval' | 'sent'; row: OutboxRow }
 
 const bare = (id: string | null | undefined) => (id ?? '').replace(/^<|>$/g, '').trim().toLowerCase()
 
@@ -61,6 +106,8 @@ export function sendStateFor(m: Message, rows: OutboxRow[]): SendState | null {
     if (!row) return null
     if (notSent(row)) return { kind: 'not_sent', row }
     if (row.status === 'awaiting_approval') return { kind: 'approval', row }
+    // Beyond the undo window: a scheduled send (GET /outbox?scheduled=true).
+    if (row.status === 'queued' && !row.error && new Date(row.send_at).getTime() > Date.now() + 60_000) return { kind: 'scheduled', row }
     return { kind: 'sending', row }
   }
   if (m.sent_by_me && m.message_id) {
@@ -71,9 +118,16 @@ export function sendStateFor(m: Message, rows: OutboxRow[]): SendState | null {
 }
 
 /** A send error in plain words; the raw text stays behind Details. */
+/** The account has no outgoing server: no mail server was tried, and Retry cannot work until
+ *  the account has one (Mail accounts). */
+export function noOutgoingServer(error: string | null | undefined): boolean {
+  return /no outgoing \(smtp\) server/i.test(error ?? '')
+}
+
 export function plainSendError(error: string): string {
   const e = error.toLowerCase()
   if (!e) return tr('mail.outbox.theMailServerDidNot')
+  if (noOutgoingServer(e)) return tr('mail.outbox.noOutgoingServer')
   if (e.includes('interrupted')) return tr('mail.outbox.sendingWasInterruptedItMay')
   if (/recipient|5\.1\.[0-9]|user unknown|no such user|mailbox unavailable|does not exist/.test(e)) return tr('mail.outbox.theMailServerRefusedAn')
   if (/auth|535|password|credential|login|sign.?in/.test(e)) return tr('mail.outbox.theMailServerRefusedThe')
@@ -95,8 +149,12 @@ export function useOutboxActions() {
     // ACT draft.retry_send @web.reader @web.list
     retry: async (o: OutboxRow) => {
       try {
-        await api.post(`/outbox/${o.id}/retry`)
-        toast({ message: tr('mail.outbox.sendingAgain'), duration: 3000 })
+        const r = await api.post<{ outbox?: Outbox }>(`/outbox/${o.id}/retry`)
+        // "Sending again…" until it has left: then "Message sent.", as after a first Send.
+        const tid = toast({ message: tr('mail.outbox.sendingAgain'), duration: 0 })
+        watchSend(r?.outbox ?? { ...o, send_at: new Date().toISOString() }, tid,
+          () => toast({ message: tr('compose.composeForm.messageSent'), duration: 6000 }),
+          (row) => toast({ message: tr('compose.composeForm.notSent', { plainSendError: plainSendError(row.error) }), error: true }))
       } catch (e) {
         toastError(e, tr('mail.outbox.couldNotRetry'))
       } finally {
@@ -106,8 +164,8 @@ export function useOutboxActions() {
     /** Take it back to the composer (a queued one is unsent, a failed one cancelled). */
     edit: async (o: OutboxRow) => {
       try {
-        const r = await api.post<{ payload: ComposePayload; draft_id?: number | null }>(`/outbox/${o.id}/cancel`)
-        openCompose({ payload: r.payload ?? o.payload, draftId: r.draft_id ?? null, conversationId: o.conversation_id ?? undefined })
+        const r = await cancelToReopen(o.id, o.payload)
+        openCompose({ ...r, conversationId: o.conversation_id ?? undefined })
       } catch (e) {
         toastError(e, tr('mail.outbox.tooLateToEditIt'))
       } finally {
@@ -163,6 +221,14 @@ function useSecondsLeft(sendAt: string | undefined): number {
   return Math.max(0, Math.ceil((at - now) / 1000))
 }
 
+/** A queued send whose last attempt failed: the server tries again at send_at. */
+export const retrying = (o: Pick<OutboxRow, 'status' | 'error'>) => o.status === 'queued' && !!o.error
+
+/** "Retrying at 10:42 · Couldn't reach the mail server." */
+export function retryingText(o: Pick<OutboxRow, 'send_at' | 'error'>): string {
+  return tr('mail.outbox.retryingAt', { time: formatListDate(o.send_at), reason: plainSendError(o.error) })
+}
+
 /** The line on a message in the thread: Sending / Sent / Not sent (Retry, Edit) / Waiting for your
  * approval (Approve, Edit). Its height is fixed so it never moves the message below. */
 export function SendStatusLine({ state, onEditDraft }: { state: SendState; onEditDraft?: () => void }) {
@@ -178,10 +244,18 @@ export function SendStatusLine({ state, onEditDraft }: { state: SendState; onEdi
   if (state.kind === 'sending')
     return (
       <div className="send-status sending" role="status" data-testid="send-status">
-        <Send size={14} aria-hidden /> <span>{tr('common.sending')}</span>
-        {o.status === 'queued' && left > 0 && (
+        <Send size={14} aria-hidden /> <span>{retrying(o) ? retryingText(o) : tr('common.sending')}</span>
+        {o.status === 'queued' && !retrying(o) && left > 0 && (
           <button type="button" className="btn text sm" onClick={() => void a.edit(o)}>{tr('mail.outbox.undo', { left })}</button>
         )}
+      </div>
+    )
+  if (state.kind === 'scheduled')
+    return (
+      <div className="send-status scheduled" role="status" data-testid="send-status">
+        <Clock size={14} aria-hidden /> <span>{tr('mail.outbox.scheduledFor', { time: formatFullDate(o.send_at) })}</span>
+        {/* Opening the draft to edit cancels the scheduled send first (cancelPendingSend). */}
+        {onEditDraft && <button type="button" className="btn text sm" onClick={onEditDraft}>{tr('common.edit2')}</button>}
       </div>
     )
   if (state.kind === 'approval')
@@ -195,7 +269,9 @@ export function SendStatusLine({ state, onEditDraft }: { state: SendState; onEdi
   return (
     <div className="send-status failed" role="alert" data-testid="send-status">
       <AlertCircle size={14} aria-hidden /> <span><b>{o.status === 'uncertain' ? tr('mail.outbox.mayHaveBeenSent') : tr('mail.outbox.notSent')}</b> {plainSendError(o.error)}</span>
-      <button type="button" className="btn tonal sm" onClick={() => void a.retry(o)}>{tr('common.retry')}</button>
+      {noOutgoingServer(o.error)
+        ? <button type="button" className="btn tonal sm" onClick={() => appNavigate(ACCOUNTS_PATH)}>{tr('common.mailAccounts')}</button>
+        : <button type="button" className="btn tonal sm" onClick={() => void a.retry(o)}>{tr('common.retry')}</button>}
       <button type="button" className="btn text sm" onClick={() => void a.edit(o)}>{tr('common.edit2')}</button>
       {o.error && (
         <details className="send-status-details">
@@ -240,12 +316,14 @@ export function OutboxList() {
             )}
           </div>
           <div className={`when${notSent(o) ? ' bad' : ''}`}>
-            {notSent(o) ? <><AlertCircle size={14} aria-hidden />{' '}{o.status === 'uncertain' ? tr('mail.outbox.mayHaveBeenSent') : tr('common.notSent')}</> : <><Clock size={14} aria-hidden />{' '}{tr('common.sending')}</>}
+            {notSent(o) ? <><AlertCircle size={14} aria-hidden />{' '}{o.status === 'uncertain' ? tr('mail.outbox.mayHaveBeenSent') : tr('common.notSent')}</>
+              : <><Clock size={14} aria-hidden />{' '}{retrying(o) ? retryingText(o) : tr('common.sending')}</>}
             {o.created_at && <span className="muted"> · {formatListDate(o.created_at)}</span>}
           </div>
           <div className="actions">
-            {notSent(o) && (
-              <button type="button" className="icon-btn sm" aria-label={tr('common.retry')} data-tip={tr('common.retry')} onClick={() => void a.retry(o)}><RotateCw /></button>
+            {notSent(o) && (noOutgoingServer(o.error)
+              ? <button type="button" className="icon-btn sm" aria-label={tr('common.mailAccounts')} data-tip={tr('common.mailAccounts')} onClick={() => appNavigate(ACCOUNTS_PATH)}><Settings /></button>
+              : <button type="button" className="icon-btn sm" aria-label={tr('common.retry')} data-tip={tr('common.retry')} onClick={() => void a.retry(o)}><RotateCw /></button>
             )}
             {o.status !== 'sending' && (
               <button type="button" className="icon-btn sm" aria-label={tr('common.edit2')} data-tip={tr('common.edit2')} onClick={() => void a.edit(o)}><Pencil /></button>
@@ -264,6 +342,8 @@ export function OutboxList() {
 
 interface Watch {
   toastId: number
+  /** The toast says "Retrying at …" (the last attempt failed). */
+  retrying?: boolean
   onSent: (o: OutboxRow) => void
   onFailed: (o: OutboxRow) => void
   timer: ReturnType<typeof setTimeout> | null
@@ -288,6 +368,15 @@ async function poll(id: number) {
     const rows = await api.get<OutboxRow[]>('/outbox', { active: 'true' })
     const row = rows.find((r) => r.id === id)
     if (settle(id, row)) return
+    if (row && retrying(row)) {
+      // The last attempt failed and another is due: say so, and wait for it.
+      w.until = new Date(row.send_at).getTime() + 120_000
+      if (!w.retrying) {
+        w.retrying = true
+        useUI.getState().dismissToast(w.toastId)
+        w.toastId = toast({ message: retryingText(row), duration: 0 })
+      }
+    }
   } catch {
     /* try again below */
   }
@@ -312,6 +401,31 @@ function settle(id: number, row?: OutboxRow): boolean {
   if (row.status === 'sent') w.onSent(row)
   else w.onFailed(row)
   return true
+}
+
+/** An approved send (Allow once on a send card): "Sending…" with Undo while the undo window
+ *  lasts, as after the user's own Send; Undo cancels it and opens the message to edit. */
+export function followApprovedSend(id: number, sendAt: string) {
+  const undoMs = new Date(sendAt).getTime() - Date.now()
+  const undo = async () => {
+    unwatchSend(id)
+    try {
+      const r = await cancelToReopen(id)
+      useCompose.getState().open(r)
+    } catch (e) {
+      toastError(e, tr('compose.composeForm.tooLateToUndo'))
+    }
+  }
+  const tid = toast({
+    message: tr('common.sending'),
+    actionLabel: undoMs > 500 ? tr('common.undo') : undefined,
+    onAction: undoMs > 500 ? () => void undo() : undefined,
+    duration: 0,
+  })
+  watchSend({ id, send_at: sendAt } as Outbox, tid,
+    () => toast({ message: tr('compose.composeForm.messageSent'), duration: 6000 }),
+    (row) => toast({ message: tr('compose.composeForm.notSent', { plainSendError: plainSendError(row.error) }), error: true, duration: 0,
+      actionLabel: tr('mail.outbox.openOutbox'), onAction: () => appNavigate(mailPath('outbox')) }))
 }
 
 /** Stop following a send (its Undo cancelled it): no more polling, no late "Message sent". */

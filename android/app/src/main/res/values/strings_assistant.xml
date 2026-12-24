@@ -4,7 +4,7 @@
     <string name="asst_connection_lost">Connection lost.</string>
     <string name="asst_retry">Retry</string>
     <string name="asst_retry_cd">Retry: ask the same question again</string>
-    <string name="asst_needs_ok">Waiting for your approval</string>
+    <string name="asst_needs_ok">Waiting for approval</string>
     <string name="asst_failed">Couldn\'t get an answer.</string>
     <string name="asst_suggest_reply">What needs a reply from me this week?</string>
     <string name="asst_suggest_summary">Summarise today\'s important mail</string>
@@ -16,7 +16,7 @@
     <string name="asst_jump_latest">Jump to latest</string>
     <string name="asst_off">%1$s is off</string>
     <string name="asst_mail_works">Mail works as usual.</string>
-    <string name="asst_welcome">Ask about your mail, calendar and tasks</string>
+    <string name="asst_welcome">Ask about mail, calendar and tasks</string>
     <string name="asst_welcome_sub">Answers include links to their sources.</string>
     <string name="asst_open_draft">Open draft: %1$s</string>
     <string name="asst_no_subject">(no subject)</string>
@@ -37,14 +37,14 @@
     </plurals>
     <string name="asst_waiting_approval">waiting for approval</string>
     <string name="asst_failed_desc">Failed</string>
-    <string name="asst_tool_search_mail">Searching your mail</string>
+    <string name="asst_tool_search_mail">Searching mail</string>
     <string name="asst_tool_passages">Finding relevant passages</string>
     <string name="asst_tool_read_conversation">Reading a conversation</string>
     <string name="asst_tool_read_message">Reading a message</string>
     <string name="asst_tool_person">Looking up a person</string>
     <string name="asst_tool_context">Gathering context</string>
-    <string name="asst_tool_calendar">Checking your calendar</string>
-    <string name="asst_tool_tasks">Checking your tasks</string>
+    <string name="asst_tool_calendar">Checking the calendar</string>
+    <string name="asst_tool_tasks">Checking tasks</string>
     <string name="asst_tool_draft">Writing a draft</string>
     <string name="asst_sources">Sources</string>
     <string name="asst_quote_not_verified">Quote not verified</string>
@@ -82,7 +82,7 @@
     <string name="asst_voice_listening">Listening…</string>
     <string name="asst_voice_transcribing">Transcribing…</string>
     <string name="asst_get_model">Get the model</string>
-    <string name="asst_after_approval">After your approval</string>
+    <string name="asst_after_approval">After approval</string>
     <string name="asst_step_approved">approved</string>
     <string name="asst_step_denied">denied</string>
     <string name="asst_step_expired">expired</string>
@@ -113,17 +113,17 @@
     <string name="asst_cmd_picker">Commands and skills</string>
     <string name="asst_cmd_needs_chat">Start a chat first: %1$s works on the open chat.</string>
     <string name="asst_cmd_needs_text">Type what you mean after %1$s, for example: %2$s</string>
-    <string name="asst_cmd_no_answer">There is no answer in this chat yet.</string>
-    <string name="asst_cmd_no_title">No short title could be made just now. Try again later.</string>
-    <string name="asst_cmd_local_on">From your next message, %1$s answers this chat on your local model only.</string>
-    <string name="asst_cmd_local_already">This chat already stays on your local model.</string>
+    <string name="asst_cmd_no_answer">No answer in this chat yet.</string>
+    <string name="asst_cmd_no_title">Couldn\'t make a short title. Try again later.</string>
+    <string name="asst_cmd_local_on">From the next message, %1$s answers this chat with the local model only.</string>
+    <string name="asst_cmd_local_already">This chat is already kept on the local model.</string>
     <string name="asst_cmd_local_chip">Local only</string>
     <string name="asst_cmd_local_off">Stop keeping this chat local</string>
     <string name="asst_cmd_group_chat">This chat</string>
     <string name="asst_cmd_group_add">Add</string>
     <string name="asst_cmd_group_ask">Ask</string>
     <string name="asst_cmd_group_skills">Skills</string>
-    <string name="asst_cmd_help_hint">Type / at the start of a message to see these as you write.</string>
+    <string name="asst_cmd_help_hint">Type / at the start of a message to see the commands as you write.</string>
     <string name="asst_cmd_copy_sources">%1$s\n\nSources:\n%2$s</string>
     <string name="asst_cmd_copy_failed">Couldn\'t copy the answer.</string>
     <!-- `/note`: the last answer saved to a text note (the web's notes.fromAnswer.*). -->
@@ -155,29 +155,29 @@
     <string name="asst_review_applied">Review applied.</string>
     <string name="asst_review_stop">Stop</string>
     <string name="asst_review_continue">Continue</string>
-    <string name="asst_review_could_not_change">Could not change the review</string>
+    <string name="asst_review_could_not_change">Couldn\'t change the review</string>
     <plurals name="asst_review_set_aside">
         <item quantity="one">%1$s kept without asking (starred, important, replied to, people you write to, invitations)</item>
         <item quantity="other">%1$s kept without asking (starred, important, replied to, people you write to, invitations)</item>
     </plurals>
     <string name="asst_review_move_trash">Move to Trash</string>
     <string name="asst_review_move_archive">Archive</string>
-    <string name="asst_review_move_read">Mark read</string>
+    <string name="asst_review_move_read">Mark as read</string>
     <string name="asst_review_move_label">Label “%1$s”</string>
     <!-- A review card's move menu (the web's rail.assistant.review.keep, notSure, moveFor, conversationsFrom). -->
     <string name="asst_review_keep">Keep</string>
     <string name="asst_review_not_sure">Not sure</string>
-    <string name="asst_review_move_for">What happens to %1$s</string>
+    <string name="asst_review_move_for">Move for %1$s</string>
     <string name="asst_review_conversations_from">Conversations from %1$s</string>
     <!-- A sender's "Always …" on a review card: a filter for their future mail (the web's rail.assistant.review.always*). -->
     <string name="asst_review_always_trash">Always move to Trash</string>
     <string name="asst_review_always_archive">Always archive</string>
-    <string name="asst_review_always_read">Always mark read</string>
+    <string name="asst_review_always_read">Always mark as read</string>
     <string name="asst_review_always_label">Always label “%1$s”</string>
     <string name="asst_review_always_tip">Make a filter for future mail from %1$s</string>
     <string name="asst_review_filter_made">Filter made</string>
     <string name="asst_review_filter_made_for">Filter made for future mail from %1$s</string>
-    <string name="asst_review_filter_failed">Could not make the filter</string>
+    <string name="asst_review_filter_failed">Couldn\'t make the filter</string>
     <string name="asst_review_filter_undo_failed">Undo failed</string>
     <string name="asst_review_kept_lead">Kept:</string>
     <plurals name="asst_review_aside_excepted">
@@ -242,12 +242,12 @@
     <string name="asst_attach">Attach files or images</string>
     <string name="asst_attach_too_big">%1$s is over %2$d MB and can\'t be attached.</string>
     <plurals name="asst_attach_limit">
-        <item quantity="one">A message can carry at most %1$d file.</item>
-        <item quantity="other">A message can carry at most %1$d files.</item>
+        <item quantity="one">A message can have at most %1$d file.</item>
+        <item quantity="other">A message can have at most %1$d files.</item>
     </plurals>
     <string name="asst_attach_remove">Remove %1$s</string>
     <string name="asst_attach_uploading">Attaching…</string>
-    <string name="asst_attach_failed">%1$s could not be attached: %2$s</string>
+    <string name="asst_attach_failed">%1$s couldn\'t be attached: %2$s</string>
     <string name="asst_attach_image">Image %1$s</string>
     <string name="asst_attach_sharing">Attaching for %1$s…</string>
 </resources>

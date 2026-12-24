@@ -72,14 +72,19 @@ class OnboardingViewModel(private val sessions: SessionStore, private val auth: 
         val v = Handover.newVerifier()
         verifier = v
         handoverServer = a.server
+        sessions.setPendingHandover(v, a.server)
         _state.update { it.copy(signingIn = true, error = null) }
         _handoverLaunch.tryEmit(h.intent(Handover.challengeOf(v), deviceName().take(90)))
     }
 
     /** The mailr app's answer: a token for its server, or why not. */
     fun finishHandover(ok: Boolean, data: Intent?) {
-        val v = verifier
+        // After Android ended this app during the consent, the kept verifier and server still apply.
+        val kept = sessions.pendingHandover()
+        val v = verifier ?: kept?.first
+        if (handoverServer == null) handoverServer = kept?.second
         verifier = null
+        sessions.setPendingHandover(null, null)
         val token = data?.getStringExtra(Handover.EXTRA_TOKEN)
         val server = data?.getStringExtra(Handover.EXTRA_SERVER)?.let { SessionStore.normalizeServer(it) }
         if (!ok || v == null || token == null || server == null || server != handoverServer) {
@@ -91,7 +96,7 @@ class OnboardingViewModel(private val sessions: SessionStore, private val auth: 
             try {
                 auth.redeemHandover(server, token, v)
             } catch (e: CancellationException) {
-                throw e
+                throw e   // a cancelled sign-in is not a failed one
             } catch (e: Exception) {
                 _state.update { it.copy(signingIn = false, error = e.userMessage()) }
             }
@@ -112,6 +117,8 @@ class OnboardingViewModel(private val sessions: SessionStore, private val auth: 
             try {
                 val cfg = auth.nativeConfig()
                 _state.update { it.copy(config = cfg, checking = false) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e   // a cancelled sign-in is not a failed one
             } catch (e: Exception) {
                 // Older servers without native sign-in still allow password sign-in.
                 val fallback = catching { auth.authConfig() }.getOrNull()
@@ -154,6 +161,8 @@ class OnboardingViewModel(private val sessions: SessionStore, private val auth: 
         viewModelScope.launch {
             try {
                 _launch.emit(auth.authorizationIntent(cfg, toolbarColor))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e   // a cancelled sign-in is not a failed one
             } catch (e: Exception) {
                 _state.update { it.copy(signingIn = false, error = e.message ?: e.userMessage()) }
             }
@@ -164,6 +173,8 @@ class OnboardingViewModel(private val sessions: SessionStore, private val auth: 
         viewModelScope.launch {
             try {
                 auth.complete(data)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e   // a cancelled sign-in is not a failed one
             } catch (e: Exception) {
                 _state.update { it.copy(signingIn = false, error = (e as? IllegalStateException)?.message ?: e.userMessage()) }
             }
@@ -175,6 +186,8 @@ class OnboardingViewModel(private val sessions: SessionStore, private val auth: 
         viewModelScope.launch {
             try {
                 auth.passwordSignIn(email.trim(), password)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e   // a cancelled sign-in is not a failed one
             } catch (e: Exception) {
                 _state.update { it.copy(signingIn = false, error = e.userMessage()) }
             }

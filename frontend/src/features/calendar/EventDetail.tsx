@@ -17,7 +17,7 @@ import { useMe } from '../../api/hooks'
 import { Floating } from './Floating'
 import { formatRange, formatTime, toISODate, zoneAbbr } from '../../lib/dates'
 import { OFFSETS, offsetLabel, offsets } from '../../lib/quickChoices'
-import { useActiveReminders, useReminderActions } from '../reminders/api'
+import { useActiveReminders, useReminderActions, useReminderSettings } from '../reminders/api'
 import { snoozeChoices } from '../reminders/logic'
 import { summarizeRRule } from '../../lib/rrule'
 import { eventPath } from '../../lib/routes'
@@ -36,6 +36,7 @@ import { useCal } from './context'
 import {
   guestLine, inProgress, isCancelled, isTentative, joinTarget, movedFrom, RSVP_LABEL, titleOf,
 } from './eventInfo'
+import { userDefaultReminders } from './data'
 import { useCalUI } from './store'
 import type { CalEvent } from './types'
 import { t as tr } from '../../i18n'
@@ -81,6 +82,10 @@ export function EventDetail(props: EventDetailProps) {
 
 function EventDetailBody({ e, mode, anchor, onClose, deleted, onRestore }: EventDetailProps) {
   const cal = useCal()
+  // An event without reminders of its own still rings at the user's default (backend planner),
+  // unless it is marked "no reminders".
+  const reminderSettings = useReminderSettings().data
+  const fallback = e.reminders?.length || e.no_reminders ? [] : userDefaultReminders(reminderSettings, e.allDay)
   const nav = useNavigate()
   const route = useLocation()
   const { prefs, actions } = cal
@@ -182,6 +187,8 @@ function EventDetailBody({ e, mode, anchor, onClose, deleted, onRestore }: Event
         <Line icon={<Repeat />}>
           {e.rrule ? summarizeRRule(e.rrule, toISODate(e.startAt, prefs.zone)) : null}
           {moved && <span className="cal-detail-moved">{e.rrule ? ' · ' : ''}{moved}</span>}
+          {/* Cancelled occurrences of the user's own series are left out of the views. */}
+          {!!e.cancelled_count && <span className="cal-detail-moved" data-testid="cal-cancelled-count">{' · '}{tr('calendar.eventDetail.occurrencesCancelled', { count: e.cancelled_count })}</span>}
         </Line>
       )}
       {e.location && (
@@ -269,7 +276,9 @@ function EventDetailBody({ e, mode, anchor, onClose, deleted, onRestore }: Event
         <div className="cal-line">
           <span className="cal-line-icon" aria-hidden><AlarmClock /></span>
           <span className="cal-line-body cal-reminders">
-            {(e.reminders ?? []).length ? (e.reminders ?? []).map((m) => <span key={m} className="cal-mini-chip">{offsetLabel(m)}</span>) : <span className="muted">{tr('calendar.eventDetail.noReminders')}</span>}
+            {(e.reminders ?? []).length ? (e.reminders ?? []).map((m) => <span key={m} className="cal-mini-chip">{offsetLabel(m)}</span>)
+              : fallback.length ? fallback.map((m) => <span key={m} className="cal-mini-chip muted" data-testid="cal-default-reminder">{tr('calendar.eventDetail.defaultReminder', { when: offsetLabel(m) })}</span>)
+              : <span className="muted">{tr('calendar.eventDetail.noReminders')}</span>}
             {!ro && <button type="button" className="btn text sm" onClick={() => setSub(sub === 'reminders' ? null : 'reminders')}>{sub === 'reminders' ? tr('common.done') : tr('common.edit2')}</button>}
           </span>
         </div>

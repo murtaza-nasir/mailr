@@ -6,10 +6,12 @@ import io.github.murtazanasir.mailr.time.Timeline
 import io.github.murtazanasir.mailr.notes.R
 import io.github.murtazanasir.mailr.i18n.AppText
 import androidx.room.withTransaction
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,6 +26,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
@@ -61,14 +65,14 @@ class NotesRepository(
     // ================================================================ reading
 
     /** Every note on the phone, Trash included (`deletedAt`). */
-    val notes: Flow<List<Note>> = dao.notes().map { rows -> rows.mapNotNull { decodeNote(it) } }
+    val notes: Flow<List<Note>> = dao.notes().map { rows -> rows.mapNotNull { decodeNote(it) } }.flowOn(Dispatchers.Default)
 
-    val tables: Flow<List<DataTable>> = dao.tables().map { rows -> rows.mapNotNull { decodeTable(it) } }
+    val tables: Flow<List<DataTable>> = dao.tables().map { rows -> rows.mapNotNull { decodeTable(it) } }.flowOn(Dispatchers.Default)
 
     val labels: Flow<List<Label>> = dao.labels().map { rows ->
         rows.mapNotNull { catching { json.decodeFromString(Label.serializer(), it.json) }.getOrNull() }
             .sortedWith(compareBy({ it.order ?: "" }, { it.name.lowercase() }))
-    }
+    }.flowOn(Dispatchers.Default)
 
     /** The queue: what the banner counts ("Offline · 3 changes waiting") and the dashed edges mark. */
     val ops: Flow<List<OpEntity>> = dao.ops()
@@ -120,19 +124,19 @@ class NotesRepository(
                 pending = id in busy,
                 failed = ops.firstOrNull { it.target == id && it.state != OpState.QUEUED },
             )
-        }
+        }.flowOn(Dispatchers.Default)
 
     /** Preview items of every list (the grid's cards), by note id. */
-    val previews: Flow<Map<String, List<Item>>> = combine(dao.allItems(), dao.ops()) { items, _ ->
+    val previews: Flow<Map<String, List<Item>>> = dao.allItems().map { items ->
         items.filter { !it.removed }.groupBy { it.noteId }.mapValues { (_, v) -> v.mapNotNull { decodeItem(it) } }
-    }
+    }.flowOn(Dispatchers.Default)
 
     val sectionsByNote: Flow<Map<String, List<Section>>> = dao.allSections().map { rows ->
         rows.filter { !it.removed }.groupBy { it.noteId }
             .mapValues { (_, v) -> v.mapNotNull { catching { json.decodeFromString(Section.serializer(), it.json) }.getOrNull() } }
-    }
+    }.flowOn(Dispatchers.Default)
 
-    fun table(id: String): Flow<DataTable?> = dao.table(id).map { it?.let { e -> decodeTable(e) } }
+    fun table(id: String): Flow<DataTable?> = dao.table(id).map { it?.let { e -> decodeTable(e) } }.flowOn(Dispatchers.Default)
 
     data class RowState(val row: Row, val pending: Boolean, val conflict: JsonObject?)
 
@@ -577,11 +581,23 @@ class NotesRepository(
         private val opIds: List<Long>,
         private val restore: suspend () -> Unit,
     ) {
+        // The writes this action joined to a queued one (enqueuePatch). Undo takes only this action's
+        // fields out of such a write: deleting it lost the earlier edits it held.
+        private val joined: Map<Long, Merge> = synchronized(merges) { opIds.mapNotNull { id -> merges.remove(id)?.let { id to it } }.toMap() }
+
+        /** Take this action's write out of the queue: a joined write goes back to what it was before. */
+        private suspend fun takeOut(op: OpEntity) {
+            val m = joined[op.id]
+            if (m == null) { dao.deleteOp(op.id); return }
+            val cur = catching { json.parseToJsonElement(op.body).jsonObject }.getOrNull() ?: run { dao.deleteOp(op.id); return }
+            dao.updateOp(op.copy(body = m.unjoin(cur).toString(), label = if (op.label == m.label) m.priorLabel else op.label))
+        }
+
         suspend fun undo() {
             val queued = opIds.mapNotNull { id -> dao.op(id)?.takeIf { id != inFlight } }
             if (queued.size == opIds.size) {
                 database.room.withTransaction {
-                    queued.forEach { dao.deleteOp(it.id) }
+                    queued.forEach { takeOut(it) }
                     restore()
                 }
                 return
@@ -589,7 +605,7 @@ class NotesRepository(
             for (id in opIds.reversed()) {
                 val waiting = dao.op(id)?.takeIf { id != inFlight }
                 if (waiting != null) {
-                    dao.deleteOp(waiting.id)
+                    takeOut(waiting)
                     continue
                 }
                 val u = synchronized(serverUndo) { serverUndo[id] } ?: continue
@@ -601,6 +617,37 @@ class NotesRepository(
     }
 
     private val opParent = HashMap<Long, String>()
+
+    /** The last join of a write into a queued one, per op id, for that action's undo (UndoHandle). */
+    private val merges = HashMap<Long, Merge>()
+
+    /** A write ([added]) joined to a queued one ([prior]), which became [merged]. */
+    internal class Merge(val prior: JsonObject, val added: JsonObject, val merged: JsonObject, val priorLabel: String, val label: String) {
+        /**
+         * [cur] (the queued body now) without the joined write's fields: each one goes back to the earlier
+         * write's value, or leaves when that write did not have it. A field a later write changed stays.
+         */
+        fun unjoin(cur: JsonObject): JsonObject {
+            val out = cur.toMutableMap()
+            for ((k, v) in added) {
+                if (k == "base_version") continue
+                if (k == "cells" && v is JsonObject) {
+                    val now = (out["cells"] as? JsonObject)?.toMutableMap() ?: continue
+                    val was = prior["cells"] as? JsonObject ?: JsonObject(emptyMap())
+                    val joinedCells = merged["cells"] as? JsonObject ?: v
+                    for (c in v.keys) {
+                        if (now[c] != joinedCells[c]) continue
+                        was[c]?.let { now[c] = it } ?: now.remove(c)
+                    }
+                    out["cells"] = JsonObject(now)
+                    continue
+                }
+                if (out[k] != merged[k]) continue
+                prior[k]?.let { out[k] = it } ?: out.remove(k)
+            }
+            return JsonObject(out)
+        }
+    }
 
     private suspend fun enqueue(method: String, path: String, body: JsonObject?, kind: String, target: String, parent: String,
                                 label: String, creates: String? = null): Long {
@@ -625,6 +672,7 @@ class NotesRepository(
             val merged = JsonObject(old + body.filterKeys { it != "base_version" || "base_version" !in old } +
                 (cells?.let { mapOf("cells" to it) } ?: emptyMap()))
             dao.updateOp(prev.copy(body = merged.toString(), label = label))
+            synchronized(merges) { merges[prev.id] = Merge(old, body, merged, prev.label, label) }
             return prev.id
         }
         return enqueue(method, path, body, kind, target, parent, label)
@@ -648,7 +696,12 @@ class NotesRepository(
         val dirtyTables = LinkedHashSet<String>()
         try {
             while (true) {
-                val op = dao.opsNow().firstOrNull { it.state == OpState.QUEUED } ?: break
+                val ops = dao.opsNow()
+                // A refused create holds back the writes to what it would have made: they name its
+                // temporary id, so each would fail on its own.
+                val refused = ops.filter { it.state != OpState.QUEUED && it.creates != null && Checklist.isLocal(it.creates) }
+                    .mapTo(HashSet()) { it.creates!! }
+                val op = ops.firstOrNull { o -> o.state == OpState.QUEUED && refused.none { id -> o.parent == id || o.path.contains(id) } } ?: break
                 inFlight = op.id
                 val body = catching { json.parseToJsonElement(op.body) }.getOrNull()
                 try {
@@ -770,8 +823,9 @@ class NotesRepository(
             dao.putTables(listOf(e.copy(id = real, json = e.json.replace(old, real))))
             dao.putRows(dao.rowsNow(old).map { it.copy(tableId = real) })
         }
-        for (e in dao.allItemsNow()) if (e.json.contains(old)) dao.putItems(listOf(e.copy(json = e.json.replace(old, real))))
-        for (s in dao.allSectionsNow()) if (s.id == old) {
+        // Only the rows that name the old id (a section id inside an item), not every list's.
+        for (e in dao.itemsMentioning(old)) if (e.json.contains(old)) dao.putItems(listOf(e.copy(json = e.json.replace(old, real))))
+        dao.sectionById(old)?.let { s ->
             dao.deleteSection(old)
             dao.putSections(listOf(s.copy(id = real, json = s.json.replace(old, real))))
         }
@@ -789,7 +843,12 @@ class NotesRepository(
         dao.item(op.target)?.let { dao.putItems(listOf(it.copy(conflict = null))) }
         dao.row(op.target)?.let { dao.putRows(listOf(it.copy(conflict = null))) }
         dao.deleteKv("conflict:${op.target}")
-        if (Checklist.isLocal(op.target) && op.creates != null) { forgetNote(op.target); forgetTable(op.target) }
+        if (Checklist.isLocal(op.target) && op.creates != null) {
+            // The writes made to it offline go with it.
+            val made = op.creates
+            dao.opsNow().filter { it.id != op.id && (it.parent == made || it.path.contains(made)) }.forEach { dao.deleteOp(it.id) }
+            forgetNote(op.target); forgetTable(op.target)
+        }
         if (op.parent.startsWith("t")) refreshTable(op.parent) else refreshNote(op.parent)
     }
 
@@ -1010,6 +1069,14 @@ class NotesRepository(
             return t.id
         }
         return null
+    }
+
+    /** ACT note.link: a conversation, event or task from the link picker; online, then the note is read again. */
+    suspend fun link(noteId: String, target: LinkTarget) {
+        api.raw("POST", "notes/$noteId/links", buildJsonObject {
+            put("target_kind", target.kind); put("target_ref", target.ref)
+        }, java.util.UUID.randomUUID().toString())
+        refreshNote(noteId)
     }
 
     /** ACT note.unlink: a link chip's ×, queued; the undo puts the link back. */
@@ -1483,6 +1550,24 @@ class NotesRepository(
         return UndoHandle(AppText.get(R.string.notes_op_added_usual, u.text), listOf(opId)) { dao.deleteItem(id) }
     }
 
+    /** "Add all" in the usual strip: every item in one step, with one Undo. */
+    suspend fun addUsuals(noteId: String, items: List<UsualItem>): UndoHandle? {
+        if (items.isEmpty()) return null
+        val ids = ArrayList<String>()
+        val opIds = database.room.withTransaction {
+            items.map { u ->
+                val id = Checklist.localId("i").also { ids += it }
+                forgetUsual(noteId, u.key)
+                putItem(noteId, Item(id, sectionId = u.sectionId, text = u.text, key = u.key, qty = u.qty, order = "zzzz",
+                    addedAt = Instant.ofEpochMilli(clock()).toString()))
+                enqueue("POST", "notes/$noteId/items", JsonObject(mapOf("usual" to JsonArray(listOf(JsonPrimitive(u.key))))),
+                    "item", id, noteId, AppText.get(R.string.notes_op_added_usual, u.text))
+            }
+        }
+        queued()
+        return UndoHandle(AppText.plural(R.plurals.notes_op_items_added, items.size, items.size), opIds) { ids.forEach { dao.deleteItem(it) } }
+    }
+
     /** ACT checkitem.usual_dismiss: for one interval, or never. */
     suspend fun dismissUsual(noteId: String, key: String, never: Boolean): UndoHandle {
         forgetUsual(noteId, key)
@@ -1592,14 +1677,20 @@ class NotesRepository(
     /** ACT notelabel.rename, ACT notelabel.color, ACT notelabel.reorder: on every note and table of this user. */
     suspend fun editLabel(name: String, newName: String? = null, color: String? = null, before: String? = null,
                           after: String? = null): UndoHandle {
-        val old = labelsNow().firstOrNull { it.name == name } ?: error("no label $name")
+        // The labels decoded once for the whole edit.
+        val labels = labelsNow()
+        val old = labels.firstOrNull { it.name == name } ?: error("no label $name")
         val notes = dao.allNotes()
         val tables = dao.allTables()
         val order = when {
-            before != null -> Checklist.between(labelsNow().filter { (it.order ?: "") < (labelsNow().firstOrNull { l -> l.name == before }?.order ?: "") }
-                .maxOfOrNull { it.order ?: "" }, labelsNow().firstOrNull { it.name == before }?.order)
-            after != null -> Checklist.between(labelsNow().firstOrNull { it.name == after }?.order,
-                labelsNow().filter { (it.order ?: "") > (labelsNow().firstOrNull { l -> l.name == after }?.order ?: "") }.minOfOrNull { it.order ?: "" })
+            before != null -> {
+                val at = labels.firstOrNull { it.name == before }?.order
+                Checklist.between(labels.filter { (it.order ?: "") < (at ?: "") }.maxOfOrNull { it.order ?: "" }, at)
+            }
+            after != null -> {
+                val at = labels.firstOrNull { it.name == after }?.order
+                Checklist.between(at, labels.filter { (it.order ?: "") > (at ?: "") }.minOfOrNull { it.order ?: "" })
+            }
             else -> old.order
         }
         val opId = database.room.withTransaction {
@@ -1763,10 +1854,11 @@ class NotesRepository(
     /** Forget the account's notes (sign-out). The queue goes too. */
     suspend fun clear() {
         database.room.withTransaction {
-            dao.allNotes().forEach { forgetNote(it.id) }
-            dao.allTables().forEach { forgetTable(it.id) }
+            // One DELETE per table (not three per note).
+            dao.clearNotes(); dao.clearItems(); dao.clearSections()
+            dao.clearTables(); dao.clearRows()
             dao.clearLabels()
-            dao.opsNow().forEach { dao.deleteOp(it.id) }
+            dao.clearOps()
             listOf(KV_NOTES_SINCE, KV_TABLES_SINCE, KV_SYNCED_AT).forEach { dao.deleteKv(it) }
             // The kept usual items and view pages are the account's too.
             dao.deleteKvPrefix("usual:")

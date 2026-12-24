@@ -63,7 +63,7 @@ test('a reminder on a note: set from the editor and a card, listed under Reminde
   await when.getByRole('textbox', { name: 'Time', exact: true }).fill('8:30')
   await when.getByRole('textbox', { name: 'Time', exact: true }).press('Enter')
   await page.getByRole('button', { name: 'Set reminder' }).click()
-  await expect(card(page, 'E2E No reminder').getByTestId('card-reminder')).toContainText('4 May')
+  await expect(card(page, 'E2E No reminder').getByTestId('card-reminder')).toContainText('May 4')
   // × on the editor's chip removes it; Undo puts it back.
   await card(page, 'E2E Renew passport').click()
   await editor(page).getByRole('button', { name: /^Remove the reminder/ }).click()
@@ -94,9 +94,9 @@ test('templates: a starter list from the gallery, a note saved as a template and
   await editor(page).getByRole('button', { name: 'Close', exact: true }).click()
   // ACT note.delete_template @web.notes: the gallery's Delete, then Undo.
   await page.getByTestId('notes-from-template').click()
-  await expect(gallery.getByRole('region', { name: 'Your templates' })).toContainText('E2E Weekend trip')
+  await expect(gallery.getByRole('region', { name: 'Saved templates' })).toContainText('E2E Weekend trip')
   await gallery.getByRole('button', { name: 'Delete template E2E Weekend trip' }).click()
-  await expect(gallery.getByRole('region', { name: 'Your templates' })).not.toContainText('E2E Weekend trip')
+  await expect(gallery.getByRole('region', { name: 'Saved templates' })).not.toContainText('E2E Weekend trip')
   await page.locator('.toast').getByRole('button', { name: 'Undo' }).last().click()
   await expect.poll(async () => (await templates(page.request)).map((t) => t.name)).toContain('E2E Weekend trip')
 })
@@ -105,7 +105,7 @@ test('a table saved as a template; a new table from it has its columns and no ro
   const r = await page.request.post('/api/v1/tables', { data: { name: 'E2E Reading', columns: [{ name: 'Title', type: 'text' }, { name: 'Pages', type: 'number' }] } })
   expect(r.ok(), await r.text()).toBeTruthy()
   const t = ((await r.json()) as { table: { id: string } }).table
-  await page.goto(`/tables/t/${t.id}`)
+  await page.goto(`/notes/tables/${t.id}`)
   // ACT table.save_template @web.table
   await page.getByTestId('table-more').click()
   await page.getByRole('menuitem', { name: 'Save as template' }).click()

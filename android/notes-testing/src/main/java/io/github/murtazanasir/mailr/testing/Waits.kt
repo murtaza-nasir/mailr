@@ -91,9 +91,6 @@ fun ComposeContentTestRule.until(what: String, condition: () -> Boolean) {
 fun ComposeContentTestRule.waitForNode(m: SemanticsMatcher, useUnmergedTree: Boolean = false) =
     eventually("a node: ${m.description}") { onAllNodes(m, useUnmergedTree).fetchSemanticsNodes().isNotEmpty() }
 
-/** Waits until the screen shows [text] (or a text that contains it, with [substring]). */
-fun ComposeContentTestRule.waitForText(text: String, substring: Boolean = false) = waitForNode(hasText(text, substring))
-
 /** The coroutines that [scopes] run at this moment. */
 private fun running(scopes: Array<out CoroutineScope>): Set<Job> =
     scopes.flatMap { s -> s.coroutineContext.job.children.filter { it.isActive }.toList() }.toSet()

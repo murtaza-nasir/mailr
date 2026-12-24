@@ -9,12 +9,13 @@ export function ComposeDock() {
   const windows = useCompose((s) => s.windows)
   const maximized = windows.find((w) => w.mode === 'maximized')
   return (
-    <div className="compose-dock no-print" role="group" aria-label={t('compose.composeDock.composeWindows')}>
+    // A labelled section (a landmark) while windows are open; nothing for screen readers when empty.
+    <section className="compose-dock no-print" aria-label={windows.length ? t('compose.composeDock.composeWindows') : undefined}>
       {maximized && <div className="compose-max-scrim" onClick={() => useCompose.getState().setMode(maximized.key, 'normal')} />}
       {windows.map((w) => (
         <ComposeWindow key={w.key} win={w} />
       ))}
-    </div>
+    </section>
   )
 }
 
@@ -32,12 +33,12 @@ function ComposeWindow({ win }: { win: Win }) {
     <section className={`compose-win ${win.mode}`} role="dialog" aria-label={title}>
       <header className="compose-head" onClick={() => setMode(win.key, minimized ? 'normal' : 'minimized')}>
         <span className="title">{title}</span>
-        <button type="button" className="icon-btn" aria-label={minimized ? t('common.restore') : t('compose.composeDock.minimize')} data-tip={minimized ? t('common.restore') : t('compose.composeDock.minimize')} onClick={(e) => { e.stopPropagation(); setMode(win.key, minimized ? 'normal' : 'minimized') }}>
+        <button type="button" className="icon-btn compose-min" aria-label={minimized ? t('common.restore') : t('compose.composeDock.minimize')} data-tip={minimized ? t('common.restore') : t('compose.composeDock.minimize')} onClick={(e) => { e.stopPropagation(); setMode(win.key, minimized ? 'normal' : 'minimized') }}>
           <Minus />
         </button>
         <button
           type="button"
-          className="icon-btn"
+          className="icon-btn compose-max"
           aria-label={win.mode === 'maximized' ? t('compose.composeDock.exitFullScreen') : t('compose.composeDock.fullScreen')}
           data-tip={win.mode === 'maximized' ? t('compose.composeDock.exitFullScreen') : t('compose.composeDock.fullScreen')}
           onClick={(e) => {

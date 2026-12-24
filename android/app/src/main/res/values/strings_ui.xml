@@ -73,7 +73,7 @@
     <string name="ui_live_gone">This %1$s was deleted elsewhere.</string>
     <string name="ui_live_yours">Yours</string>
     <string name="ui_live_empty">(empty)</string>
-    <string name="ui_setup_link_signed_in">You are already signed in, so the setup link was not used. To use another server, sign out first.</string>
+    <string name="ui_setup_link_signed_in">Already signed in. To use the setup link, sign out first.</string>
     <!-- Group headings in the ⋮ menus' bottom sheets (ActionSheet). -->
     <string name="ui_menu_organize">Organise</string>
     <string name="ui_menu_more">More</string>

@@ -32,20 +32,20 @@
     <string name="tasks_chip_tomorrow_at">Demain %1$s</string>
     <string name="tasks_qa_after_done">%1$s, après achèvement</string>
     <string name="tasks_qa_priority">Priorité %1$s</string>
-    <string name="tasks_qa_new_list">Nouvelle liste %1$s</string>
+    <string name="tasks_qa_new_list">Nouvelle liste de tâches %1$s</string>
     <string name="tasks_qa_remind">Rappel %1$s</string>
     <string name="tasks_swipe_complete">Terminer</string>
     <string name="tasks_swipe_reschedule">Reprogrammer</string>
     <string name="tasks_swipe_delete">Supprimer</string>
     <string name="tasks_swipe_move">Déplacer vers une liste</string>
     <string name="tasks_share_sign_in">Connectez-vous à Mailr, puis partagez à nouveau.</string>
-    <string name="tasks_share_queued">Tâche enregistrée. En attente de votre retour en ligne.</string>
+    <string name="tasks_share_queued">Tâche enregistrée. En file jusqu\'au retour en ligne.</string>
     <string name="tasks_share_added">Tâche ajoutée</string>
     <string name="tasks_drawer_title">Tâches</string>
-    <string name="tasks_my_lists">Mes listes</string>
+    <string name="tasks_my_lists">Mes listes de tâches</string>
     <string name="tasks_edit">Modifier</string>
     <string name="tasks_read_only">Lecture seule</string>
-    <string name="tasks_new_list">Nouvelle liste</string>
+    <string name="tasks_new_list">Nouvelle liste de tâches</string>
     <string name="tasks_tags">Étiquettes</string>
     <string name="tasks_manage">Gérer</string>
     <string name="tasks_qa_placeholder">Ajouter une tâche : Appeler Dana ven. 15 h</string>
@@ -131,7 +131,7 @@
     <string name="tasks_colour_grape">Raisin</string>
     <string name="tasks_colour_graphite">Graphite</string>
     <string name="tasks_colour_cocoa">Cacao</string>
-    <string name="tasks_edit_lists">Modifier les listes</string>
+    <string name="tasks_edit_lists">Modifier les listes de tâches</string>
     <string name="tasks_close">Fermer</string>
     <string name="tasks_move_up">Monter</string>
     <string name="tasks_move_down">Descendre</string>
@@ -159,7 +159,7 @@
     <string name="tasks_no_colour">Aucune couleur</string>
     <string name="tasks_delete_tag_title">Supprimer @%1$s ?</string>
     <string name="tasks_delete_tag_text">L\'étiquette est retirée de toutes les tâches. Les tâches restent.</string>
-    <string name="tasks_edit_list">Modifier la liste</string>
+    <string name="tasks_edit_list">Modifier la liste de tâches</string>
     <string name="tasks_name">Nom</string>
     <string name="tasks_auto_colour">Couleur automatique</string>
     <string name="tasks_create">Créer</string>
@@ -176,7 +176,7 @@
     </plurals>
     <string name="tasks_delete_list_only">Supprime la liste.</string>
     <string name="tasks_delete_again">Appuyez à nouveau sur Supprimer pour confirmer.</string>
-    <string name="tasks_delete_list">Supprimer la liste</string>
+    <string name="tasks_delete_list">Supprimer la liste de tâches</string>
     <string name="tasks_a11y_move_up">Monter</string>
     <string name="tasks_a11y_move_down">Descendre</string>
     <string name="tasks_a11y_make_subtask">Créer une sous-tâche</string>
@@ -188,8 +188,8 @@
     <string name="tasks_a11y_open_task">Ouvrir la tâche</string>
     <string name="tasks_state_done">Terminée</string>
     <string name="tasks_state_not_done">Non terminée</string>
-    <string name="tasks_mark_not_done">Marquer comme non terminée</string>
-    <string name="tasks_mark_done">Marquer comme terminée</string>
+    <string name="tasks_mark_not_done">Rouvrir</string>
+    <string name="tasks_mark_done">Terminer</string>
     <string name="tasks_open_email">Ouvrir l\'e-mail</string>
     <string name="tasks_open_tag">Ouvrir @%1$s</string>
     <string name="tasks_repeats">Se répète</string>
@@ -213,5 +213,5 @@
     <string name="tasks_fu_open">Ouvrir</string>
     <string name="tasks_fu_change">Modifier la date</string>
     <string name="tasks_fu_cancel">Annuler le suivi</string>
-    <string name="tasks_fu_to_task">En faire une tâche</string>
+    <string name="tasks_fu_to_task">Créer une tâche</string>
 </resources>

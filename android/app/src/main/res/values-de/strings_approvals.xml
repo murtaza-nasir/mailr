@@ -59,14 +59,14 @@
     </plurals>
     <string name="appr_session_help_12h">Dieser Agent darf %1$s 12 Stunden lang mit beliebiger Eingabe ausführen, ohne zu fragen. Wartende Anfragen dieser Art werden ebenfalls freigegeben.</string>
     <string name="appr_session_help_chat">Dieser Agent darf %1$s in diesem Chat mit beliebiger Eingabe ausführen, ohne zu fragen. Wartende Anfragen dieser Art werden ebenfalls freigegeben.</string>
-    <string name="appr_always_help">Eine dauerhafte Regel für diesen Agenten und diese Aktion. Ändere sie im Web unter Einstellungen → Agenten &amp; API. Ausstehende Anfragen dieser Art werden ebenfalls genehmigt.</string>
+    <string name="appr_always_help">Eine dauerhafte Regel für diesen Agenten und diese Aktion. Ändere sie im Web unter Einstellungen → Agenten &amp; API → Berechtigungen. Ausstehende Anfragen dieser Art werden ebenfalls freigegeben.</string>
     <string name="appr_outcome_done">Fertig</string>
     <string name="appr_outcome_running">Läuft</string>
     <string name="appr_outcome_failed">Fehlgeschlagen</string>
     <string name="appr_outcome_denied">Abgelehnt</string>
     <string name="appr_outcome_expired">Abgelaufen</string>
     <string name="appr_sending_again">Erneut senden…</string>
-    <string name="appr_allowed">Zugelassen</string>
+    <string name="appr_allowed">Freigegeben</string>
     <string name="appr_denied">Abgelehnt</string>
     <plurals name="appr_waiting_description">
         <item quantity="one">%d Agentenaktion wartet</item>
@@ -75,8 +75,8 @@
     <string name="appr_source_this_chat">dieser Chat</string>
     <string name="appr_source_an_agent">ein Agent</string>
     <plurals name="appr_allowed_count">
-        <item quantity="one">%d Anfrage zugelassen.</item>
-        <item quantity="other">%d Anfragen zugelassen.</item>
+        <item quantity="one">%d Anfrage freigegeben.</item>
+        <item quantity="other">%d Anfragen freigegeben.</item>
     </plurals>
     <plurals name="appr_skipped">
         <item quantity="one"> %d war bereits entschieden.</item>
@@ -99,15 +99,13 @@
         <item quantity="other">%1$d Erinnerungen (%2$d verpasst)</item>
     </plurals>
     <string name="appr_nothing_waiting">Nichts wartet</string>
-    <string name="appr_waiting_for_you_list">Wartet auf dich: %1$s</string>
+    <string name="appr_waiting_for_you_list">Ausstehend: %1$s</string>
     <string name="appr_an_agent_action">Eine Agentenaktion</string>
     <string name="appr_review">Prüfen</string>
     <string name="appr_an_agent">Ein Agent</string>
     <string name="appr_arrival_line">Freigabe-Anfrage von %1$s</string>
     <string name="appr_arrival_more">%1$s · %2$d weitere</string>
-    <string name="appr_allow_each_once">Jede dieser Anfragen einmal zulassen?</string>
-    <string name="appr_allow_all_n">Alle %1$d zulassen</string>
-    <string name="appr_allow_all">Alle zulassen</string>
+    <string name="appr_allow_all">Alle freigeben</string>
     <string name="appr_deny_all">Alle ablehnen</string>
     <plurals name="appr_deny_all_title">
         <item quantity="one">%d Anfrage ablehnen?</item>
@@ -120,7 +118,7 @@
     <string name="appr_group_fold">Diese Anfragen einklappen</string>
     <string name="appr_group_unfold">Diese Anfragen anzeigen</string>
     <string name="appr_cancel">Abbrechen</string>
-    <string name="appr_waiting_for_you">Wartet auf dich</string>
+    <string name="appr_waiting_for_you">Ausstehend</string>
     <string name="appr_back">Zurück</string>
     <string name="appr_cant_load">Freigaben konnten nicht geladen werden</string>
     <string name="appr_try_again">Erneut versuchen</string>

@@ -1,5 +1,5 @@
 import { assistantNameNow } from '../rail/assistant/useAssistantName'
-// Settings → Calendar & tasks → Calendars and task lists (web.settings): the default calendar and
+// Settings → Calendar & tasks → Accounts (web.settings): the default calendar and
 // task list, and per collection its colour, name, what it holds (events, tasks), deletion with an
 // .ics copy first, and a new calendar or list. The Calendar app's left column offers the same
 // actions; both write through the collection routes (section 4).

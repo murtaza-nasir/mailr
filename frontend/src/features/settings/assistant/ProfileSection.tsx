@@ -1,17 +1,17 @@
 import { assistantNameNow } from '../../rail/assistant/useAssistantName'
-// Settings → Ambrose → About you: what Ambrose knows about the user, and its options. Text saves
-// when you leave a field or stop typing, a switch at once, each with Undo. The time zone is
-// the account's one zone (You → Region); this page only shows it.
+// Settings → Ambrose → About you: what Ambrose knows about the user's work and writing, and its
+// options. Text saves when you leave a field or stop typing, a switch at once, each with Undo.
+// The names drafts use are under You → Profile → Name (NameFields here), the quiet hours under
+// Notifications; the time zone is the account's one zone (You → Region).
 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router'
 import { api } from '../../../api/client'
 import { Skeleton } from '../../../components/bits'
 import { toastError } from '../../../stores/ui'
 import { Check, SetRow } from '../common'
 import { savedToast, useTextDraft } from '../save'
 import { qkA, type AssistantOptions, type AssistantProfile, type ProfileField } from './types'
-import { t, tx } from '../../../i18n'
+import { t } from '../../../i18n'
 
 const ABOUT_MAX = 2000
 
@@ -39,6 +39,46 @@ function useSaveProfile() {
       })
   }
   return put
+}
+
+/** Saves profile options (Notifications → Quiet hours), with Undo to `undo`. */
+export function useSaveProfileOptions() {
+  const put = useSaveProfile()
+  return (patch: Partial<AssistantOptions>, undo: Partial<AssistantOptions>) => put({ fields: {}, options: patch }, { fields: {}, options: undo })
+}
+
+/** You → Profile → Name: the preferred name and the sign-off name that drafts use, under the
+ *  account name (all of a person's names in one place). */
+export function NameFields() {
+  const q = useAssistantProfile()
+  const put = useSaveProfile()
+  const text = useTextDraft<Draft>({ fields: {}, options: {} }, (d) => {
+    const p = q.data
+    if (!p) return
+    const fields = Object.fromEntries(Object.entries(d.fields).filter(([k, v]) => (p[k as ProfileField] ?? '') !== v))
+    if (Object.keys(fields).length) put({ fields, options: {} }, undoOf(p, { fields, options: {} }))
+  })
+  if (!q.data) return null
+  const p = q.data
+  const draft = text.value
+  const v = (k: ProfileField) => draft.fields[k] ?? p[k] ?? ''
+  const set = (k: ProfileField, val: string) => text.set({ ...draft, fields: { ...draft.fields, [k]: val } })
+  const firstName = (p.account_name || '').split(/\s+/)[0]
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div className="grid-2 as-fields" style={{ maxWidth: 560 }}>
+        <div className="field">
+          <label htmlFor="as-pref">{t('settings.assistant.profileSection.preferredName')}</label>
+          <input id="as-pref" className="input" value={v('preferred_name')} placeholder={firstName || t('settings.assistant.profileSection.whatPeopleCallYou')} onChange={(e) => set('preferred_name', e.target.value)} onBlur={text.flush} />
+        </div>
+        <div className="field">
+          <label htmlFor="as-sign">{t('settings.assistant.profileSection.signOffName')}</label>
+          <input id="as-sign" className="input" value={v('signoff_name')} placeholder={v('preferred_name') || firstName || t('settings.assistant.profileSection.eGSam')} onChange={(e) => set('signoff_name', e.target.value)} onBlur={text.flush} />
+        </div>
+      </div>
+      <span className="as-hint">{t('settings.assistant.profileSection.draftsSignWithThisName')}</span>
+    </div>
+  )
 }
 
 /** The values a change replaces, for Undo. */
@@ -77,30 +117,10 @@ export function ProfileSection() {
     const d: Draft = { fields: {}, options: patch }
     put(d, undoOf(p, d))
   }
-  const firstName = (p.account_name || '').split(/\s+/)[0]
-
   return (
     <>
-      <SetRow k={t('common.name')} sub={t('settings.assistant.profileSection.yourAccountNameIs', { accountName: p.account_name || p.account_email })}>
-        <div className="grid-2 as-fields">
-          <div className="field">
-            <label htmlFor="as-pref">{t('settings.assistant.profileSection.preferredName')}</label>
-            <input id="as-pref" className="input" value={v('preferred_name')} placeholder={firstName || t('settings.assistant.profileSection.whatPeopleCallYou')} onChange={(e) => set('preferred_name', e.target.value)} onBlur={text.flush} />
-          </div>
-          <div className="field">
-            <label htmlFor="as-sign">{t('settings.assistant.profileSection.signOffName')}</label>
-            <input id="as-sign" className="input" value={v('signoff_name')} placeholder={v('preferred_name') || firstName || t('settings.assistant.profileSection.eGSam')} onChange={(e) => set('signoff_name', e.target.value)} onBlur={text.flush} />
-          </div>
-        </div>
-        <span className="as-hint">{t('settings.assistant.profileSection.draftsSignWithThisName')}</span>
-      </SetRow>
       <SetRow k={t('settings.assistant.profileSection.roleOrAffiliation')} sub={t('settings.assistant.profileSection.helpsPitchRepliesAndUnderstand', { name: assistantNameNow() })}>
         <input className="input" value={v('role')} placeholder={t('settings.assistant.profileSection.eGHeadOfOperations')} onChange={(e) => set('role', e.target.value)} onBlur={text.flush} aria-label={t('settings.assistant.profileSection.roleOrAffiliation')} />
-      </SetRow>
-      <SetRow k={t('common.timeZone')} sub={t('settings.assistant.profileSection.usedForTodayDeadlinesAnd')}>
-        <p className="muted" style={{ margin: 0 }} data-testid="profile-zone">
-          {tx('settings.assistant.profileSection.youChangeItUnderYou', { value: p.timezone ? p.timezone.replace(/_/g, ' ') : t('settings.assistant.profileSection.automaticThisBrowsersZone') }, { link: (c) => <Link to="/settings/you/region">{c}</Link> })}
-        </p>
       </SetRow>
       <SetRow k={t('settings.assistant.profileSection.languages')} sub={t('settings.assistant.profileSection.languagesYouWriteIn')}>
         <input className="input" value={v('languages')} placeholder={t('settings.assistant.profileSection.eGEnglishSpanish')} onChange={(e) => set('languages', e.target.value)} onBlur={text.flush} aria-label={t('settings.assistant.profileSection.languages')} />
@@ -131,15 +151,6 @@ export function ProfileSection() {
           onChange={(e) => setOpt({ assistant_name: e.target.value })} onBlur={text.flush}
           aria-label={t('settings.assistant.profileSection.yourAssistantsName')}
         />
-        <div className="as-hint" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-          {t('settings.assistant.profileSection.quietHoursForItsNotifications')}
-          <input type="time" className="input" style={{ width: 120 }} value={o.quiet_from ?? ''}
-            onChange={(e) => setOpt({ quiet_from: e.target.value })} onBlur={text.flush} aria-label={t('settings.assistant.profileSection.quietFrom')} />
-          {t('settings.assistant.profileSection.to')}
-          <input type="time" className="input" style={{ width: 120 }} value={o.quiet_to ?? ''}
-            onChange={(e) => setOpt({ quiet_to: e.target.value })} onBlur={text.flush} aria-label={t('settings.assistant.profileSection.quietUntil')} />
-          <span>{t('settings.assistant.profileSection.heldBackAndSentAs')}</span>
-        </div>
       </SetRow>
       <SetRow k={t('settings.assistant.profileSection.learning')}>
         <Check

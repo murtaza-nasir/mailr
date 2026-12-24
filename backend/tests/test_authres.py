@@ -158,7 +158,7 @@ def test_verified_for_rules():
 
 
 async def test_backfill_clears_a_forged_sent_by_me(user):
-    """`mailr auth-results-backfill`: mail stored under the old parser as sent by the user only
+    """`mailr maintenance auth-results-backfill`: mail stored under the old parser as sent by the user only
     because of a forged result loses sent_by_me; genuine results are stored in the new shape."""
     from mailr.core import reparse
     from mailr.core.ingest import IngestOptions, ingest_raw

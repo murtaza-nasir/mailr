@@ -110,15 +110,6 @@ async def record(db: AsyncSession, buckets: list[tuple[Limit, tuple[object, ...]
                      {"old": datetime.now(UTC) - MAX_WINDOW})
 
 
-async def record_now(buckets: list[tuple[Limit, tuple[object, ...]]]) -> None:
-    """record() in its own transaction: the request's own transaction may roll back (a failed
-    sign-in raises), and the failure must still count."""
-    from mailr.db import session_scope
-
-    async with session_scope() as db:
-        await record(db, buckets)
-
-
 async def attempt(db: AsyncSession, checked: Sequence[tuple[Limit, tuple[object, ...]]],
                   counted: Sequence[tuple[Limit, tuple[object, ...]]],
                   message: str = "too many attempts, try again later") -> list[int]:
@@ -176,5 +167,5 @@ async def token_model_call(token_id: int) -> None:
     per_min, per_hour = token_model_limits()
     buckets = [(per_min, (token_id,)), (per_hour, (token_id,))]
     async with session_scope() as db:
-        await check(db, buckets, "this token made too many requests that use a model; try again later")
-        await record(db, buckets)
+        # Counted under the buckets' locks (`attempt`): parallel calls cannot all pass the check.
+        await attempt(db, buckets, buckets, "this token made too many requests that use a model; try again later")

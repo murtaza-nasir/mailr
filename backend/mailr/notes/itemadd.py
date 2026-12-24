@@ -215,6 +215,8 @@ def parse_qty(piece: str, keep: set[str] | frozenset[str] = frozenset()) -> tupl
                 continue
         if not _clean(rest):
             continue  # "500 g", "2": no item text would be left
+        if re.search(r"/0+(?!\d)", a):
+            return piece, None, None  # "1/0 cup": no quantity; the text stays as typed
         if m.group("q").strip() in keep:
             return piece, None, None
         unit = UNITS[m.group("u").lower()] if has_unit else None

@@ -41,6 +41,8 @@ export interface ShowInTabChoices {
 export type PrioritySection = 'important' | 'important_unread' | 'unread' | 'starred' | 'everything'
 
 export interface Settings {
+  /** Calendar & tasks → Free/busy sharing: people in the user's groups see busy times in Find a time. */
+  calendar_share_free_busy?: boolean
   inbox_type: InboxType
   priority_sections: PrioritySection[]
   reading_pane: 'none' | 'right' | 'below'
@@ -74,17 +76,17 @@ export interface Settings {
   side_panel?: 'none' | 'calendar' | 'tasks' | 'agent'
   /** Look up sender pictures (BIMI, Gravatar, Libravatar) on the server. Off by default. */
   sender_pictures?: boolean
-  /** Spam (Settings → Mail → Spam & Screener). */
+  /** Spam (Settings → Mail → Junk & Screener). */
   /** Where to go after archiving/deleting the open conversation (Gmail's auto-advance). */
   auto_advance?: 'list' | 'newer' | 'older'
   brief_position?: 'top' | 'side'
   /** Routines' digests end with today's meetings and links to their meeting prep (event.prep). */
   meeting_prep_digest?: boolean
   /** Addresses of yours another assistant handles: standing orders leave mail sent only to them alone,
-   *  unless an order names the address (Settings → Ambrose → Trusted addresses). */
+   *  unless an order names the address (Settings → Ambrose → Mail help → Trusted addresses). */
   handled_elsewhere?: string[]
   /** Your standing rules for every bulk review (/sweep, review_mail, routines), plain text up to 2000
-   *  characters (Settings → Ambrose → Sweep; backend agent/review.py). */
+   *  characters (Settings → Ambrose → Routines → Sweep rules; backend agent/review.py). */
   sweep_rules?: string
   /** The sender screener (features/mail/screener.ts): first-time senders wait in Mail → Screener.
    *  Changed with PUT /screener/settings, never PATCH /me/settings. */
@@ -94,6 +96,8 @@ export interface Settings {
   assistant_images?: boolean
   /** VIP senders: always important; desktop notifications can be VIP-only. */
   vip?: string[]
+  /** "Always display images from": senders whose remote images show without asking. */
+  images_from?: string[]
   /** Archive also removes the label of the list it was done from (e.g. a "Later" tab). */
   archive_removes_current_label?: boolean
   /** Label ids that every archive also removes. */
@@ -227,7 +231,6 @@ export interface AuthConfig {
   local_login: boolean
   oidc: boolean
   oidc_name?: string
-  signup: boolean
   /** Where phones download the Android app (the Get the app page). */
   android_apk_url?: string
 }
@@ -298,6 +301,8 @@ export interface ComposePayload {
   forward_of_message_id?: number | null
   attachments: ComposeAttachment[]
   headers?: Record<string, string>
+  /** Present (false) when the writer turned the signature off: a reopened draft keeps it off. */
+  signature?: false
 }
 
 export type OutboxStatus = 'queued' | 'awaiting_approval' | 'sending' | 'sent' | 'cancelled' | 'failed' | 'rejected' | 'uncertain'

@@ -319,7 +319,7 @@ async def test_group_restore_makes_lost_group_calendars_again(people):
         await builtin.set_instance_enabled(db, True, "everyone")
         await db.commit()
     snap = restore.find_snapshots(backup.root())
-    files = [f for s in snap for f in s.rglob("*.ics")]
+    files = [f for s in snap for f in s.rglob("*.ics*")]
     assert files
     for f in files:
         f.unlink()

@@ -46,7 +46,7 @@ class VoiceLocalOnlyTest {
                 VoiceSource.SERVER -> assertTrue(server)
                 VoiceSource.NONE -> assertTrue(!onDevice && !server)
             }
-            assertTrue(VoicePolicy.describe(onDevice, server, order).endsWith("go to a local speech server only."))
+            assertTrue(VoicePolicy.describe(onDevice, server, order).endsWith("go only to a local speech server."))
         }
         // The phone first (the default): on-device when the phone has it.
         assertEquals(VoiceSource.ON_DEVICE, VoicePolicy.source(true, true, DictationOrder.PHONE_FIRST))

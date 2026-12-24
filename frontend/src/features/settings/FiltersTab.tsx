@@ -14,8 +14,12 @@ import { CATEGORIES } from '../../lib/views'
 import { toast, toastError } from '../../stores/ui'
 import { AdvancedSearchForm } from '../search/AdvancedSearchForm'
 import { Check, Section } from './common'
+import { ForwardingSection, useForwarding, useForwardingPolicy } from './ForwardingAddresses'
 import { useVisibility } from './useVisibility'
 import { t, tx, appLocale } from '../../i18n'
+
+/** The blocked addresses shown at once (GET /people?blocked=true). */
+const BLOCKED_PAGE = 200
 
 function describeActions(a: RuleActions, labelName: (id: number) => string): string {
   const out: string[] = []
@@ -35,7 +39,8 @@ function describeActions(a: RuleActions, labelName: (id: number) => string): str
 }
 
 export function FiltersTab() {
-  // Simple mode shows only blocked addresses; a filter made from a search still opens its dialog.
+  // The filter rules are an advanced page; in simple mode a filter made from a search still opens
+  // its dialog (?new=…). The blocked addresses are under Junk & Screener (BlockedSection below).
   const showFilters = useVisibility().filters
   const qc = useQueryClient()
   const [params, setParams] = useSearchParams()
@@ -70,7 +75,7 @@ export function FiltersTab() {
   const apply = (r: Rule) =>
     api
       .post<{ affected?: number }>(`/rules/${r.id}/apply`)
-      .then((res) => toast({ message: t('settings.filtersTab.filterAppliedToConversations', { affected: res?.affected ?? 'matching' }) }))
+      .then((res) => toast({ message: res?.affected != null ? t('settings.filtersTab.filterAppliedToConversations', { affected: res.affected }) : t('settings.filtersTab.filterApplied') }))
       .catch((e) => toastError(e, t('settings.filtersTab.couldNotApplyFilter')))
 
   const list = (rules.data ?? []).slice().sort((a, b) => a.position - b.position)
@@ -93,8 +98,8 @@ export function FiltersTab() {
       const fwd = r?.forwarding_needs_verification ?? []
       toast({
         message: fwd.length
-          ? t('settings.filtersTab.importedFiltersForwardingToStarts', { count: fwd.length, imported: r?.imported ?? 'the', fwd: fwd.join(', ') })
-          : t('settings.filtersTab.importedFiltersFromGmail', { imported: r?.imported ?? 'the' }),
+          ? t('settings.filtersTab.importedFiltersForwardingToStarts', { count: fwd.length, imported: r?.imported ?? fwd.length, fwd: fwd.join(', ') })
+          : r?.imported != null ? t('settings.filtersTab.importedFiltersFromGmail', { imported: r.imported }) : t('settings.filtersTab.importedGmailFilters'),
         duration: fwd.length ? 12_000 : undefined,
       })
     } catch (e) {
@@ -159,10 +164,10 @@ export function FiltersTab() {
                       <Play size={18} />
                     </button>
                     <button type="button" className="btn text sm" onClick={() => setEditing(r)}>
-                      {t('common.edit')}
+                      {t('common.edit2')}
                     </button>
                     <button type="button" className="btn text sm" onClick={() => setDeleting(r)}>
-                      {t('common.delete')}
+                      {t('common.delete2')}
                     </button>
                   </td>
                 </tr>
@@ -171,7 +176,7 @@ export function FiltersTab() {
           </table></div>
         )}
       </Section>}
-      <BlockedSection />
+      {showFilters && <ForwardingSection />}
       {editing && <RuleDialog rule={editing} onClose={() => setEditing(null)} />}
       <ConfirmDialog
         open={!!deleting}
@@ -203,6 +208,9 @@ interface RuleForm extends Record<string, unknown> {
 function RuleDialog({ rule, onClose }: { rule: Partial<Rule>; onClose: () => void }) {
   const qc = useQueryClient()
   const labels = (useLabelList()).filter((l) => !l.role)
+  // "Forward it to" takes a verified forwarding address unless the admin lets filters forward anywhere.
+  const forwardTo = (useForwarding().data ?? []).filter((x) => x.verified).map((x) => x.email)
+  const forwardRequired = useForwardingPolicy().data?.verification_required ?? true
   const [step, setStep] = useState<0 | 1>(rule.id ? 1 : 0)
   // One form object, so a change saved elsewhere can be merged in (lib/live/useLiveForm.ts).
   const [f, setF] = useState<RuleForm>(() => ({ query: rule.query ?? '', name: rule.name ?? '', actions: rule.actions ?? {}, stop: rule.stop ?? false }))
@@ -293,7 +301,7 @@ function RuleDialog({ rule, onClose }: { rule: Partial<Rule>; onClose: () => voi
         <div className="stack">
           <div className="banner">
             <span>
-              {tx('settings.filtersTab.matches3', { query, value: preview.data ? t('settings.filtersTab.existingConversations', { count: preview.data.count }) : preview.isLoading ? ' · counting…' : '' }, { b: (c) => <b>{c}</b> })}
+              {tx('settings.filtersTab.matches3', { query, value: preview.data ? t('settings.filtersTab.existingConversations', { count: preview.data.count }) : preview.isLoading ? t('settings.filtersTab.counting') : '' }, { b: (c) => <b>{c}</b> })}
             </span>
           </div>
           {preview.data && preview.data.sample.length > 0 && (
@@ -328,8 +336,16 @@ function RuleDialog({ rule, onClose }: { rule: Partial<Rule>; onClose: () => voi
               </div>
               <div className="row">
                 <Check checked={!!a.forward_to} onChange={(v) => set('forward_to', v ? a.forward_to || ' ' : null)} label={t('settings.filtersTab.forwardItTo')} />
-                <input className="input" style={{ width: 220 }} type="email" value={(a.forward_to ?? '').trim()} onChange={(e) => set('forward_to', e.target.value || null)} aria-label={t('settings.filtersTab.forwardTo2')} disabled={a.forward_to === null || a.forward_to === undefined} />
+                <input className="input" style={{ width: 220 }} type="email" list="forward-addresses" value={(a.forward_to ?? '').trim()} onChange={(e) => set('forward_to', e.target.value || null)} aria-label={t('settings.filtersTab.forwardTo2')} disabled={a.forward_to === null || a.forward_to === undefined} />
+                <datalist id="forward-addresses">
+                  {forwardTo.map((f) => <option key={f} value={f} />)}
+                </datalist>
               </div>
+              {a.forward_to != null && forwardRequired && (
+                <div className="muted" style={{ fontSize: 12 }} data-testid="forward-hint">
+                  {forwardTo.length ? t('settings.filtersTab.forwardOnlyVerified') : t('settings.filtersTab.forwardAddFirst')}
+                </div>
+              )}
             </div>
             <div>
               <Check checked={!!a.trash} onChange={(v) => set('trash', v)} label={t('settings.filtersTab.deleteIt')} />
@@ -358,17 +374,20 @@ function RuleDialog({ rule, onClose }: { rule: Partial<Rule>; onClose: () => voi
   )
 }
 
-function BlockedSection() {
+/** Settings → Mail → Junk & Screener → Blocked addresses: mail from them goes to Spam. */
+export function BlockedSection() {
   const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['people', 'blocked'], queryFn: async () => asList<Person>(await api.get<unknown>('/people', { blocked: true, limit: 200 })) })
+  const q = useQuery({ queryKey: ['people', 'blocked'], queryFn: async () => asList<Person>(await api.get<unknown>('/people', { blocked: true, limit: BLOCKED_PAGE })) })
   const [sel, setSel] = useState<Set<string>>(new Set())
-  const unblock = async () => {
-    for (const e of sel) await api.del(`/people/${encodeURIComponent(e)}/block`).catch((err) => toastError(err))
-    setSel(new Set())
-    void qc.invalidateQueries({ queryKey: ['people', 'blocked'] })
-    toast({ message: t('settings.filtersTab.unblocked') })
-  }
   const list = q.data ?? []
+  /** Unblocks the addresses and takes them out of the selection; one toast, an error toast on failure. */
+  const unblock = async (emails: string[]) => {
+    const failed: string[] = []
+    for (const e of emails) await api.del(`/people/${encodeURIComponent(e)}/block`).catch((err) => { failed.push(e); toastError(err) })
+    setSel((cur) => new Set([...cur].filter((e) => !emails.includes(e) || failed.includes(e))))
+    void qc.invalidateQueries({ queryKey: ['people', 'blocked'] })
+    if (failed.length < emails.length) toast({ message: t('settings.filtersTab.unblocked') })
+  }
   return (
     <Section title={t('settings.filtersTab.blockedAddresses')} desc={t('settings.filtersTab.messagesFromTheseAddressesGo')}>
       {failedEmpty(q) ? (
@@ -390,7 +409,7 @@ function BlockedSection() {
                     {p.name ? `${p.name} <${p.email}>` : p.email}
                   </td>
                   <td style={{ width: 100 }}>
-                    <button type="button" className="btn text sm" onClick={() => { setSel(new Set([p.email])); void api.del(`/people/${encodeURIComponent(p.email)}/block`).then(() => void qc.invalidateQueries({ queryKey: ['people', 'blocked'] })) }}>
+                    <button type="button" className="btn text sm" onClick={() => void unblock([p.email])}>
                       {t('settings.filtersTab.unblock')}
                     </button>
                   </td>
@@ -398,9 +417,10 @@ function BlockedSection() {
               ))}
             </tbody>
           </table></div>
-          <button type="button" className="btn outlined" style={{ marginTop: 12 }} disabled={!sel.size} onClick={() => void unblock()}>
+          <button type="button" className="btn outlined" style={{ marginTop: 12 }} disabled={!sel.size} onClick={() => void unblock([...sel])}>
             {t('settings.filtersTab.unblockSelectedAddresses')}
           </button>
+          {list.length >= BLOCKED_PAGE && <p className="muted" style={{ fontSize: 12.5 }}>{t('settings.filtersTab.showingFirst', { count: BLOCKED_PAGE })}</p>}
         </>
       )}
     </Section>

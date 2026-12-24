@@ -119,11 +119,3 @@ def connector_problem(conn: Any) -> dict[str, str | None] | None:
     cst = (conn.state or {}).get("caldav") or {}
     kind = ("auth" if cst.get("auth_failed") else None) or cst.get("error_kind") or classify_text(conn.status_detail)
     return {"kind": kind if kind in KINDS else "unknown", "host": connector_host(conn)}
-
-
-def text_problem(text: str | None, conn: Any = None) -> dict[str, str | None] | None:
-    """{kind, host} of a stored failure text (a calendar's sync error), else None."""
-    kind = classify_text(text)
-    if kind is None:
-        return None
-    return {"kind": kind, "host": connector_host(conn) if conn is not None else None}

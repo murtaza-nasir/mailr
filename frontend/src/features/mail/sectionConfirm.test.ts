@@ -7,7 +7,7 @@ describe('sectionConfirmText', () => {
     expect(t.title).toBe('Archive 2 conversations in Promotions?')
     expect(t.confirmLabel).toBe('Archive 2')
     expect(t.danger).toBe(false)
-    expect(t.body).toBe('They leave Promotions and stay in All mail. All of Promotions is included and on screen. You can undo this afterwards.')
+    expect(t.body).toBe('The conversations leave Promotions and stay in All mail. All of Promotions is included and on screen. You can undo this afterwards.')
   })
 
   it('Delete is destructive and says where the mail goes', () => {
@@ -15,7 +15,7 @@ describe('sectionConfirmText', () => {
     expect(t.title).toBe('Delete 1 conversation in Purchases?')
     expect(t.confirmLabel).toBe('Delete 1')
     expect(t.danger).toBe(true)
-    expect(t.body).toMatch(/^It moves to Trash\. All of Purchases is included and on screen\./)
+    expect(t.body).toMatch(/^The conversation is moved to Trash\. All of Purchases is included and on screen\./)
   })
 
   it('says how many are not loaded on screen, from the server total', () => {
@@ -41,9 +41,9 @@ describe('sectionConfirmText', () => {
     expect(sectionConfirmText({ action: 'move', count: 3, where: 'Promotions', loaded: 3, detail: 'Receipts' }).title)
       .toBe('Move 3 conversations in Promotions to Receipts?')
     expect(sectionConfirmText({ action: 'add_labels', count: 3, where: 'Promotions', loaded: 3, detail: 'Travel' }).body)
-      .toMatch(/^They get the label Travel\./)
+      .toMatch(/^The conversations get the label Travel\./)
     expect(sectionConfirmText({ action: 'snooze', count: 3, where: 'Promotions', loaded: 3, detail: 'on Mon 8:00 AM' }).body)
-      .toMatch(/^They leave Promotions and come back on Mon 8:00 AM\./)
+      .toMatch(/^The conversations leave Promotions and return on Mon 8:00 AM\./)
   })
 
   it('page scope (the toolbar) says only the loaded rows change', () => {

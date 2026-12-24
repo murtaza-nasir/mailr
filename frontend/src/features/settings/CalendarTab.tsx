@@ -13,8 +13,6 @@ import { Section } from './common'
 import { SyncProblem } from '../calendar/syncProblem'
 import { CollectionsSection } from './CalendarCollections'
 import { MigrateDialog } from './CalendarMigration'
-import { PhoneAppsSection } from './PhoneApps'
-import { PhoneCalendarsSection } from './PhoneCalendars'
 import { t } from '../../i18n'
 
 /** Settings → Calendar & tasks → the calendar and task accounts, their calendars, and phone access. */
@@ -88,8 +86,6 @@ export function CalendarAccountsSection() {
         )}
       </Section>
       {caldav.length > 0 && <CollectionsSection />}
-      <PhoneCalendarsSection />
-      {caldav.some((c) => c.builtin) && <PhoneAppsSection />}
       {adding && <CaldavDialog onClose={() => setAdding(false)} />}
       {copying && <MigrateDialog conn={copying} onClose={() => setCopying(null)} />}
       <ConfirmDialog
@@ -107,6 +103,7 @@ export function CalendarAccountsSection() {
             .then(() => {
               void qc.invalidateQueries({ queryKey: ['connectors'] })
               void qc.invalidateQueries({ queryKey: ['calendar'] })
+              toast({ message: t('settings.calendarTab.calendarDisconnected') })
             })
             .catch((e) => toastError(e))
         }}
@@ -223,21 +220,21 @@ export function CaldavDialog({ onClose, initial, onConnected }: { onClose: () =>
       <div className="stack">
         <div className="field">
           <label htmlFor="cd-name">{t('common.name')}</label>
-          <input id="cd-name" className="input" value={name} placeholder={named} onChange={(e) => setName(e.target.value)} />
+          <input id="cd-name" className="input" value={name} placeholder={named} onChange={(e) => { setName(e.target.value); setTest(null) }} />
         </div>
         <div className="field">
           <label htmlFor="cd-url">{t('settings.calendarTab.caldavUrl')}</label>
-          <input id="cd-url" className="input" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://cal.example.com/dav/" />
+          <input id="cd-url" className="input" value={url} onChange={(e) => { setUrl(e.target.value); setTest(null) }} placeholder="https://cal.example.com/dav/" />
           <span className="hint">{t('settings.calendarTab.theServerRootOrYour')}</span>
         </div>
         <div className="grid-2">
           <div className="field">
             <label htmlFor="cd-user">{t('common.username')}</label>
-            <input id="cd-user" className="input" autoComplete="off" value={username} onChange={(e) => setUsername(e.target.value)} />
+            <input id="cd-user" className="input" autoComplete="off" value={username} onChange={(e) => { setUsername(e.target.value); setTest(null) }} />
           </div>
           <div className="field">
             <label htmlFor="cd-pass">{t('common.password')}</label>
-            <input id="cd-pass" className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input id="cd-pass" className="input" type="password" autoComplete="new-password" value={password} onChange={(e) => { setPassword(e.target.value); setTest(null) }} />
           </div>
         </div>
         {test && (

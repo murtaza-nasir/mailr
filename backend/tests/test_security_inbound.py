@@ -23,6 +23,7 @@ from helpers.connectors import (
     run_jobs,
     run_sync,
 )
+from helpers.dead_code_moved import seed_target
 from sqlalchemy import select, text
 
 from mailr.db import session_scope, sessionmaker
@@ -224,7 +225,7 @@ def test_backup_target_without_its_marker_is_not_a_backup(tmp_path, monkeypatch)
     (base / "Inbox" / "cur").mkdir(parents=True)
     (base / "Inbox" / "cur" / "1.1.mailr:2,S").write_bytes(b"X-Mailr-Labels: Inbox\r\nhello")
     (base / ".exported").write_text("blob1\tInbox/cur/1.1.mailr:2,S\n")
-    assert backup.seed_target(9) == 0
+    assert seed_target(9) == 0
     backup.mark_run(9)
     assert exported_blobs(9) == set()
     assert list(mnt.iterdir()) == []  # nothing written to the local mount point
@@ -233,14 +234,14 @@ def test_backup_target_without_its_marker_is_not_a_backup(tmp_path, monkeypatch)
     # A missing mount point is never created.
     gone = tmp_path / "absent"
     monkeypatch.setattr(get_settings(), "backup_target", str(gone))
-    assert backup.seed_target(9) == 0
+    assert seed_target(9) == 0
     backup.mark_run(9)
     assert not gone.exists()
 
     # With the marker the operator created on the share, the target works.
     monkeypatch.setattr(get_settings(), "backup_target", str(mnt))
     (mnt / backup.TARGET_MARKER).write_text("mailr backup target\n")
-    assert backup.seed_target(9) == 1
+    assert seed_target(9) == 1
     backup.mark_run(9)
     assert exported_blobs(9) == {"blob1"}
     assert health._probe_target(mnt) is None

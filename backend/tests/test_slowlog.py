@@ -122,7 +122,7 @@ async def test_waiting_for_a_pool_connection_shows_and_a_pool_timeout_is_a_warni
 
 
 async def test_the_app_logs_slow_requests_by_default(app):
-    assert get_settings().slow_request_ms == 2000
+    assert get_settings().slow_request_ms == 1000  # bursts under 2 s never reached the log
     assert any(m.cls is slowlog.SlowRequestLog for m in app.user_middleware)
     from mailr.db import engine
 

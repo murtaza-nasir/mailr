@@ -1,5 +1,5 @@
 // The three ways a mail account is connected (backend Connector.mode), with one name and one line
-// each, the same in the setup guide, Settings → Mail → Mail accounts, the add-account wizard and
+// each, the same in the setup guide, Settings → Mail → Accounts → Mail accounts, the add-account wizard and
 // the admin's managed accounts. The words "mirror", "store" and "import" stay internal.
 
 import type { Connector, ConnectorMode } from '../../api/types'

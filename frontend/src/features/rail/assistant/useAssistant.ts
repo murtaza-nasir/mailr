@@ -6,7 +6,9 @@
 // stream drops, the hook re-attaches with GET /agent/chat/{id}/stream?after=<seq>, and if the run
 // is gone it reloads the chat, where an unfinished turn shows as interrupted with Retry.
 
+import { takeDraftEdit } from './editSeq'
 import type { RememberItem } from './MemoryReview'
+import { abortLater } from './abortLater'
 import type { CardHead } from '../../approvals/cardHead'
 import type { ApprovalOpen } from '../../approvals/openTarget'
 import { msgText } from './present/serverText'
@@ -73,6 +75,8 @@ export interface ApprovalCardData {
   grants?: boolean | null
   head?: CardHead | null
   open?: ApprovalOpen | null
+  /** What the approved action answered once it ran (a send: outbox_id, send_at). */
+  result?: Record<string, unknown> | null
 }
 
 
@@ -454,7 +458,9 @@ export function useAssistant(conversationId: number | null) {
       case 'draft_edit': {
         const win = String(d.window ?? '')
         const changes = (d.changes ?? {}) as Record<string, unknown>
-        const applied = useCompose.getState().pushEdit(win, changes)
+        // A replayed stream (re-attached from its start) brings this edit again: apply it once.
+        const fresh = takeDraftEdit(sessionStorage, sessionRef.current ?? '', String(d.draft_id ?? win), typeof d.seq === 'number' ? d.seq : undefined)
+        const applied = fresh ? useCompose.getState().pushEdit(win, changes) : true
         const subject = useCompose.getState().live[win]?.subject
         const edits = Array.isArray(changes.edits) ? (changes.edits as { find: string; replace: string }[]) : []
         const proposed = changes.proposed_recipients ? tr('rail.assistant.useAssistant.recipientsProposedAcceptOrReject') : ''
@@ -856,7 +862,7 @@ export function useAssistant(conversationId: number | null) {
     const id = sessionRef.current
     if (id) void api.post(`/agent/chat/${encodeURIComponent(id)}/stop`, {}).catch(() => undefined)
     // The server ends the turn with what it has; drop the stream only if it does not.
-    setTimeout(() => abortRef.current?.abort(), 8000)
+    abortLater(abortRef, 8000)
   }, [])
 
   const reset = useCallback(() => {

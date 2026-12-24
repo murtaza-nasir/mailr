@@ -114,8 +114,12 @@ async def create_user(db: AsyncSession, email: str, name: str = "", *, password:
         raise ApiError(400, "common.invalid_email")
     if (await db.execute(select(User.id).where(func.lower(User.email) == email))).first():
         raise HTTPException(409, "a user with that email already exists")
+    from mailr.core import auth
+
+    # In the hashing threads (auth.run_hashing): Argon2 takes tens of milliseconds and 64 MiB.
+    hashed = await auth.run_hashing(hash_password, password) if password else None
     u = User(email=email, name=name or email.split("@")[0], role=role,
-             password_hash=hash_password(password) if password else None, oidc_sub=oidc_sub, settings={},
+             password_hash=hashed, oidc_sub=oidc_sub, settings={},
              email_verified=email_verified)
     db.add(u)
     await db.flush()
@@ -489,8 +493,6 @@ async def user_for_oidc_claims(db: AsyncSession, claims: dict, invite_token: str
     `invite_token`: a household invite (core/invites.py) the sign-in started from. An open invite
     for the provider's verified address creates the account even with auto-create off; the
     account is then not marked auto-created, so the auto-create group never locks it out."""
-    from fastapi import HTTPException
-
     s = get_settings()
     sub = str(claims["sub"])
     email = (claims.get("email") or "").lower()
@@ -504,13 +506,11 @@ async def user_for_oidc_claims(db: AsyncSession, claims: dict, invite_token: str
         existing = (await db.execute(select(User).where(func.lower(User.email) == email))).scalar_one_or_none()
         if existing is not None:
             if not verified:
-                raise HTTPException(403, "your sign-in provider has not verified this email address; "
-                                         "ask an administrator to link the account")
+                raise ApiError(403, "auth.email_unverified_link")
             if existing.oidc_sub and existing.oidc_sub != sub:
-                raise HTTPException(403, "this Mailr account is linked to a different sign-in")
+                raise ApiError(403, "auth.linked_to_other_signin")
             if not existing.email_verified:
-                raise HTTPException(403, "this Mailr account was created by sign-up and its address was never "
-                                         "verified; ask an administrator to link it")
+                raise ApiError(403, "auth.signup_unverified")
             existing.oidc_sub = sub
             u = existing
     if u is None and email and verified and invite_token:
@@ -525,7 +525,7 @@ async def user_for_oidc_claims(db: AsyncSession, claims: dict, invite_token: str
         if s.oidc_auto_create_group and s.oidc_auto_create_group not in groups:
             raise ApiError(403, "auth.no_account")
         if not verified:
-            raise HTTPException(403, "your sign-in provider has not verified this email address")
+            raise ApiError(403, "auth.email_unverified")
         u = await create_user(db, email, name, oidc_sub=sub)
         u.oidc_auto_created = True
         created = True
@@ -536,7 +536,7 @@ async def user_for_oidc_claims(db: AsyncSession, claims: dict, invite_token: str
         is_bootstrap = bool(s.bootstrap_admin_email) and u.email.lower() == s.bootstrap_admin_email.lower()
         u.role = "admin" if (s.oidc_admin_group in groups or is_bootstrap) else "user"
     if u.disabled:
-        raise HTTPException(403, "account disabled")
+        raise ApiError(403, "auth.account_disabled")
     if "groups" in claims:
         # The provider is the source of truth for group membership (core/access.py): refreshed at
         # every sign-in. No claim at all leaves the stored groups as they are.

@@ -5,7 +5,7 @@
 // Ambrose tab and the back gesture bring the same chat back (no new request, the reply still there).
 // Web links still open in a new tab. A subject on a review card does the same, and the card comes back
 // with the moves changed on it. The heading of an approval card is a link too: in the chat it does the
-// same, and in the "Waiting for you" bell the bell closes. The model is faked (a canned event stream).
+// same, and in the "Waiting" bell the bell closes. The model is faked (a canned event stream).
 import type { Page } from '@playwright/test'
 import { connectCalendar, conv, expect, test } from '../fixtures'
 
@@ -176,7 +176,7 @@ test('a subject on a review card opens the email over Ambrose; Back to Ambrose r
   const ap = panel(page).locator('.approval')
   await expect(ap.locator('.rv-group.trash h4')).toHaveText('Move to Trash 1')
   await ap.getByRole('button', { name: '1 kept: still useful' }).click()
-  await ap.getByRole('combobox', { name: 'What happens to REI: Member dividend' }).selectOption('archive')
+  await ap.getByRole('combobox', { name: 'Action for REI: Member dividend' }).selectOption('archive')
   await expect(ap.locator('.rv-changed')).toHaveText('1 changed by you')
 
   await ap.getByRole('link', { name: 'E2E Read me' }).click()

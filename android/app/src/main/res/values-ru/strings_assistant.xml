@@ -5,7 +5,7 @@
     <string name="asst_connection_lost">Соединение потеряно.</string>
     <string name="asst_retry">Повторить</string>
     <string name="asst_retry_cd">Повторить: задать тот же вопрос снова</string>
-    <string name="asst_needs_ok">Требуется ваше подтверждение</string>
+    <string name="asst_needs_ok">Ожидает подтверждения</string>
     <string name="asst_failed">Ассистент не справился.</string>
     <string name="asst_suggest_reply">На какие письма мне нужно ответить на этой неделе?</string>
     <string name="asst_suggest_summary">Сводка важных писем за сегодня</string>
@@ -41,7 +41,7 @@
     </plurals>
     <string name="asst_waiting_approval">ожидает подтверждения</string>
     <string name="asst_failed_desc">Ошибка</string>
-    <string name="asst_tool_search_mail">Поиск в вашей почте</string>
+    <string name="asst_tool_search_mail">Поиск в почте</string>
     <string name="asst_tool_passages">Поиск релевантных фрагментов</string>
     <string name="asst_tool_read_conversation">Чтение цепочки</string>
     <string name="asst_tool_read_message">Чтение сообщения</string>
@@ -86,7 +86,7 @@
     <string name="asst_voice_listening">Слушаю…</string>
     <string name="asst_voice_transcribing">Расшифровка…</string>
     <string name="asst_get_model">Загрузить модель</string>
-    <string name="asst_after_approval">После вашего подтверждения</string>
+    <string name="asst_after_approval">После подтверждения</string>
     <string name="asst_step_approved">подтверждено</string>
     <string name="asst_step_denied">отклонено</string>
     <string name="asst_step_expired">истекло</string>
@@ -120,15 +120,15 @@
     <string name="asst_cmd_needs_text">Введите запрос после %1$s, например: %2$s</string>
     <string name="asst_cmd_no_answer">В этом чате пока нет ответа.</string>
     <string name="asst_cmd_no_title">Не удалось создать короткий заголовок. Попробуйте позже.</string>
-    <string name="asst_cmd_local_on">Начиная со следующего сообщения %1$s будет отвечать в этом чате только на локальной модели.</string>
-    <string name="asst_cmd_local_already">Этот чат уже работает только на локальной модели.</string>
+    <string name="asst_cmd_local_on">Начиная со следующего сообщения %1$s будет отвечать в этом чате только с помощью локальной модели.</string>
+    <string name="asst_cmd_local_already">Этот чат уже использует только локальную модель.</string>
     <string name="asst_cmd_local_chip">Только локально</string>
     <string name="asst_cmd_local_off">Прекратить работу только на локальной модели</string>
     <string name="asst_cmd_group_chat">Этот чат</string>
     <string name="asst_cmd_group_add">Добавить</string>
     <string name="asst_cmd_group_ask">Спросить</string>
     <string name="asst_cmd_group_skills">Навыки</string>
-    <string name="asst_cmd_help_hint">Введите / в начале сообщения, чтобы увидеть эти команды при наборе текста.</string>
+    <string name="asst_cmd_help_hint">Введите / в начале сообщения, чтобы видеть команды при наборе текста.</string>
     <string name="asst_cmd_copy_sources">%1$s\n\nИсточники:\n%2$s</string>
     <string name="asst_cmd_copy_failed">Не удалось скопировать ответ.</string>
     <string name="asst_note_saved">Сохранено в заметке</string>
@@ -175,15 +175,15 @@
     </plurals>
     <string name="asst_review_move_trash">В Корзину</string>
     <string name="asst_review_move_archive">Архивировать</string>
-    <string name="asst_review_move_read">Прочитано</string>
+    <string name="asst_review_move_read">Отметить как прочитанное</string>
     <string name="asst_review_move_label">Ярлык «%1$s»</string>
     <string name="asst_review_keep">Оставить</string>
     <string name="asst_review_not_sure">Не уверен</string>
-    <string name="asst_review_move_for">Что произойдет с %1$s</string>
+    <string name="asst_review_move_for">Действие для %1$s</string>
     <string name="asst_review_conversations_from">Цепочки от %1$s</string>
     <string name="asst_review_always_trash">Всегда перемещать в корзину</string>
     <string name="asst_review_always_archive">Всегда архивировать</string>
-    <string name="asst_review_always_read">Всегда помечать как прочитанное</string>
+    <string name="asst_review_always_read">Всегда отмечать как прочитанное</string>
     <string name="asst_review_always_label">Всегда добавлять ярлык «%1$s»</string>
     <string name="asst_review_always_tip">Создать фильтр для будущих писем от %1$s</string>
     <string name="asst_review_filter_made">Фильтр создан</string>
@@ -280,10 +280,10 @@
     <string name="asst_attach">Прикрепить файлы или изображения</string>
     <string name="asst_attach_too_big">%1$s превышает %2$d МБ и не может быть прикреплен.</string>
     <plurals name="asst_attach_limit">
-        <item quantity="one">В письме можно прикрепить не более %1$d файла.</item>
-        <item quantity="few">В письме можно прикрепить не более %1$d файлов.</item>
-        <item quantity="many">В письме можно прикрепить не более %1$d файлов.</item>
-        <item quantity="other">В письме можно прикрепить не более %1$d файлов.</item>
+        <item quantity="one">В сообщении может быть не больше %1$d файла.</item>
+        <item quantity="few">В сообщении может быть не больше %1$d файлов.</item>
+        <item quantity="many">В сообщении может быть не больше %1$d файлов.</item>
+        <item quantity="other">В сообщении может быть не больше %1$d файла.</item>
     </plurals>
     <string name="asst_attach_remove">Удалить %1$s</string>
     <string name="asst_attach_uploading">Прикрепление…</string>

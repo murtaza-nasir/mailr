@@ -305,7 +305,7 @@ class SecurityHardeningTest {
         lateinit var view: View
         compose.setContent {
             view = LocalView.current
-            Button(onClick = { clicks++ }, modifier = Modifier.testTag("allow").refuseObscuredTouches { refused++ }) { Text("Allow once") }
+            Button(onClick = { clicks++ }, modifier = Modifier.testTag("allow").refuseObscuredTouches { refused++ }) { Text("Approve") }
         }
         val b = compose.onNodeWithTag("allow").fetchSemanticsNode().boundsInRoot
         val (x, y) = b.center.x to b.center.y
@@ -434,6 +434,18 @@ class SecurityHardeningTest {
         sessions.clearPendingLogout()
         assertNull(sessions.pendingLogout())
         assertTrue(url.isNotEmpty())
+    }
+
+    /** A second sign-out while offline keeps the first one waiting too, so both sessions end on the server. */
+    @Test fun twoOfflineSignOutsBothWait() {
+        val sessions = SessionStore(app).apply { server = "http://127.0.0.1:9/"; save("first", "c1", "me@x", "Me") }
+        sessions.savePendingLogout(sessions.session.value!!)
+        sessions.save("second", "c2", "me@x", "Me")
+        sessions.savePendingLogout(sessions.session.value!!)
+        assertEquals("second", sessions.pendingLogout()!!.token)
+        assertEquals(listOf("first"), sessions.olderLogouts().map { it.token })
+        sessions.setOlderLogouts(emptyList())
+        assertTrue(sessions.olderLogouts().isEmpty())
     }
 
     // ---------------- Hygiene ----------------

@@ -60,7 +60,7 @@ async function workout(request: APIRequestContext) {
 
 async function openTable(page: Page, id: string, theme: Theme = 'classic', path = '') {
   await page.addInitScript((t) => localStorage.setItem('mailr.uiTheme', t), theme)
-  await page.goto(`/tables/t/${id}${path}`)
+  await page.goto(`/notes/tables/${id}${path}`)
   await expect(page.getByTestId('table-grid')).toBeVisible()
 }
 const cell = (page: Page, r: number, c: number) => page.locator(`[data-testid="table-grid"] [data-r="${r}"][data-c="${c}"]`)
@@ -320,6 +320,28 @@ test('views: sort, filter chips, group, footers, save as view, delete view', asy
   await expect(page.getByText('No rows match these filters')).toBeVisible()
 })
 
+test('retype under a saved filter and total: the view drops them and says so, the table and the Notes grid still open', async ({ page }) => {
+  const t = await workout(page.request)
+  const w = colId(t, 'Weight')
+  const view = t.views[0].id
+  const r = await page.request.patch(`/api/v1/tables/${t.id}/views/${view}`, { data: { spec: { filters: [{ col: w, op: 'gt', value: 70 }], footers: { [w]: 'sum' } } } })
+  expect(r.ok(), await r.text()).toBeTruthy()
+  await openTable(page, t.id)
+  await expect(page.locator('[data-testid="table-grid"] [data-c="0"]').filter({ hasText: 'Tue' })).toHaveCount(0)
+  // ACT column.retype @web.table: Weight becomes text.
+  await page.locator('.tb-head-cell').filter({ hasText: 'Weight' }).getByRole('button', { name: /menu/ }).click()
+  await page.getByRole('menuitem', { name: 'Change type' }).click()
+  await page.getByRole('radio', { name: 'Text' }).click()
+  await page.getByTestId('column-dialog-save').click()
+  await expect(page.locator('.toast').filter({ hasText: 'Filters and totals on Weight that do not work with the new type were taken out of the views.' })).toBeVisible()
+  // Every row shows again (before: the rows answered 422 and the grid stayed empty).
+  await expect.poll(async () => (await rows(page.request, t.id)).length).toBe(3)
+  await expect(page.locator('[data-testid="table-grid"] [data-c="0"]').filter({ hasText: 'Tue' })).toHaveCount(1)
+  // The Notes grid lists the table (before: GET /notes failed and the page showed no notes at all).
+  await page.goto('/notes/tables')
+  await expect(page.locator('.nt-card[data-kind="table"]').filter({ hasText: 'E2E Workouts' })).toBeVisible()
+})
+
 test('columns: add, rename, retype with the preview, options, settings, reorder, primary, delete and restore', async ({ page }) => {
   const t = await workout(page.request)
   await openTable(page, t.id)
@@ -381,7 +403,7 @@ for (const theme of THEMES) {
     await page.keyboard.press('Control+Enter')
     const form = page.getByTestId('row-form')
     await expect(form).toBeVisible()
-    await expect(page).toHaveURL(new RegExp(`/tables/t/${t.id}/r/${r0.id}$`))
+    await expect(page).toHaveURL(new RegExp(`/notes/tables/${t.id}/r/${r0.id}$`))
     // A field saves on its own.
     await form.locator('#f-' + colId(t, 'Item')).fill('Monday')
     await form.locator('#f-' + colId(t, 'Item')).press('Enter')
@@ -454,9 +476,8 @@ test('history, Deleted rows and restore to a point in time', async ({ page }) =>
 
 test('CSV: import into a new table with the detected types, append, export the view', async ({ page }) => {
   await page.goto('/notes/tables')
-  await page.getByRole('button', { name: 'New table', exact: true }).click()
-  await page.getByRole('button', { name: 'Import CSV' }).click()
-  // ACT table.import_csv @web.notes
+  // ACT table.import_csv @web.notes: the Tables view's bar has Import CSV.
+  await page.getByTestId('tables-import-csv').click()
   await page.getByRole('textbox', { name: 'CSV text' }).fill('Date,Item,Amount\n2026-10-01,Coffee,$3.50\n2026-10-02,Lunch,$12\n2026-10-03,Snack,about 2\n')
   await page.getByRole('button', { name: 'Preview' }).click()
   await expect(page.getByTestId('import-preview')).toBeVisible()
@@ -526,10 +547,42 @@ test('header: rename, colour, link to an email, duplicate, delete with a CSV cop
   await expect(page).toHaveURL(/\/notes\/tables$/)
 })
 
+test('the Tables view and a table show table verbs: the bar, the header ⋮ and the Office ribbon', async ({ page }) => {
+  const t = await workout(page.request)
+  await page.addInitScript(() => localStorage.setItem('mailr.uiTheme', 'office'))
+  await page.goto('/notes/tables')
+  const bar = page.getByTestId('notes-capture')
+  await expect(bar.getByRole('button', { name: 'New table…' })).toBeVisible()
+  await expect(bar.getByRole('button', { name: 'Import CSV' })).toBeVisible()
+  // None of the Notes capture icons: list, table, template, group list.
+  await expect(bar.getByRole('button')).toHaveCount(2)
+  await expect(page.getByTestId('notes-from-template')).toHaveCount(0)
+  // The header's ⋮ imports a CSV file here, not Google Keep.
+  await page.getByTestId('notes-more').click()
+  await expect(page.getByRole('menuitem', { name: 'Import CSV' })).toBeVisible()
+  await expect(page.getByRole('menuitem', { name: /Google Keep/ })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  // The ribbon: a Tables tab with New table and Import CSV, no Pin, Archive or Labels.
+  const ribbon = page.locator('.ribbon[data-ribbon="tables"]')
+  await expect(ribbon.getByRole('tab', { name: 'Tables' })).toBeVisible()
+  for (const name of ['Pin', 'Archive', 'Labels']) await expect(ribbon.getByRole('button', { name, exact: true })).toHaveCount(0)
+  await ribbon.getByRole('button', { name: 'Import CSV' }).click()
+  await expect(page.getByRole('dialog', { name: 'Import a CSV file' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  // The same verbs on one table; New table opens the column builder there.
+  await page.goto(`/notes/tables/${t.id}`)
+  await expect(page.getByTestId('table-grid')).toBeVisible()
+  await ribbon.getByRole('button', { name: 'New table' }).click()
+  await expect(page.getByTestId('new-table')).toBeVisible()
+  // The Notes view keeps the Notes ribbon.
+  await page.goto('/notes')
+  await expect(page.locator('.ribbon[data-ribbon="notes"]').getByRole('button', { name: 'Pin', exact: true })).toBeVisible()
+})
+
 test('a phone: the card list, a new row with Save and add another, the full-screen row form', async ({ page }) => {
   const t = await workout(page.request)
   await page.setViewportSize({ width: 390, height: 800 })
-  await page.goto(`/tables/t/${t.id}`)
+  await page.goto(`/notes/tables/${t.id}`)
   const list = page.getByTestId('table-phone')
   await expect(list.locator('.tb-phone-row')).toHaveCount(3)
   await expect(list.locator('.tb-phone-row').first()).toContainText('Mon')

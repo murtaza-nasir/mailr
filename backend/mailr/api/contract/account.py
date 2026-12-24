@@ -57,6 +57,11 @@ class SetupInfo(Out):
     url: str
 
 
+class SignInInfo(Out):
+    password: bool = Field(description="The user signs in with a password that Change password can change "
+                                        "(they have one and password sign-in is on).")
+
+
 class Features(Out):
     transcribe: bool
     # Store mode can be chosen for a mail account: off while the daily mail export is off.
@@ -64,6 +69,8 @@ class Features(Out):
     # False: deletion at the provider in store mode is not checked against the mail export
     # (MAILR_STORE_BACKUP_CHECK=false).
     store_backup_check: bool
+    # The largest attachment POST /uploads takes (MAILR_MAX_ATTACHMENT_BYTES).
+    max_attachment_bytes: int | None = None
 
 
 class Me(Out):
@@ -82,5 +89,6 @@ class Me(Out):
     picture: AccountPicture = absent()
     access: Untyped = absent(description="What the user's access policy allows.")
     setup: SetupInfo = absent()
+    sign_in: SignInInfo = absent()
     version: str = absent(description="The server's version: the release it was built from (MAILR_RELEASE), "
                                       "else the package version.")

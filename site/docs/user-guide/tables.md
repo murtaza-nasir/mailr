@@ -2,7 +2,7 @@
 
 A table is a small typed list in the Notes app, such as a workout log, a filament inventory or an
 expense log. Each column has a type, and every cell is checked against its column. A
-table holds up to 50 columns and 10,000 rows. Larger data belongs in a spreadsheet.
+table holds up to 50 columns and 10,000 rows. For larger data, use a spreadsheet.
 
 ![A workout log with options, dates, numbers, checkboxes and footer totals](../assets/shots/tables-grid.png)
 
@@ -16,13 +16,16 @@ table holds up to 50 columns and 10,000 rows. Larger data belongs in a spreadshe
 
 <!-- covers: table.create table.import_csv -->
 
-- Click the table button in the bar above the grid (**New table**). Give the table a name and its
-  columns: a name and a type for each. **Log** and **Inventory** are starting sets of common columns.
+- In **Tables**, click **New table…** in the bar above the grid. In the other views of Notes, click
+  the table button in that bar (**New table**). In the Workspace style, the ribbon's **Tables** tab
+  also has **New table** and **Import CSV**. Give the table a name and its columns: a name and a type
+  for each. **Log** and **Inventory** are starting sets of common columns.
   Without changes, the table has one text column, **Name**.
 - In the command palette (`Ctrl + K`), type **New table: Workouts**.
 - Use **New from template** above the grid to start a table from a template: the **Expenses** starter, or
   a table you saved as a template ([Notes: Templates](notes.md#templates)).
-- Use **Import CSV** in the same dialog to make a table from a CSV file (see below).
+- Use **Import CSV** in the same dialog, or in the bar above the grid in **Tables**, to make a table
+  from a CSV file (see below).
 
 ## Column types
 
@@ -38,11 +41,11 @@ table holds up to 50 columns and 10,000 rows. Larger data belongs in a spreadshe
 | Multi-select | Several options | The same menu, with checkboxes |
 | Link | Rows of a table, emails, events, tasks, or notes and tables | A search picker |
 
-A value that does not fit its column is kept as text, with a warning mark. The tooltip shows what
-went wrong ("Not a number: 'about 80'"). It is replaced by the next valid value.
+A value that does not fit its column is kept as text, with a warning mark. The tooltip shows the
+problem ("Not a number: 'about 80'"). It is replaced by the next valid value.
 
 A link to something you cannot see is shown as **Not shared with you**. A link to something
-deleted is shown as **Deleted**, and comes back if it is restored. The rows that link to a row are listed under
+deleted is shown as **Deleted**, and is shown again if the item is restored. The rows that link to a row are listed under
 **Links → Linked from** in its form, and those that link to an email, an event or a task on that item.
 
 How a date such as 12/10 is read, and the currency of a new currency column, are set under
@@ -52,15 +55,15 @@ How a date such as 12/10 is read, and the currency of a new currency column, are
 
 <!-- covers: row.add row.edit row.delete row.duplicate row.move row.bulk_edit row.bulk_delete -->
 
-The first column holds the name of each row and stays in place when you scroll sideways. Click a cell to focus
+The first column holds the name of each row and is kept in place when you scroll sideways. Click a cell to focus
 it and start typing to change it. Click **+ New row** at the bottom to add a row. In a view
-with filters the new row is given their values, so it stays in view. A date column named **Date** is
+with filters the new row is given their values, so it is kept in view. A date column named **Date** is
 filled with today.
 
 | Key | Action |
 |---|---|
 | Arrows | Move the focused cell |
-| `Enter`, `F2` | Edit the cell; `Enter` again saves and moves down |
+| `Enter`, `F2` | Edit the cell; press `Enter` again to save and move down |
 | `Tab`, `Shift + Tab` | Save and move right or left |
 | Typing | Start editing with that character |
 | `Esc` | Cancel the edit; then clear the selection |
@@ -83,15 +86,15 @@ Right-click a cell for **Earlier values**, **Copy**, **Paste**, **Clear**, **Ins
 in the manual order.
 
 Every change is followed by a toast with **Undo** for 7 seconds. A paste, an import or a bulk change is undone
-as one step. Several edits to one row in a few seconds share one toast, such as "Hotel row changed",
+as one step. Several edits to one row in a few seconds are shown in one toast, such as "Hotel row changed",
 and all of them are put back with its **Undo**.
 
 ## The row form
 
 <!-- covers: row.history row.restore_version -->
 
-Press `Ctrl + Enter` or `o`, or tap a row on a phone, to open its form. It appears where
-details appear in your style. Each field is saved on its own.
+Press `Ctrl + Enter` or `o`, or tap a row on a phone, to open its form. The form is shown in the
+place for details in the current style. Each field is saved on its own.
 
 ![The row form of a workout, with a value kept as text](../assets/shots/tables-row-form.png)
 
@@ -111,7 +114,7 @@ From the ⌄ menu on a column's header you sort, filter, group or hide by that c
 - **Rename**, **Settings** (decimals, number format, currency, long text, required), **Options**
   (add, rename, recolour, reorder, merge or delete the options of a select column).
 - **Change type**, with a preview first: "48 cells convert, 3 do not (kept as text)". After an undo, the
-  old type and the old values are back. A link column keeps its type.
+  old type and the old values are restored. The type of a link column is kept.
 - **Insert left**, **Insert right**, and **Make primary**: the primary column holds each row's name in
   links, history and on a phone.
 - **Delete**, with the number of values and a CSV copy offered first. A deleted column can be
@@ -127,10 +130,10 @@ edge to fit the content.
 The bar above the grid holds the views of the table, and **Sort**, **Filter**, **Group**,
 **Columns** and **Footer**:
 
-- **Sort** by up to three columns. Empty cells always come last. Without a sort, rows keep the
-  order you give them by hand.
+- **Sort** by up to three columns. Empty cells are always listed last. Without a sort, rows are kept
+  in the order you give them by hand.
 - **Filter** with the operators of each type: contains, is, between, in the last 7 days, is any
-  of, links to, is empty, and more. All filters must match. Dates such as "today" stay relative.
+  of, links to, is empty, and more. All filters must match. Dates such as "today" are kept relative.
   The active filters are shown as chips; click × to clear one.
 - **Group** by a select, multi-select, checkbox, date (by day, week, month or year) or single link
   column. Each group has its count and footers.
@@ -163,27 +166,27 @@ Under ⋮:
 
 <!-- covers: table.export_csv table.export_xlsx -->
 
-With **Import CSV** (in a table's ⋮, or in the New table dialog) you bring in a file or pasted text: UTF-8 or
+With **Import CSV** (in a table's ⋮, in the bar and the ⋮ of **Tables**, or in the New table dialog) you bring in a file or pasted text: UTF-8 or
 Latin-1, separated by commas, semicolons or tabs. The preview shows the first 20 rows and the type
 found for each column with the share of values that fit ("Number · 98%"). Change a type, or skip a
 column. Rows added to an existing table are matched to its columns by name; other columns are added.
-Values that do not convert are kept as text with a warning mark. At the end, "Imported 480
+Values that cannot be converted are kept as text with a warning mark. At the end, "Imported 480
 rows · 3 cells kept as text" is shown, with **Undo**.
 
 ![The CSV import preview with the types found for each column](../assets/shots/tables-import.png)
 
 With **Export CSV** you save the current view (its filters, sort and visible columns) or the whole table.
-Numbers come without separators, dates in ISO form, and the currency in the header ("Amount
+Numbers are written without separators, dates in ISO form, and the currency in the header ("Amount
 (USD)"). Tick the spreadsheet option to add a byte-order mark (required by some spreadsheet programs).
-Text that a spreadsheet would read as a formula (it starts with `=`, `+`, `-` or `@`) gets an
-apostrophe in front, so a cell such as `=HYPERLINK(…)` stays text when the file is opened. Negative
+Text that would be read as a formula in a spreadsheet (text that starts with `=`, `+`, `-` or `@`)
+is given an apostrophe in front, so a cell such as `=HYPERLINK(…)` is kept as text when the file is opened. Negative
 numbers are left as they are.
 
 With **Export to Excel (.xlsx)** you save the current view or the whole table as a workbook for
-Excel, LibreOffice or Google Sheets. The cells keep their types: numbers and amounts stay numbers
+Excel, LibreOffice or Google Sheets. The cell types are kept: numbers and amounts are written as numbers
 (an amount in its currency's format), dates and times are dates, checkboxes are TRUE or FALSE,
 several options are joined with "; ", and links are shown by their titles. Text is always
-saved as text, never as a formula. The header row is bold and stays
+saved as text, never as a formula. The header row is bold and is kept
 in place as you scroll. To export the whole table, you can also use the ⋮ menu of a table's card in Notes.
 
 ## The table itself
@@ -193,17 +196,17 @@ in place as you scroll. To export the whole table, you can also use the ⋮ menu
 Click the name to rename the table. From the header you also pin the table, set its colour and labels,
 and link it to an email, an event, a task or a recording: search for it, or paste its Mailr address.
 The table is listed in the links of the email, event, task or recording in turn. ⋮ has **Duplicate**,
-**Save as template** (the columns, with no rows), **Archive** and **Delete**. A deleted table stays in Trash for 30 days with its
+**Save as template** (the columns, with no rows), **Archive** and **Delete**. A deleted table is kept in Trash for 30 days with its
 rows, views and links; a CSV copy is offered first. In Trash, restore it or delete it forever.
 
-## On your calendar
+## Table dates on the calendar
 
 <!-- covers: table.on_calendar -->
 
 The dates of a table with a date column, such as birthdays, bin days or a lending log, can be shown on the calendar.
 In the table's ⋮ menu, under **On your calendar**, choose the date column (**Show Day dates**). Each
 row with a date is shown on that day as an all-day chip with the row's title, beside your events. Click a
-chip to open the row. A date-and-time column is shown by its date. Only your own calendar changes, even on a shared table. Choose **Not on the calendar** to take the dates off.
+chip to open the row. A date-and-time column is shown by its date. Only your own calendar is changed, even on a shared table. Choose **Not on the calendar** to take the dates off.
 
 ![Birthdays from a table on the month view](../assets/shots/tables-calendar.png)
 
@@ -223,9 +226,9 @@ After **Save** the form is cleared for the next row.
 
 <!-- covers: table.local_only table.presence -->
 
-**Local models only** in the ⋮ menu works for a table as for a note ([Local models
-only](notes.md#local-models-only)). While someone else has a shared table open, the table shows "Dana
-is in this table".
+**Local models only** in the ⋮ menu has the same effect for a table as for a note ([Local models
+only](notes.md#local-models-only)). While someone else has a shared table open, "Dana is in this
+table" is shown on the table.
 
 ## Share a table
 
@@ -242,12 +245,12 @@ editing" while another person writes.
 ## On a phone
 
 The table is a list of cards: the first column in bold and the phone columns under it. View chips
-and filter chips sit at the top, the footers at the bottom. Tap **+** for an empty form; with **Save and
-add another** it stays open for logging several rows. Tap a row to open its form full screen.
+and filter chips are at the top, the footers at the bottom. Tap **+** for an empty form; with **Save and
+add another** the form is kept open for logging several rows. Tap a row to open its form full screen.
 
 ![A table on a phone as a list of cards](../assets/shots/tables-phone.png)
 
 ## Ambrose
 
-The assistant, Ambrose, reads and changes your tables with your own access. Answers cite a table or a row;
-click the chip to open the table with that row's form.
+Tables are read and changed by the assistant, Ambrose, with your own access. In answers, a table or
+a row is cited as a chip; click the chip to open the table with that row's form.

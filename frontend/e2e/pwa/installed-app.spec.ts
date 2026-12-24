@@ -137,7 +137,7 @@ test('offline: the app starts and a conversation read before opens; one never op
   await expect(page.frameLocator('iframe[title="Message body"]').last().getByText('Body of E2E Read me.')).toBeVisible()
   await page.goBack()
   await row(page, 'E2E Important me').click()
-  await expect(page.locator('.conv-offline')).toContainText(/You're offline|Can't reach Mailr/)
+  await expect(page.locator('.conv-offline')).toContainText(/Retry|Can't reach Mailr/)
   await context.setOffline(false)
 })
 
@@ -152,7 +152,7 @@ test('offline changes wait on the device, survive a restart and are sent when ba
   await context.setOffline(true)
   const width = page.viewportSize()!.width
   await drag(row(page, 'E2E Move me'), width * 0.6, 0)
-  await expect(page.getByText("Queued until you're back online.")).toBeVisible()
+  await expect(page.getByText('Queued until online.')).toBeVisible()
   await expect(rows(page).filter({ hasText: 'E2E Move me' })).toHaveCount(0)
   await expect(page.getByTestId('pending-chip')).toContainText('1 pending change')
 

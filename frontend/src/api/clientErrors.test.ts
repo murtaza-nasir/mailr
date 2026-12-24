@@ -15,14 +15,14 @@ describe('error answers that are not JSON', () => {
     const e = (await api.get('/labels').catch((x: unknown) => x)) as ApiError
     expect(e).toBeInstanceOf(ApiError)
     expect(e.status).toBe(502)
-    expect(e.message).toBe('Mailr is restarting or cannot be reached. Try again in a moment.')
+    expect(e.message).toBe("Mailr is restarting or can't be reached. Try again in a moment.")
     expect(e.message).not.toMatch(/<|html|openresty/i)
   })
 
   it('another plain-text error gives its status only', async () => {
     answer(500, 'Internal Server Error', 'text/plain')
     const e = (await api.get('/labels').catch((x: unknown) => x)) as ApiError
-    expect(e.message).toBe('The server could not do this (error 500).')
+    expect(e.message).toBe('Server error (500).')
   })
 
   it('a JSON error keeps its own message', async () => {

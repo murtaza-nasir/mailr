@@ -288,32 +288,31 @@ async def set_share(db: AsyncSession, actor: User, kind: str, obj: Any, principa
     (`_visible`) is answered as if there were no such account."""
     access = _access(kind)
     lv = access.level(actor, obj)
-    what = noun(kind, obj)
     if level is not None and level not in acl.SHARE_LEVELS:
         raise HTTPException(422, "The level is view, edit or share.")
     if acl.RANK[lv] < acl.RANK["share"]:
         owner = await _owner_name(db, obj)
-        raise HTTPException(403, f"{owner} has not let you share “{name_of(kind, obj)}”.")
+        raise ApiError(403, "sharing.not_allowed", owner=owner, name=name_of(kind, obj))
     pol = await policy(db)
     if level is not None and pol == "nobody":
-        raise HTTPException(403, "Sharing is turned off on this server. You can still stop sharing.")
+        raise ApiError(403, "sharing.off_can_stop")
     label = principal
     if principal_kind == "user":
         other = await db.get(User, int(principal))
         if other is None or not await _visible(db, actor, kind, obj, other, email):
-            raise HTTPException(404, "That person is not on this server.")
+            raise ApiError(404, "sharing.no_such_person")
         if other.id == obj.owner_user_id:
-            raise HTTPException(400, f"That person owns this {what}.")
+            raise ApiError(400, "sharing.person_owns")
         if other.id == actor.id:
-            raise HTTPException(400, "Only the owner can change your access.")
+            raise ApiError(400, "sharing.own_access")
         label = person(other)["name"]
         if level is not None and (other.disabled or not allowed_by(pol, actor, other)):
-            raise HTTPException(403, f"You cannot share with {label} on this server.")
+            raise ApiError(403, "sharing.cannot_share_with", name=label)
     else:
         if level is not None and principal not in effective_groups(actor):
-            raise HTTPException(403, "You can share only with groups you are in.")
+            raise ApiError(403, "sharing.own_groups_only")
         if principal == obj.owner_group:
-            raise HTTPException(400, f"This {what} belongs to that group already.")
+            raise ApiError(400, "sharing.group_owns_already")
     row = (await db.execute(select(NoteShare).where(
         NoteShare.item_kind == kind, NoteShare.item_id == obj.id, NoteShare.principal_kind == principal_kind,
         NoteShare.principal == principal).with_for_update())).scalar_one_or_none()
@@ -339,7 +338,7 @@ async def set_share(db: AsyncSession, actor: User, kind: str, obj: Any, principa
         if not active:
             n = len([r for r in acl.acl_of(obj) if r[2] in acl.SHARE_LEVELS and not r[3]])
             if n >= MAX_PEOPLE:
-                raise HTTPException(400, f"A {what} can be shared with at most {MAX_PEOPLE} people and groups.")
+                raise ApiError(400, "sharing.limit", max=MAX_PEOPLE)
         if row is None:
             row = NoteShare(item_kind=kind, item_id=obj.id, principal_kind=principal_kind, principal=principal,
                             level=level, created_by=actor.id)
@@ -395,16 +394,14 @@ async def _notices(db: AsyncSession, kind: str, obj: Any, actor: User, principal
 
 async def leave(db: AsyncSession, user: User, kind: str, obj: Any) -> dict[str, Any]:
     """ACT note.leave, table.leave: the item leaves this sharee's own notes (not anyone else's)."""
-    from mailr.notes.actions import undo
+    from mailr.notes.actions import said, undo
 
     access = _access(kind)
     lv = access.level(user, obj)
-    what = noun(kind, obj)
     if lv == "owner":
-        raise HTTPException(400, f"You own this {what}. Stop sharing it, or move it to Trash.")
+        raise ApiError(400, "sharing.you_own")
     if obj.owner_group is not None and obj.owner_group in effective_groups(user):
-        raise HTTPException(403, f"This {what} belongs to the {obj.owner_group} group. "
-                                 "It leaves your notes when you leave the group.")
+        raise ApiError(403, "sharing.group_owns", group=obj.owner_group)
     if lv == "none":
         raise ApiError(404, f"common.{kind}_not_found", fallback=f"{kind} not found")
     before = await _audience(db, kind, obj)
@@ -419,7 +416,8 @@ async def leave(db: AsyncSession, user: User, kind: str, obj: Any) -> dict[str, 
         row.left_at = now
     await share_notices.drop(db, NOTICES, user.id, path_of(kind, obj))
     await _tell(db, kind, obj, before, user)
-    return {"ok": True, "undo": undo("POST", f"/{kind}s/{obj.pid}/shares/me", None, f"Removed “{name_of(kind, obj)}”")}
+    return {"ok": True, "undo": undo("POST", f"/{kind}s/{obj.pid}/shares/me", None,
+                                     said("left_share", name=name_of(kind, obj)))}
 
 
 async def rejoin(db: AsyncSession, user: User, kind: str, pid: str) -> dict[str, Any]:
@@ -450,16 +448,15 @@ async def move_to_group(db: AsyncSession, actor: User, kind: str, obj: Any, grou
     """ACT note.move_group, table.move_group: the owner moves the item into one of their groups;
     its creator or an admin moves it out again, back to its creator when they are still here."""
     access = _access(kind)
-    what = noun(kind, obj)
     before = await _audience(db, kind, obj)
     if group is not None:
         group = group.strip()[:200]
         if await policy(db) == "nobody":
-            raise HTTPException(403, "Sharing is turned off on this server.")
+            raise ApiError(403, "sharing.off")
         if access.level(actor, obj) != "owner":
-            raise HTTPException(403, f"Only the owner moves this {what} to a group.")
+            raise ApiError(403, "sharing.owner_moves")
         if group not in effective_groups(actor):
-            raise HTTPException(403, "You can move it only to a group you are in.")
+            raise ApiError(403, "sharing.own_group_move")
         if obj.created_by is None:
             obj.created_by = actor.id
         obj.owner_user_id, obj.owner_group = None, group
@@ -468,12 +465,11 @@ async def move_to_group(db: AsyncSession, actor: User, kind: str, obj: Any, grou
                                                  NoteShare.principal_kind == "group", NoteShare.principal == group))
     else:
         if obj.owner_group is None:
-            raise HTTPException(400, f"This {what} does not belong to a group.")
+            raise ApiError(400, "sharing.no_group")
         creator = await db.get(User, obj.created_by) if obj.created_by else None
         if not ((creator is not None and creator.id == actor.id and access.level(actor, obj) != "none")
                 or is_admin(actor)):
-            raise HTTPException(403, f"Only the person who made this {what} or an administrator moves it out of "
-                                     "the group.")
+            raise ApiError(403, "sharing.creator_moves")
         owner = creator if creator is not None and not creator.disabled else actor
         obj.owner_group, obj.owner_user_id = None, owner.id
         await db.execute(delete(NoteShare).where(NoteShare.item_kind == kind, NoteShare.item_id == obj.id,
@@ -506,9 +502,9 @@ async def check_group_create(db: AsyncSession, user: User, group: str | None) ->
     if group is None:
         return
     if group not in effective_groups(user):
-        raise HTTPException(403, "You can make notes only in groups you are in.")
+        raise ApiError(403, "sharing.make_in_own_groups")
     if await policy(db) == "nobody":
-        raise HTTPException(403, "Sharing is turned off on this server.")
+        raise ApiError(403, "sharing.off")
 
 
 async def drop_item(db: AsyncSession, kind: str, item_id: int) -> None:
@@ -527,3 +523,34 @@ async def user_removed(db: AsyncSession, user: User) -> None:
         await db.execute(delete(NoteShare).where(NoteShare.item_kind == kind, NoteShare.item_id.in_(ids)))
         await db.execute(delete(NoteViewerState).where(NoteViewerState.item_kind == kind,
                                                        NoteViewerState.item_id.in_(ids)))
+    await _hand_over_group_items(db, user)
+
+
+async def _hand_over_group_items(db: AsyncSession, user: User) -> None:
+    """Group-owned notes and tables the user made stay with the group: another member (else
+    another user) becomes their maker, and their version history moves along, so the group can
+    still open them and the nightly export keeps them. Being the maker gives no access by itself."""
+    from sqlalchemy import text, update
+
+    from mailr.tables.models import DataTable
+
+    others = (await db.execute(select(User).where(User.id != user.id).order_by(User.disabled, User.id))).scalars().all()
+    if not others:
+        return
+    for kind, model, sub_kind, sub_sql in (
+            ("note", Note, "checkitem", "SELECT i.id FROM note_items i JOIN notes n ON n.id = i.note_id "
+                                        "WHERE n.pid = ANY(:pids)"),
+            ("table", DataTable, "row", "SELECT r.id FROM table_rows r JOIN tables t ON t.id = r.table_id "
+                                        "WHERE t.pid = ANY(:pids)")):
+        items = (await db.execute(select(model).where(model.owner_group.is_not(None), model.created_by == user.id))
+                 ).scalars().all()
+        by_heir: dict[int, list[str]] = {}
+        for it in items:
+            heir = next((u for u in others if not u.disabled and it.owner_group in effective_groups(u)), others[0])
+            by_heir.setdefault(heir.id, []).append(it.pid)
+        for heir_id, pids in by_heir.items():
+            await db.execute(text(
+                f"UPDATE item_versions SET user_id = :h WHERE user_id = :u AND ((kind = :k AND item_id = ANY(:pids)) "
+                f"OR (kind = :sk AND item_id IN (SELECT id::text FROM ({sub_sql}) s)))"),
+                {"h": heir_id, "u": user.id, "k": kind, "sk": sub_kind, "pids": pids})
+            await db.execute(update(model).where(model.pid.in_(pids)).values(created_by=heir_id))

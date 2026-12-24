@@ -23,10 +23,18 @@ test.describe('two accounts', () => {
     // One line: no taller than a navigation row.
     expect((await hint(page).boundingBox())!.height).toBeLessThan(40)
     expect(await hint(page).getByRole('link').evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true)
+    // A tip at the foot of the navigation, not a line among the folders: after the last folder
+    // and the labels, with nothing navigable below it but the labels' own rows.
+    const nav = page.getByRole('navigation', { name: 'Mailboxes' })
+    expect(await nav.evaluate((n) => {
+      const h = n.querySelector('[data-testid="acct-folders-hint"]')!
+      const more = [...n.querySelectorAll('.nav-item')].find((x) => /^(More|Less)$/.test(x.textContent!.trim()))!
+      return !!(more.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING) && h === n.querySelector('.nav')!.lastElementChild
+    })).toBe(true)
     await expect(page.getByTestId('nav-accounts')).toHaveCount(0)
 
     await hint(page).getByRole('link', { name: 'Show each account separately' }).click()
-    await expect(page).toHaveURL(/\/settings\/mail\/inbox#account-folders$/)
+    await expect(page).toHaveURL(/\/settings\/mail\/labels#account-folders$/)
     const box = page.locator('#set-account-folders')
     await expect(box).toBeInViewport()
     await box.getByRole('checkbox', { name: /Show each account separately/ }).check()
@@ -49,6 +57,8 @@ test.describe('two accounts', () => {
       await page.addInitScript((x) => localStorage.setItem('mailr.uiTheme', x), t)
       await page.goto('/mail/inbox')
       await expect(page.locator(nav).getByTestId('acct-folders-hint')).toBeVisible()
+      // At the foot of the folder column.
+      expect(await page.locator(nav).evaluate((n) => n.lastElementChild?.getAttribute('data-testid'))).toBe('acct-folders-hint')
     }
     await page.addInitScript(() => localStorage.setItem('mailr.uiTheme', 'cards'))
     await page.goto('/mail/inbox')

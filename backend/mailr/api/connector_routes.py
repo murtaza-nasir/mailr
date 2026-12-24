@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import re
 import secrets as pysecrets
+import shutil
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -280,6 +281,18 @@ async def _check_running_imports(db: AsyncSession, user_id: int) -> None:
         raise ApiError(429, "accounts.imports_running", max=limit)
 
 
+def _import_files(c: Connector) -> list[Path]:
+    """The upload of a file account and its unpack folder, when they are in the import folder."""
+    root = imports_root(c.user_id).resolve()
+    out = [root / f".extract-{c.id}"]
+    path = Path(str((c.config or {}).get("path") or ""))
+    if str(path):
+        rp = (path if path.is_absolute() else root / path).resolve()
+        if root in rp.parents:
+            out.append(rp)
+    return [f for f in out if f.exists()]
+
+
 def _check_import_path(p: Principal, cfg: dict) -> None:
     path = Path(str(cfg.get("path") or ""))
     root = imports_root(p.user_id).resolve()
@@ -550,8 +563,15 @@ async def delete(cid: int, p: Principal = Depends(current), db: AsyncSession = D
     if c.kind in ("imap", "gmail", "file"):
         # Messages stay; the account's refs leave upstream.copies (connector.forget_refs).
         await enqueue(db, "connector.forget_refs", {"connector_id": c.id, "user_id": c.user_id}, user_id=c.user_id)
+    files = _import_files(c) if c.kind == "file" else []
     await db.delete(c)
     await db.commit()
+    # The upload and the unpacked copy leave the user's import space; mail already imported stays.
+    for f in files:
+        if f.is_dir():
+            shutil.rmtree(f, ignore_errors=True)
+        else:
+            f.unlink(missing_ok=True)
     from mailr.core import sidebar
 
     sidebar.forget_user(p.user_id)  # the navigation's account list

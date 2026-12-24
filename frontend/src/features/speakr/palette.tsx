@@ -17,7 +17,7 @@ import { toast } from '../../stores/ui'
 import { startFollowUp } from './actions'
 import { speakrKeys, useRecordingList, useSpeakrStatus, type Recording } from './api'
 import { useRecordingSheet } from './store'
-import { t, appLocale } from '../../i18n'
+import { t, dateLocale } from '../../i18n'
 
 export interface RecordingPaletteItem {
   id: string
@@ -86,7 +86,7 @@ export function useRecordingPaletteItems(q: string, setQ: (s: string) => void): 
     if (mode !== null) {
       return (list.data?.items ?? []).slice(0, 8).map((r) => ({
         id: `rec:item:${r.connector_id}:${r.recording_id}`, section: 'Recordings' as const, label: t('speakr.palette.openRecording2', { title: r.title || t('common.untitled') }),
-        hint: r.meeting_date ? new Date(r.meeting_date).toLocaleDateString(appLocale(), { month: 'short', day: 'numeric' }) : undefined,
+        hint: r.meeting_date ? new Date(r.meeting_date).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' }) : undefined,
         icon: <Play />, run: () => useRecordingSheet.getState().show(r.connector_id, r.recording_id),
       }))
     }

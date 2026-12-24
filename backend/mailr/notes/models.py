@@ -69,6 +69,7 @@ class Note(Base):
     # The top group (items with no section) has an order mode and learned state like a section.
     top_order_mode: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")
     top_learned_through: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    top_learned_id: Mapped[int | None] = mapped_column(BigInteger)  # the last check taken in
     top_trips: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     import_key: Mapped[str | None] = mapped_column(String(100))  # the source's id when imported
     # A repeating checklist (notes/repeat.py): the rule, the setter's zone, the next and last reset.
@@ -166,6 +167,7 @@ class NoteSection(Base):
     order: Mapped[str] = mapped_column(String(64))
     order_mode: Mapped[str] = mapped_column(String(10), default="manual", server_default="manual")
     learned_through: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    learned_id: Mapped[int | None] = mapped_column(BigInteger)  # the last check taken in
     trips: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = _now()
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

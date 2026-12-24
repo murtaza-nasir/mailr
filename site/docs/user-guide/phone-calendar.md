@@ -1,31 +1,31 @@
-# Your Mailr calendar on iPhone, Mac, Android, Thunderbird and KOrganizer
+# The Mailr calendar on iPhone, Mac, Android, Thunderbird and KOrganizer
 
 Mailr calendars, task lists and contacts can be used in other calendar and contacts apps: Calendar, Reminders and Contacts on an iPhone, iPad or Mac, any calendar app on
 Android through DAVx5, and Thunderbird or KOrganizer on a computer. Changes are synchronised in both
-directions: an event added on the phone appears in Mailr, and an event added in Mailr appears on the
+directions: an event added on the phone is shown in Mailr, and an event added in Mailr is shown on the
 phone.
 
-These apps can connect only when:
+A connection from these apps is possible only when:
 
-- the account has a **Mailr calendar** (it is listed under **Settings → Calendar & tasks**), and
+- the account has a **Mailr calendar** (it is listed under **Settings → Calendar & tasks → Accounts**), and
 - the administrator has turned on phone access. Otherwise a note about it is shown in the section below.
 
-The Mailr app for Android shows the calendars without any setup; this page applies only to other apps.
+In the Mailr app for Android, the calendars are shown without any setup; this page applies only to other apps.
 
 ## Make an app password
 
-Each device gets its own app password. It is valid for your calendars, task lists and contacts
-only. Your mail cannot be opened with it, and your calendars cannot be shared with other people
-through it.
+Each device has its own app password. An app password is valid for calendars, task lists and
+contacts only. Mail cannot be opened with an app password, and calendars cannot be shared with other
+people through it.
 The Mailr password is not accepted in these apps.
 
-1. Open **Settings → Calendar & tasks**. **Phones and other apps** shows the server and
-   your username.
+1. Open **Settings → You → Devices & apps**. **App passwords** shows the server and
+   the username.
 2. Click **New app password**, give the device a name such as "Sam's iPhone", and click
    **Create password**.
 3. Copy the password into the app on the device now. It is shown only once.
 
-![Phones and other apps in Settings → Calendar & tasks](../assets/shots/settings-phone-apps.png)
+![App passwords in Settings → You → Devices & apps](../assets/shots/settings-phone-apps.png)
 
 ![A new app password, shown once, with the profile for iPhone and Mac](../assets/shots/settings-phone-password.png)
 
@@ -38,14 +38,14 @@ phones, for example `dav.example.com`.
 
 On an iPhone, use the profile. Make the app password in Safari on the iPhone itself:
 
-1. Open Mailr in Safari, go to **Settings → Calendar & tasks** and make a new app password.
+1. Open Mailr in Safari, go to **Settings → You → Devices & apps** and make a new app password.
 2. Tap **Download profile for iPhone and Mac** and allow the download.
 3. Open the **Settings** app. Tap **Profile Downloaded** near the top, then **Install**. The profile
    is marked as not verified, because it is not signed.
-4. The calendars appear in **Calendar**, the task lists in **Reminders**, and the contacts in
-   **Contacts**.
+4. The calendars are then listed in **Calendar**, the task lists in **Reminders**, and the contacts
+   in **Contacts**.
 
-The profile holds your password. Delete the file afterwards if you saved it somewhere.
+The profile holds the app password. Delete the file afterwards if you saved it somewhere.
 
 Without the profile: open **Settings → Calendar → Accounts → Add Account → Other → Add CalDAV
 Account**. Enter the server, your username and the app password. For contacts, do the same with
@@ -65,7 +65,7 @@ CardDAV Account**).
 2. Tap **+** and choose **Login with URL and user name**.
 3. Enter the server address with `https://` in front, for example `https://dav.example.com`, your
    username and the app password.
-4. Choose which calendars, task lists and address books to sync. The calendars then appear in
+4. Choose which calendars, task lists and address books to sync. The calendars are then shown in
    the phone's calendar app. For task lists, a tasks app such as jtx Board or Tasks.org is
    suggested in DAVx5.
 
@@ -79,8 +79,8 @@ CardDAV Account**).
 
 ## KOrganizer (KDE)
 
-KOrganizer and the other KDE apps (Kontact, Merkuro, the clock in the panel) read calendars through
-one **DAV groupware resource**.
+In KOrganizer and the other KDE apps (Kontact, Merkuro, the clock in the panel), calendars are read
+through one **DAV groupware resource**.
 
 1. In KOrganizer, open **Settings → Configure KOrganizer → General → Calendars** and choose **Add**,
    then **DAV groupware resource**.
@@ -92,17 +92,17 @@ one **DAV groupware resource**.
    as `%40` (for example `https://cal.example.com/dav/cal/rosa%40northwind.example/`). Choose
    **Fetch**, and tick the calendars and task lists you want.
 5. For contacts, add a second entry with **CardDAV** and `https://<server>/dav/card/<username>/`.
-6. Finish the wizard. Events, tasks and contacts appear after the first synchronisation.
+6. Finish the wizard. Events, tasks and contacts are shown after the first synchronisation.
 
-When **Fetch** lists nothing, enter `https://<server>/dav/cal/` instead: your calendars are then
+When nothing is listed after **Fetch**, enter `https://<server>/dav/cal/` instead: your calendars are then
 found from there. When you move from another calendar server, remove that server's resource
 afterwards, so events are not shown twice.
 
 ## Reminders of completed tasks
 
-Some desktop apps, KOrganizer among them, show reminders for tasks that are already done. To
-prevent this, the reminders of a completed task are set aside when the task is completed, and no
-reminder is shown for it in any app. They are put back when the task is reopened. When a task is
+In some desktop apps, KOrganizer among them, reminders are shown for tasks that are already done. To
+prevent such reminders, the reminders of a completed task are set aside when the task is completed,
+and no reminder is shown for the task in any app. The reminders are put back when the task is reopened. When a task is
 completed or reopened in another app, its reminders are moved at the next synchronisation, within
 15 minutes.
 
@@ -111,20 +111,20 @@ completed or reopened in another app, its reminders are moved at the next synchr
 When you add guests to an event in a phone or desktop calendar app, the event is saved, but
 nobody is invited. No warning is shown on the phone. To invite people, make the event in Mailr
 (the web app or the Android app). The invitation is sent from your address, after the usual
-approval step. Replies to invitations work the same way: answer them in Mailr.
+approval step. The same applies to replies to invitations: answer them in Mailr.
 
 ## Calendars shared with you and group calendars
 
 Calendars shared with you, and group calendars, are shown on the devices too. Rights in Mailr also
-apply on the device: a view-only calendar stays read-only, even if an app has an edit option.
+apply on the device: a view-only calendar is read-only there too, even if an app has an edit option.
 Calendars can be shared only in Mailr, not in these apps.
 
 ## Lost or replaced devices
 
-Under **Phones and other apps** each password is listed with its name and its creation date.
-Click the bin next to a password to delete it. Syncing with the device that used it ends at once.
-Then make a new password for the new device.
+Under **App passwords** each password is listed with its name and its creation date.
+Click the bin next to a password to delete it. Syncing with the device that used the password is
+stopped at once. Then make a new password for the new device.
 
-A password marked **Paused** does not work at the moment. A password is paused when the
-administrator turns phone access off, or when your account has no Mailr calendar for the moment.
-The password works again, unchanged, when phone access is back.
+A password marked **Paused** cannot be used at the moment. A password is paused when the
+administrator turns phone access off, or when the account has no Mailr calendar for the moment.
+The password can be used again, unchanged, when phone access is restored.

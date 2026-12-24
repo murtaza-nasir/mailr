@@ -1,7 +1,7 @@
-// ACT-SURFACES: web.panel web.reader web.settings
+// ACT-SURFACES: web.panel web.reader
 // agent.ask_about on approval cards: the card's Ask opens the ask capture with the
-// approval as its chip, in the top bar's approvals drawer (web.reader), in Settings → Agents
-// (web.settings) and on the assistant panel's cards (web.panel, the same ApprovalCard). Send puts
+// approval as its chip, in the top bar's approvals drawer (web.reader), on the /approvals link
+// and on the assistant panel's cards (web.panel, the same ApprovalCard). Send puts
 // `focused_approval` {id} at the top of the chat's context. Asking decides nothing: the approval
 // stays pending, and the card keeps its buttons. Screenshots light and dark.
 import os from 'node:os'
@@ -30,7 +30,7 @@ test('Ask from an approval in the drawer sends focused_approval and decides noth
   const id = seeded.approvals['E2E Approve me']
   const bodies = await fakeChat(page)
   await page.goto('/mail/inbox')
-  await page.getByRole('button', { name: /Waiting for you: \d+ approvals?/ }).click()
+  await page.getByRole('button', { name: /Waiting: \d+ approvals?/ }).click()
   const drawer = page.getByRole('region', { name: 'Approvals' })
   const card = drawer.getByRole('group', { name: /E2E Approve me/ })
   // Ask sits in the card's ⋮.
@@ -50,14 +50,14 @@ test('Ask from an approval in the drawer sends focused_approval and decides noth
   expect(await status(page.request, id)).toBe('pending')
 })
 
-test('Ask on the cards in Settings → Agents, light and dark', async ({ page, seeded }) => {
+test('Ask on the cards of the /approvals link, light and dark', async ({ page, seeded }) => {
   const id = seeded.approvals['E2E Deny me']
   for (const scheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme: scheme })
-    await page.goto('/settings/agents')
-    const card = page.getByRole('group', { name: /E2E Deny me/ })
+    await page.goto('/approvals')
+    const card = page.getByRole('region', { name: 'Approvals' }).getByRole('group', { name: /E2E Deny me/ })
     await expect(card.getByRole('button', { name: 'More choices' })).toBeVisible()
-    await expect(card.getByRole('button', { name: 'Allow once' })).toBeVisible()
+    await expect(card.getByRole('button', { name: 'Approve' })).toBeVisible()
     await card.screenshot({ path: path.join(SHOTS, `approval-card-ask-${scheme}.png`) })
     // Ask sits in the card's ⋮.
     await card.getByRole('button', { name: 'More choices' }).click()

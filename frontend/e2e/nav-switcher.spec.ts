@@ -71,9 +71,14 @@ test('Classic: the right rail opens Calendar, Tasks and Notes beside the page', 
   }
 })
 
-test('/tables opens Notes → Tables', async ({ page }) => {
+test('/tables opens Notes → Tables; an old table address opens the table under /notes/tables', async ({ page }) => {
   await page.goto('/tables')
   await expect(page).toHaveURL(/\/notes\/tables$/)
   await page.goto('/tables/anything')
   await expect(page).toHaveURL(/\/notes\/tables$/)
+  // /tables/t/<id>[/…] → /notes/tables/<id>[/…], with the query and the hash.
+  const t = (await (await page.request.post('/api/v1/tables', { data: { name: 'E2E Old link' } })).json()) as { table: { id: string } }
+  await page.goto(`/tables/t/${t.table.id}?from=old#top`)
+  await expect(page).toHaveURL(new RegExp(`/notes/tables/${t.table.id}\\?from=old#top$`))
+  await expect(page.getByTestId('table-grid')).toBeVisible()
 })

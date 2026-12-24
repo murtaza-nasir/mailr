@@ -35,7 +35,7 @@
          declares the same permission, so either may be installed first. -->
     <permission
         android:name="${applicationId}.permission.SIGN_IN_HANDOVER"
-        android:label="Sign in the Notes app with Mailr"
+        android:label="@string/permission_handover_label"
         android:protectionLevel="signature" />
 
     <application
@@ -168,7 +168,7 @@
         <activity
             android:name=".ui.tasks.ShareTaskActivity"
             android:exported="true"
-            android:label="New task"
+            android:label="@string/new_task_tile_label"
             android:theme="@style/Theme.Mailr"
             android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|density|uiMode">

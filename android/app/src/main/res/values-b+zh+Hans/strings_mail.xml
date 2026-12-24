@@ -21,7 +21,7 @@
     <string name="mail_favorites_empty">长按文件夹或标签以将其添加到此。</string>
     <string name="mail_screener">Screener</string>
     <string name="mail_outbox">发件箱</string>
-    <string name="mail_approvals">等待您处理</string>
+    <string name="mail_approvals">待处理</string>
     <string name="mail_labels">标签</string>
     <string name="mail_settings">设置</string>
     <string name="mail_favorites_options">收藏夹选项</string>
@@ -111,8 +111,8 @@
     <string name="mail_try_again">重试</string>
     <string name="mail_screener_no_senders">没有新发件人</string>
     <string name="mail_screener_off">Screener 已关闭</string>
-    <string name="mail_screener_no_senders_body">来自首次发件人的邮件会在此处等待您的决定。</string>
-    <string name="mail_screener_off_body">请在网页应用中开启：设置 → 邮件 → 垃圾邮件与 Screener。</string>
+    <string name="mail_screener_no_senders_body">首次发件人的邮件将保留在此，直到获得允许或被屏蔽。</string>
+    <string name="mail_screener_off_body">请在网页应用中开启 Screener：设置 → 邮件 → 垃圾邮件与 Screener。</string>
     <string name="mail_screener_read">已读</string>
     <string name="mail_screener_allow">允许</string>
     <string name="mail_screener_block">屏蔽</string>
@@ -145,7 +145,7 @@
     <string name="mail_empty_other">这里没有内容</string>
     <string name="mail_empty_body_search">请尝试使用不同的关键词或减少筛选条件。</string>
     <string name="mail_empty_body_inbox">新邮件将显示在此处。</string>
-    <string name="mail_empty_body_snoozed">已延后的会话将在您选择的时间返回收件箱。</string>
+    <string name="mail_empty_body_snoozed">已延后的会话将在所选时间移回收件箱。</string>
     <string name="mail_compose">写邮件</string>
     <string name="mail_cant_load">无法加载邮件</string>
     <string name="mail_search_mail">搜索邮件</string>
@@ -159,7 +159,7 @@
     <string name="mail_show_in_tab_menu">在标签页中显示…</string>
     <string name="mail_category_menu">类别…</string>
     <string name="mail_mark_important">标记为重要</string>
-    <string name="mail_mark_not_important">取消标记为重要</string>
+    <string name="mail_mark_not_important">标记为非重要</string>
     <string name="mail_mute">静音</string>
     <string name="mail_unmute">取消静音</string>
     <string name="mail_report_spam">报告为垃圾邮件</string>
@@ -217,7 +217,7 @@
     <plurals name="mail_done_other">
         <item quantity="other">已更新 %d 个会话</item>
     </plurals>
-    <string name="mail_will_sync_online"> （已排队，待您重新上线后同步）</string>
+    <string name="mail_will_sync_online">\" · 等待同步\"</string>
     <string name="mail_couldnt_sync">无法同步：%1$s</string>
     <string name="mail_favorites_added">已添加到收藏夹。</string>
     <string name="mail_favorites_removed">已从收藏夹移除。</string>

@@ -16,7 +16,7 @@ import { mailPath } from '../../../lib/views'
 import { createTask } from '../../tasks/actions'
 import { EntityDialog } from './EntityCard'
 import { useAskAbout } from '../../assistant-context/askAbout'
-import { t, appLocale } from '../../../i18n'
+import { t, dateLocale } from '../../../i18n'
 import '../../../styles/assistant-settings.css'
 
 export function invalidateKnowledge(qc: ReturnType<typeof useQueryClient>) {
@@ -46,7 +46,7 @@ export function entityKindLabel(k: string) {
 function fmtDate(iso: string | null) {
   if (!iso) return ''
   const d = new Date(iso)
-  return d.toLocaleDateString(appLocale(), { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
+  return d.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })
 }
 
 export function conversationOf(m: Memory): number | null {
@@ -143,7 +143,7 @@ export function MemoryRow({ m, onEdit, hideEntity }: { m: Memory; onEdit: (m: Me
           {m.expires_at && <span>{expired ? t('common.expired') : t('settings.assistant.memoryBits.until')} {fmtDate(m.expires_at)}</span>}
           {m.sensitive && (
             <span className="as-flag" data-tip={t('settings.assistant.memoryBits.learnedFromALocalOnly')}>
-              <Lock size={12} />{' '}{t('common.localOnly2')}
+              <Lock size={12} />{' '}{t('common.localOnly')}
             </span>
           )}
           {m.updated_at && <span>{fmtDate(m.updated_at)}</span>}

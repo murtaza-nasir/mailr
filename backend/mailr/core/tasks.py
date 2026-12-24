@@ -126,12 +126,12 @@ async def rules_apply(payload: dict[str, Any], ctx) -> None:
 
 @handler("rules.forward")
 async def rules_forward(payload: dict[str, Any], ctx) -> None:
-    """Forward one message to one verified forwarding address, through the send gate as the
-    user. Local-only mail is never forwarded. One job per (message, address), so a retry never
+    """Forward one message to one verified forwarding address (any address when the admin turned
+    verification off, core/forwarding.py), through the send gate as the user. Local-only mail is never forwarded. One job per (message, address), so a retry never
     re-sends to an address that already got it."""
     from mailr.core.drafts import reply_payload
     from mailr.core.sendgate import SendGate, _SystemPrincipal
-    from mailr.models import ForwardAddress, Label, Person
+    from mailr.models import Label, Person
 
     addr = str(payload.get("to") or "").lower()
     async with session_scope() as db:
@@ -149,10 +149,9 @@ async def rules_forward(payload: dict[str, Any], ctx) -> None:
         if binned or blocked:
             log.info("not forwarding message %s: it is in Spam or Trash, or its sender is blocked", m.id)
             return
-        ok = (await db.execute(select(ForwardAddress.id).where(
-            ForwardAddress.user_id == m.user_id, ForwardAddress.email == addr,
-            ForwardAddress.verified_at.is_not(None)))).first()
-        if not ok:
+        from mailr.core import forwarding
+
+        if not await forwarding.may_forward_to(db, m.user_id, addr):
             log.warning("not forwarding message %s: %s is not a verified forwarding address", m.id, addr)
             return
         user = await db.get(User, m.user_id)
@@ -177,12 +176,43 @@ async def _cleanup_uploads() -> None:
         referenced.update(r[0] for r in rows if r[0])
         rows = await db.execute(text(
             "SELECT jsonb_array_elements(payload->'attachments')->>'blob' FROM outbox "
-            "WHERE status IN ('queued','awaiting_approval','sending')"))
+            "WHERE status IN ('queued','awaiting_approval','sending','failed','uncertain')"))
         referenced.update(r[0] for r in rows if r[0])
     for f in root.glob("*/*"):
         blob = f.name.split(".")[0]
         if blob not in referenced and f.stat().st_mtime < cutoff:
             f.unlink(missing_ok=True)
+
+
+IMPORT_FILES_KEPT_DAYS = 7
+
+
+async def _cleanup_imports() -> None:
+    """Uploads for file imports that no file account names (the account was never added), and
+    unpack folders of accounts that are gone, are removed after IMPORT_FILES_KEPT_DAYS."""
+    import shutil
+
+    from mailr.connectors.mbox import UPLOAD_LEDGER
+
+    base = Path(get_settings().data_dir) / "imports"
+    if not base.exists():
+        return
+    async with session_scope() as db:
+        rows = (await db.execute(select(Connector.id, Connector.config).where(Connector.kind == "file"))).all()
+    ids = {r.id for r in rows}
+    named = {Path(str((r.config or {}).get("path") or "")).name for r in rows}
+    cutoff = time.time() - IMPORT_FILES_KEPT_DAYS * 86400
+    for user_dir in base.iterdir():
+        if not user_dir.is_dir():
+            continue
+        for f in user_dir.iterdir():
+            if f.name == UPLOAD_LEDGER or f.is_symlink() or f.stat().st_mtime >= cutoff:
+                continue
+            if f.is_dir() and f.name.startswith(".extract-"):
+                if not f.name.removeprefix(".extract-").isdigit() or int(f.name.removeprefix(".extract-")) not in ids:
+                    shutil.rmtree(f, ignore_errors=True)
+            elif f.is_file() and f.name not in named:
+                f.unlink(missing_ok=True)
 
 
 async def _cleanup_db() -> None:
@@ -253,9 +283,19 @@ async def _retention() -> None:
 
 
 async def _exports() -> None:
-    """The group calendars' daily export; each user's exports are spread over the day (SPREAD)."""
+    """The group calendars' and the groups' notes daily export; each user's exports are spread over
+    the day (SPREAD)."""
+    from mailr.notes import backup as notes_backup
+
+    groups = [o for o in await notes_backup.owners_with_data() if isinstance(o, str)]
     async with session_scope() as db:
         await enqueue(db, "export.group_calendars", {}, dedupe_key="export.group_calendars")
+        for g in groups:
+            await enqueue(db, "export.notes", {"group": g}, dedupe_key=_group_notes_key(g))
+
+
+def _group_notes_key(group: str) -> str:
+    return f"export.notes:group:{group}"[:200]
 
 
 async def _user_exports(db, uid: int) -> None:
@@ -284,7 +324,7 @@ async def _first_exports() -> None:
     cal = await cal_backup.owners_with_data()
     notes = await notes_backup.owners_with_data()
 
-    def never_run() -> tuple[list[int], list[int | None], list[int]]:
+    def never_run() -> tuple[list[int], list[int | None], list[int | str]]:
         return ([u for u in mail if backup.last_run(backup.export_root(u)) is None],
                 [o for o in cal if backup.last_run(cal_backup.export_dir(o)) is None],
                 [o for o in notes if backup.last_run(notes_backup.export_dir(o)) is None])
@@ -293,11 +333,13 @@ async def _first_exports() -> None:
     if not (mail or cal or notes):
         return
     async with session_scope() as db:
-        recent = {(r.kind, r.user_id) for r in (await db.execute(text(
-            "SELECT DISTINCT kind, user_id FROM jobs WHERE kind = ANY(:kinds) AND (status IN ('queued', 'running') "
-            "OR created_at > now() - make_interval(secs => :s))"),
+        found = (await db.execute(text(
+            "SELECT DISTINCT kind, user_id, dedupe_key FROM jobs WHERE kind = ANY(:kinds) AND (status IN "
+            "('queued', 'running') OR created_at > now() - make_interval(secs => :s))"),
             {"kinds": ["export.user", "export.calendars", "export.notes", "export.group_calendars"],
-             "s": FIRST_EXPORT_RETRY.total_seconds()})).all()}
+             "s": FIRST_EXPORT_RETRY.total_seconds()})).all()
+        recent = {(r.kind, r.user_id) for r in found}
+        keys = {r.dedupe_key for r in found}
         for uid in mail:
             if ("export.user", uid) not in recent:
                 await enqueue(db, "export.user", {"user_id": uid}, user_id=uid, dedupe_key=f"export:{uid}")
@@ -307,9 +349,12 @@ async def _first_exports() -> None:
                     await enqueue(db, "export.group_calendars", {}, dedupe_key="export.group_calendars")
             elif ("export.calendars", o) not in recent:
                 await enqueue(db, "export.calendars", {"user_id": o}, user_id=o, dedupe_key=f"export.calendars:{o}")
-        for uid in notes:
-            if ("export.notes", uid) not in recent:
-                await enqueue(db, "export.notes", {"user_id": uid}, user_id=uid, dedupe_key=f"export.notes:{uid}")
+        for o in notes:
+            if isinstance(o, str):
+                if _group_notes_key(o) not in keys:
+                    await enqueue(db, "export.notes", {"group": o}, dedupe_key=_group_notes_key(o))
+            elif ("export.notes", o) not in recent:
+                await enqueue(db, "export.notes", {"user_id": o}, user_id=o, dedupe_key=f"export.notes:{o}")
 
 
 async def _user_retrain(db, uid: int) -> None:
@@ -450,6 +495,13 @@ async def _message_vectors_due() -> None:
         await enqueue(db, "intel.message_vectors", {}, dedupe_key="intel.message_vectors")
 
 
+async def _backfills_due() -> None:
+    """One-off backfills of a new release not run yet on this instance (core/backfills.py)."""
+    from mailr.core import backfills
+
+    await backfills.queue_due()
+
+
 async def _calendar_sync_due() -> None:
     """CalDAV connectors whose next sync is due (2 min for active users, else 15 min)."""
     from mailr.calendar.sync import due_syncs
@@ -559,7 +611,9 @@ PERIODIC = [
     (timedelta(hours=1), _retention),
     (timedelta(hours=1), _intel_backfill_due),
     (timedelta(hours=1), _message_vectors_due),
+    (timedelta(hours=1), _backfills_due),
     (timedelta(hours=6), _cleanup_uploads),
+    (timedelta(hours=24), _cleanup_imports),
     (timedelta(hours=6), _cleanup_db),
     (timedelta(hours=24), _exports),
     (timedelta(minutes=5), _first_exports),
@@ -644,11 +698,12 @@ async def export_calendars(payload: dict[str, Any], ctx) -> None:
 
 @handler("export.notes")
 async def export_notes(payload: dict[str, Any], ctx) -> None:
-    """Daily plain-file export of one user's notes, lists and tables (notes/backup.py)."""
+    """Daily plain-file export of one user's notes, lists and tables, or of one group's
+    (`{"group": name}`; notes/backup.py)."""
     from mailr.core import health
     from mailr.notes import backup as notes_backup
 
-    await notes_backup.export_user(int(payload["user_id"]))
+    await notes_backup.export_user(str(payload["group"]) if payload.get("group") else int(payload["user_id"]))
     health.after_export()
 
 

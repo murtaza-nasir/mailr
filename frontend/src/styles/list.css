@@ -687,7 +687,7 @@
   color: var(--text-3);
   font-weight: 400;
   font-size: 12px;
-  margin-inline-start: 2px;
+  margin-inline-start: 6px;
 }
 .conv-row .sender .draft {
   color: var(--danger);
@@ -962,8 +962,18 @@ body.split-dragging iframe {
   flex: none;
 }
 
-/* "All 25 conversations on this page are selected. Select all 432…" */
+/* "All 25 conversations on this page are selected. Select all 432…", over the top of the list
+   area: the anchor takes no height, so no row moves when the banner comes or goes. */
+.select-all-anchor {
+  position: relative;
+  height: 0;
+  z-index: 6;
+}
 .select-all-banner {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  box-shadow: var(--shadow-1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1214,18 +1224,23 @@ body.split-dragging iframe {
   align-items: center;
   gap: 4px;
 }
-/* The one-line hint that offers "Show each account separately" (features/layout/accounts.tsx):
-   small text in the navigation, a link and a ✕, never wider than the column. */
+/* The one-line tip that offers "Show each account separately" (features/layout/accounts.tsx): at
+   the foot of the navigation, set off by a rule, with a bulb, a link and a ✕; never wider than the
+   column. It reads as a tip, not as one of the folders. */
 .acct-hint {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-width: 0;
-  margin-block: 2px;
-  margin-inline: 0 4px;
-  padding-inline-start: 26px;
-  font-size: 12.5px;
+  margin-block: 12px 4px;
+  margin-inline: 12px 4px;
+  padding-block-start: 8px;
+  border-top: 1px solid var(--divider);
+  font-size: 12px;
   color: var(--text-2);
+}
+.acct-hint > svg {
+  flex: none;
 }
 .acct-hint-link {
   flex: 1;
@@ -1234,19 +1249,20 @@ body.split-dragging iframe {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: inherit;
+  text-decoration: none;
+}
+.acct-hint-link:hover,
+.acct-hint-link:focus-visible {
+  color: var(--text);
   text-decoration: underline;
   text-underline-offset: 2px;
-}
-.acct-hint-link:hover {
-  color: var(--text);
 }
 .acct-hint-close {
   flex: none;
 }
-/* Workspace's folder column is narrower: the hint starts at the folders' own edge. */
+/* Workspace's folder column is narrower: the tip starts at the folders' own edge. */
 .acct-hint.o-acct-hint {
-  padding-inline-start: 4px;
-  font-size: 12px;
+  margin-inline-start: 4px;
 }
 /* The ⋮ (New folder) of an account's heading: over the row's end, shown on hover or focus, and
    always on touch screens. */
@@ -1343,4 +1359,18 @@ body.split-dragging iframe {
 .sidebar.collapsed:not(.peek):not(.mobile-open) .acct-more-folders,
 .sidebar.collapsed:not(.peek):not(.mobile-open) .pin-zone {
   display: none;
+}
+
+/* A list row that has the keyboard focus, in every layout (the rows themselves draw no outline). */
+[data-mail-list] [role='row'][data-id]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+
+/* The search's operators the server could not read, after the chips (SearchChips). */
+.search-not-understood {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+  color: var(--warning-fg);
 }

@@ -11,7 +11,7 @@ import { toast, toastError } from '../../../stores/ui'
 import { assistantNameNow } from '../../rail/assistant/useAssistantName'
 import { MemoryDialog, MemoryRow, invalidateKnowledge } from './memoryBits'
 import { ENTITY_KINDS, TOPIC_KINDS, qkA, type Entity, type EntityDetail, type EntityKind, type Memory } from './types'
-import { t as tr, appLocale } from '../../../i18n'
+import { t as tr, dateLocale } from '../../../i18n'
 
 const list = (s: string) =>
   s
@@ -161,7 +161,7 @@ export function EntityDialog({ id, initialKind, onClose, onCreated }: {
                           </span>
                         </span>
                         <span className="muted as-contact-stats">
-                          {tr('settings.assistant.peopleSection.fromTo', { receivedCount: c.received_count, sentCount: c.sent_count, value: c.last_seen ? tr('settings.assistant.peopleSection.last', { localeDateString: new Date(c.last_seen).toLocaleDateString(appLocale()) }) : '' })}
+                          {tr('settings.assistant.peopleSection.fromTo', { receivedCount: c.received_count, sentCount: c.sent_count, value: c.last_seen ? tr('settings.assistant.peopleSection.last', { localeDateString: new Date(c.last_seen).toLocaleDateString(dateLocale()) }) : '' })}
                         </span>
                       </li>
                     ))}

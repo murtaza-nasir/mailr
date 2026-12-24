@@ -1,5 +1,5 @@
 import { useIsFetching } from '@tanstack/react-query'
-import { Bookmark, ChevronDown, ChevronRight, Clock3, Inbox, Menu, Plus, Tag } from 'lucide-react'
+import { Bookmark, ChevronDown, ChevronRight, Clock3, Inbox, Mail, Menu, Plus, Tag } from 'lucide-react'
 import { useRef, useState } from 'react'
 import { OverflowMore, type OverflowCommand } from '../../components/OverflowMore'
 import { useToolbarFit } from '../../hooks/useToolbarFit'
@@ -38,8 +38,10 @@ const BUTTON_FOLD: Record<string, number> = { refresh: 4, compose: 5 }
 
 function ToolButton({ cmd }: { cmd: MailCommand }) {
   const label = cmd.id === 'refresh' ? tr('themes.desk.deskShell.getMail') : cmd.id === 'compose' ? tr('common.compose') : (cmd.short ?? cmd.label)
+  // The name starts with the words on the button ("Get mail (Refresh)"), so speech input finds it.
+  const named = cmd.label.toLowerCase().startsWith(label.toLowerCase()) ? cmd.label : `${label} (${cmd.label})`
   return (
-    <button type="button" className={`d-tool d-tool-${cmd.id}`} disabled={!cmd.enabled} onClick={(e) => cmd.run(e.currentTarget)} data-tip={`${cmd.label}${cmd.shortcut ? ` (${cmd.shortcut})` : ''}`} aria-label={cmd.label}
+    <button type="button" className={`d-tool d-tool-${cmd.id}`} disabled={!cmd.enabled} onClick={(e) => cmd.run(e.currentTarget)} data-tip={`${cmd.label}${cmd.shortcut ? ` (${cmd.shortcut})` : ''}`} aria-label={named}
       data-fold={BUTTON_FOLD[cmd.id]}>
       {cmd.icon}
       <span className="lbl">{label}</span>
@@ -65,6 +67,8 @@ export function DeskShell({ children }: ShellProps) {
 
   return (
     <div className={`app desk-app${route.isSettings ? ' on-settings' : ''}${onApp ? ' on-app' : ''}`}>
+      {/* The page's banner landmark; it draws no box of its own (display: contents). */}
+      <header className="d-header no-print">
       <div ref={bar} className="d-toolbar no-print" role="toolbar" aria-label={onApp ? tr('themes.desk.deskShell.toolbar') : tr('themes.desk.deskShell.mailToolbar')}>
         <button type="button" className="icon-btn d-menu" aria-label={tr('common.folders')} data-tip={tr('common.folders')} onClick={() => useUI.getState().setMobileNav(!useUI.getState().mobileNavOpen)}>
           <Menu />
@@ -86,6 +90,7 @@ export function DeskShell({ children }: ShellProps) {
         <QuickSettingsButton className="icon-btn sm" />
         <AccountButton />
       </div>
+      </header>
       <SpacesBar />
       <FolderPane />
       <main className="main d-main" id="main">
@@ -160,7 +165,8 @@ function FolderPane() {
       <nav className={`d-folders no-print${mobileOpen ? ' mobile-open' : ''}`} aria-label={tr('common.folders')}>
         <div className="d-folders-head">
           <span>{tr('common.folders')}</span>
-          <span className="n" title={tr('common.unread')}>{tr('common.unread')}</span>
+          {/* A mail icon: the word did not fit its 34 px column ("Unr…"). */}
+          <span className="n" data-tip={tr('common.unread')}><Mail size={13} role="img" aria-label={tr('common.unread')} /></span>
           <span className="n" title={tr('themes.desk.deskShell.total')}>{tr('themes.desk.deskShell.total')}</span>
         </div>
         {favorites.length > 0 && (
@@ -180,7 +186,6 @@ function FolderPane() {
         {folders.map((e) => (
           <FolderRow key={e.view} e={e} active={current === e.view} depth={1} onNavigate={close} />
         ))}
-        <AccountFoldersHint className="d-acct-hint" onNavigate={close} />
         {/* Each account's own folders, while "Show each account separately" is on. */}
         {accountGroups.map((g) => (
           <AccountGroupNav key={g.account.id} g={g} storage="mailr.desk.acct" toggleClassName="d-folder d-group" toggleStyle={{ paddingInlineStart: 26 }}
@@ -212,6 +217,7 @@ function FolderPane() {
             <LabelList labels={labels} current={current} onNavigate={close} onCreateChild={(p) => newLabel(p)} />
           </div>
         )}
+        <AccountFoldersHint className="d-acct-hint" onNavigate={close} />
       </nav>
       <CreateLabelDialogWithParent parent={creating} account={creatingIn} onClose={() => setCreating(null)} />
     </>

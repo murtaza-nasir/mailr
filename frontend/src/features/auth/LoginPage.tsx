@@ -8,6 +8,7 @@ import { qk, useAuthConfig } from '../../api/hooks'
 import { Logo, Spinner } from '../../components/bits'
 import { useApplyTheme } from '../../hooks/useTheme'
 import { t } from '../../i18n'
+import { ssoErrorText } from './ssoError'
 
 /** Pages the server answers, not the web app: the help pages (/help/) load as a whole page. */
 function isServerPage(next: string): boolean {
@@ -19,7 +20,7 @@ export function LoginPage() {
   const cfg = useAuthConfig()
   const [params] = useSearchParams()
   const next = params.get('next') || '/mail/inbox'
-  const oidcError = params.get('error')
+  const oidcError = ssoErrorText(params.get('error'), params.get('code'))
   const nav = useNavigate()
   const qc = useQueryClient()
   const [email, setEmail] = useState('')

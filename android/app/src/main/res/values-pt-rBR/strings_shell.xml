@@ -24,7 +24,6 @@
     <string name="ui_shell_picture_unreadable">não foi possível ler a imagem</string>
     <string name="ui_shell_no_camera">Nenhum aplicativo de câmera encontrado.</string>
     <string name="ui_shell_task_swipes">Direita: %1$s · Esquerda: %2$s</string>
-    <string name="ui_shell_remind_again_failed">Não foi possível salvar. Verifique a conexão.</string>
     <string name="ui_shell_push_test_sent">Enviado. A notificação de teste deve aparecer em alguns segundos.</string>
     <string name="ui_shell_push_test_failed">Não enviado: %1$s</string>
     <string name="ui_shell_unknown_error">erro desconhecido</string>

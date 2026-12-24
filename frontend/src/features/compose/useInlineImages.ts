@@ -35,7 +35,7 @@ async function downscale(file: File, dims: { width: number; height: number }): P
   canvas.width = to.width
   canvas.height = to.height
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error(t('compose.useInlineImages.noCanvas'))
+  if (!ctx) throw new Error('no canvas')  // i18n-ignore: internal error, never shown
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(bmp, 0, 0, to.width, to.height)
   bmp.close()
@@ -75,8 +75,10 @@ export function useInlineImages(editor: TiptapEditor | null, opts: { onAttach: (
     editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, ...attrs }).setMeta('addToHistory', false))
   }, [editor])
 
-  /** Upload `file` for the placeholder `key`; on success the node points at the upload. */
-  const upload = useCallback((file: File, key: string, reducedFrom?: File): Promise<UploadResult | null> => {
+  /** Upload `file` for the placeholder `key`; on success the node points at the upload. On
+   *  failure a new image leaves the body; an image that was there before (Replace, "Send at full
+   *  size") gets its old attributes back. */
+  const upload = useCallback((file: File, key: string, reducedFrom?: File, before?: Record<string, unknown>): Promise<UploadResult | null> => {
     setBusy((n) => n + 1)
     setUploadProgress(key, 0)
     const up = uploadFile(file, (f) => setUploadProgress(key, f))
@@ -89,7 +91,8 @@ export function useInlineImages(editor: TiptapEditor | null, opts: { onAttach: (
       })
       .catch((e: Error) => {
         const pos = findKey(key)
-        if (pos !== null && editor) editor.view.dispatch(editor.state.tr.delete(pos, pos + 1).setMeta('addToHistory', false))
+        if (pos !== null && before) patch(pos, { ...before, uploadKey: null })
+        else if (pos !== null && editor) editor.view.dispatch(editor.state.tr.delete(pos, pos + 1).setMeta('addToHistory', false))
         toast({ message: t('compose.useInlineImages.wasNotInserted', { fileName: file.name, message: e.message }), error: true })
         return null
       })
@@ -140,10 +143,13 @@ export function useInlineImages(editor: TiptapEditor | null, opts: { onAttach: (
     })
     for (const { pos, blob } of redo) {
       const file = originals.current.get(blob)!
-      originals.current.delete(blob)
+      const before = { ...editor.state.doc.nodeAt(pos)?.attrs }
       const key = `img${seq++}`
       patch(pos, { uploadKey: key })
-      void upload(file, key)
+      // The reduced copy stays in the body (and can be tried again) if this upload fails.
+      void upload(file, key, undefined, before).then((r) => {
+        if (r) originals.current.delete(blob)
+      })
     }
   }, [editor, patch, upload])
 
@@ -180,8 +186,11 @@ export function useInlineImages(editor: TiptapEditor | null, opts: { onAttach: (
     if (!p) return
     const key = `img${seq++}`
     const width = Math.min(Number(node.attrs.width) || initialSize(p).width, p.width)
-    patch(pos, { src: URL.createObjectURL(p.file), width, height: heightFor(width, p), uploadKey: key })
-    await upload(p.file, key, p.reduced ? file : undefined)
+    const before = { ...node.attrs }
+    const url = URL.createObjectURL(p.file)
+    patch(pos, { src: url, width, height: heightFor(width, p), uploadKey: key })
+    await upload(p.file, key, p.reduced ? file : undefined, before)
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
   }, [editor, prepare, patch, upload])
 
   /** "Make it an attachment": the image leaves the body and joins the attachments. */

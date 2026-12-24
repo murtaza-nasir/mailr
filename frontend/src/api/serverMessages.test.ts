@@ -57,7 +57,7 @@ describe('converted route errors in another language', () => {
     // The tasks client has a fetch of its own.
     vi.stubGlobal('fetch', vi.fn(async () => answer(400, 'tasks.nothing_to_move')))
     const err = await taskRequest('POST', '/tasks/actions', {}).catch((e: Error) => e)
-    expect((err as Error).message).toBe(pseudo('nothing to move'))
+    expect((err as Error).message).toBe(pseudo('Nothing to move'))
   })
 
   it('keeps the English detail of an error without a code, or a code the catalogue lacks', async () => {

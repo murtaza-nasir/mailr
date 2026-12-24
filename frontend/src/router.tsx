@@ -14,7 +14,7 @@ import { LoginPage } from './features/auth/LoginPage'
 import { AppShell } from './features/layout/AppShell'
 import { MailPage } from './features/mail/MailPage'
 import { ComposeLink } from './features/compose/ComposeLink'
-import { notesPath, parseTablePath } from './lib/routes'
+import { legacyTableRedirect, notesPath } from './lib/routes'
 
 // The hook and the path helpers, for one import site (the apps may also import them directly
 // from hooks/useAppRoute and lib/routes, which keeps their tests free of the whole app).
@@ -59,11 +59,11 @@ function ApprovalLink() {
   return null
 }
 
-/** One table, or (for /tables and anything else under it) the Tables view of Notes. */
-function TablesRoute() {
-  const { pathname } = useLocation()
-  if (!parseTablePath(pathname)) return <Navigate to={notesPath('tables')} replace />
-  return <Lazy><TableApp /></Lazy>
+/** The old table addresses (/tables, /tables/t/<id>[/…]): the same place under /notes/tables, with
+ * the query and the hash. */
+function LegacyTablesRedirect() {
+  const { pathname, search, hash } = useLocation()
+  return <Navigate to={legacyTableRedirect(pathname, search, hash) ?? notesPath('tables')} replace />
 }
 
 export function AppRoutes() {
@@ -102,9 +102,11 @@ export function AppRoutes() {
         <Route path="/recordings/*" element={<Lazy><RecordingsApp /></Lazy>} />
         {/* /notes[/<view>], /notes/label/<name>, /notes/search?q=, /notes/n/<id>[#i-<item>] (web.notes, web.note) */}
         <Route path="/notes/*" element={<Lazy><NotesApp /></Lazy>} />
-        {/* /tables/t/<id>[/v/<view>][/r/<row>]: one table, part of the Notes app (web.table).
-            Tables live inside Notes (Notes · Lists · Tables): /tables itself opens Notes → Tables. */}
-        <Route path="/tables/*" element={<TablesRoute />} />
+        {/* /notes/tables/<id>[/v/<view>][/r/<row>], /notes/tables/<id>/add: one table, a view of the Notes
+            app (Notes · Lists · Tables; web.table). /notes/tables itself is the Tables view of the grid. */}
+        <Route path="/notes/tables/:tableId/*" element={<Lazy><TableApp /></Lazy>} />
+        {/* The old addresses: /tables → /notes/tables, /tables/t/<id>[/…] → /notes/tables/<id>[/…]. */}
+        <Route path="/tables/*" element={<LegacyTablesRedirect />} />
         <Route path="*" element={<Navigate to="/mail/inbox" replace />} />
       </Route>
     </Routes>

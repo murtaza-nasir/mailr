@@ -8,12 +8,12 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import { conversationsAheadQuery, qk, useActions, useActiveLayout, useConversations, useLabelList, useLayoutCounts } from '../../api/hooks'
 import { isSectionedLayout, viewLabelId } from './rowText'
-import type { ComposePayload, ConversationDetail, ConversationSummary, InboxLayout, Label, LayoutSection, LayoutTab } from '../../api/types'
+import type { ConversationDetail, ConversationSummary, InboxLayout, Label, LayoutSection, LayoutTab } from '../../api/types'
 import { EmptyState } from '../../components/bits'
 import { useCompose } from '../../stores/compose'
 import { focusOpen } from '../../lib/live/editors'
 import { nextAfterRemove, toastError, useUI } from '../../stores/ui'
-import { apiView, baseView, mailPath, viewAccount, viewLabelOf } from '../../lib/views'
+import { apiView, baseView, mailPath, viewAccount, viewLabelOf, viewTitle } from '../../lib/views'
 import { RowContextMenu, type RowMenuTarget } from './RowContextMenu'
 import { useListDrag } from './dragDrop'
 import { layoutIcon } from '../../lib/layoutIcons'
@@ -28,9 +28,10 @@ import { SearchGlance, useGlance } from '../rail/SearchGlance'
 import { glanceOrder, useSearchResults } from '../search/scope'
 import { RecordingsGlance } from '../speakr/MailCard'
 import { ScheduledList } from './ScheduledList'
-import { OutboxList } from './outbox'
+import { OutboxList, type DraftRead } from './outbox'
 import { InboxTabs } from './InboxTabs'
-import { useThemeDef, useThemedSettings } from '../../themes/useUITheme'
+import { useThemeDef, useThemeMeta, useThemedSettings } from '../../themes/useUITheme'
+import { useMailAccounts } from '../layout/accounts'
 import { useTouchList } from '../pwa/useTouchList'
 import { logicalSwipe, readSwipes, swipeEffect } from '../../lib/swipe'
 import { archiveSlot } from '../../lib/rowArchive'
@@ -75,6 +76,8 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   const pres = useThemeDef().list
   const prefs = useListPrefs()
   const labels = useLabelList()
+  const { accounts } = useMailAccounts()
+  const officeTitle = useThemeMeta().id === 'office'
   const nav = useNavigate()
   // Office draws its own reader with tabs of open emails; those stay when the list's tab changes.
   const externalReader = !!useThemeDef().externalReader
@@ -388,7 +391,12 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
               openCompose({ draftId: draft.id })
               return
             }
-            const d = await api.get<{ payload: ComposePayload; version?: number | null }>(`/drafts/${draft.id}`)
+            const d = await api.get<DraftRead>(`/drafts/${draft.id}`)
+            // On its way (scheduled, say): the reader shows it, and its Edit cancels the send.
+            if (d.pending_send) {
+              nav(mailPath(view, c.id, q || undefined))
+              return
+            }
             openCompose({ draftId: draft.id, payload: d.payload, version: d.version ?? null, conversationId: c.id })
             return
           }
@@ -657,13 +665,16 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
 
   return (
     <div className={`list-pane${narrow ? ' narrow' : ''}`} data-mail-list>
+      {/* The page's heading for screen readers; Workspace shows its own above the list. */}
+      {!officeTitle && <h1 className="sr-only">{q ? tr('common.searchResults') : viewTitle(view, labels, accounts).split('/').pop()}</h1>}
       {pres.tabsPlacement === 'top' && layoutTabs}
       <ListToolbar
         view={view}
         items={allItems}
         onRefresh={refetch}
         refreshing={refreshing}
-        pager={pager}
+        // Outbox and Scheduled show their own lists, not the paged one: no "0 of 0" counter.
+        pager={(baseView(view) === 'scheduled' || view === 'outbox') && !q ? null : pager}
         pagerLabel={focusSec ? focusSec.title : undefined}
         scrolled={scrolled}
         listQuery={listQuery}
@@ -762,8 +773,8 @@ function NoMailAccount() {
 function emptyTextFor(sec: LayoutSection, isMain: boolean, index: number): string {
   if (isMain && sec.id === 'everything') return tr('mail.mailList.woohooYouveReadAllThe')
   if (isMain && index > 0 && sec.exclude_above) return tr('mail.mailList.nothingElseHere')
-  if (isMain && sec.base === 'inbox' && !sec.filter && !sec.q) return tr('mail.mailList.yourInboxIsEmpty2')
-  return tr('mail.mailList.noConversations2', { secTitle: sec.title.toLowerCase() })
+  if (isMain && sec.base === 'inbox' && !sec.filter && !sec.q) return tr('mail.mailList.yourInboxIsEmpty')
+  return tr('mail.mailList.noConversations2', { secTitle: sec.title })
 }
 
 interface RowProps {
@@ -1006,7 +1017,6 @@ function Section({
   rowProps,
   arrange,
   emptyText,
-  exclude,
   hold,
   heldId,
   target,
@@ -1023,7 +1033,6 @@ function Section({
   /** Remembers the collapsed state (per layout, tab and section). */
   storageKey: string
   title: string
-  exclude?: Set<number>
   params: { view: string; section?: string; sections?: string; q?: string; layout?: string; tab?: string; sec?: string; limit: number }
   /** A list owned by the page (the tab's main list). */
   list?: PagedList
@@ -1058,14 +1067,12 @@ function Section({
   // Paging the main section from its head brings the head to the top of the list once the new
   // page's rows are there, so they are in view (the page loads after the click).
   const toTop = useRef(false)
-  const excludeKey = exclude ? [...exclude].join(',') : ''
   // The held row and the left-out rows first, then the rows on screen: the spares behind them
   // fill the places of rows that left (listRows.ts), and only the rows on screen count (the
   // header's numbers and actions, Select all, the keyboard), not the ones shown as gone.
   const pool = useMemo(() => {
-    const own = hold ? hold(sectionKey, list.pool) : list.pool
-    return excludeKey ? own.filter((c) => !excludeKey.split(',').includes(String(c.id))) : own
-  }, [list.pool, excludeKey, hold, sectionKey])
+    return hold ? hold(sectionKey, list.pool) : list.pool
+  }, [list.pool, hold, sectionKey])
   const shown = useShownList(list, pool, heldId)
   const items = shown.items
   const spareCount = pool.length - items.length
@@ -1120,7 +1127,7 @@ function Section({
         ) : list.loading ? (
           <RowSkeleton count={3} delay={SKELETON_DELAY} />
         ) : list.waiting ? (
-          <div className="section-empty"><span className="section-empty-text">{tr('mail.mailList.waitingForConnection2')}</span></div>
+          <div className="section-empty"><span className="section-empty-text">{tr('mail.mailList.waitingForConnection')}</span></div>
         ) : items.length === 0 ? (
           <div className="section-empty"><span className="section-empty-text">{emptyText}</span></div>
         ) : (

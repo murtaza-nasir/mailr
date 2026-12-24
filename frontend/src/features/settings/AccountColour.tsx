@@ -1,4 +1,4 @@
-// An account's colour on its card (Settings → Mail → Mail accounts): the dot it shows on list rows
+// An account's colour on its card (Settings → Mail → Accounts → Mail accounts): the dot it shows on list rows
 // and in the navigation (features/layout/accounts.tsx). mailr picks one per account; this changes it.
 // ACT mail.account_colour @web.settings
 

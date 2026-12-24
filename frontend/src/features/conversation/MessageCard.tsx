@@ -1,20 +1,24 @@
 // ACT mail.delete, ACT mail.spam, ACT mail.unread: the same actions on one message, from its ⋮ menu.
 // ACT mail.reply @web.reader, ACT mail.forward @web.reader, ACT mail.star @web.reader (the message's star), ACT mail.to_event @web.reader, ACT mail.to_task @web.reader (the
 // message menu; FromMessageDialog does the work)
+import { attachmentPreviewSrc } from './attachmentPreview'
 import {
-  CalendarPlus, ListTodo, ChevronDown, CornerUpLeft, CornerUpRight, EllipsisVertical, Filter, Forward, MailX, Printer, Reply, ReplyAll, ShieldAlert,
+  ChevronDown, CornerUpLeft, CornerUpRight, EllipsisVertical, Filter, Forward, MailX, Printer, Reply, ReplyAll, ShieldAlert,
   Star, Trash2, OctagonAlert, FileCode2, Split, Ban, Download, File as FileIcon, Eye, Pencil, Languages, Crown,
-  TriangleAlert, StickyNote, ListChecks, Copy,
+  TriangleAlert, Copy, SquarePlus,
 } from 'lucide-react'
-import { Fragment, useState, type HTMLAttributes } from 'react'
+import { Fragment, useMemo, useState, type HTMLAttributes } from 'react'
 import { useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { api, API } from '../../api/client'
-import { qk, useActions, useSettings, useUpdateSettings } from '../../api/hooks'
+import { qk, useActions, useMe, useSettings, useUpdateSettings } from '../../api/hooks'
+import { ownAddresses, recipientNames } from './recipients'
 import type { Address, Attachment, Label, Message } from '../../api/types'
 import { Avatar, ItemBoundary, LabelChip } from '../../components/bits'
 import { ConfirmDialog } from '../../components/Dialog'
-import { MenuItem, MenuSep, Popover, useAnchor } from '../../components/Popover'
+import { MenuItem, MenuSep, Popover, SubMenu, useAnchor } from '../../components/Popover'
+import { CreateFromChoices } from './CreateFrom'
+import { printOne } from '../../lib/print'
 import { addressLine, displayName, formatFullDate, formatListDate, formatSize, personName } from '../../lib/format'
 import { mixedScript, nameAddressMismatch, riskyAttachment, safeText } from '../../lib/safeText'
 import { filterQueryForSender } from '../../lib/search'
@@ -27,18 +31,15 @@ import { MessageBody } from './MessageBody'
 import { useDraftCard } from './draftCard'
 import { byName } from '../../lib/live/store'
 import { AddressCopyButton, CopyableAddress, copyAddress, useAddressMenu } from './AddressCopy'
-import { TranslateBar, TranslatedText, useTranslate } from './Translate'
+import { TranslateBar, TranslatedText, translationTarget, useTranslate } from './Translate'
 import { ReplySuggestions } from './ReplySuggestions'
 import { AttachmentViewer } from './AttachmentViewer'
 import { AttachedEmails } from './AttachedEmails'
 import { attIcon, splitExt } from './attachmentBits'
 import { RecordingMailCard, TranscribeButton } from '../speakr/MailCard'
 import { mailPath } from '../../lib/views'
-import { noteFromEmail } from '../notes/actions'
-import { runUndo } from '../notes/api'
-import { notePath } from '../../lib/routes'
 import { SendStatusLine, type SendState } from '../mail/outbox'
-import { t, tx, appLocale, isolate } from '../../i18n'
+import { t, tx, isolate, dateLocale } from '../../i18n'
 
 export type ReplyMode = 'reply' | 'reply_all' | 'forward'
 
@@ -60,15 +61,16 @@ interface Props {
 /** What the thread calls a message that has not left: the word in place of "Draft". */
 function draftWord(s: SendState | null | undefined): string {
   if (!s) return t('common.draft')
-  return s.kind === 'sending' ? t('conversation.messageCard.sending') : s.kind === 'not_sent' ? t('common.notSent') : s.kind === 'approval' ? t('conversation.messageCard.waitingForApproval') : t('common.draft')
+  return s.kind === 'sending' ? t('conversation.messageCard.sending') : s.kind === 'scheduled' ? t('common.scheduled') : s.kind === 'not_sent' ? t('common.notSent') : s.kind === 'approval' ? t('conversation.messageCard.waitingForApproval') : t('common.draft')
 }
 
-function recipientSummary(m: Message): string {
+function recipientSummary(m: Message, mine: Set<string>): string {
   const all = [...m.to, ...m.cc]
   if (!all.length) return m.bcc.length ? t('conversation.messageCard.bccMe') : ''
-  // Each name in its own direction: an Arabic name beside an English one keeps the commas in place.
-  const names = all.slice(0, 3).map((a) => isolate(displayName(a)))
-  return t('conversation.messageCard.to', { names: names.join(', '), value: all.length > 3 ? ` +${all.length - 3}` : '' })
+  // My own addresses read "me", as in the list. Each name in its own direction: an Arabic name
+  // beside an English one keeps the commas in place.
+  const { names, more } = recipientNames(all, mine, t('conversation.messageCard.me'), (a) => isolate(displayName(a)))
+  return t('conversation.messageCard.to', { names: names.join(', '), value: more ? ` +${more}` : '' })
 }
 
 function unsubscribeTarget(header: string | null): { kind: 'http' | 'mailto'; url: string } | null {
@@ -90,6 +92,8 @@ export function MessageCard({ m, expanded, onToggle, onReply, onEditDraft, label
   )
   const [showTranslation, setShowTranslation] = useState(false)
   const vipList = useSettings().vip ?? []
+  const meData = useMe().data
+  const mine = useMemo(() => ownAddresses(meData), [meData])
   const saveSettings = useUpdateSettings()
   const isVip = vipList.includes(m.from.email.toLowerCase())
   const toggleVip = () => {
@@ -108,19 +112,6 @@ export function MessageCard({ m, expanded, onToggle, onReply, onEditDraft, label
   const [fromMsg, setFromMsg] = useState<'event' | 'task' | null>(null)
   const unsub = unsubscribeTarget(m.list_unsubscribe)
   const dmarcFail = ['fail', 'reject', 'quarantine'].includes((m.auth_results?.dmarc ?? '').toLowerCase())
-  // The text selected in this message, if any (note.from_email keeps it; a checklist takes its lines).
-  const saveToNote = async (kind: 'text' | 'checklist') => {
-    const sel = window.getSelection()?.toString().trim() || null
-    try {
-      const { note, undo } = await noteFromEmail(qc, m.conversation_id, sel, kind)
-      toast({
-        message: kind === 'checklist' ? t('conversation.messageCard.checklistMadeFromTheEmail') : t('conversation.messageCard.savedToANote'), actionLabel: t('common.open'), onAction: () => nav(notePath(note.id)),
-        ...(undo ? { secondaryLabel: t('common.undo'), onSecondary: () => void runUndo(qc, undo) } : {}), duration: 7000,
-      })
-    } catch {
-      /* write() showed the error */
-    }
-  }
   const actOnMessage = (action: 'unread' | 'trash' | 'spam' | 'star' | 'unstar') =>
     run({ ids: [m.id], action }, { scope: 'messages', conversationIds: [m.conversation_id] })
 
@@ -138,7 +129,7 @@ export function MessageCard({ m, expanded, onToggle, onReply, onEditDraft, label
           <div className="msg-head">
             <div className="who" style={{ display: 'flex', gap: 12, minWidth: 0 }}>
               <span className="name" style={{ fontWeight: m.seen ? 500 : 700, flex: 'none' }}>
-                {m.draft ? <span className={`msg-draft-word${sendState ? ` s-${sendState.kind}` : ''}`}>{draftWord(sendState)}</span> : m.sent_by_me ? 'me' : <bdi>{displayName(m.from)}</bdi>}
+                {m.draft ? <span className={`msg-draft-word${sendState ? ` s-${sendState.kind}` : ''}`}>{draftWord(sendState)}</span> : m.sent_by_me ? t('conversation.messageCard.me') : <bdi>{displayName(m.from)}</bdi>}
               </span>
               <span className="snip" dir="auto">{m.snippet}</span>
             </div>
@@ -193,7 +184,7 @@ export function MessageCard({ m, expanded, onToggle, onReply, onEditDraft, label
               )}
             </div>
             <div className="to-line">
-              <span className="ellipsis">{recipientSummary(m)}</span>
+              <span className="ellipsis">{recipientSummary(m, mine)}</span>
               {/* Received without being named in To or Cc (backend core/delivery.py). */}
               {m.received_bcc && (m.to.length > 0 || m.cc.length > 0) && <span className="to-bcc" data-testid="to-bcc">{t('conversation.messageCard.bccToYou')}</span>}
               <button type="button" className="icon-btn xs" aria-label={t('conversation.messageCard.showDetails')} data-tip={t('conversation.messageCard.showDetails')} onClick={(e) => { e.stopPropagation(); details.toggle(e.currentTarget) }}>
@@ -203,7 +194,7 @@ export function MessageCard({ m, expanded, onToggle, onReply, onEditDraft, label
           </div>
           <div className="meta">
             {m.has_attachments && <FileIcon size={14} aria-label={t('conversation.messageCard.hasAttachments')} />}
-            <span className="date" title={m.date ? new Date(m.date).toLocaleString(appLocale()) : ''}>
+            <span className="date" title={m.date ? new Date(m.date).toLocaleString(dateLocale()) : ''}>
               <span className="long">{formatFullDate(m.date)}</span>
               <span className="short">{formatListDate(m.date)}</span>
             </span>
@@ -281,7 +272,7 @@ export function MessageCard({ m, expanded, onToggle, onReply, onEditDraft, label
               </>
             )}
             <dt>{t('conversation.messageCard.date')}</dt>
-            <dd>{m.date ? new Date(m.date).toLocaleString(appLocale()) : ''}</dd>
+            <dd>{m.date ? new Date(m.date).toLocaleString(dateLocale()) : ''}</dd>
             <dt>{t('conversation.messageCard.subject')}</dt>
             <dd dir="auto">{m.subject}</dd>
             {Object.entries(m.auth_results ?? {}).filter(([k]) => k !== 'from_problem').map(([k, v]) => (
@@ -316,20 +307,11 @@ export function MessageCard({ m, expanded, onToggle, onReply, onEditDraft, label
             {t('common.forward')}
           </MenuItem>
           <MenuSep />
-          <MenuItem icon={<CalendarPlus />} onSelect={() => { more.close(); setFromMsg('event') }}>
-            {t('conversation.messageCard.createEvent')}
-          </MenuItem>
-          <MenuItem icon={<ListTodo />} onSelect={() => { more.close(); setFromMsg('task') }}>
-            {t('conversation.messageCard.addToTasks')}
-          </MenuItem>
-          {/* ACT note.from_email @web.reader: a note with the subject, a link to the conversation and any
-              selected text; or a checklist from the selected lines. */}
-          <MenuItem icon={<StickyNote />} onSelect={() => { more.close(); void saveToNote('text') }}>
-            {t('conversation.messageCard.saveToANote')}
-          </MenuItem>
-          <MenuItem icon={<ListChecks />} onSelect={() => { more.close(); void saveToNote('checklist') }}>
-            {t('conversation.messageCard.makeAChecklistFromIt')}
-          </MenuItem>
+          {/* ACT note.from_email @web.reader: the same choices as the reader's Create from email, for
+              this message: a note opens at once; a list comes from the selected lines. */}
+          <SubMenu icon={<SquarePlus />} label={t('conversation.conversationView.createFromEmail')} minWidth={240}>
+            <CreateFromChoices convId={m.conversation_id} message={m} onClose={more.close} onFromMessage={(kind) => setFromMsg(kind)} />
+          </SubMenu>
           <MenuSep />
           <MenuItem icon={<Filter />} onSelect={() => { more.close(); nav(`/settings/mail/filters?new=${encodeURIComponent(filterQueryForSender(m.from.email))}`) }}>
             {t('conversation.messageCard.filterMessagesLikeThis')}
@@ -344,9 +326,9 @@ export function MessageCard({ m, expanded, onToggle, onReply, onEditDraft, label
           )}
           {/* ACT mail.translate @web.reader */}
           <MenuItem icon={<Languages />} onSelect={() => { more.close(); setShowTranslation(true); if (!translate.data) translate.mutate() }}>
-            {t('conversation.messageCard.translateToEnglish')}
+            {t('conversation.translate.translateTo', { language: translationTarget().name })}
           </MenuItem>
-          <MenuItem icon={<Printer />} onSelect={() => { more.close(); window.print() }}>
+          <MenuItem icon={<Printer />} onSelect={() => { more.close(); printOne(document.querySelector(`article.msg[data-message-id="${m.id}"]`)) }}>
             {t('conversation.messageCard.print')}
           </MenuItem>
           <MenuItem icon={<Trash2 />} onSelect={() => { more.close(); void actOnMessage('trash') }}>
@@ -458,7 +440,6 @@ export function MessageCard({ m, expanded, onToggle, onReply, onEditDraft, label
             openCompose({
               payload: { ...emptyPayload(), to: [to], subject: u.searchParams.get('subject') ?? 'unsubscribe', html: `<p>${escapeHtml(text)}</p>` },
             })
-            toast({ message: t('conversation.messageCard.reviewAndSendTheUnsubscribe') })
           }
         }}
       />
@@ -515,11 +496,11 @@ function Attachments({ m }: { m: Message }) {
       <div className="att-cards">
         {list.map((a, i) => {
           const url = urlFor(a)
-          const isImg = a.type.startsWith('image/') && a.size < 8 * 1024 * 1024
+          const preview = attachmentPreviewSrc(url, a)
           return (
             <div key={a.part} className="att-card" title={`${a.filename} (${formatSize(a.size)})`}
               onClick={(e) => { if (!(e.target as HTMLElement).closest('a,button')) setOpen(i) }}>
-              <div className="preview">{isImg ? <img src={url} alt={a.filename} loading="lazy" /> : attIcon(a)}</div>
+              <div className="preview">{preview ? <img src={preview} alt={a.filename} loading="lazy" /> : attIcon(a)}</div>
               <div className="foot">
                 {attIcon(a)}
                 {/* The extension stays visible however long the name is. */}

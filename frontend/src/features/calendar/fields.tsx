@@ -8,7 +8,7 @@ import { Check, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react'
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type Ref, type RefObject } from 'react'
 import { useMe, usePeople } from '../../api/hooks'
 import {
-  addDaysISO, addMonthsISO, formatDate, isISODate, minutesOfDay, monthGrid, parseISODate, startOfMonthISO, todayISO, toISODate, WEEKDAY_SHORT,
+  addDaysISO, addMonthsISO, formatDate, isISODate, monthGrid, parseISODate, startOfMonthISO, todayISO, WEEKDAY_SHORT,
   type ISODate, type Weekday,
 } from '../../lib/dates'
 import { OFFSETS, offsetLabel } from '../../lib/quickChoices'
@@ -19,7 +19,7 @@ import { useSearchAnswer } from '../people/searchAnswer'
 import { GroupChip, GroupOption } from '../people/GroupChip'
 import { addGroup, groupOptions, partition, prune, removeGroup, type Expanded } from '../people/groupChips'
 import { SWATCHES } from './colour'
-import { formatDuration, gridInstant, parseTimeText, timeSlots } from './geometry'
+import { formatDuration, parseTimeText, timeSlots } from './geometry'
 import { orgDomains, outsideWarning } from './guests'
 import { t as tr } from '../../i18n'
 import { arrowStep, isRtl } from '../../lib/rtl'
@@ -333,27 +333,8 @@ export function TimeField({ value, onChange, label, step, hour12, durationFrom, 
 
 /** A day and a time of day in the user's zone. A null day: nothing picked yet (dateOptional); null
  *  minutes: the day alone (timeOptional, a due date with no time). */
-export interface DayTime {
-  day: ISODate | null
-  minutes: number | null
-}
-
-export function dayTimeOf(d: Date, zone: string): DayTime {
-  return { day: toISODate(d, zone), minutes: minutesOfDay(d, zone) }
-}
-
-/** The instant a DayTime names (a day alone: its start); null without a day. A time in the
- *  spring-forward gap moves forward. */
-export function instantOf(v: DayTime, zone: string): Date | null {
-  return v.day ? gridInstant(v.day, v.minutes ?? 0, zone) : null
-}
-
-/** Still ahead of now: a moment after now, or a day alone that is today or later. */
-export function isAhead(v: DayTime, zone: string, now: Date): boolean {
-  if (!v.day) return false
-  if (v.minutes == null) return v.day >= todayISO(zone, now)
-  return instantOf(v, zone)!.getTime() > now.getTime()
-}
+export { dayTimeOf, instantOf, isAhead, type DayTime } from './dayTime'
+import { isAhead, type DayTime } from './dayTime'
 
 /**
  * The date field and the time field side by side, as in the event editor: you can type a date

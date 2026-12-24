@@ -21,7 +21,7 @@
     <string name="mail_favorites_empty">Mantén pulsada una carpeta o etiqueta para añadirla aquí.</string>
     <string name="mail_screener">Screener</string>
     <string name="mail_outbox">Bandeja de salida</string>
-    <string name="mail_approvals">Pendiente para ti</string>
+    <string name="mail_approvals">Pendiente</string>
     <string name="mail_labels">Etiquetas</string>
     <string name="mail_settings">Ajustes</string>
     <string name="mail_favorites_options">Opciones de Favoritos</string>
@@ -112,8 +112,8 @@
     <string name="mail_try_again">Intentar de nuevo</string>
     <string name="mail_screener_no_senders">No hay nuevos remitentes</string>
     <string name="mail_screener_off">Screener está desactivado</string>
-    <string name="mail_screener_no_senders_body">El correo de remitentes por primera vez espera aquí tu decisión.</string>
-    <string name="mail_screener_off_body">Actívalo en la aplicación web: Ajustes → Correo → Spam y Screener.</string>
+    <string name="mail_screener_no_senders_body">El correo de remitentes nuevos se retiene aquí hasta que se permite o se bloquea.</string>
+    <string name="mail_screener_off_body">Activa el Screener en la aplicación web: Ajustes → Correo → Correo no deseado y Screener.</string>
     <string name="mail_screener_read">Leer</string>
     <string name="mail_screener_allow">Permitir</string>
     <string name="mail_screener_block">Bloquear</string>
@@ -152,7 +152,7 @@
     <string name="mail_empty_other">Nada aquí</string>
     <string name="mail_empty_body_search">Prueba con otras palabras o menos filtros.</string>
     <string name="mail_empty_body_inbox">El nuevo correo aparecerá aquí.</string>
-    <string name="mail_empty_body_snoozed">Las conversaciones pospuestas vuelven a Recibidos a la hora que elijas.</string>
+    <string name="mail_empty_body_snoozed">Las conversaciones pospuestas vuelven a Recibidos a la hora elegida.</string>
     <string name="mail_compose">Redactar</string>
     <string name="mail_cant_load">No se pudo cargar el correo</string>
     <string name="mail_search_mail">Buscar correo</string>
@@ -242,7 +242,7 @@
         <item quantity="one">Conversación actualizada</item>
         <item quantity="other">%d conversaciones actualizadas</item>
     </plurals>
-    <string name="mail_will_sync_online"> (en cola hasta que vuelvas a estar en línea)</string>
+    <string name="mail_will_sync_online">\" · esperando sincronización\"</string>
     <string name="mail_couldnt_sync">No se pudo sincronizar: %1$s</string>
     <string name="mail_favorites_added">Añadido a Favoritos.</string>
     <string name="mail_favorites_removed">Quitado de Favoritos.</string>

@@ -13,8 +13,8 @@ describe('Activity', () => {
     expect(whoLabel({ who: 'you', by: null })).toBe('You')
     expect(whoLabel({ who: 'ambrose', by: null })).toBe('Ambrose')
     expect(whoLabel({ who: 'agent', by: 'claude-code' })).toBe('Agent “claude-code”')
-    expect(whoLabel({ who: 'admin', by: 'Sam Lee' })).toBe('Your administrator (Sam Lee)')
-    expect(whoLabel({ who: 'admin', by: null })).toBe('Your administrator')
+    expect(whoLabel({ who: 'admin', by: 'Sam Lee' })).toBe('Administrator (Sam Lee)')
+    expect(whoLabel({ who: 'admin', by: null })).toBe('Administrator')
   })
 
   it('groups by Today, Yesterday and then the date', () => {

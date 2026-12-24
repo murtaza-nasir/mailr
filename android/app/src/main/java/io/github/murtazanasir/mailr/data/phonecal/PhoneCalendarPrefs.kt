@@ -57,6 +57,16 @@ class PhoneCalendarPrefs(context: Context) {
         sp.edit().putString(K_SENT, m.values.joinToString("\n") { "${it.key} ${it.calendarId} ${it.hash} ${it.at}" }).commit()
     }
 
+    /**
+     * Sign-out: the switch, the choices and the list of what was sent go, so the next account on this
+     * phone starts with nothing sent. The "not allowed" note stays: it is the phone's permission.
+     */
+    fun forgetAccount() {
+        sp.edit().remove(K_ENABLED).remove(K_MODES).remove(K_SENT).commit()
+        _enabled.value = false
+        _modes.value = emptyMap()
+    }
+
     private fun readModes(): Map<Long, PhoneCalMode> = sp.getString(K_MODES, "").orEmpty().split('\n').mapNotNull { l ->
         val p = l.split('=', limit = 2)
         val id = p.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
