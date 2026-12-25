@@ -9,7 +9,6 @@ import { classifyError } from './lib/netErrors'
 import { useCompose } from './stores/compose'
 import { loginNext } from './features/compose/ComposeLink'
 import { AppRoutes } from './router'
-import './styles/lazyFeatureStyles'
 
 const queryClient = new QueryClient({
   defaultOptions: {

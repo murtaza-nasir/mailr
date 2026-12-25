@@ -14,6 +14,7 @@ import { summarizeRRule } from '../../lib/rrule'
 import type { ApiEvent } from '../calendar/types'
 import type { TaskItem } from '../tasks/model'
 import { t as tr } from '../../i18n'
+import './calendar-bits.css'
 
 interface LinkRow {
   id: number

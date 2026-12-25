@@ -19,7 +19,7 @@ import { useLinkedTables } from '../tables/api'
 import { createNoteWithUndo, linkNote, unlinkNote } from './actions'
 import { runUndo, useLinkedNotes, useNoteSearchAll } from './api'
 import { linkedRef, type LinkKind } from './LinkPicker'
-import './notes.css'
+import './links.css'
 import { t as tr } from '../../i18n'
 
 export interface LinkedPanelProps {

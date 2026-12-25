@@ -10,6 +10,7 @@ import { useMe } from '../../api/hooks'
 import type { Connector } from '../../api/types'
 import { importSummary, importText } from './importProgress'
 import { t } from '../../i18n'
+import './setupCard.css'
 
 export function ImportProgress() {
   const me = useMe().data

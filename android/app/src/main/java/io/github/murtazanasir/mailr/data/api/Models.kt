@@ -71,7 +71,7 @@ data class Access(
     val features: AccessFeatures = AccessFeatures(),
     val tasks: Map<String, TaskAccess> = emptyMap(),
     @SerialName("needs_endpoints") val needsEndpoints: Boolean = false,
-    /** Why the assistant is off, in the server's words ("Your administrator hasn't given you access…"). */
+    /** Why the assistant is off, in the server's words ("Your administrator has not given you access…"). */
     val message: String? = null,
 )
 

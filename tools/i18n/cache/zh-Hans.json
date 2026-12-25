@@ -34066,9 +34066,9 @@
    "text": "日历文件"
   },
   "web:conversation.calendarBits.cancelNotVerified": {
-   "sha": "dec28633b9f86cb1",
+   "sha": "d9c680705602abdb",
    "state": "manual",
-   "text": "此邮件显示活动已取消。未验证发件人是否为组织者。"
+   "text": "根据此邮件，活动已取消。未验证发件人是否为组织者。"
   },
   "web:conversation.calendarBits.cancelled": {
    "sha": "2d5bda3d6fd046d1",
@@ -43226,9 +43226,9 @@
    "text": "他们不再看到此内容。再次共享可将其重新添加到他们的笔记中。"
   },
   "web:notes.sharing.thisBelongsToTheGroup": {
-   "sha": "a64b20f1ff5e4a34",
+   "sha": "79310b56bb77ad93",
    "state": "manual",
-   "text": "此 {{noun}} 属于 {{ownerName}} 群组。群组中的每个人都可以编辑。{{value}}"
+   "text": "此 {{noun}} 的所有者是 {{ownerName}} 群组。群组中的每个人都可以编辑。{{value}}"
   },
   "web:notes.sharing.thisCannotBeShared": {
    "sha": "c25c2b240995c211",
@@ -52288,9 +52288,9 @@
    "text": "{{done}} 已完成"
   },
   "web:settings.assistant.ordersSection.duplicateOf": {
-   "sha": "d89e3dfcd5b2c059",
-   "state": "model",
-   "text": "跳过 {{action}}：{{name}} 已完成该操作"
+   "sha": "b6c5f4c9f911c4da",
+   "state": "manual",
+   "text": "跳过 {{action}}：已由 {{name}} 完成"
   },
   "web:settings.assistant.ordersSection.duplicateWaiting": {
    "sha": "ad3c2aff4a0f451d",

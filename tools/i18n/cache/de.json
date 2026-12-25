@@ -34531,9 +34531,9 @@
    "text": "Kalenderdatei"
   },
   "web:conversation.calendarBits.cancelNotVerified": {
-   "sha": "dec28633b9f86cb1",
+   "sha": "d9c680705602abdb",
    "state": "manual",
-   "text": "Diese E-Mail besagt, dass der Termin abgesagt ist. Es ist nicht bestätigt, dass der Organisator der Absender ist."
+   "text": "Laut dieser E-Mail ist der Termin abgesagt. Es ist nicht bestätigt, dass der Organisator der Absender ist."
   },
   "web:conversation.calendarBits.cancelled": {
    "sha": "2d5bda3d6fd046d1",
@@ -43847,9 +43847,9 @@
    "text": "Sie sehen es nicht mehr. Teile es erneut, um es wieder in ihren Notizen anzuzeigen."
   },
   "web:notes.sharing.thisBelongsToTheGroup": {
-   "sha": "a64b20f1ff5e4a34",
+   "sha": "79310b56bb77ad93",
    "state": "manual",
-   "text": "Dieses {{noun}} gehört zur Gruppe {{ownerName}}. Alle in der Gruppe können es bearbeiten.{{value}}"
+   "text": "Eigentümer dieses {{noun}} ist die Gruppe {{ownerName}}. Alle in der Gruppe können es bearbeiten.{{value}}"
   },
   "web:notes.sharing.thisCannotBeShared": {
    "sha": "c25c2b240995c211",
@@ -52972,9 +52972,9 @@
    "text": "{{done}} erledigt"
   },
   "web:settings.assistant.ordersSection.duplicateOf": {
-   "sha": "d89e3dfcd5b2c059",
-   "state": "model",
-   "text": "{{action}} übersprungen: {{name}} hat es bereits getan"
+   "sha": "b6c5f4c9f911c4da",
+   "state": "manual",
+   "text": "{{action}} übersprungen: bereits von {{name}} erledigt"
   },
   "web:settings.assistant.ordersSection.duplicateWaiting": {
    "sha": "ad3c2aff4a0f451d",

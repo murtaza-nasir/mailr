@@ -13,6 +13,7 @@ import { eventPath, taskPath } from '../../lib/routes'
 import { mailPath } from '../../lib/views'
 import type { NoteLink } from './types'
 import { t as tr, dateLocale } from '../../i18n'
+import './links.css'
 
 export type LinkKind = NoteLink['target_kind']
 

@@ -82,7 +82,7 @@ FEATURES: dict[str, dict[str, Any]] = {
                          "Mailr calendars to members of chosen groups."},
 }
 
-NO_ASSISTANT_MESSAGE = "Your administrator hasn't given you access to Ambrose yet."
+NO_ASSISTANT_MESSAGE = "Your administrator has not given you access to Ambrose yet."
 
 
 def no_assistant_message(name: str | None = None) -> str:

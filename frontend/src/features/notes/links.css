@@ -1,0 +1,29 @@
+/* Links between notes, mail, events and tasks (LinkPicker.tsx, LinkedPanel.tsx): the chips and the
+   picker, which the mail list and the conversation also show, so with the first page. The rest of
+   Notes is in notes.css. */
+.nt-small { font-size: 12px; }
+.nt-link-chip { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-full); font-size: 13px; overflow: hidden; }
+.nt-link-chip button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: inherit; font: inherit; padding: 3px 8px; cursor: pointer; }
+.nt-link-chip button + button { padding-inline-start: 0; }
+.nt-link-form { display: grid; gap: 8px; padding: 12px; width: 320px; }
+.nt-link-picker { display: grid; gap: 8px; padding: 12px; width: min(360px, calc(100vw - 32px)); }
+.nt-link-results { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
+.nt-link-group { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); padding: 8px 6px 2px; }
+.nt-link-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 6px; border: 0; border-radius: var(--radius-sm, 6px); background: none; color: inherit; font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
+.nt-link-opt.active { background: var(--surface-high); }
+.nt-link-opt-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-link-opt-detail { flex: none; font-size: 12px; }
+/* The links of an event, a task or a recording: the chips and one "Link a note or table" button on one
+   wrapping line. The reader puts the chips on its subject line. */
+.nt-linked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.nt-linked-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
+.nt-linked-chips .nt-link-chip { max-width: 100%; }
+.nt-linked-chips .nt-link-chip button:first-child { min-width: 0; white-space: nowrap; }
+.nt-link-name { min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-link-add { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 1px dashed var(--border); border-radius: var(--radius-full); background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+.nt-link-add:hover { background: var(--hover); color: var(--text); }
+.nt-link-add[aria-expanded='true'] { border-style: solid; color: var(--primary); }
+.nt-link-new { border-top: 1px solid var(--divider); border-radius: 0; padding-top: 8px; }
+dd > .nt-linked { margin: 0; }
+/* The search opens from the event card and the recording sheet too: above their scrim (z-index 80). */
+.popover.nt-link-pop { z-index: 90; }

@@ -15,6 +15,7 @@ import { PRIORITY_NAMES, priorityLevel, type TagInfo, type TaskItem, type TaskLi
 import { useTasksUI } from './store'
 import { join } from './when'
 import { t as tr } from '../../i18n'
+import './tasks.css'
 
 export interface Prefill {
   due?: string

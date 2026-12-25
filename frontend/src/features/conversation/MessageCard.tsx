@@ -40,6 +40,7 @@ import { RecordingMailCard, TranscribeButton } from '../speakr/MailCard'
 import { mailPath } from '../../lib/views'
 import { SendStatusLine, type SendState } from '../mail/outbox'
 import { t, tx, isolate, dateLocale } from '../../i18n'
+import '../rail/assistant/assistantCards.css'
 
 export type ReplyMode = 'reply' | 'reply_all' | 'forward'
 

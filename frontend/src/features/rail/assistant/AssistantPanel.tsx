@@ -47,6 +47,7 @@ import { useAssistantName } from './useAssistantName'
 import { UsedMemories } from './UsedMemories'
 import { RememberAsk, ReviewCard, ReviewCount, type RememberItem } from './MemoryReview'
 import { PersonCardDialog } from '../../people/PersonCardDialog'
+import './assistant.css'
 
 const SUGGESTIONS_CONV = [
   tr('rail.assistant.assistantPanel.summarizeThisConversationAndList'),

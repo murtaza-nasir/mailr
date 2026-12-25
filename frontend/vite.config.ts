@@ -3,8 +3,10 @@ import { createHash } from 'node:crypto'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import postcss, { type Plugin as PostcssPlugin } from 'postcss'
 import { defineConfig, type Plugin } from 'vite'
 import { bootLocale } from './src/i18n/boot.ts'
+import { CSS_ORDER, cssLayerOrder, cssRank, layerSheet } from './src/styles/layers.ts'
 
 /** The service worker of a build (public/sw.js): its VERSION (a hash of the build's files) and
  *  PRECACHE (every hashed script and stylesheet, so the installed app starts and every app opens
@@ -238,8 +240,82 @@ function pageHeaders(): Plugin {
   }
 }
 
+/** The cascade layers (src/styles/layers.ts): each stylesheet under src/ goes inside its layer, and
+ *  index.html's first style element starts with the statement that fixes the layers' order. Runs in
+ *  development too, so the dev server cascades as the build does. */
+function cssLayers(): Plugin {
+  const src = path.resolve(import.meta.dirname, 'src')
+  const makeAtRule = (props: { name: string; params: string }) => new postcss.AtRule(props)
+  // A PostCSS plugin (Vite runs PostCSS on every stylesheet): each rule into its layer.
+  const wrap: PostcssPlugin = {
+    postcssPlugin: 'mailr-css-layers',
+    Once(root) {
+      const file = root.source?.input.file
+      if (!file) return
+      const rel = path.relative(src, file.replace(/\?.*$/, '')).split(path.sep).join('/')
+      if (rel.startsWith('..')) return
+      const rank = cssRank(rel)
+      if (rank === undefined) throw root.error(`${rel} has no place in the order of the stylesheets: add it to CSS_ORDER in src/styles/layers.ts`)
+      layerSheet(root, rank, makeAtRule)
+    },
+  }
+  // index.html's start-up frame, layered first; and every layer of every stylesheet, read from the
+  // files, for the order statement.
+  const boot = (css: string, names: Set<string>) => {
+    const root = postcss.parse(css)
+    for (const n of layerSheet(root, 0, makeAtRule)) names.add(n)
+    return root.toString()
+  }
+  const sheetLayers = (names: Set<string>) => {
+    for (const rel of CSS_ORDER) {
+      const root = postcss.parse(readFileSync(path.join(src, rel), 'utf8'), { from: path.join(src, rel) })
+      for (const n of layerSheet(root, cssRank(rel)!, makeAtRule)) names.add(n)
+    }
+    return names
+  }
+  let order = ''
+  return {
+    name: 'mailr-css-layers',
+    config: () => ({ css: { postcss: { plugins: [wrap] } } }),
+    // Before Vite's own HTML step, which takes the style element through the CSS pipeline. The order
+    // statement has a style element of its own: the minifier moves layer blocks ahead of a statement
+    // in the same sheet.
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html) {
+        const names = new Set<string>()
+        const m = /<style>([\s\S]*?)<\/style>/.exec(html)
+        if (!m) throw new Error('index.html: no <style> element for the start-up frame')
+        const frame = boot(m[1], names)
+        order = cssLayerOrder(sheetLayers(names))
+        return html.replace(m[0], `<style>${order}</style>\n    <style>${frame}</style>`)
+      },
+    },
+    // A layer missing from the statement would come last, whatever its weight.
+    generateBundle(_options, bundle) {
+      const known = new Set(order.replace(/^@layer |;$/g, '').split(', '))
+      for (const asset of Object.values(bundle)) {
+        if (asset.type !== 'asset' || !asset.fileName.endsWith('.css')) continue
+        for (const [, name] of String(asset.source).matchAll(/@layer\s+([\w-]+)\s*\{/g)) {
+          if (!known.has(name)) this.error(`${asset.fileName}: cascade layer ${name} is not in index.html's order`)
+        }
+      }
+    },
+    // In the dev server, a change that adds a layer needs the page's order statement again.
+    handleHotUpdate({ file, server }) {
+      if (!file.endsWith('.css') || !order) return
+      const next = cssLayerOrder(sheetLayers(new Set(order.replace(/^@layer |;$/g, '').split(', ').filter((n) => n.endsWith('-f0')))))
+      if (next !== order) {
+        order = next
+        server.ws.send({ type: 'full-reload' })
+        return []
+      }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [i18nKeys(), react(), serviceWorker(), pageHeaders()],
+  plugins: [cssLayers(), i18nKeys(), react(), serviceWorker(), pageHeaders()],
   server: {
     port: 5173,
     proxy: {

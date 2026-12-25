@@ -107,8 +107,8 @@ def _not_yours(coll: CalCollection, shared: dict[str, Any], what: str) -> str:
         tail = "renames it" if what == "rename" else "can delete it; you can hide it"
         return f"“{_name(coll)}” is shared with you by {shared.get('owner') or 'its owner'}; only the owner {tail}"
     if what == "rename":
-        return f"“{_name(coll)}” belongs to the {shared['group']} group; an administrator renames it"
-    return f"“{_name(coll)}” belongs to the {shared['group']} group; you can hide it, and an administrator can delete it"
+        return f"The owner of “{_name(coll)}” is the {shared['group']} group; only an administrator can rename it"
+    return f"The owner of “{_name(coll)}” is the {shared['group']} group; you can hide it, and only an administrator can delete it"
 
 
 def _name(coll: CalCollection) -> str:

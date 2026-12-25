@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useApi, useMe } from '../../api/hooks'
 import { t } from '../../i18n'
+import './calendarHint.css'
 
 export const ADMIN_CALENDARS_PATH = '/settings/admin/calendars'
 

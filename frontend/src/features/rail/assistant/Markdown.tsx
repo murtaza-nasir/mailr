@@ -14,6 +14,7 @@ import { tableLayout } from './present/tableLayout'
 import { t } from '../../../i18n'
 import { rehypeDirAuto } from '../../../lib/rehypeDirAuto'
 import { isMailto } from '../../../lib/mailto'
+import './markdown.css'
 
 function urlTransform(url: string): string {
   return url.startsWith(CITE_SCHEME) ? url : defaultUrlTransform(url)

@@ -12,6 +12,7 @@ import { ColourWheel, MAX_CHROMA } from '../../themes/ColourWheel'
 import { PresetSwatch } from '../../themes/AccentPicker'
 import { useAccent, useAccentChoice, useSetAccent, useThemeMeta } from '../../themes/useUITheme'
 import { t } from '../../i18n'
+import '../rail/assistant/assistantCards.css'
 
 const TONE_MIN = 20
 const TONE_MAX = 60

@@ -85,7 +85,9 @@
     <link rel="apple-touch-startup-image" media="(device-width: 744px) and (device-height: 1133px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape) and (prefers-color-scheme: dark)" href="/splash/splash-2266x1488-dark.png" />
     <title>Mailr</title>
     <style>
-      /* The frame before any script loads (features/pwa/AppSkeleton.tsx draws the same in React). */
+      /* The frame before any script loads (features/pwa/AppSkeleton.tsx draws the same in React). The
+         build and the dev server put these rules in cascade layers, first in the order of the
+         stylesheets (src/styles/layers.ts). */
       html, body { margin: 0; background: #f4f8f9; }
       @media (prefers-color-scheme: dark) { html, body { background: #1b1b1b; } .boot i { background: #2d2e30; } }
       .boot { display: flex; flex-direction: column; gap: 14px; padding: calc(16px + env(safe-area-inset-top, 0px)) 16px 16px; }

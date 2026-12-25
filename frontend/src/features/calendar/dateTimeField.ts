@@ -2,6 +2,7 @@
 // from the first page (lib/idleComponent), and the plain helpers those sheets use with it.
 import { createElement, type ComponentProps } from 'react'
 import { idleComponent } from '../../lib/idleComponent'
+import './fields.css'
 
 type Props = ComponentProps<typeof import('./fields').DateTimeField>
 

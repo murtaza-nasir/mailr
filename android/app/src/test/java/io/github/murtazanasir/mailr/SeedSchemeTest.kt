@@ -38,7 +38,16 @@ class SeedSchemeTest {
             val c = el.jsonObject
             val seed = c["seed"]!!.jsonPrimitive.content
             val harmony = SeedScheme.Harmony.of(c["harmony"]!!.jsonPrimitive.content)
-            val r = SeedScheme.build(seed, harmony)
+            // A case with a `context` adds Office's extras to the neutral context: the accent backgrounds
+            // that take primary text, and the muted text on the selected row.
+            fun ctx(base: SeedScheme.Context, scheme: String): SeedScheme.Context {
+                val x = c["context"]?.jsonObject?.get(scheme)?.jsonObject ?: return base
+                return base.copy(
+                    primaryOn = x["primaryOn"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet() ?: emptySet(),
+                    muted = x["muted"]?.jsonPrimitive?.content?.let(SeedScheme::hex),
+                )
+            }
+            val r = SeedScheme.build(seed, harmony, ctx(SeedScheme.NEUTRAL_LIGHT, "light"), ctx(SeedScheme.NEUTRAL_DARK, "dark"))
             for ((scheme, got) in listOf("light" to r.light, "dark" to r.dark)) {
                 for ((role, want) in c[scheme]!!.jsonObject) {
                     val w = SeedScheme.hex(want.jsonPrimitive.content)

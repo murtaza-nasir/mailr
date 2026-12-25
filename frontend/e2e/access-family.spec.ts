@@ -66,7 +66,7 @@ test('with the assistant off, the panel and Settings show the message', async ({
 
   await signIn(page, access.family)
   await page.goto('/settings/assistant')
-  await expect(page.getByTestId('no-assistant')).toHaveText("Your administrator hasn't given you access to Ambrose yet.")
+  await expect(page.getByTestId('no-assistant')).toHaveText("Your administrator has not given you access to Ambrose yet.")
   await expect(page.getByRole('button', { name: 'Routines' })).toHaveCount(0)
   await page.locator('[data-ambrose]:visible').click()
   const panel = page.locator('aside.side-panel')

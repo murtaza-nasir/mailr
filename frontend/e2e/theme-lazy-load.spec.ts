@@ -26,9 +26,12 @@ async function slowTheme(page: Page, theme: string, ms: number, fail = false) {
 async function watchFirstList(page: Page) {
   await page.addInitScript(() => {
     const w = window as unknown as { __firstList: unknown }
+    // The rules sit in cascade layers (src/styles/layers.ts), and some in @media inside them.
+    const has = (rules: CSSRuleList, cls: string): boolean =>
+      [...rules].some((r) => (r as CSSStyleRule).selectorText?.includes(cls) || ('cssRules' in r && has((r as CSSGroupingRule).cssRules, cls)))
     const sheetHas = (cls: string) => [...document.styleSheets].some((s) => {
       try {
-        return [...s.cssRules].some((r) => (r as CSSStyleRule).selectorText?.includes(cls))
+        return has(s.cssRules, cls)
       } catch {
         return false
       }

@@ -9,6 +9,7 @@ import { api } from '../../../api/client'
 import { MemoryDialog, MergedFrom, useMemoryMutations } from '../../settings/assistant/memoryBits'
 import { qkA, type Memory } from '../../settings/assistant/types'
 import { t } from '../../../i18n'
+import './skillPicker.css'
 
 export function UsedMemories({ ids }: { ids: number[] }) {
   const [open, setOpen] = useState(false)

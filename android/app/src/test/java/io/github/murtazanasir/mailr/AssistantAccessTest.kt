@@ -34,7 +34,7 @@ class AssistantAccessTest {
     @get:Rule val compose = createComposeRule()
 
     private val user = """"user":{"id":1,"email":"a@example.com"}"""
-    private val off = "Your administrator hasn't given you access to Ambrose yet."
+    private val off = "Your administrator has not given you access to Ambrose yet."
 
     private fun me(json: String) = MailrJson.decodeFromString(Me.serializer(), json)
 

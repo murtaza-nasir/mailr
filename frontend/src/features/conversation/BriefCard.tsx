@@ -15,6 +15,7 @@ import { orderName, type AssistantRun, type RunApproval } from '../settings/assi
 import { formatRelative } from '../../lib/format'
 import { t } from '../../i18n'
 import { startsOpen, type AiCardsInput } from './aiCards'
+import '../rail/assistant/assistantCards.css'
 
 /** The brief's first line as plain text, for the folded card's head. */
 export function teaser(md: string): string {

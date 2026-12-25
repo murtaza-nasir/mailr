@@ -1,0 +1,16 @@
+/* BuiltinCalendarHint.tsx (built-in calendars off): under the connect prompt of the empty Calendar and Tasks apps and the
+   setup guide's calendar step. */
+.builtin-cal-hint {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  margin: 8px auto 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-2);
+}
+.builtin-cal-hint p {
+  margin: 0;
+}

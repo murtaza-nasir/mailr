@@ -15,6 +15,7 @@ import { assistantNameNow } from '../../rail/assistant/useAssistantName'
 import { toast, toastError } from '../../../stores/ui'
 import { conversationOf, invalidateKnowledge, kindExample, kindLabel, MemorySource, useMemoryMutations } from './memoryBits'
 import { qkA, type Memory, type MemoryList } from './types'
+import '../../rail/assistant/assistant.css'
 
 /** The person or topic a note is about: the server's topic (other wordings of one topic share
  *  it), or its entity or the one kept in its refs. */

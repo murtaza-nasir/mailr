@@ -158,7 +158,6 @@
   font-size: 13px;
 }
 .nt-banner.warn { background: var(--warning-container); color: var(--warning-fg); }
-.nt-small { font-size: 12px; }
 
 /* ---------------------------------------------------------------- capture bar */
 
@@ -433,10 +432,6 @@ body:has(.nt-overlay) .side-panel { position: relative; z-index: 59; }
 .nt-toolbar { display: flex; align-items: center; gap: 2px; padding: 6px 10px; border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent); flex-wrap: wrap; }
 .nt-toolbar .icon-btn.on { color: var(--primary); }
 .nt-links, .nt-editor-labels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.nt-link-chip { display: inline-flex; align-items: center; border: 1px solid var(--border); border-radius: var(--radius-full); font-size: 13px; overflow: hidden; }
-.nt-link-chip button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: inherit; font: inherit; padding: 3px 8px; cursor: pointer; }
-.nt-link-chip button + button { padding-inline-start: 0; }
-.nt-link-form { display: grid; gap: 8px; padding: 12px; width: 320px; }
 
 /* checklist */
 .nt-checklist { margin-top: 8px; }
@@ -716,26 +711,7 @@ body:has(.nt-overlay) .side-panel { position: relative; z-index: 59; }
 @keyframes nt-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .nt-presence::before { animation: none; } }
 
-/* Links: the link picker of a note or a table, and the links panel of an email, an event,
-   a task or a recording (LinkPicker.tsx, LinkedPanel.tsx). */
-.nt-link-picker { display: grid; gap: 8px; padding: 12px; width: min(360px, calc(100vw - 32px)); }
-.nt-link-results { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; }
-.nt-link-group { font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--text-3); padding: 8px 6px 2px; }
-.nt-link-opt { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 6px; border: 0; border-radius: var(--radius-sm, 6px); background: none; color: inherit; font: inherit; font-size: 13px; text-align: start; cursor: pointer; }
-.nt-link-opt.active { background: var(--surface-high); }
-.nt-link-opt-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nt-link-opt-detail { flex: none; font-size: 12px; }
-/* The links of an event, a task or a recording: the chips and one "Link a note or table" button on one
-   wrapping line. The reader puts the chips on its subject line. */
-.nt-linked { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
-.nt-linked-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
-.nt-linked-chips .nt-link-chip { max-width: 100%; }
-.nt-linked-chips .nt-link-chip button:first-child { min-width: 0; white-space: nowrap; }
-.nt-link-name { min-width: 0; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nt-link-add { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px; border: 1px dashed var(--border); border-radius: var(--radius-full); background: none; color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
-.nt-link-add:hover { background: var(--hover); color: var(--text); }
-.nt-link-add[aria-expanded='true'] { border-style: solid; color: var(--primary); }
-.nt-link-new { border-top: 1px solid var(--divider); border-radius: 0; padding-top: 8px; }
+/* Links (the picker and the chips): links.css. */
 
 /* ---------------------------------------------------------------- reminders and templates */
 
@@ -763,9 +739,6 @@ body:has(.nt-overlay) .side-panel { position: relative; z-index: 59; }
 .nt-template-lines { display: grid; font-size: 12px; color: var(--text-2); }
 .nt-template-lines span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nt-template .nt-template-del { position: absolute; top: 6px; inset-inline-end: 6px; }
-dd > .nt-linked { margin: 0; }
-/* The search opens from the event card and the recording sheet too: above their scrim (z-index 80). */
-.popover.nt-link-pop { z-index: 90; }
 
 /* Household lists: a change that waits to be sent (offline.ts) has a dashed edge, as
    on Android; another person's tick shows their name beside the row for a moment, over the row's

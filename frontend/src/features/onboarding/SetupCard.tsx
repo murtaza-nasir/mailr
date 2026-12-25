@@ -10,7 +10,7 @@ import { qk, useMe } from '../../api/hooks'
 import { toastError } from '../../stores/ui'
 import { qkOnboarding, useOnboarding } from './api'
 import { STEP_ORDER, visibleSteps, type Mark, type StepId } from './steps'
-import './onboarding.css'
+import './setupCard.css'
 import { t } from '../../i18n'
 
 interface StoredState {

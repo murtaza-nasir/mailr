@@ -335,6 +335,7 @@ export function TimeField({ value, onChange, label, step, hour12, durationFrom, 
  *  minutes: the day alone (timeOptional, a due date with no time). */
 export { dayTimeOf, instantOf, isAhead, type DayTime } from './dayTime'
 import { isAhead, type DayTime } from './dayTime'
+import './fields.css'
 
 /**
  * The date field and the time field side by side, as in the event editor: you can type a date

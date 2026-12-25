@@ -98,8 +98,10 @@ export const THEME_COLOURS: Record<ThemeKey, ThemeColours> = {
       preset('office.graphite', '#4b5563', () => t('colour.presets.graphite')),
     ],
     context: {
-      light: { surfaces: ['#ffffff', '#f0f0f0', '#fafafa'], text: '#242424', toast: TOASTS.light },
-      dark: { surfaces: ['#242424', '#141414', '#1f1f1f'], text: '#f0f0f0', toast: TOASTS.dark },
+      // Office draws the primary as text on the active folder (its count) and on the selected row
+      // (an unread subject); the snippet on the selected row is its muted text (--text-3).
+      light: { surfaces: ['#ffffff', '#f0f0f0', '#fafafa'], text: '#242424', muted: '#616161', toast: TOASTS.light, primaryOn: ['navActive', 'selection'] },
+      dark: { surfaces: ['#242424', '#141414', '#1f1f1f'], text: '#f0f0f0', muted: '#adadad', toast: TOASTS.dark, primaryOn: ['navActive', 'selection'] },
     },
     map: {
       ...COMMON,

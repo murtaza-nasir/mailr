@@ -94,7 +94,7 @@ A user whose groups have no policy is under the built-in **Everyone** policy. It
 
 Members therefore have Ambrose from the first day, without groups or policies. To allow more, for
 example hosted models, choose **edit**. To allow less, turn its switches off and allow no
-models: the assistant is then off with the message "Your administrator hasn't given you access to
+models: the assistant is then off with the message "Your administrator has not given you access to
 Ambrose yet", and mail can be used as usual. The Everyone policy cannot be deleted or renamed.
 
 A user in a group with a policy of its own is under that group's policy only, not the Everyone policy.

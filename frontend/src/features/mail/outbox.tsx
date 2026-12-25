@@ -18,6 +18,7 @@ import { RowSkeleton } from './ConversationRow'
 import { appNavigate } from '../../lib/appNav'
 import { mailPath } from '../../lib/views'
 import { t as tr } from '../../i18n'
+import '../rail/assistant/assistantCards.css'
 
 export type OutboxRow = Outbox & { payload?: ComposePayload }
 

@@ -39,9 +39,16 @@ export interface SchemeContext {
   surfaces: string[] | ((primary: string) => string[])
   /** The theme's body text: it sits on the selection colour and on the title-bar field. */
   text: string
+  /** The theme's quieter text where it also sits on the selected row (Office's snippets). */
+  muted?: string
   /** The toast background: the inverse primary is the toast action's text on it. */
   toast: string
+  /** Accent backgrounds this theme also draws primary text on (Office: the count on the active
+   *  folder, an unread subject on the selected row). The primary keeps 4.5:1 on the active folder by
+   *  moving away from it; the selected row moves away from the primary. */
+  primaryOn?: PrimaryOn[]
 }
+export type PrimaryOn = 'navActive' | 'selection'
 export interface EngineContext {
   light: SchemeContext
   dark: SchemeContext
@@ -171,19 +178,33 @@ function surfacesOf(ctx: SchemeContext, primary: string): string[] {
 /** Primary text on every surface; a tinted theme's surfaces move with the candidate. */
 const onSurfaces = (hex: string, ctx: SchemeContext) => surfacesOf(ctx, hex).every((b) => contrast(hex, b) >= AA_TEXT)
 
+/** Primary text on the accent backgrounds the theme lists (`primaryOn`). */
+function onAccents(hex: string, ctx: SchemeContext, navActive: string): boolean {
+  return !ctx.primaryOn?.includes('navActive') || contrast(hex, navActive) >= AA_TEXT
+}
+/** The selected row: body text reads on it, and the muted text and the primary too where the theme
+ *  draws them there. */
+function selectionReads(hex: string, ctx: SchemeContext, primary: string): boolean {
+  return (
+    contrast(hex, ctx.text) >= AA_TEXT &&
+    (ctx.muted === undefined || contrast(hex, ctx.muted) >= AA_TEXT) &&
+    (!ctx.primaryOn?.includes('selection') || contrast(primary, hex) >= AA_TEXT)
+  )
+}
+
 function buildLight(P: HueChroma, S: HueChroma, T: HueChroma, t0: number, seedHex: string, ctx: SchemeContext): Tokens {
-  const okPrimary = (h: string) => contrast(h, '#ffffff') >= AA_TEXT && onSurfaces(h, ctx)
+  const [secondaryContainer, onSecondaryContainer] = pair(soft(S), 90, S, 10, -1)
+  const okPrimary = (h: string) => contrast(h, '#ffffff') >= AA_TEXT && onSurfaces(h, ctx) && onAccents(h, ctx, secondaryContainer)
   // The seed itself when it already reads well at its own tone (a preset keeps its exact colour).
   const seedKept = Math.round(hctOf(seedHex).tone) === t0 && okPrimary(seedHex)
   const pt = seedKept ? t0 : push(P, t0, -1, okPrimary)
   const [primary, onPrimary] = fill(P, pt, tone(P, 10), okPrimary, seedKept ? seedHex : tone(P, pt))
   const [primaryContainer, onPrimaryContainer] = pair(soft(P), 90, P, 10, -1)
   const [secondary, onSecondary] = fill(S, 40, tone(S, 10))
-  const [secondaryContainer, onSecondaryContainer] = pair(soft(S), 90, S, 10, -1)
   const [tertiary, onTertiary] = fill(T, 40, tone(T, 10))
   const [tertiaryContainer, onTertiaryContainer] = pair(soft(T), 90, T, 10, -1)
   const sel = { hue: P.hue, chroma: Math.min(P.chroma, SELECTION_CHROMA) }
-  const selection = tone(sel, push(sel, 88, 1, (h) => contrast(h, ctx.text) >= AA_TEXT))
+  const selection = tone(sel, push(sel, 88, 1, (h) => selectionReads(h, ctx, primary)))
   const [fab, onFab] = fill(soft(P), 90, tone(P, 10))
   const barField = '#ffffff'
   const inversePrimary = tone(P, push(P, 80, 1, (h) => contrast(h, ctx.toast) >= AA_TEXT))
@@ -199,17 +220,17 @@ function buildLight(P: HueChroma, S: HueChroma, T: HueChroma, t0: number, seedHe
 
 function buildDark(P: HueChroma, S: HueChroma, T: HueChroma, t0: number, light: Tokens, ctx: SchemeContext): Tokens {
   const d0 = darkPrimaryTone(t0)
-  const okPrimary = (h: string) => onSurfaces(h, ctx)
+  const [secondaryContainer, onSecondaryContainer] = pair(soft(S), 30, S, 90, 1)
+  const okPrimary = (h: string) => onSurfaces(h, ctx) && onAccents(h, ctx, secondaryContainer)
   const dt = push(P, d0, 1, okPrimary)
   // A mid-tone primary (a seed of tone 55 or more mirrors to 60–65) usually takes white text.
   const [primary, onPrimary] = fill(P, dt, tone(P, 20), okPrimary)
   const [primaryContainer, onPrimaryContainer] = pair(soft(P), 30, P, 90, 1)
   const [secondary, onSecondary] = fill(S, 80, tone(S, 20))
-  const [secondaryContainer, onSecondaryContainer] = pair(soft(S), 30, S, 90, 1)
   const [tertiary, onTertiary] = fill(T, 80, tone(T, 20))
   const [tertiaryContainer, onTertiaryContainer] = pair(soft(T), 30, T, 90, 1)
   const sel = { hue: P.hue, chroma: Math.min(P.chroma, SELECTION_CHROMA) }
-  const selection = tone(sel, push(sel, 28, -1, (h) => contrast(h, ctx.text) >= AA_TEXT))
+  const selection = tone(sel, push(sel, 28, -1, (h) => selectionReads(h, ctx, primary)))
   const [fab, onFab] = fill(soft(P), 90, tone(P, 10))
   // The solid fill keeps the light scheme's primary and its text, as Workspace and Desk do today.
   const [solid, onSolid] = [light.primary, light.onPrimary]
@@ -300,6 +321,9 @@ export function verify(r: EngineResult, ctx: EngineContext = NEUTRAL_CONTEXT): F
       check(k.focusRing, s, AA_UI, 'focusRing', `surface${i}`)
     })
     check(c.text, k.selection, AA_TEXT, 'text', 'selection')
+    if (c.muted !== undefined) check(c.muted, k.selection, AA_TEXT, 'muted', 'selection')
+    if (c.primaryOn?.includes('navActive')) check(k.primary, k.navActive, AA_TEXT, 'primary', 'navActive')
+    if (c.primaryOn?.includes('selection')) check(k.primary, k.selection, AA_TEXT, 'primary', 'selection')
     check(c.text, k.primaryContainer, AA_TEXT, 'text', 'primaryContainer')
     check(c.text, k.barField, AA_TEXT, 'text', 'barField')
     check(k.inversePrimary, c.toast, AA_TEXT, 'inversePrimary', 'toast')

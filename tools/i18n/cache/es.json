@@ -34531,9 +34531,9 @@
    "text": "Archivo de calendario"
   },
   "web:conversation.calendarBits.cancelNotVerified": {
-   "sha": "dec28633b9f86cb1",
+   "sha": "d9c680705602abdb",
    "state": "manual",
-   "text": "Este correo indica que el evento está cancelado. No se ha verificado que el remitente sea el organizador."
+   "text": "Según este correo, el evento está cancelado. No se ha verificado que el remitente sea el organizador."
   },
   "web:conversation.calendarBits.cancelled": {
    "sha": "2d5bda3d6fd046d1",
@@ -43847,9 +43847,9 @@
    "text": "Ya no lo ven. Vuelve a compartirlo para que aparezca de nuevo en sus notas."
   },
   "web:notes.sharing.thisBelongsToTheGroup": {
-   "sha": "a64b20f1ff5e4a34",
+   "sha": "79310b56bb77ad93",
    "state": "manual",
-   "text": "Este {{noun}} pertenece al grupo {{ownerName}}. Todos los miembros del grupo pueden editarlo.{{value}}"
+   "text": "El propietario de este {{noun}} es el grupo {{ownerName}}. Todos los miembros del grupo pueden editarlo.{{value}}"
   },
   "web:notes.sharing.thisCannotBeShared": {
    "sha": "c25c2b240995c211",
@@ -52971,9 +52971,9 @@
    "text": "{{done}} completados"
   },
   "web:settings.assistant.ordersSection.duplicateOf": {
-   "sha": "d89e3dfcd5b2c059",
-   "state": "model",
-   "text": "{{action}} omitida: {{name}} ya lo hizo"
+   "sha": "b6c5f4c9f911c4da",
+   "state": "manual",
+   "text": "{{action}} omitida: ya realizada por {{name}}"
   },
   "web:settings.assistant.ordersSection.duplicateWaiting": {
    "sha": "ad3c2aff4a0f451d",

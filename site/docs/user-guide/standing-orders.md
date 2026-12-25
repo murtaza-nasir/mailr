@@ -73,7 +73,7 @@ An action already taken for the same email by a routine higher in the list is no
 - **Add the invitation to my calendar**: the invitation is added once, by its ID. It is also skipped when the event is already in your calendar, or when an approval to add it is waiting.
 - When the event of an email invitation is created by Ambrose as work for a routine, the event is also given the invitation's ID, so it is not added twice.
 
-Under **Activity**, a skipped action is listed with the name of the routine that ran first, for example "add to calendar skipped: Work invites already did it". Labels, stars and the other instant actions are the same however often they are run.
+Under **Activity**, a skipped action is listed with the name of the routine that ran first, for example "Add to calendar skipped: already done by Work invites". Labels, stars and the other instant actions are the same however often they are run.
 
 ## Routines on a recipient address
 

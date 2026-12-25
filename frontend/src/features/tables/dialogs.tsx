@@ -17,6 +17,7 @@ import { OptionsEditor, TypePicker } from './columns'
 import { TYPE_LABELS, plainText, countText, whoWhen } from './model'
 import type { CellValue, Change, ColumnType, CsvPreview, SelectOption, Table, ViewSpec } from './types'
 import { t as tr, dateLocale } from '../../i18n'
+import '../imports/imports.css'
 
 // ---------------------------------------------------------------- history
 

@@ -35423,9 +35423,9 @@
    "text": "Файл календаря"
   },
   "web:conversation.calendarBits.cancelNotVerified": {
-   "sha": "dec28633b9f86cb1",
+   "sha": "d9c680705602abdb",
    "state": "manual",
-   "text": "В этом письме указано, что мероприятие отменено. Не подтверждено, что отправитель является организатором."
+   "text": "Согласно этому письму, мероприятие отменено. Не подтверждено, что отправитель является организатором."
   },
   "web:conversation.calendarBits.cancelled": {
    "sha": "2d5bda3d6fd046d1",
@@ -44984,9 +44984,9 @@
    "text": "Они больше не видят эту заметку. Чтобы вернуть её в их заметки, снова предоставьте доступ."
   },
   "web:notes.sharing.thisBelongsToTheGroup": {
-   "sha": "a64b20f1ff5e4a34",
+   "sha": "79310b56bb77ad93",
    "state": "manual",
-   "text": "Этот элемент ({{noun}}) принадлежит группе {{ownerName}}. Все участники группы могут его редактировать.{{value}}"
+   "text": "Владелец этого элемента ({{noun}}) — группа {{ownerName}}. Все участники группы могут его редактировать.{{value}}"
   },
   "web:notes.sharing.thisCannotBeShared": {
    "sha": "c25c2b240995c211",
@@ -54218,9 +54218,9 @@
    "text": "Выполнено: {{done}}"
   },
   "web:settings.assistant.ordersSection.duplicateOf": {
-   "sha": "d89e3dfcd5b2c059",
-   "state": "model",
-   "text": "{{action}} пропущено: {{name}} уже выполнило это"
+   "sha": "b6c5f4c9f911c4da",
+   "state": "manual",
+   "text": "{{action}} пропущено: уже выполнено ({{name}})"
   },
   "web:settings.assistant.ordersSection.duplicateWaiting": {
    "sha": "ad3c2aff4a0f451d",

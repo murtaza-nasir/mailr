@@ -4,6 +4,15 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.69
+
+- The web app starts faster: the styles of the calendar, tasks, notes, onboarding and the assistant
+  load when those screens open, so the first page loads about 150 kB less.
+- In the Office style, a custom accent colour keeps text readable on the active folder and the
+  selected message (WCAG AA), on the web and on Android.
+- Clearer wording for a shared calendar, note or table owned by a group, a cancellation from an
+  unverified sender and a routine action already done by another routine.
+
 ## 0.40.68
 
 - Filters can forward mail again. **Settings → Mail → Filters** has a new **Forwarding addresses**

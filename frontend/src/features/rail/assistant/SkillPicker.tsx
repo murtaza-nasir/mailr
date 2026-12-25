@@ -11,6 +11,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type Keyboard
 import { api } from '../../../api/client'
 import { t } from '../../../i18n'
 import { matchCommands, useCommands } from './commands'
+import './skillPicker.css'
 
 interface SkillLite {
   name: string

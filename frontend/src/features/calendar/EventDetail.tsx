@@ -45,6 +45,7 @@ import { appNavigate } from '../../lib/appNav'
 import { ItemBoundary } from '../../components/bits'
 import { mayRestoreFocus } from '../../hooks/useModalFocus'
 import { phoneFreshness } from './phone'
+import './household.css'
 
 export type DetailMode = 'popover' | 'pane' | 'card' | 'sheet'
 

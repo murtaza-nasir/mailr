@@ -13,6 +13,7 @@ import { SWATCHES } from './colors'
 import type { TaskItem } from './model'
 import { useTasksUI } from './store'
 import { t as tr } from '../../i18n'
+import './tasks.css'
 
 // The Tasks app, the tasks panel and the calendar (task chips) each mount an AskDialog; only the
 // first one mounted draws the question.

@@ -15,6 +15,7 @@ import { useDatePrefs } from '../../tasks/api'
 import { useAmbroseNav } from './ambroseNav'
 import { citationRoute, citeWhen, openWebCitation, shortDate, type Citation } from './citations'
 import { t } from '../../../i18n'
+import './citations.css'
 
 /** A chip's card: drawn in a layer over the whole page (not inside the chat, which would clip it),
  *  above the chip when there is room and below it otherwise, and always inside the window

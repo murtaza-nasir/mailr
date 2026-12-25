@@ -27,8 +27,13 @@ object SeedScheme {
 
     data class HueChroma(val hue: Double, val chroma: Double)
 
-    /** What sits under the accents: surfaces accent text is drawn on, body text, the toast. */
-    data class Context(val surfaces: List<Int>, val text: Int, val toast: Int)
+    /** What sits under the accents: surfaces accent text is drawn on, body text, the toast, the
+     *  accent backgrounds ("navActive", "selection") that also take primary text (engine.ts `primaryOn`)
+     *  and the quieter text on the selected row (engine.ts `muted`). */
+    data class Context(
+        val surfaces: List<Int>, val text: Int, val toast: Int,
+        val primaryOn: Set<String> = emptySet(), val muted: Int? = null,
+    )
 
     private const val AA_TEXT = 4.5
     private const val AA_UI = 3.0
@@ -134,6 +139,10 @@ object SeedScheme {
     }
 
     private fun onSurfaces(c: Int, ctx: Context) = ctx.surfaces.all { contrast(c, it) >= AA_TEXT }
+    private fun onAccents(c: Int, ctx: Context, navActive: Int) = "navActive" !in ctx.primaryOn || contrast(c, navActive) >= AA_TEXT
+    private fun selectionReads(c: Int, ctx: Context, primary: Int) =
+        contrast(c, ctx.text) >= AA_TEXT && (ctx.muted == null || contrast(c, ctx.muted) >= AA_TEXT) &&
+            ("selection" !in ctx.primaryOn || contrast(primary, c) >= AA_TEXT)
 
     /** The tokens, by the web's role names (engine.ts ROLES). */
     class Result(val light: Map<String, Int>, val dark: Map<String, Int>)
@@ -165,30 +174,33 @@ object SeedScheme {
     )
 
     private fun buildLight(p: HueChroma, s: HueChroma, t: HueChroma, t0: Int, seed: Int, seedTone: Double, ctx: Context): Map<String, Int> {
-        val okPrimary = { c: Int -> contrast(c, WHITE) >= AA_TEXT && onSurfaces(c, ctx) }
+        val sc = pair(soft(s), 90, s, 10, -1)
+        val okPrimary = { c: Int -> contrast(c, WHITE) >= AA_TEXT && onSurfaces(c, ctx) && onAccents(c, ctx, sc.first) }
         val seedKept = jsRound(seedTone) == t0 && okPrimary(seed)
         val pt = if (seedKept) t0 else push(p, t0, -1, okPrimary)
         val primary = fill(p, pt, tone(p, 10), okPrimary, if (seedKept) seed else tone(p, pt))
         val sel = HueChroma(p.hue, min(p.chroma, SELECTION_CHROMA))
         return roles(
             primary, pair(soft(p), 90, p, 10, -1),
-            fill(s, 40, tone(s, 10)), pair(soft(s), 90, s, 10, -1),
+            fill(s, 40, tone(s, 10)), sc,
             fill(t, 40, tone(t, 10)), pair(soft(t), 90, t, 10, -1),
-            tone(sel, push(sel, 88, 1) { contrast(it, ctx.text) >= AA_TEXT }), fill(soft(p), 90, tone(p, 10)),
+            tone(sel, push(sel, 88, 1) { selectionReads(it, ctx, primary.first) }), fill(soft(p), 90, tone(p, 10)),
             primary, primary, WHITE, tone(p, push(p, 80, 1) { contrast(it, ctx.toast) >= AA_TEXT }),
         )
     }
 
     private fun buildDark(p: HueChroma, s: HueChroma, t: HueChroma, t0: Int, lightPrimary: Pair<Int, Int>, ctx: Context): Map<String, Int> {
         val d0 = max(60, min(92, 120 - t0))
-        val okPrimary = { c: Int -> onSurfaces(c, ctx) }
+        val sc = pair(soft(s), 30, s, 90, 1)
+        val okPrimary = { c: Int -> onSurfaces(c, ctx) && onAccents(c, ctx, sc.first) }
         val dt = push(p, d0, 1, okPrimary)
+        val primary = fill(p, dt, tone(p, 20), okPrimary)
         val sel = HueChroma(p.hue, min(p.chroma, SELECTION_CHROMA))
         return roles(
-            fill(p, dt, tone(p, 20), okPrimary), pair(soft(p), 30, p, 90, 1),
-            fill(s, 80, tone(s, 20)), pair(soft(s), 30, s, 90, 1),
+            primary, pair(soft(p), 30, p, 90, 1),
+            fill(s, 80, tone(s, 20)), sc,
             fill(t, 80, tone(t, 20)), pair(soft(t), 30, t, 90, 1),
-            tone(sel, push(sel, 28, -1) { contrast(it, ctx.text) >= AA_TEXT }), fill(soft(p), 90, tone(p, 10)),
+            tone(sel, push(sel, 28, -1) { selectionReads(it, ctx, primary.first) }), fill(soft(p), 90, tone(p, 10)),
             lightPrimary, fill(p, 20, tone(p, 10)),
             tone(p, push(p, 28, -1) { contrast(it, ctx.text) >= AA_TEXT }),
             tone(p, push(p, 40, -1) { contrast(it, ctx.toast) >= AA_TEXT }),

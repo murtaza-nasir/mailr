@@ -29,7 +29,7 @@ describe('the run log', () => {
     expect(orderName({ name: 'Follow my forwarded notes', builtin: 'forwarded_notes' })).toBe('Follow my forwarded notes')
     expect(orderName({ name: 'Bills', builtin: null })).toBe('Bills')
     expect(actionText({ action: 'add_to_calendar', result: 'duplicate', by: { order_id: 1, name: 'Work invites' } }))
-      .toBe('Add to calendar skipped: Work invites already did it')
+      .toBe('Add to calendar skipped: already done by Work invites')
     expect(actionText({ action: 'add_to_calendar', result: 'duplicate' })).toBe('Add to calendar skipped: an approval for it is waiting')
     expect(actionText({ action: 'notify', result: 'sent' })).toBe('Notify me')
   })

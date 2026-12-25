@@ -14,6 +14,7 @@ import { Popover, useAnchor } from '../../components/Popover'
 import { resolveDatePrefs, utcIsoformat } from '../../lib/dates'
 import { slotText, spreadSlots, timesHtml } from './meeting'
 import { t } from '../../i18n'
+import './calendar-bits.css'
 
 type Range = 'next5' | 'nextweek'
 

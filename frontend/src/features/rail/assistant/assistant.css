@@ -65,263 +65,9 @@
   border-width: 2px;
 }
 
-/* ---- Markdown ---- */
-.md {
-  white-space: normal;
-  font-size: 14px;
-  line-height: 21px;
-  color: var(--text);
-}
-.md > :first-child {
-  margin-top: 0;
-}
-.md > :last-child {
-  margin-bottom: 0;
-}
-.md p {
-  margin: 0 0 8px;
-}
-.md ul,
-.md ol {
-  margin: 0 0 8px;
-  padding-inline-start: 20px;
-}
-.md li {
-  margin: 2px 0;
-}
-.md li > p {
-  margin: 0;
-}
-/* Headings at modest sizes: the server makes the top level ### and the next ####
-   (agent/present.py); h1 and h2 only appear in text stored before that. */
-.md h1,
-.md h2,
-.md h3 {
-  font-family: var(--font-display);
-  font-size: 15px;
-  line-height: 20px;
-  font-weight: 600;
-  margin: 14px 0 6px;
-}
-.md h4,
-.md h5,
-.md h6 {
-  font-family: var(--font-display);
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 600;
-  margin: 10px 0 4px;
-  color: var(--text-2);
-}
-.md strong {
-  font-weight: 600;
-}
-.md a {
-  color: var(--primary);
-}
-.md code {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  background: var(--surface-high);
-  border-radius: var(--radius-xs);
-  padding: 1px 4px;
-}
-.md pre {
-  background: var(--surface-high);
-  border-radius: var(--radius-sm);
-  padding: 8px 10px;
-  overflow: auto;
-  margin: 0 0 8px;
-}
-.md pre code {
-  background: none;
-  padding: 0;
-}
-.md blockquote {
-  margin: 0 0 8px;
-  padding-inline-start: 10px;
-  border-inline-start: 3px solid var(--divider);
-  color: var(--text-2);
-}
-.md hr {
-  border: 0;
-  border-top: 1px solid var(--divider);
-  margin: 10px 0;
-}
-.md-table {
-  overflow-x: auto;
-  margin: 0 0 8px;
-  max-width: 100%;
-}
-.md-table:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-.md-table.scroll th {
-  white-space: nowrap;
-}
-.md-table.scroll td {
-  min-width: 120px;
-}
-/* Stacked cards for a table too wide for the panel: one card per row, each cell under its column name. */
-.md-table.cards table,
-.md-table.cards tbody,
-.md-table.cards tr,
-.md-table.cards td {
-  display: block;
-  width: 100%;
-}
-.md-table.cards thead {
-  display: none;
-}
-.md-table.cards tr {
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-sm);
-  padding: 6px 10px;
-  margin: 0 0 6px;
-  background: var(--surface);
-}
-.md .md-table.cards td {
-  border: 0;
-  padding: 2px 0;
-}
-.md-table.cards td::before {
-  content: attr(data-label);
-  display: block;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-3);
-  letter-spacing: 0.02em;
-}
-.md-table.cards td:first-child {
-  font-weight: 600;
-}
-.md-table.cards td:first-child::before {
-  display: none;
-}
-.md table {
-  border-collapse: collapse;
-  font-size: 13px;
-}
-.md .md-table th,
-.md .md-table td {
-  border: 1px solid var(--divider);
-  padding: 4px 8px;
-  line-height: 18px;
-  text-align: start;
-  vertical-align: top;
-}
-.md th {
-  background: var(--surface-dim);
-  font-weight: 600;
-}
-.streaming .md > :last-child::after {
-  content: '';
-  display: inline-block;
-  width: 7px;
-  height: 14px;
-  margin-inline-start: 2px;
-  vertical-align: -2px;
-  background: var(--primary);
-  border-radius: 1px;
-  animation: md-caret 1s steps(2, start) infinite;
-}
-@keyframes md-caret {
-  to {
-    visibility: hidden;
-  }
-}
+/* ---- Markdown: markdown.css ---- */
 
-/* ---- Citations ---- */
-.cite-wrap {
-  position: relative;
-  display: inline-block;
-}
-.cite-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  margin: 0 1px;
-  border-radius: var(--radius-full);
-  background: var(--primary-container);
-  color: var(--on-primary-container);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-  vertical-align: 2px;
-  cursor: pointer;
-  border: 0;
-}
-.cite-chip:hover,
-.cite-chip:focus-visible {
-  background: var(--primary);
-  color: var(--on-primary);
-}
-.cite-chip.unverified {
-  background: var(--warning-container);
-  color: var(--warning-fg);
-}
-.cite-chip.static {
-  cursor: inherit;
-  flex: none;
-}
-.cite-card {
-  /* Placed by CiteCard in viewport coordinates, over everything (it lives in document.body). */
-  position: fixed;
-  z-index: 1000;
-  width: min(260px, calc(100vw - 16px));
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  color: var(--text);
-  box-shadow: 0 2px 6px 2px rgba(60, 64, 67, 0.15), 0 1px 2px rgba(60, 64, 67, 0.3);
-  font-size: 12.5px;
-  line-height: 17px;
-  text-align: start;
-  white-space: normal;
-  pointer-events: none;
-}
-.cite-card-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  color: var(--text-2);
-}
-.cite-from {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cite-date {
-  flex: none;
-  color: var(--text-3);
-}
-.cite-subject {
-  color: var(--text);
-}
-.cite-quote {
-  color: var(--text-2);
-  font-style: italic;
-  border-inline-start: 2px solid var(--important);
-  padding-inline-start: 6px;
-}
-.cite-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11.5px;
-  color: var(--warning-fg);
-}
-.cite-status.ok {
-  color: var(--success);
-}
+/* ---- Sources (the chips themselves: citations.css) ---- */
 .sources {
   display: flex;
   flex-direction: column;
@@ -494,24 +240,7 @@
   word-break: break-all;
 }
 
-/* ---- Approval cards ---- */
-.approval {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.12);
-  font-size: 13px;
-}
-.approval:not(.decided) {
-  border-color: var(--primary);
-}
-.approval.danger:not(.decided) {
-  border-color: var(--danger);
-}
+/* ---- Approval cards (the frame: assistantCards.css) ---- */
 /* The top line: the kind of request, and who asked when. */
 .ap-top {
   display: flex;
@@ -654,16 +383,6 @@
 .ap-kv > span {
   color: var(--text-3);
 }
-.ap-body {
-  margin-top: 6px;
-  padding-top: 6px;
-  border-top: 1px solid var(--divider);
-  white-space: pre-wrap;
-  max-height: 180px;
-  overflow: auto;
-  font-size: 12.5px;
-  line-height: 18px;
-}
 .ap-thing {
   display: flex;
   gap: 8px;
@@ -755,11 +474,6 @@
 .ap-status.denied,
 .ap-status.failed {
   color: var(--danger);
-}
-
-/* ---- Highlighted passage in a message body (the mark lives in the iframe; see MessageBody) ---- */
-.msg.cited {
-  box-shadow: inset 3px 0 0 var(--important-border);
 }
 
 /* ---- Timeline: text written between tool steps, message actions, changes, interruptions ---- */
@@ -897,79 +611,7 @@ button.chat-ctx-toggle.on { background: var(--primary-container); color: var(--o
 .chat-updated-since { margin-inline-start: 6px; font-size: 11px; font-weight: 400; opacity: 0.8; }
 .chat-updated-since::before { content: "· "; }
 
-/* ---- //skill autocomplete (chat input and Help me write) ---- */
-.chat-input,
-.ai-bar {
-  position: relative;
-}
-.skill-pop {
-  position: absolute;
-  inset-inline-start: 8px;
-  inset-inline-end: 8px;
-  bottom: calc(100% + 6px);
-  z-index: 30;
-  margin: 0;
-  padding: 4px 0;
-  list-style: none;
-  border-radius: var(--radius-md);
-  background: var(--surface);
-  box-shadow: var(--shadow-2);
-  max-height: 280px;
-  overflow: auto;
-}
-.ai-bar .skill-pop {
-  top: calc(100% + 4px);
-  bottom: auto;
-}
-.skill-pop li {
-  display: grid;
-  grid-template-columns: 16px auto 1fr;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  font-size: 13px;
-  cursor: pointer;
-}
-.skill-pop li.active,
-.skill-pop li:hover {
-  background: var(--hover);
-}
-.skill-pop li svg { color: var(--primary); }
-.skill-pop-name {
-  font-family: var(--font-mono);
-  font-size: 12.5px;
-  white-space: nowrap;
-}
-.skill-pop-desc {
-  color: var(--text-3);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.skill-pop li.skill-pop-hint {
-  display: block;
-  cursor: default;
-  font-size: 11.5px;
-  color: var(--text-3);
-  border-top: 1px solid var(--divider);
-  margin-top: 4px;
-}
-.skill-pop li.skill-pop-hint:hover { background: transparent; }
-
-/* A recording chip carries a small play mark before its number (speakr/RecordingSheet). */
-.cite-chip.rec {
-  gap: 2px;
-}
-
-/* A web chip carries a small globe before its number; it opens the page outside mailr. */
-.cite-chip.web {
-  gap: 2px;
-}
-
-/* A note chip carries a small note mark before its number; it opens the note. */
-.cite-chip.note {
-  gap: 2px;
-}
+/* ---- //skill autocomplete and used memories: skillPicker.css ---- */
 
 /* ---- Approval display model (present/ApprovalDisplay.tsx) ---- */
 .pv {
@@ -1154,61 +796,6 @@ button.chat-ctx-toggle.on { background: var(--primary-container); color: var(--o
 }
 .chip-model.hosted {
   color: var(--warning-fg);
-}
-
-/* "Used memories · n" under an answer or a draft (UsedMemories.tsx) */
-.used-memories {
-  margin-top: 6px;
-}
-.sources + .used-memories {
-  margin-top: 2px;
-}
-.used-memories-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
-  margin-inline-start: -6px;
-  border-radius: var(--radius-sm);
-  font-size: 11.5px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--text-3);
-}
-.used-memories-toggle:hover {
-  background: var(--hover);
-}
-.used-memories-list {
-  list-style: none;
-  margin: 2px 0 0;
-  padding: 0;
-}
-.used-memories-list li {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-.used-memory {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 4px 6px;
-  margin-inline-start: -6px;
-  border-radius: var(--radius-sm);
-  text-align: start;
-  font-size: 13px;
-}
-.used-memory:hover {
-  background: var(--hover);
-}
-.used-memory-text {
-  overflow-wrap: anywhere;
-}
-.used-memory-about {
-  font-size: 12px;
 }
 
 /* Chats (ChatList.tsx): earlier chats, in place of the chat, with Back. */

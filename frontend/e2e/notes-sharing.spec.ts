@@ -173,7 +173,7 @@ test('a group list: every member edits; the other person shows as editing and as
   // …and back in, with Move to group.
   await dialog(page).getByRole('combobox', { name: 'Group' }).selectOption(access.group)
   await dialog(page).getByRole('button', { name: 'Move', exact: true }).click()
-  await expect(dialog(page).getByTestId('share-owner')).toContainText(`belongs to the ${access.group} group`)
+  await expect(dialog(page).getByTestId('share-owner')).toContainText(`is the ${access.group} group`)
 })
 
 test('a table: share from the table screen and its card, view only for the sharee, leave', async ({ page, browser, access }) => {
@@ -195,7 +195,7 @@ test('a table: share from the table screen and its card, view only for the share
   // ACT table.move_group @web.table: Move to group, and out again.
   await dialog(page).getByRole('combobox', { name: 'Group' }).selectOption(access.group)
   await dialog(page).getByRole('button', { name: 'Move', exact: true }).click()
-  await expect(dialog(page).getByTestId('share-owner')).toContainText(`belongs to the ${access.group} group`)
+  await expect(dialog(page).getByTestId('share-owner')).toContainText(`is the ${access.group} group`)
   await dialog(page).getByTestId('share-move-out').click()
   await expect(dialog(page).getByTestId('share-owner')).toHaveText('You own this table.')
   await page.getByRole('button', { name: 'Done', exact: true }).click()

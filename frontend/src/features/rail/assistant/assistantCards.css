@@ -1,0 +1,36 @@
+/* Rules of the assistant's styles that screens outside it use, with the first page: the frame of an
+   approval card (also the send status of a held message in the outbox) and the mark of a message an
+   answer cites. The rest is in assistant.css. */
+.approval {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(60, 64, 67, 0.12);
+  font-size: 13px;
+}
+.approval:not(.decided) {
+  border-color: var(--primary);
+}
+.approval.danger:not(.decided) {
+  border-color: var(--danger);
+}
+/* A highlighted passage in a message body (the mark lives in the iframe; see MessageBody). */
+.msg.cited {
+  box-shadow: inset 3px 0 0 var(--important-border);
+}
+
+/* The body of a request, also under the colour preview in Settings (ColoursPicker.tsx). */
+.ap-body {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--divider);
+  white-space: pre-wrap;
+  max-height: 180px;
+  overflow: auto;
+  font-size: 12.5px;
+  line-height: 18px;
+}

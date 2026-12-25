@@ -7,6 +7,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNod
 import { addMonthsISO, formatDate, monthGrid, todayISO, WEEKDAY_SHORT, type DatePrefs, type ISODate } from '../../lib/dates'
 import { describe, isDateOnly, join, parseTime, parseWhen, presetHint, presets, split } from './when'
 import { t as tr } from '../../i18n'
+import './whenPicker.css'
 
 interface Props {
   value: string | null

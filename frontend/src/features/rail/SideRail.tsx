@@ -9,7 +9,6 @@ const AssistantPanel = lazy(() => import('./assistant/AssistantPanel').then((m) 
 import { convFromSlug } from '../../lib/pubid'
 import { appHome } from '../../lib/routes'
 import { useUI, type RailPanel } from '../../stores/ui'
-import './assistant/assistant.css'
 // The beside panels load when one first opens: the calendar panel alone brings the event detail,
 // editor and calendar list (about 100 kB), which the first inbox paint does not need.
 const CalendarPanel = lazy(() => import('./CalendarPanel').then((m) => ({ default: m.CalendarPanel })))

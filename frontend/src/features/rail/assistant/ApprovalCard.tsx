@@ -35,6 +35,7 @@ import { displayTitle, msgText } from './present/serverText'
 import type { ApprovalCardData, ApprovalPreview, ApprovalRef } from './useAssistant'
 import { t as tr, tx, appLocale } from '../../../i18n'
 import { clockOpts } from '../../../lib/dates'
+import './assistantCards.css'
 
 const DISPLAY_ICON: Record<string, ReactElement> = {
   filter: <Filter size={16} />, order: <Workflow size={16} />, trash: <Trash2 size={16} />, spam: <ShieldAlert size={16} />,

@@ -54,8 +54,8 @@ When the organiser cancels, your copy of the event is marked as cancelled. The c
 organiser cancelled this event.** and has **Remove from calendar**. The event is marked as cancelled
 only when the cancellation is verified: the cancellation is from the organiser of your copy, and the
 sender is confirmed by the organiser's mail server (see [Changes from an unverified sender](#changes-from-an-unverified-sender)).
-For any other cancellation, the card shows "This email says the event is cancelled. Nobody verified that the
-organiser sent it." without **Remove from calendar**. The event is not changed.
+For any other cancellation, the card shows "According to this email, the event is cancelled. The organiser is not
+verified as the sender." without **Remove from calendar**. The event is not changed.
 <!-- covers: invite.apply_cancel -->
 
 The event is removed only with **Remove from calendar**, and the toast then has **Undo** to put

@@ -2,6 +2,7 @@ import { Loader2, Sparkles, X } from 'lucide-react'
 import type { RefObject } from 'react'
 import type { useSkillPicker } from '../rail/assistant/SkillPicker'
 import { t } from '../../i18n'
+import '../rail/assistant/skillPicker.css'
 
 interface Props {
   text: string

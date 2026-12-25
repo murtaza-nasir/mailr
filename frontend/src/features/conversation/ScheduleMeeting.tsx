@@ -22,6 +22,7 @@ import type { ApiEvent, EventWrite } from '../calendar/types'
 import { CalHost, CalOverlays, claimedEditors } from '../rail/CalHost'
 import { meetingTitle, participants, receivingIdentity, replyText, type Person } from './meeting'
 import { t } from '../../i18n'
+import './calendar-bits.css'
 
 /**
  * The Calendar app's editor over the reader. A new event made here is linked to the conversation

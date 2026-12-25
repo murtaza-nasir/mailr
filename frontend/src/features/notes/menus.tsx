@@ -11,6 +11,7 @@ import { QuickShareItems } from './quickShare'
 import { RepeatMenuItem } from './repeat'
 import type { Note, NoteLabel } from './types'
 import { t as tr } from '../../i18n'
+import '../tasks/whenPicker.css'
 
 /** The 12 swatches and Default, each with its name (colour is never the only signal). */
 // ACT note.color @web.notes @web.note
