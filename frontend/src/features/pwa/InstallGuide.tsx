@@ -3,29 +3,18 @@
 // browser menu. Nothing shows once mailr runs as the installed app. Reused by the phone banner,
 // More, Settings → You → Devices & apps → App installation and the onboarding.
 import { Download, MoreVertical, PlusSquare, Share, Smartphone, X } from 'lucide-react'
-import { useSyncExternalStore } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import {
-  dismissInstall, installDismissed, installPlatform, iosBrowser, iosVersion, isStandalone, platformInput, promptInstall,
+  dismissInstall, installDismissed, installPlatform, iosBrowser, iosVersion, platformInput, promptInstall,
   shouldOfferInstall, useInstall, type InstallPlatform,
 } from '../../lib/pwa'
 import { toast } from '../../stores/ui'
 import { t, tx } from '../../i18n'
 import { PHONE_QUERY } from '../../lib/breakpoints'
+import { useStandalone } from './useStandalone'
 
-function subscribeDisplayMode(cb: () => void) {
-  const mq = window.matchMedia('(display-mode: standalone)')
-  mq.addEventListener?.('change', cb)
-  return () => mq.removeEventListener?.('change', cb)
-}
-
-/** True while mailr runs as the installed app. */
-export function useStandalone(): boolean {
-  const installedNow = useInstall((s) => s.installed)
-  const standalone = useSyncExternalStore(subscribeDisplayMode, isStandalone, () => false)
-  return standalone || (installedNow && isStandalone())
-}
+export { useStandalone }
 
 /** How this browser installs, following the prompt event as it arrives. */
 export function useInstallPlatform(): InstallPlatform {

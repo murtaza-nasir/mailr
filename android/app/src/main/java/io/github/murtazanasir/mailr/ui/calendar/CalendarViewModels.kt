@@ -692,6 +692,8 @@ class CalendarViewModel(private val g: AppGraph, val prefs: CalendarPrefs = Cale
                     if (c.deviceHidden != null) g.calendar.setVisibleOnDevice(c.url, null)
                     if (c.hidden == visible) g.calendar.updateCollection(c, hidden = !visible)
                 }
+            } catch (x: kotlinx.coroutines.CancellationException) {
+                throw x
             } catch (x: Exception) { _messages.emit(UiMessage(x.message ?: AppText.get(R.string.cal_could_not_change_calendar))) }
         }
     }
@@ -725,6 +727,8 @@ class CalendarViewModel(private val g: AppGraph, val prefs: CalendarPrefs = Cale
             try {
                 val c = g.calendar.createCollection(name.trim(), color, "events", connectorId)
                 _messages.emit(UiMessage(AppText.get(R.string.cal_calendar_created, c.name.ifBlank { name })))
+            } catch (x: kotlinx.coroutines.CancellationException) {
+                throw x
             } catch (x: IOException) {
                 _messages.emit(UiMessage(AppText.get(R.string.cal_offline_new_calendar)))
             } catch (x: Exception) { _messages.emit(UiMessage((x as? ApiException)?.userMessage() ?: x.message ?: AppText.get(R.string.cal_could_not_create_calendar))) }
@@ -748,6 +752,8 @@ class CalendarViewModel(private val g: AppGraph, val prefs: CalendarPrefs = Cale
             try {
                 run()
                 _messages.emit(UiMessage(done, AppText.get(R.string.cal_undo)) { catching { undo() } })
+            } catch (x: kotlinx.coroutines.CancellationException) {
+                throw x
             } catch (x: Exception) { _messages.emit(UiMessage((x as? ApiException)?.userMessage() ?: x.message ?: AppText.get(R.string.cal_could_not_change_calendar))) }
         }
     }
@@ -779,6 +785,8 @@ class CalendarViewModel(private val g: AppGraph, val prefs: CalendarPrefs = Cale
                         }
                     }
                 })
+            } catch (x: kotlinx.coroutines.CancellationException) {
+                throw x
             } catch (x: Exception) { _messages.emit(UiMessage((x as? ApiException)?.userMessage() ?: x.message ?: AppText.get(R.string.cal_could_not_change_calendar))) }
         }
     }
@@ -801,6 +809,8 @@ class CalendarViewModel(private val g: AppGraph, val prefs: CalendarPrefs = Cale
             try {
                 g.calendar.deleteCollection(c, confirm)
                 _messages.emit(UiMessage(AppText.get(R.string.cal_deleted_named, c.name)))
+            } catch (x: kotlinx.coroutines.CancellationException) {
+                throw x
             } catch (x: IOException) {
                 _messages.emit(UiMessage(AppText.get(R.string.cal_offline_delete_calendar)))
             } catch (x: Exception) { _messages.emit(UiMessage((x as? ApiException)?.userMessage() ?: x.message ?: AppText.get(R.string.cal_could_not_delete_calendar))) }

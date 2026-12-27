@@ -173,6 +173,8 @@ async def patch_user(uid: int, body: UserPatch, p: Principal = Depends(admin), d
         await phones.request_reconcile(db)
     await db.commit()
     if toggled:
+        from mailr.calendar import phones
+
         await phones.user_changed(u)
     if renamed:
         from mailr.calendar import builtin

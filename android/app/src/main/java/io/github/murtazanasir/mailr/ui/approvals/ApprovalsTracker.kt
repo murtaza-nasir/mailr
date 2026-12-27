@@ -176,6 +176,8 @@ class ApprovalsTracker(
             _error.value = null
             // Handled anywhere, gone everywhere: a notification whose approval is no longer pending goes.
             Notifier.cancelApprovalsExcept(g.context, list.map(NotifyDecisions::approvalKey).toSet())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             _error.value = e.userMessage()
         } finally {
@@ -271,6 +273,8 @@ class ApprovalsTracker(
                     else -> ApprovalNotice(AppText.get(if (approve) R.string.appr_allowed else R.string.appr_denied))
                 })
                 refresh()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _messages.emit(ApprovalNotice(e.userMessage()))
             }
@@ -290,6 +294,8 @@ class ApprovalsTracker(
                 _pending.update { list -> list?.filterNot { NotifyDecisions.approvalKey(it) in keys } }
                 _messages.emit(ApprovalNotice(allowedText(r.count, r.skipped.size, approve)))
                 refresh()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _messages.emit(ApprovalNotice(e.userMessage()))
             }
@@ -303,6 +309,8 @@ class ApprovalsTracker(
                 val r = g.api.undoGrant(ruleId)
                 _messages.emit(ApprovalNotice(GrantText.undone(r.reverted.size, r.kept.size)))
                 refresh()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _messages.emit(ApprovalNotice(e.userMessage()))
             }

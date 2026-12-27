@@ -10,7 +10,8 @@ import html as htmllib
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from email.message import EmailMessage
+from email.message import EmailMessage, MIMEPart
+from email.message import Message as StdMessage
 from email.utils import getaddresses, parsedate_to_datetime
 from typing import Any
 
@@ -56,7 +57,7 @@ def parse_msgids(value: str | None) -> list[str]:
 MAX_ADDRESSES = 1000  # per header; more is abuse, and getaddresses is super-linear
 
 
-def _raw_header_values(msg: EmailMessage, name: str) -> list[str]:
+def _raw_header_values(msg: StdMessage, name: str) -> list[str]:
     """Header values without the structured parser (which raises on e.g. an encoded CR/LF in a
     display name). Encoded words are decoded leniently and line breaks removed."""
     from email.header import decode_header, make_header
@@ -367,7 +368,8 @@ def semantic_digest(raw: bytes) -> str | None:
                 continue
             ctype = part.get_content_type()
             h.update(ctype.encode() + b"|" + str(safe_filename(part.get_filename()) or "").encode("utf-8", "replace") + b"|")
-            data = part.get_payload(decode=True) or b""
+            raw_data = part.get_payload(decode=True)
+            data = raw_data if isinstance(raw_data, bytes) else b""
             if ctype.startswith("text/"):
                 try:
                     data = data.decode(part.get_content_charset() or "utf-8", "replace").encode("utf-8")
@@ -472,7 +474,7 @@ MAX_ATTACHED_TEXT = 30_000
 EXCERPT = 300
 
 
-def is_attached_email(part: EmailMessage) -> bool:
+def is_attached_email(part: MIMEPart) -> bool:
     return part.get_content_type() in EMAIL_TYPES
 
 
@@ -483,7 +485,7 @@ def own_parts(msg: EmailMessage):
     body. The attached email's own part is yielded with inside False."""
     idx = 0
 
-    def walk(part: EmailMessage, inside: bool):
+    def walk(part: MIMEPart, inside: bool):
         nonlocal idx
         yield idx, part, inside
         idx += 1
@@ -496,7 +498,7 @@ def own_parts(msg: EmailMessage):
     yield from walk(msg, False)
 
 
-def attached_email_bytes(part: EmailMessage) -> bytes:
+def attached_email_bytes(part: MIMEPart) -> bytes:
     """The attached email of a message/rfc822 part as bytes (CRLF lines), for download and for
     reading it. A part sent base64 or quoted-printable (not allowed, but seen) is decoded first."""
     import base64
@@ -504,7 +506,7 @@ def attached_email_bytes(part: EmailMessage) -> bytes:
 
     cte = str(part.get("Content-Transfer-Encoding") or "").strip().lower()
     payload = part.get_payload()
-    inner = payload[0] if isinstance(payload, list) and payload else None
+    inner = payload[0] if isinstance(payload, list) and payload and isinstance(payload[0], StdMessage) else None
     if cte in ("base64", "quoted-printable"):
         # The parser read the encoded text as a message: take that text back and decode it.
         if inner is None:
@@ -530,7 +532,7 @@ def attached_email_bytes(part: EmailMessage) -> bytes:
     raise ValueError("an attached email without content")
 
 
-def email_filename(part: EmailMessage, subject: str | None) -> str:
+def email_filename(part: MIMEPart, subject: str | None) -> str:
     """The file name an attached email is listed and downloaded under: its subject plus .eml;
     the sender's own name for the part when the subject is empty."""
     name = (safe_filename(_WS.sub(" ", subject or "").strip()) or "")[:120].strip()
@@ -542,7 +544,7 @@ def email_filename(part: EmailMessage, subject: str | None) -> str:
     return "attached-email.eml"
 
 
-def _attached_email(part: EmailMessage, idx: int, depth: int, summarise: bool) -> tuple[dict[str, Any], str]:
+def _attached_email(part: MIMEPart, idx: int, depth: int, summarise: bool) -> tuple[dict[str, Any], str]:
     """(the attachment entry, the attached email's text for search) of one attached email. A
     broken or unreadable one degrades to a plain .eml entry without a summary, never an error."""
     try:
@@ -682,8 +684,8 @@ def _parse(raw: bytes, depth: int = 0) -> Parsed:
         try:
             content = part.get_content()
         except Exception:  # noqa: BLE001
-            payload = part.get_payload(decode=True) or b""
-            content = payload.decode("utf-8", "replace")
+            raw_payload = part.get_payload(decode=True)
+            content = raw_payload.decode("utf-8", "replace") if isinstance(raw_payload, bytes) else ""
         if ctype == "text/plain" and isinstance(content, str):
             text_parts.append(content)
         elif ctype == "text/html" and isinstance(content, str):

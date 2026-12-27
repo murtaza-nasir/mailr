@@ -6,6 +6,7 @@ import base64
 import hashlib
 import secrets
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
@@ -13,6 +14,8 @@ from sqlalchemy import select, text
 from mailr.core.auth import create_session
 from mailr.db import sessionmaker
 from mailr.models import AuditLog, Session, User
+
+pytestmark = pytest.mark.db_user
 
 
 def _pair() -> tuple[str, str]:

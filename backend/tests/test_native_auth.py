@@ -6,6 +6,7 @@ import pathlib
 import secrets
 import time
 
+import pytest
 from authlib.jose import JsonWebKey, jwt
 from helpers.native_auth import (  # noqa: F401
     CLIENT,
@@ -17,6 +18,8 @@ from helpers.native_auth import (  # noqa: F401
     issuer,
 )
 from httpx import ASGITransport, AsyncClient
+
+pytestmark = pytest.mark.db_user
 
 
 async def _client(app):

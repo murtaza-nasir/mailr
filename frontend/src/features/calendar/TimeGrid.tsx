@@ -115,11 +115,14 @@ export function TimeGrid({ days }: { days: ISODate[] }) {
     return m
   }, [cal.tasks, zone])
   // Lanes per column: the bars first, then that day's date-only tasks.
-  const colLanes = days.map((d, i) => {
-    const base = Math.max(0, ...bars.filter((b) => b.from <= i && b.to >= i).map((b) => b.lane + 1))
-    return { base, tasks: tasksByDay.get(d)?.dated ?? [] }
-  })
-  const lanes = Math.max(0, ...bars.map((b) => b.lane + 1), ...colLanes.map((c) => c.base + c.tasks.length))
+  const { colLanes, lanes } = useMemo(() => {
+    const cl = days.map((d, i) => {
+      const base = Math.max(0, ...bars.filter((b) => b.from <= i && b.to >= i).map((b) => b.lane + 1))
+      return { base, tasks: tasksByDay.get(d)?.dated ?? [] }
+    })
+    const ln = Math.max(0, ...bars.map((b) => b.lane + 1), ...cl.map((c) => c.base + c.tasks.length))
+    return { colLanes: cl, lanes: ln }
+  }, [days, bars, tasksByDay])
   const overflowing = lanes > STRIP_ROWS
   // Collapsed past three rows: two rows of items, then "+n more" in the third.
   const limit = stripOpen || !overflowing ? Infinity : STRIP_ROWS - 1
@@ -218,7 +221,11 @@ export function TimeGrid({ days }: { days: ISODate[] }) {
         toStrip = d.kind === 'move' && p.overStrip
         cur = dragResult(d.kind as DragKind, d.orig, p.min - d.pressMin, p.day - d.pressDay, step, days.length)
       }
-      setDrag({ ...d, cur, moved: true, toStrip, toGrid, dup: ev.altKey || ev.ctrlKey || ev.metaKey })
+      const dup = ev.altKey || ev.ctrlKey || ev.metaKey
+      // Skip re-rendering the whole grid when the snapped target slot has not changed.
+      if (d.moved && d.cur.day === cur.day && d.cur.start === cur.start && d.cur.end === cur.end
+        && d.toStrip === toStrip && d.toGrid === toGrid && d.dup === dup) return
+      setDrag({ ...d, cur, moved: true, toStrip, toGrid, dup })
     }
     const onUp = (ev: PointerEvent) => {
       document.body.classList.remove('cal-no-drop')

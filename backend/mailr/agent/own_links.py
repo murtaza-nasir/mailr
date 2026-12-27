@@ -89,6 +89,7 @@ def _header_block(text: str) -> int | None:
 # only to end the note once a real forward is known to be there, never to decide that there is one.
 _ANY_DASH_LINE = re.compile(r"^\s*-{2,}\s*[^\W\d_][^\n]{0,60}?\s*-{2,}\s*$", re.MULTILINE)
 _ANY_KEY = re.compile(rf"^\s*\*?[^\W\d_][^\W_]*(?:[ .'-][^\W_]+){{0,3}}{_SP}\*?{_SP}[:：](?!//){_SP}\S")
+_KEY_SEP = re.compile(r"[:：]")
 
 
 def _any_header_block(text: str) -> int | None:
@@ -101,7 +102,7 @@ def _any_header_block(text: str) -> int | None:
         if _ANY_KEY.match(ln):
             if not keys:
                 run_start = pos
-            keys.add(re.split(r"[:：]", ln, maxsplit=1)[0].strip(" \t*\u00a0\u202f").lower())
+            keys.add(_KEY_SEP.split(ln, maxsplit=1)[0].strip(" \t*\u00a0\u202f").lower())
             if len(keys) >= 3:
                 return run_start
         else:
@@ -129,6 +130,7 @@ def _forward_at(text: str) -> int | None:
 
 _QUOTE_CLASSES = re.compile(r"gmail_quote|gmail_extra|moz-cite-prefix|moz-forward-container|yahoo_quoted|"
                             r"protonmail_quote|OutlookMessageHeader")
+_OUTLOOK_REPLY_ID = re.compile(r"divRplyFwdMsg|appendonsend|mail-editor-reference-message-container")
 _URL = re.compile(r"https?://[^\s\"'<>)\]]+")
 
 
@@ -142,7 +144,7 @@ def _html_own(html: str) -> str:
         el.decompose()
     for el in soup.find_all(attrs={"class": _QUOTE_CLASSES}):
         el.decompose()
-    for el in soup.find_all(id=re.compile(r"divRplyFwdMsg|appendonsend|mail-editor-reference-message-container")):
+    for el in soup.find_all(id=_OUTLOOK_REPLY_ID):
         # Outlook: the original message follows its reply header as siblings.
         for sib in list(el.find_next_siblings()):
             sib.decompose()

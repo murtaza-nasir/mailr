@@ -322,10 +322,7 @@ export function trackersLabel(count: number): string {
 
 /** Whether the reader loads a message's images without asking: never for Spam, never when the
  *  setting is "never", always with "always", and for trusted senders with "ask". */
-export function imagesAllowedByDefault(setting: 'always' | 'ask' | 'never' | undefined, spam: boolean, trustedSender: boolean): boolean {
-  if (spam || setting === 'never') return false
-  return setting !== 'ask' || trustedSender
-}
+export { imagesAllowedByDefault } from '../features/conversation/imageTrust'
 
 /** An attribution line above a quote ("On … wrote:" and its forms in the app's languages). */
 const ATTRIBUTION = /^(On|Am|Le|El|Em|В|Il) .{3,200}(wrote|schrieb|a écrit|escribió|escreveu|пишет|написал[аи]?|ha scritto).{0,100}:\s*$/

@@ -9,11 +9,14 @@ from __future__ import annotations
 import types
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from helpers.recovery_signs_out_apps import store  # noqa: F401
 from sqlalchemy import select
 
 from mailr.db import sessionmaker
 from mailr.models import ForwardAddress, PermissionRule, TrustedAddress, User
+
+pytestmark = pytest.mark.db_user
 
 
 async def _trust(client, monkeypatch, email: str) -> None:

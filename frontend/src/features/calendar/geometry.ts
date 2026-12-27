@@ -3,7 +3,7 @@
 // time input and overlap checks. No React here, so vitest covers all of it (geometry.test.ts).
 
 import {
-  addDaysISO, addMonthsISO, dayRange, daysFrom, diffDaysISO, formatDate, fromZoned, minutesOnDay, MONTH_SHORT, monthFirst, monthGrid,
+  addDaysISO, addMonthsISO, dayRange, daysFrom, diffDaysISO, formatDate, minutesOnDay, MONTH_SHORT, monthFirst, monthGrid,
   parseISODate, startOfMonthISO, startOfWeekISO, weekdayOf, zoneParts, type ISODate, type Weekday,
 } from '../../lib/dates'
 import type { CalendarView } from '../../lib/routes'
@@ -166,12 +166,9 @@ export function keyboardDrag(span: GridSpan, key: 'up' | 'down' | 'left' | 'righ
 
 /** The instant for a wall time on a grid day (minutes may pass midnight: 1500 = 01:00 next day).
  *  A wall time in the repeated autumn hour gives its first pass, or its second when `later` is set. */
-export function gridInstant(day: ISODate, minutes: number, zone: string, later = false): Date {
-  const extra = Math.floor(minutes / 1440)
-  const m = minutes - extra * 1440
-  const { year, month, day: d } = parseISODate(addDaysISO(day, extra))
-  return fromZoned({ year, month, day: d, hour: Math.floor(m / 60), minute: m % 60 }, zone, later ? 'later' : 'compatible')
-}
+import { gridInstant } from './dayTime'
+
+export { gridInstant }
 
 /**
  * Where a drag or a keyboard move lands, as instants. The start is the clock time of the start line.

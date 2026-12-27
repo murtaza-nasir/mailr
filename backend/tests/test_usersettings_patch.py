@@ -4,9 +4,13 @@ session's own copy of the user takes the stored result, so a later flush writes 
 
 from __future__ import annotations
 
+import pytest
+
 from mailr.core import usersettings
 from mailr.db import session_scope, sessionmaker
 from mailr.models import User
+
+pytestmark = pytest.mark.db_user
 
 
 async def _settings(uid: int) -> dict:

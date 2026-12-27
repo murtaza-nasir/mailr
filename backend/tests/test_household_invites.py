@@ -19,6 +19,8 @@ from mailr.core import invites, onboarding
 from mailr.db import sessionmaker
 from mailr.models import HouseholdInvite, User
 
+pytestmark = pytest.mark.db_user
+
 
 def _email() -> str:
     return f"member-{uuid.uuid4().hex[:8]}@example.com"

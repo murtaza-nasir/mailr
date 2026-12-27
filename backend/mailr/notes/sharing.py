@@ -376,15 +376,17 @@ async def _notices(db: AsyncSession, kind: str, obj: Any, actor: User, principal
     by = person(actor)["name"]
     note = {"path": path_of(kind, obj), "kind": kind, "id": obj.pid, "name": name, "noun": noun(kind, obj),
             "by": by, "at": datetime.now(UTC).isoformat()}
-    for uid in targets:
-        if uid in before or uid == actor.id or uid == obj.owner_user_id:
-            continue
-        u = await db.get(User, uid)
+    candidate_uids = [uid for uid in targets if uid not in before and uid != actor.id and uid != obj.owner_user_id]
+    if not candidate_uids:
+        return
+    users = {u.id: u for u in (await db.execute(select(User).where(User.id.in_(candidate_uids)))).scalars()}
+    from mailr import i18n
+
+    for uid in candidate_uids:
+        u = users.get(uid)
         if u is None or u.disabled or _access(kind).level(u, obj) == "none":
             continue
         await share_notices.add(db, NOTICES, uid, note)
-        from mailr import i18n
-
         await notify(db, uid, {"type": "notification", "kind": "notes_share", "item_kind": kind, "id": obj.pid,
                                "title": i18n.t("notify.shared", i18n.user_language(u), by=by, name=name)})
 

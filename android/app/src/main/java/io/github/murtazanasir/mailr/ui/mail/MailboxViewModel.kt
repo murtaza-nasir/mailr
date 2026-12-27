@@ -316,8 +316,10 @@ class MailboxViewModel(private val g: AppGraph) : ViewModel() {
             try {
                 g.mail.saveFavorites(next)
                 if (message != null) _favoriteMessages.emit(UiMessage(message, AppText.get(R.string.mail_undo)) {
-                    try { g.mail.saveFavorites(prev) } catch (e: Exception) { _favoriteMessages.emit(UiMessage(AppText.get(R.string.mail_couldnt_undo))) }
+                    try { g.mail.saveFavorites(prev) } catch (e: CancellationException) { throw e } catch (e: Exception) { _favoriteMessages.emit(UiMessage(AppText.get(R.string.mail_couldnt_undo))) }
                 })
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _favoriteMessages.emit(UiMessage(AppText.get(R.string.mail_favorites_save_failed, e.userMessage()), AppText.get(R.string.mail_retry)) { saveFavorites(next, message) })
             }
@@ -373,7 +375,7 @@ class MailboxViewModel(private val g: AppGraph) : ViewModel() {
             try {
                 g.mail.saveSetting("account_folder_pins", pinsJson(next))
                 if (message != null) _favoriteMessages.emit(UiMessage(message, AppText.get(R.string.mail_undo)) {
-                    try { g.mail.saveSetting("account_folder_pins", pinsJson(prev)) } catch (e: Exception) { _favoriteMessages.emit(UiMessage(AppText.get(R.string.mail_couldnt_undo))) }
+                    try { g.mail.saveSetting("account_folder_pins", pinsJson(prev)) } catch (e: CancellationException) { throw e } catch (e: Exception) { _favoriteMessages.emit(UiMessage(AppText.get(R.string.mail_couldnt_undo))) }
                 })
             } catch (e: CancellationException) {
                 throw e
@@ -492,6 +494,8 @@ class MailboxViewModel(private val g: AppGraph) : ViewModel() {
                     // The optimistic change already shows; a quiet refresh reconciles it.
                     loadSections()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _messages.emit(UiMessage(e.userMessage(), AppText.get(R.string.mail_retry)) { act(ids, action, labelIds, until, tab, category, message) })
                 _refresh.tryEmit(Unit)

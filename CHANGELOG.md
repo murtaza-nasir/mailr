@@ -4,6 +4,14 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.70
+
+- Mail lists, tables and the calendar load faster: their pages need fewer database queries.
+- The web app's first page loads less code: Settings and a few rarely used screens load when they
+  are opened, and the mail list re-renders less while scrolling and dragging.
+- Dates follow a change of the computer's time zone without a reload.
+- An undo in Activity also refreshes the open conversation.
+
 ## 0.40.69
 
 - The web app starts faster: the styles of the calendar, tasks, notes, onboarding and the assistant

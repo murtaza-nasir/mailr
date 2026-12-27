@@ -146,17 +146,32 @@ export function safeZone(zone: string | null | undefined): string {
 /** Intl options without a zone: the zone is its own argument, so it is always checked. */
 export type ZonelessFormatOptions = Omit<Intl.DateTimeFormatOptions, 'timeZone'>
 
+const dtfMemo = new Map<string, Intl.DateTimeFormat>()
+const weekStartCache = new Map<string, Weekday>()
+const hour12Cache = new Map<string, boolean>()
+const zoneAbbrCache = new Map<string, Intl.DateTimeFormat>()
+
 /**
  * An Intl.DateTimeFormat in `zone` checked by safeZone (no `zone`: the browser's own). A locale
  * the engine refuses falls back to en-US. Every formatter that names a zone is made here.
  */
 export function dateTimeFormat(locale: string | string[] | undefined, opts: ZonelessFormatOptions = {}, zone?: string | null): Intl.DateTimeFormat {
-  const o: Intl.DateTimeFormatOptions = zone === undefined ? { ...opts } : { ...opts, timeZone: safeZone(zone) }
+  const tz = zone === undefined ? undefined : safeZone(zone)
+  const locKey = Array.isArray(locale) ? locale.join(',') : (locale ?? '')
+  // Without a zone, the device's: its current offset is in the key, so travel makes a new formatter.
+  const key = `${locKey}|${tz ?? `device${new Date().getTimezoneOffset()}`}|${JSON.stringify(opts)}`
+  const hit = dtfMemo.get(key)
+  if (hit) return hit
+  const o: Intl.DateTimeFormatOptions = tz === undefined ? { ...opts } : { ...opts, timeZone: tz }
+  let f: Intl.DateTimeFormat
   try {
-    return new Intl.DateTimeFormat(locale, o)
+    f = new Intl.DateTimeFormat(locale, o)
   } catch {
-    return new Intl.DateTimeFormat('en-US', o)
+    f = new Intl.DateTimeFormat('en-US', o)
   }
+  if (dtfMemo.size >= 200) dtfMemo.clear()
+  dtfMemo.set(key, f)
+  return f
 }
 
 /** An instant formatted with Intl options in a checked zone: the safe form of
@@ -466,26 +481,37 @@ export function parseOccurrence(occ: string): { allDay: true; date: ISODate } | 
 const WEEKDAY_NAMES: Record<string, Weekday> = { sunday: 0, sun: 0, monday: 1, mon: 1, saturday: 6, sat: 6 }
 
 function localeWeekStart(): Weekday {
+  const locStr = appLocale()
+  const hit = weekStartCache.get(locStr)
+  if (hit !== undefined) return hit
+  let res: Weekday = 0
   try {
-    const loc = new Intl.Locale(appLocale()) as Intl.Locale & {
+    const loc = new Intl.Locale(locStr) as Intl.Locale & {
       getWeekInfo?: () => { firstDay: number }
       weekInfo?: { firstDay: number }
     }
     const first = loc.getWeekInfo?.().firstDay ?? loc.weekInfo?.firstDay
-    if (first) return (first % 7) as Weekday // Intl counts 1 = Monday … 7 = Sunday
+    if (first) res = (first % 7) as Weekday // Intl counts 1 = Monday … 7 = Sunday
   } catch {
     /* older engines */
   }
-  return 0
+  weekStartCache.set(locStr, res)
+  return res
 }
 
 function localeHour12(): boolean {
+  const locStr = appLocale()
+  const hit = hour12Cache.get(locStr)
+  if (hit !== undefined) return hit
+  let res: boolean
   try {
-    const hc = new Intl.DateTimeFormat(appLocale(), { hour: 'numeric' }).resolvedOptions().hourCycle
-    return hc === 'h12' || hc === 'h11'
+    const hc = new Intl.DateTimeFormat(locStr, { hour: 'numeric' }).resolvedOptions().hourCycle
+    res = hc === 'h12' || hc === 'h11'
   } catch {
-    return true
+    res = true
   }
+  hour12Cache.set(locStr, res)
+  return res
 }
 
 /**
@@ -511,7 +537,7 @@ type FmtPrefs = Pick<DatePrefs, 'zone' | 'hour12'>
 function clock(hour: number, minute: number, hour12: boolean, compact: boolean): string {
   if (!ownStyle()) {
     try {
-      return new Intl.DateTimeFormat(appLocale(), { hour: 'numeric', minute: '2-digit', hour12, timeZone: 'UTC' }).format(new Date(Date.UTC(2000, 0, 1, hour, minute)))
+      return dateTimeFormat(appLocale(), { hour: 'numeric', minute: '2-digit', hour12 }, 'UTC').format(new Date(Date.UTC(2000, 0, 1, hour, minute)))
     } catch {
       /* the English form below */
     }
@@ -562,7 +588,7 @@ export function formatDate(value: Date | ISODate, style: DateStyle = 'day', zone
   const wd = weekdayOf(isoDate(d.year, d.month, d.day))
   if (!ownStyle() || monthFirst()) {
     try {
-      return new Intl.DateTimeFormat(dateLocale(), { ...INTL_STYLE[style], timeZone: 'UTC' }).format(new Date(Date.UTC(d.year, d.month - 1, d.day, 12)))
+      return dateTimeFormat(dateLocale(), INTL_STYLE[style], 'UTC').format(new Date(Date.UTC(d.year, d.month - 1, d.day, 12)))
     } catch {
       /* the English form below */
     }
@@ -618,7 +644,12 @@ export function formatRange(start: Date | ISODate, end: Date | ISODate | null, a
 export function zoneAbbr(instant: Date, zone: string): string {
   if (!isValidZone(zone)) return zone
   try {
-    const p = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' }).formatToParts(instant)
+    let f = zoneAbbrCache.get(zone)
+    if (!f) {
+      f = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' })
+      zoneAbbrCache.set(zone, f)
+    }
+    const p = f.formatToParts(instant)
     return p.find((x) => x.type === 'timeZoneName')?.value ?? zone
   } catch {
     return zone

@@ -9,6 +9,7 @@ import json
 import uuid
 from datetime import UTC, datetime
 
+import pytest
 from helpers.agent import _drop_endpoint, _endpoint
 from helpers.assistant_knowledge import fake  # noqa: F401  (fixture)
 from sqlalchemy import select
@@ -16,6 +17,8 @@ from sqlalchemy import select
 from mailr.core.auth import ALL_SCOPES, Principal
 from mailr.db import sessionmaker
 from mailr.models import AssistantProfile, Entity, Memory, User
+
+pytestmark = pytest.mark.db_user
 
 
 async def _p(db, user_id):

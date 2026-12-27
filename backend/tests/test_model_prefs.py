@@ -7,6 +7,8 @@ import pytest
 from mailr.db import sessionmaker
 from mailr.models import ModelEndpoint
 
+pytestmark = pytest.mark.db_user
+
 
 @pytest.fixture(autouse=True)
 async def _no_endpoints(app):

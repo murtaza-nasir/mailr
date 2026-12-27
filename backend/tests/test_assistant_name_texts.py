@@ -3,11 +3,14 @@ writes for them: coded errors, approval cards, model task labels and table histo
 
 from __future__ import annotations
 
+import pytest
 from httpx import AsyncClient
 
 from mailr import i18n
 from mailr.agent import present
 from mailr.intel import llm
+
+pytestmark = pytest.mark.db_user
 
 
 async def _rename(client, name: str) -> None:

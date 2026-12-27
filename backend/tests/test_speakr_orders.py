@@ -18,6 +18,8 @@ from mailr.integrations.speakr.sync import sync_connector
 from mailr.intel import llm
 from mailr.models import AssistantOrder, AssistantRun, Job, RecordingLink, User
 
+pytestmark = pytest.mark.db_user
+
 
 async def _order(client, **o):
     r = await client.post("/api/v1/assistant/orders", json=o)

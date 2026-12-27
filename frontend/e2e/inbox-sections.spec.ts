@@ -29,7 +29,10 @@ test('the main section pages from its own head; the toolbar has no pager then', 
     await expect(rest.getByTestId('section-range')).toContainText(/1–15 of \d/)
     await expect(page.getByTestId('list-range')).toHaveCount(0)
     // Each count sits right after its section's name, whatever the name's length (a minimum width
-    // on the name once pushed short names' counts away).
+    // on the name once pushed short names' counts away). Wait until every section's count is drawn.
+    await expect.poll(async () => page.locator('[data-mail-list] .section-head').evaluateAll(
+      (heads) => heads.length > 0 && heads.every((h) => !!h.querySelector('.title') && !!h.querySelector('.count')),
+    )).toBe(true)
     const gaps = await page.locator('[data-mail-list] .section-head').evaluateAll((heads) => heads.map((h) => {
       const r = document.createRange()
       r.selectNodeContents(h.querySelector('.title')!)

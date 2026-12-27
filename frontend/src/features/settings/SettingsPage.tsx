@@ -5,10 +5,10 @@
 // keep working. Every page saves at once, with Undo (save.ts).
 
 import { useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { Suspense, useEffect } from 'react'
 import { NavLink, Navigate, useLocation, useParams } from 'react-router'
 import { api } from '../../api/client'
-import { ErrorBoundary, Switch } from '../../components/bits'
+import { ErrorBoundary, Spinner, Switch } from '../../components/bits'
 import { ScrollTabs } from '../../components/ScrollTabs'
 import { scrollBehavior } from '../../lib/motion'
 import { qkA, type MemoryList } from './assistant/types'
@@ -34,13 +34,8 @@ export default function SettingsPage() {
     document.title = tr('settings.settingsPage.settingsMailr')
   }, [])
 
-  // A section named in the address: scroll to it once it is drawn.
+  // A section named in the address: scroll to it once the page's lazy sections mount.
   const hash = location.hash.replace(/^#/, '')
-  useEffect(() => {
-    if (!hash) return
-    const t = setTimeout(() => document.getElementById(`set-${hash}`)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 50)
-    return () => clearTimeout(t)
-  }, [hash, tab, pageParam])
 
   const old = legacyTarget(tab, pageParam, location.search, location.hash)
   if (old) return <Navigate to={old} replace />
@@ -100,18 +95,31 @@ export default function SettingsPage() {
           </ScrollTabs>
         )}
         <ErrorBoundary key={`${group.id}/${page.id}`}>
-          {page.sections.map((s) => {
-            const Comp = SECTION_COMPONENTS[s.id]
-            return Comp ? (
-              <div key={s.id} id={`set-${s.id}`} className="set-anchor" data-section={s.id}>
-                <Comp />
-              </div>
-            ) : null
-          })}
+          <Suspense fallback={<div style={{ padding: 32, display: 'grid', placeItems: 'center' }}><Spinner /></div>}>
+            {page.sections.map((s) => {
+              const Comp = SECTION_COMPONENTS[s.id]
+              return Comp ? (
+                <div key={s.id} id={`set-${s.id}`} className="set-anchor" data-section={s.id}>
+                  <Comp />
+                </div>
+              ) : null
+            })}
+            <HashScroll hash={hash} pageKey={`${group.id}/${page.id}`} />
+          </Suspense>
         </ErrorBoundary>
       </div>
     </div>
   )
+}
+
+/** Scrolls to `#section` once the page's lazy sections have mounted inside Suspense. */
+function HashScroll({ hash, pageKey }: { hash: string; pageKey: string }) {
+  useEffect(() => {
+    if (!hash) return
+    const t = setTimeout(() => document.getElementById(`set-${hash}`)?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }), 50)
+    return () => clearTimeout(t)
+  }, [hash, pageKey])
+  return null
 }
 
 /** Memories Ambrose suggests and you have not decided on yet. */

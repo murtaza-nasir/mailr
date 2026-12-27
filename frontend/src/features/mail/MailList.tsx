@@ -2,7 +2,8 @@
 import { FOCUS_RESET, focusKey as inboxFocusKey } from './inboxFocus'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronDown, ChevronRight, ChevronUp, Inbox, MailPlus, Search, Tag, Star, AlarmClock, Send, FileText, Clock, Trash2, OctagonAlert, Mails, ChevronLeft, WifiOff } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { Link, useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../../api/client'
@@ -14,21 +15,25 @@ import { useCompose } from '../../stores/compose'
 import { focusOpen } from '../../lib/live/editors'
 import { nextAfterRemove, toastError, useUI } from '../../stores/ui'
 import { apiView, baseView, mailPath, viewAccount, viewLabelOf, viewTitle } from '../../lib/views'
-import { RowContextMenu, type RowMenuTarget } from './RowContextMenu'
+import type { RowMenuTarget } from './RowContextMenu'
 import { useListDrag } from './dragDrop'
 import { layoutIcon } from '../../lib/layoutIcons'
 import { RowSkeleton, type RowHandlers } from './ConversationRow'
+import { ListRowEnvProvider } from './rowEnv'
 import { ListToolbar, listKey } from './ListToolbar'
 import { SectionHead, type SectionTarget } from './SectionHead'
 import { SnoozeMenu } from './menus'
 import { usePagedList, useShownList, type PagedList } from './usePagedList'
 import { pointerLeftList, pointerMovedInList, SPARE_ROWS, useStillUnderPointer } from './listRows'
 import { SearchChips } from '../search/SearchChips'
-import { SearchGlance, useGlance } from '../rail/SearchGlance'
+import { useGlance } from '../rail/searchGlanceQuery'
 import { glanceOrder, useSearchResults } from '../search/scope'
-import { RecordingsGlance } from '../speakr/MailCard'
-import { ScheduledList } from './ScheduledList'
-import { OutboxList, type DraftRead } from './outbox'
+import type { DraftRead } from './outbox'
+const RowContextMenu = lazy(() => import('./RowContextMenu').then((m) => ({ default: m.RowContextMenu })))
+const OutboxList = lazy(() => import('./OutboxList').then((m) => ({ default: m.OutboxList })))
+const SearchGlance = lazy(() => import('../rail/SearchGlance').then((m) => ({ default: m.SearchGlance })))
+const RecordingsGlance = lazy(() => import('../speakr/MailCard').then((m) => ({ default: m.RecordingsGlance })))
+const ScheduledList = lazy(() => import('./ScheduledList').then((m) => ({ default: m.ScheduledList })))
 import { InboxTabs } from './InboxTabs'
 import { useThemeDef, useThemeMeta, useThemedSettings } from '../../themes/useUITheme'
 import { useMailAccounts } from '../layout/accounts'
@@ -71,10 +76,19 @@ interface MailListProps {
   withReader?: boolean
 }
 
+
+function readStored(key: string): string | null {
+  try {
+    return sessionStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
 export function MailList({ view, q, openId, narrow, withReader = false }: MailListProps) {
   const settings = useThemedSettings()
   const pres = useThemeDef().list
-  const prefs = useListPrefs()
+  const { sort, quick, collapsed } = useListPrefs(useShallow((s) => ({ sort: s.sort, quick: s.quick, collapsed: s.collapsed })))
   const labels = useLabelList()
   const { accounts } = useMailAccounts()
   const officeTitle = useThemeMeta().id === 'office'
@@ -97,7 +111,6 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   const labelsById = useMemo(() => new Map(labels.map((l) => [l.id, l])), [labels])
   // The theme may group and reorder rows (date buckets, bundles, sorted columns). null keeps
   // the server's order with no headings.
-  const { sort, quick, collapsed } = prefs
   const bundles = settings.card_bundles ?? 'flat'
   const arrangeWith = useCallback(
     (items: ConversationSummary[], sectioned: boolean): ListEntry[] | null =>
@@ -122,13 +135,13 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   const arrange = useCallback((items: ConversationSummary[]) => arrangeWith(items, layoutSectioned), [arrangeWith, layoutSectioned])
   const tabKey = `mailr.inbox.tab.${lay?.id ?? ''}`
   const [tabPick, setTabPick] = useState<Record<string, string>>({})
-  const storedTab = (() => {
+  const storedTab = useMemo(() => {
     try {
       return sessionStorage.getItem(tabKey)
     } catch {
       return null
     }
-  })()
+  }, [tabKey])
   const tabId = tabPick[tabKey] ?? storedTab ?? ''
   const tab: LayoutTab | null = lay ? (lay.tabs.find((t) => t.id === tabId) ?? lay.tabs[0] ?? null) : null
   const setTab = useCallback((t: string) => {
@@ -150,13 +163,8 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
     window.addEventListener(FOCUS_RESET, reset)
     return () => window.removeEventListener(FOCUS_RESET, reset)
   }, [])
-  const storedFocus = (() => {
-    try {
-      return sessionStorage.getItem(focusKey)
-    } catch {
-      return null
-    }
-  })()
+  // Read on every render: resetInboxFocus() clears the stored section without changing focusKey.
+  const storedFocus = readStored(focusKey)
   const focusId = focusKey in focusPick ? focusPick[focusKey] : storedFocus
   const setFocus = useCallback((secId: string | null) => {
     setFocusPick((m) => ({ ...m, [focusKey]: secId }))
@@ -516,6 +524,8 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   // Right-click (or, on a touch screen, press and hold): the app's menu for the row (or for the
   // selection it belongs to).
   const [rowMenu, setRowMenu] = useState<RowMenuTarget | null>(null)
+  const [rowMenuLoaded, setRowMenuLoaded] = useState(false)
+  if (rowMenu && !rowMenuLoaded) setRowMenuLoaded(true)
   const openRowMenu = (id: number, x: number, y: number) => {
     const sel = useUI.getState().selected
     const ids = sel.has(id) ? [...sel] : [id]
@@ -585,24 +595,29 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
   const pager = lay ? (sectioned ? null : mainHeld) : plainHeld
   const refreshing = !pager ? false : pager.query.isFetching && !pager.query.isLoading
 
-  const rowProps = {
+  const hideLabelId = useMemo(
+    () => viewLabelId(view, contextLabel, tab, lay?.tabs.length ?? 0, labels),
+    [view, contextLabel, tab, lay?.tabs.length, labels],
+  )
+  const rowFocusedId = focusedId ?? openId
+  const rowProps = useMemo(() => ({
     labelsById,
     view,
     markers: settings.importance_markers,
     showChips: settings.density !== 'compact',
     narrow,
-    hideLabelId: viewLabelId(view, contextLabel, tab, lay?.tabs.length ?? 0, labels),
+    hideLabelId,
     selected,
-    focusedId: focusedId ?? openId,
+    focusedId: rowFocusedId,
     handlers,
     pres,
     draggable: drag.canDrag,
-  }
+  }), [labelsById, view, settings.importance_markers, settings.density, narrow, hideLabelId, selected, rowFocusedId, handlers, pres, drag.canDrag])
 
   // The search's scope: Mail shows mail only; All adds the Events, Tasks and Notes
   // groups, in the order of the app searched from. When only those groups have hits, the mail part
   // says so in one quiet line and the mail-only chips step aside.
-  const searchScope = useSearchResults()
+  const searchScope = useSearchResults(useShallow((s) => ({ scope: s.scope, from: s.from, set: s.set })))
   const withGroups = !!q && !(view === 'search' && searchScope.scope === 'mail')
   const glance = useGlance(q || '', withGroups)
   const mailNone = !lay && !plain.loading && !plain.waiting && !plain.error && plain.items.length === 0
@@ -680,8 +695,16 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
         listQuery={listQuery}
       />
       {q && !onlyGroups && <SearchChips q={q} view={view} />}
-      {withGroups && <SearchGlance q={q} order={glanceOrder(view === 'search' ? searchScope.from : 'mail')} />}
-      {q && <RecordingsGlance q={q} />}
+      {withGroups && glance.total > 0 && (
+        <Suspense fallback={null}>
+          <SearchGlance q={q} order={glanceOrder(view === 'search' ? searchScope.from : 'mail')} />
+        </Suspense>
+      )}
+      {q && (
+        <Suspense fallback={null}>
+          <RecordingsGlance q={q} />
+        </Suspense>
+      )}
       <div
         ref={scrollRef}
         className="list-scroll"
@@ -699,6 +722,7 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
         {pres.tabsPlacement === 'inside' && layoutTabs}
         {/* Each list inside (a page, or one inbox section) is its own grid of rows (RowGrid);
             section heads, skeletons and empty states sit between them. */}
+        <ListRowEnvProvider>
         <div className="list-grid">
         {pres.ListHeader && <pres.ListHeader view={view} narrow={narrow} />}
         {noAccount ? (
@@ -744,16 +768,25 @@ export function MailList({ view, q, openId, narrow, withReader = false }: MailLi
             })}
           </>
         ) : baseView(view) === 'scheduled' && !q ? (
-          <ScheduledList account={viewAccount(view)} />
+          <Suspense fallback={null}>
+            <ScheduledList account={viewAccount(view)} />
+          </Suspense>
         ) : view === 'outbox' && !q ? (
-          <OutboxList />
+          <Suspense fallback={null}>
+            <OutboxList />
+          </Suspense>
         ) : (
           <PlainList list={plainHeld} entries={plainEntries} rowProps={rowProps} empty={empty} />
         )}
         </div>
+        </ListRowEnvProvider>
       </div>
       <SnoozeMenu anchor={snooze?.anchor ?? null} open={!!snooze} onClose={() => setSnooze(null)} ids={snooze ? [snooze.id] : []} />
-      <RowContextMenu target={rowMenu} view={view} q={q} onClose={() => setRowMenu(null)} />
+      {rowMenuLoaded && (
+        <Suspense fallback={null}>
+          <RowContextMenu target={rowMenu} view={view} q={q} onClose={() => setRowMenu(null)} />
+        </Suspense>
+      )}
     </div>
   )
 }

@@ -199,22 +199,55 @@ async def link_details(db: AsyncSession, p: Any, links: list[RecordingLink]) -> 
     """Links with what they point at: the event's title and start, the conversation's subject,
     the task's title (when the caller can see them)."""
     from mailr.calendar import mirror as cal_mirror
-    from mailr.models import Conversation
+    from mailr.models import CalCollection, CalObject, Conversation
+
+    if not links:
+        return []
+    cal_uids = {lk.target for lk in links if lk.kind in ("event", "task") and lk.target}
+    cal_by_key: dict[tuple[str, str], CalObject] = {}
+    if cal_uids:
+        try:
+            cids = await cal_mirror.visible_connector_ids(db, p.user_id, p)
+            if cids:
+                for obj in (await db.execute(
+                    select(CalObject).join(CalCollection, CalCollection.id == CalObject.collection_id).where(
+                        CalObject.user_id == p.user_id, CalObject.uid.in_(cal_uids),
+                        CalObject.kind.in_(("event", "task")), CalObject.deleted_at.is_(None),
+                        CalCollection.deleted_at.is_(None), CalObject.connector_id.in_(cids))
+                    .order_by(CalObject.kind, CalObject.id)
+                )).scalars():
+                    cal_by_key.setdefault((obj.kind, obj.uid), obj)
+        except Exception:  # noqa: BLE001  a missing calendar: links show without a title
+            cal_by_key = {}
+
+    conv_ids: set[int] = set()
+    for lk in links:
+        if lk.kind == "conversation":
+            try:
+                conv_ids.add(int(lk.target))
+            except (TypeError, ValueError):
+                pass
+    convs: dict[int, Conversation] = {}
+    if conv_ids:
+        convs = {c.id: c for c in (await db.execute(
+            select(Conversation).where(Conversation.id.in_(conv_ids), Conversation.user_id == p.user_id)
+        )).scalars()}
 
     out = []
     for lk in links:
         d = store.link_out(lk)
         try:
             if lk.kind in ("event", "task"):
-                obj = await cal_mirror.find_by_uid(db, p.user_id, lk.target, lk.kind, p)
+                obj = cal_by_key.get((lk.kind, lk.target))
                 d["title"] = (obj.summary or "(no title)") if obj else None
                 if obj and lk.kind == "event":
                     d["start"] = (obj.start_at.isoformat() if obj.start_at else None)
             elif lk.kind == "conversation":
-                conv = await db.get(Conversation, int(lk.target))
-                d["title"] = conv.subject if conv and conv.user_id == p.user_id else None
-                d["conversation_id"] = int(lk.target)
-        except Exception:  # noqa: BLE001  a missing calendar or a bad id: the link shows without a title
+                cid = int(lk.target)
+                conv = convs.get(cid)
+                d["title"] = conv.subject if conv is not None else None
+                d["conversation_id"] = cid
+        except Exception:  # noqa: BLE001  a bad id: the link shows without a title
             d.setdefault("title", None)
         out.append(d)
     return out

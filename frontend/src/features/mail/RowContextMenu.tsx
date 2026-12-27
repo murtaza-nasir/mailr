@@ -27,7 +27,8 @@ const FromMessageDialog = lazy(() => import('../conversation/CalendarBits').then
 import { CreateFromChoices } from '../conversation/CreateFrom'
 // "Schedule a meeting" (with the event editor's host) loads when first chosen.
 const ScheduleMeetingPicker = lazy(() => import('../conversation/ScheduleMeeting').then((m) => ({ default: m.ScheduleMeetingPicker })))
-import { LinkPickerPopover, useLinked } from '../notes/LinkedPanel'
+// Linking to a note or table loads the Notes/Tables picker on demand.
+const ConversationLinkPopover = lazy(() => import('../notes/LinkedPanel').then((m) => ({ default: m.ConversationLinkPopover })))
 import { CategoryChoices, FollowUpSubMenu, FilterChoices, FindChoices, ShowInTabChoices, useOffersShowInTab } from './convMenus'
 import { FollowUpDialog, LabelChoices, MOVE_TO_FOLDER_HINT, MoveChoices, NewLabelDialog, SnoozeChoices, SnoozeDialog, useFollowUp, useSnooze } from './menus'
 import { t as tr } from '../../i18n'
@@ -211,7 +212,11 @@ export function RowContextMenu({ target, view, q, onClose }: { target: RowMenuTa
           setTimeout(() => window.dispatchEvent(new CustomEvent('mailr:reply', { detail: { mode: 'reply_all', text } })), 400)
         }} />
       )}
-      {pending?.kind === 'link' && <RowLink conv={pending.conv} at={pending.at} onClose={() => setPending(null)} />}
+      {pending?.kind === 'link' && (
+        <Suspense fallback={null}>
+          <ConversationLinkPopover conversationId={pending.conv.id} subject={pending.conv.subject ?? ''} at={pending.at} onClose={() => setPending(null)} />
+        </Suspense>
+      )}
     </>
   )
 }
@@ -226,10 +231,4 @@ function RowMeeting({ conv, at, onClose, onReply }: { conv: ConversationSummary;
       <ScheduleMeetingPicker conv={conv} messages={messages} anchor={open && messages.length ? at : null} onClose={() => setOpen(false)} onReply={(t) => { onReply(t); onClose() }} />
     </Suspense>
   )
-}
-
-/** Link to a note or table, from the row menu. */
-function RowLink({ conv, at, onClose }: { conv: ConversationSummary; at: DOMRect; onClose: () => void }) {
-  const linked = useLinked('conversation', { conversation_id: conv.id }, conv.subject ?? '')
-  return <LinkPickerPopover linked={linked} anchor={at} open onClose={onClose} />
 }

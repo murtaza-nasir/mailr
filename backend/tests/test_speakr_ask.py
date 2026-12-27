@@ -3,12 +3,15 @@
 the chat's `context`. The session keeps it, the prompt names the recording (by id only when its
 Speakr account is local-only), and a recording the user cannot see adds nothing."""
 
+import pytest
 from speakr_fake import connect, speakr  # noqa: F401
 
 from mailr.agent import loop, screen
 from mailr.core.auth import ALL_SCOPES, Principal
 from mailr.db import sessionmaker
 from mailr.models import Connector, User
+
+pytestmark = pytest.mark.db_user
 
 
 async def test_recording_ask_focus_is_kept_and_described(client, user, speakr):

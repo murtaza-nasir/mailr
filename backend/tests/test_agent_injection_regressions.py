@@ -21,6 +21,7 @@ from email.message import EmailMessage
 
 import pytest
 from conftest import mail_date
+from dev_services import radicale_up
 from helpers.agent import _ingest, _setup_identity
 from helpers.agent_injection_regressions import _raw
 from helpers.trusted_forwards import (
@@ -257,7 +258,7 @@ def _evil_ics(uid: str, me: str, start: datetime, *, seq: int, method: str = "RE
             "ATTENDEE;PARTSTAT=ACCEPTED:mailto:mallory@evil.example\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n").encode()
 
 
-@pytest.mark.skipif("not __import__('test_calendar')._radicale_up()")
+@pytest.mark.skipif(not radicale_up(), reason="Radicale dev server not running on :15232")
 async def test_forwarded_changes_never_apply_by_themselves(client, user):
     from helpers.forwarded_updates import ORG, _handle, _setup, _stored
 
@@ -286,7 +287,7 @@ async def test_forwarded_changes_never_apply_by_themselves(client, user):
     assert not out["applied"] and "STATUS:CANCELLED" not in await _stored(uid)
 
 
-@pytest.mark.skipif("not __import__('test_calendar')._radicale_up()")
+@pytest.mark.skipif(not radicale_up(), reason="Radicale dev server not running on :15232")
 async def test_a_forwarded_new_invitation_is_never_added_by_itself(client, user):
     from helpers.calendar import _connect
     from helpers.forwarded_updates import _handle, _stored
@@ -336,7 +337,7 @@ async def _own_event(client, start: datetime) -> dict:
     return r.json()
 
 
-@pytest.mark.skipif("not __import__('test_calendar')._radicale_up()")
+@pytest.mark.skipif(not radicale_up(), reason="Radicale dev server not running on :15232")
 async def test_a_time_and_title_match_needs_the_users_choice_of_organizer(client, user):
     from helpers.calendar import _connect
     from helpers.forwarded_updates import _stored
@@ -358,7 +359,7 @@ async def test_a_time_and_title_match_needs_the_users_choice_of_organizer(client
     assert r.status_code == 200, r.text
 
 
-@pytest.mark.skipif("not __import__('test_calendar')._radicale_up()")
+@pytest.mark.skipif(not radicale_up(), reason="Radicale dev server not running on :15232")
 async def test_an_unverified_invitation_never_takes_over_an_event(client, user):
     from helpers.calendar import _connect
     from helpers.forwarded_updates import _stored
@@ -377,7 +378,7 @@ async def test_an_unverified_invitation_never_takes_over_an_event(client, user):
     assert await _stored(uid) == "" and "mallory" not in await _stored(mine["uid"])
 
 
-@pytest.mark.skipif("not __import__('test_calendar')._radicale_up()")
+@pytest.mark.skipif(not radicale_up(), reason="Radicale dev server not running on :15232")
 async def test_create_from_a_conversation_with_two_organizers_adopts_neither(client, user):
     from helpers.calendar import _connect
 

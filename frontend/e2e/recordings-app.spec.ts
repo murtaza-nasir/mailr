@@ -423,12 +423,15 @@ test('Find recording… and Record this meeting in the event detail (recording.l
 })
 
 test('event.last_recording in the calendar panel: the next meeting today shows Last time (web.panel)', async ({ page, seeded }) => {
-  // The meeting runs from 10 min ago to 50 min ahead; across midnight, either side, it is not "today's next".
-  const minsToday = new Date().getHours() * 60 + new Date().getMinutes()
-  test.skip(minsToday < 15 || (24 * 60) - minsToday <= 60, 'the test meeting would cross midnight')
+  const now = new Date()
+  const minsToday = now.getHours() * 60 + now.getMinutes()
+  // Only skip in the last 5 minutes of the day when no remaining slot fits today.
+  test.skip((24 * 60) - minsToday <= 5, 'the test meeting would cross midnight')
   await connectCalendar(page.request, seeded)
-  const start = new Date(Date.now() - 10 * 60_000)
-  const end = new Date(Date.now() + 50 * 60_000)
+  const startOffset = minsToday >= 15 ? -10 : 0
+  const endOffset = Math.min(50, (24 * 60) - minsToday - 1)
+  const start = new Date(now.getTime() + startOffset * 60_000)
+  const end = new Date(now.getTime() + Math.max(5, endOffset) * 60_000)
   const ev = await createEvent(page.request, { summary: 'Weekly sync', start: start.toISOString(), end: end.toISOString() })
   const calls = await mockSpeakr(page, {
     over: { 'GET /events/last-time': (route) => route.fulfill({ json: { connected: true, upcoming: true, item: { ...RECS[0], recording_id: 20, title: 'Weekly sync', meeting_date: at(7, 10), why: 'the same series', summary_line: 'Ship the budget on Friday' } } }) },

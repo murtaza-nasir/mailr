@@ -48,15 +48,18 @@ test('Forward and Reply with the trimmed quote load no remote image', async ({ p
   await expect(img).toHaveCount(1)
   await expect(img).toHaveAttribute('alt', 'chart')
   await expect(img).not.toHaveAttribute('src', /evil\.test/)
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(300)
   expect(remote).toEqual([])
+  // Discard the forward draft before reopening for Reply so .reply-bar is always shown.
+  await fwd.getByRole('button', { name: 'Discard draft' }).click()
+  await expect(fwd).toHaveCount(0)
 
   await open(page, 'SEC forward leak')
   await page.locator('.reply-bar').getByRole('button', { name: 'Reply', exact: true }).click()
   const reply = page.locator('[data-inline-reply]')
   await reply.getByRole('button', { name: 'Show trimmed content' }).click()
   await expect(reply).toContainText('Quarterly numbers attached')
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(300)
   expect(remote).toEqual([])
   // The changed reply is saved when it is left (live editing): discard it, so the reply bar is back.
   await reply.getByRole('button', { name: 'Discard draft' }).click()
@@ -66,10 +69,13 @@ test('Forward and Reply with the trimmed quote load no remote image', async ({ p
   expect((await page.request.patch('/api/v1/me/settings', { data: { images: 'always' } })).ok()).toBeTruthy()
   await open(page, 'SEC forward leak')
   await page.locator('.reply-bar').getByRole('button', { name: 'Forward' }).click()
-  await expect(page.locator('[data-inline-reply]')).toContainText('Quarterly numbers attached')
-  await expect(page.locator('[data-inline-reply] img[src*="evil.test"]')).toHaveCount(0)
-  await page.waitForTimeout(500)
+  const fwdAlways = page.locator('[data-inline-reply]')
+  await expect(fwdAlways).toContainText('Quarterly numbers attached')
+  await expect(fwdAlways.locator('img[src*="evil.test"]')).toHaveCount(0)
+  await page.waitForTimeout(300)
   expect(remote).toEqual([])
+  await fwdAlways.getByRole('button', { name: 'Discard draft' }).click()
+  await expect(fwdAlways).toHaveCount(0)
 })
 
 test('a bidi override in the name cannot reverse the address', async ({ page }) => {

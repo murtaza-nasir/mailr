@@ -4,7 +4,10 @@
 // the reader will without loading the reader. Senders this browser kept before the setting
 // existed are added to the account once (mergeLocalTrusted).
 
-import { imagesAllowedByDefault } from '../../lib/html'
+export function imagesAllowedByDefault(setting: 'always' | 'ask' | 'never' | undefined, spam: boolean, trustedSender: boolean): boolean {
+  if (spam || setting === 'never') return false
+  return setting !== 'ask' || trustedSender
+}
 
 const LOCAL_KEY = 'mailr.imagesAllowed'
 const trustedSenders = new Set<string>()

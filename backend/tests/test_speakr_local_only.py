@@ -18,6 +18,8 @@ from mailr.db import sessionmaker
 from mailr.intel import citations, llm
 from mailr.models import ModelEndpoint, User
 
+pytestmark = pytest.mark.db_user
+
 
 async def _ctx(db, uid, *, local_model):
     u = await db.get(User, uid)

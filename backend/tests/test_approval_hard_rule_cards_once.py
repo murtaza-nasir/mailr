@@ -14,6 +14,8 @@ from mailr.core.auth import ALL_SCOPES, Principal
 from mailr.db import sessionmaker
 from mailr.models import PendingAction, PermissionRule, User
 
+pytestmark = pytest.mark.db_user
+
 
 async def _ctx(db, user_id, chat, untrusted):
     u = await db.get(User, user_id)

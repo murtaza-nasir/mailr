@@ -223,17 +223,20 @@ async def apply_order_op(db: AsyncSession, user: User, payload: dict[str, Any]) 
         if existing is None or existing.user_id != user.id:
             raise ValueError("order not found")
     if op == "delete":
+        assert existing is not None
         if existing.builtin:
             raise ValueError("a built-in order cannot be deleted; turn it off instead")
         await db.delete(existing)
         await db.flush()
-        return {"deleted": int(oid)}
+        return {"deleted": int(oid or 0)}
     if op == "move":
+        assert existing is not None
         await move(db, user, existing, str(payload.get("direction") or ""))
         return order_out(existing)
-    if op == "update" and existing.builtin:
+    if op == "update" and existing is not None and existing.builtin:
         return await _update_builtin(db, user, existing, payload.get("order") or {})
     if op in ("pause", "resume"):
+        assert existing is not None
         existing.enabled = op == "resume"
         if existing.enabled and existing.trigger == "schedule":
             existing.next_run_at = next_slot(existing.schedule, existing.timezone, datetime.now(UTC))

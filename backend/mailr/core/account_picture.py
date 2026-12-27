@@ -142,15 +142,9 @@ def remove(user_id: int) -> None:
 
 def sniff(data: bytes) -> str | None:
     """The raster type by magic bytes (no SVG: an account picture is a photo)."""
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if data[:3] == b"\xff\xd8\xff":
-        return "image/jpeg"
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return "image/gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return None
+    from mailr.core.images import sniff_raster
+
+    return sniff_raster(data)
 
 
 def reencode(data: bytes) -> tuple[bytes, str]:

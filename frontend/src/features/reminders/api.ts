@@ -4,14 +4,15 @@
 // (notify.ts) and every other tab and device hears it through the `reminder` change.
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api } from '../../api/client'
-import { qk } from '../../api/hooks'
+import { qk, useSettings } from '../../api/hooks'
 import { toast, toastError } from '../../stores/ui'
 import type { ReminderItem } from './logic'
 import { closeTag } from './notify'
 import { t, dateLocale } from '../../i18n'
-import { clockOpts } from '../../lib/dates'
+import { clockOpts, resolveDatePrefs } from '../../lib/dates'
 
 export interface ReminderSettings {
   events: boolean
@@ -57,6 +58,12 @@ export function useReminderSettings() {
  *  Preferences → Reminder defaults (the server falls back to the old flat `morning_hour`). */
 export function useMorningHour(): number {
   return useReminderSettings().data?.morning_hour ?? 9
+}
+
+export function useReminderPrefs() {
+  const s = useSettings() as unknown as { timezone?: string; week_start?: number | string; time_format?: string }
+  const morningHour = useMorningHour()
+  return useMemo(() => ({ ...resolveDatePrefs(s), morningHour }), [s, morningHour])
 }
 
 /** ACT notification.subscribe @web.settings (the per-kind switches and the web toggles): a partial PUT. */

@@ -9,6 +9,32 @@ const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 const DAY = 24 * HOUR
 
+const dtfCache = new Map<string, Intl.DateTimeFormat>()
+const nfCache = new Map<string, Intl.NumberFormat>()
+
+function cachedDTF(name: string, locale: string, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  // A formatter keeps the device's time zone it was made in; the offset in the key makes a new one
+  // after the device moves to another zone (travel), without a reload.
+  const key = `${name}|${new Date().getTimezoneOffset()}`
+  let f = dtfCache.get(key)
+  if (!f) {
+    if (dtfCache.size > 64) dtfCache.clear()
+    f = new Intl.DateTimeFormat(locale, opts)
+    dtfCache.set(key, f)
+  }
+  return f
+}
+
+function cachedNF(key: string, locale: string, opts: Intl.NumberFormatOptions): Intl.NumberFormat {
+  let f = nfCache.get(key)
+  if (!f) {
+    if (nfCache.size > 32) nfCache.clear()
+    f = new Intl.NumberFormat(locale, opts)
+    nfCache.set(key, f)
+  }
+  return f
+}
+
 function sameDay(a: Date, b: Date) {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
 }
@@ -18,9 +44,14 @@ export function formatListDate(iso: string | null | undefined, now: Date = new D
   if (!iso) return ''
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return ''
-  if (sameDay(d, now)) return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', ...clockOpts() })
-  if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString(locale, { month: 'short', day: 'numeric' })
-  return d.toLocaleDateString(locale, { month: 'numeric', day: 'numeric', year: '2-digit' })
+  if (sameDay(d, now)) {
+    const c = clockOpts()
+    return cachedDTF(`lt|${locale}|${c.hour12 ?? ''}`, locale, { hour: 'numeric', minute: '2-digit', ...c }).format(d)
+  }
+  if (d.getFullYear() === now.getFullYear()) {
+    return cachedDTF(`ld|${locale}`, locale, { month: 'short', day: 'numeric' }).format(d)
+  }
+  return cachedDTF(`lo|${locale}`, locale, { month: 'numeric', day: 'numeric', year: '2-digit' }).format(d)
 }
 
 /** "3 minutes ago", "2 hours ago", "5 days ago". */
@@ -55,30 +86,35 @@ export function formatRelative(iso: string | null | undefined, now: Date = new D
 export function formatFullDate(iso: string | null | undefined, now: Date = new Date(), locale = dateLocale()): string {
   if (!iso) return ''
   const d = new Date(iso)
-  const abs = d.toLocaleString(locale, {
+  const c = clockOpts()
+  const abs = cachedDTF(`fd|${locale}|${c.hour12 ?? ''}`, locale, {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
     hour: 'numeric',
-    minute: '2-digit', ...clockOpts(),
-  })
+    minute: '2-digit', ...c,
+  }).format(d)
   const rel = formatRelative(iso, now)
   return now.getTime() - d.getTime() < 30 * DAY ? `${abs} (${rel})` : abs
 }
 
 export function formatDateTime(iso: string | null | undefined, locale = dateLocale()): string {
   if (!iso) return ''
-  return new Date(iso).toLocaleString(locale, {
+  const c = clockOpts()
+  return cachedDTF(`dt|${locale}|${c.hour12 ?? ''}`, locale, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
     hour: 'numeric',
-    minute: '2-digit', ...clockOpts(),
-  })
+    minute: '2-digit', ...c,
+  }).format(new Date(iso))
 }
 
 /** A number in the app language's digits and decimal sign, at most one decimal. */
-const sizeNumber = (n: number, digits = 1) => n.toLocaleString(appLocale(), { maximumFractionDigits: digits })
+const sizeNumber = (n: number, digits = 1) => {
+  const loc = appLocale()
+  return cachedNF(`sz|${loc}|${digits}`, loc, { maximumFractionDigits: digits }).format(n)
+}
 
 export function formatSize(bytes: number | null | undefined): string {
   if (!bytes || bytes < 0) return '0 B'

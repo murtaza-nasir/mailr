@@ -555,6 +555,8 @@ class ComposeViewModel(
         viewModelScope.launch {
             val p = try {
                 withContext(Dispatchers.Default) { InlinePhotos.prepare(bytes, name, type) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: InlinePhotos.Refused) {
                 _state.update { it.copy(error = e.message) }
                 return@launch
@@ -573,6 +575,8 @@ class ComposeViewModel(
             try {
                 val blob = g.compose.uploadInline(p.bytes, p.filename, p.type)
                 edit { s -> s.copy(blocks = s.blocks.map { if (it.key == block.key && it is BodyBlock.Image) it.copy(blob = blob) else it }) }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _state.update { s -> s.copy(blocks = ComposeBody.remove(s.blocks, block.key), previews = s.previews - block.key,
                     error = AppText.get(R.string.compose_image_not_inserted, name, e.userMessage())) }
@@ -712,6 +716,8 @@ class ComposeViewModel(
                 try {
                     val a = g.compose.upload(resolver, uri)
                     edit { it.copy(attachments = it.attachments + a) }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     _state.update { it.copy(error = AppText.get(R.string.compose_attach_failed, e.userMessage())) }
                 } finally {
@@ -758,6 +764,8 @@ class ComposeViewModel(
                 closed = true
                 catching { g.drafts.delete(localId) }
                 _done.emit(ComposeResult.Sent(ob, scheduled = at != null))
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 val offline = e is java.io.IOException
                 // No answer: the send may have landed, so the next Send repeats this attempt's key;

@@ -14,6 +14,8 @@ from mailr.db import sessionmaker
 from mailr.intel import llm
 from mailr.models import Person, PersonSuggestion
 
+pytestmark = pytest.mark.db_user
+
 ACADEMIC = """Hi Rowan,
 
 Thanks for the draft. I will send comments by Friday.

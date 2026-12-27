@@ -17,6 +17,8 @@ import pytest
 from mailr.agent import present
 from mailr.agent.present import Labels, build_display, describe_query, normalize_markdown, outcome
 
+pytestmark = pytest.mark.db_user
+
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = ROOT / "spec/fixtures/agent-blocks.schema.json"
 BLOCKS = ROOT / "spec/fixtures/agent-blocks-fixtures.json"

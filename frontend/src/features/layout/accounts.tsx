@@ -20,6 +20,7 @@ import { accountLabelView, accountView, type AccountViewBase } from '../../lib/v
 import { t, appLocale } from '../../i18n'
 import { useExpanded } from '../../lib/useExpanded'
 import { useSidebarCounts, type ViewCount } from './sidebarCounts'
+import { useListRowEnv } from '../mail/rowEnv'
 import type { NavEntry } from './mailboxes'
 
 /** The palette of account colours (the server's ACCOUNT_HUES); styles/list.css draws each hue in a
@@ -47,8 +48,10 @@ export interface MailAccounts {
 export function useMailAccounts(): MailAccounts {
   const accounts = useSidebarCounts().data?.accounts ?? EMPTY
   const on = !!useMe().data?.settings?.account_folders
-  const multi = accounts.length > 1
-  return { accounts, byId: new Map(accounts.map((a) => [a.id, a])), multi, separate: multi && on }
+  return useMemo(() => {
+    const multi = accounts.length > 1
+    return { accounts, byId: new Map(accounts.map((a) => [a.id, a])), multi, separate: multi && on }
+  }, [accounts, on])
 }
 
 const EMPTY: MailAccount[] = []
@@ -77,12 +80,7 @@ export function AccountDot({ account, label = true, className = '' }: { account:
   )
 }
 
-/** The dots of the accounts a conversation belongs to, on a row of the unified list (only with two
- *  or more accounts; the server leaves `accounts` out otherwise). */
-export function RowAccounts({ c }: { c: Pick<ConversationSummary, 'accounts'> }) {
-  const { byId, multi } = useMailAccounts()
-  // Inside an account's own folder every row is that account's: no dots there.
-  const inAccount = useLocation().pathname.startsWith('/mail/acct')
+function RowAccountsView({ c, byId, multi, inAccount }: { c: Pick<ConversationSummary, 'accounts'>; byId: ReadonlyMap<number, MailAccount>; multi: boolean; inAccount: boolean }) {
   if (!multi || inAccount || !c.accounts?.length) return null
   const shown = c.accounts.map((id) => byId.get(id)).filter((a): a is MailAccount => !!a).slice(0, 3)
   if (!shown.length) return null
@@ -91,6 +89,21 @@ export function RowAccounts({ c }: { c: Pick<ConversationSummary, 'accounts'> })
       {shown.map((a) => <AccountDot key={a.id} account={a} />)}
     </span>
   )
+}
+
+function RowAccountsStandalone({ c }: { c: Pick<ConversationSummary, 'accounts'> }) {
+  const { byId, multi } = useMailAccounts()
+  // Inside an account's own folder every row is that account's: no dots there.
+  const inAccount = useLocation().pathname.startsWith('/mail/acct')
+  return <RowAccountsView c={c} byId={byId} multi={multi} inAccount={inAccount} />
+}
+
+/** The dots of the accounts a conversation belongs to, on a row of the unified list (only with two
+ *  or more accounts; the server leaves `accounts` out otherwise). */
+export function RowAccounts({ c }: { c: Pick<ConversationSummary, 'accounts'> }) {
+  const env = useListRowEnv()
+  if (env) return <RowAccountsView c={c} byId={env.accountsById} multi={env.multiAccount} inAccount={env.inAccount} />
+  return <RowAccountsStandalone c={c} />
 }
 
 const FOLDER_ICONS: Record<AccountViewBase, ReactNode> = {

@@ -1,11 +1,11 @@
 package io.github.murtazanasir.mailr.ui.compose
 
 import io.github.murtazanasir.mailr.util.catching
+import io.github.murtazanasir.mailr.util.exifRotationDegrees
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
 import java.io.ByteArrayOutputStream
 import io.github.murtazanasir.mailr.R
 import io.github.murtazanasir.mailr.i18n.AppText
@@ -81,7 +81,7 @@ object InlinePhotos {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw Refused(AppText.get(R.string.compose_image_unreadable, name))
-        val rotation = rotationOf(bytes)
+        val rotation = exifRotationDegrees(bytes)
         val turned = rotation == 90 || rotation == 270
         val w = if (turned) bounds.outHeight else bounds.outWidth
         val h = if (turned) bounds.outWidth else bounds.outHeight
@@ -109,19 +109,10 @@ object InlinePhotos {
         while (maxOf(b.outWidth, b.outHeight) / (sample * 2) >= maxSide) sample *= 2
         val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
             ?: return null
-        val rotation = rotationOf(bytes)
+        val rotation = exifRotationDegrees(bytes)
         if (rotation == 0) bmp
         else Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
     }.getOrNull()
-
-    private fun rotationOf(bytes: ByteArray): Int = catching {
-        when (ExifInterface(bytes.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270
-            else -> 0
-        }
-    }.getOrDefault(0)
 
     /** Decode at about the target size, rotate upright, scale exactly and encode. */
     private fun redraw(bytes: ByteArray, rawW: Int, rawH: Int, rotation: Int, tw: Int, th: Int, outType: String): ByteArray? {

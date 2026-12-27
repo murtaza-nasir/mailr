@@ -156,16 +156,18 @@ test('double-click the title in the header to rename the open chat', async ({ pa
   await expect(page.locator('.side-panel .chat')).toBeVisible()
 })
 
-for (const [scheme, theme] of [['dark', 'classic'], ['light', 'cards'], ['dark', 'office']] as const) {
-  test(`Chats search screenshot: ${theme}, ${scheme}`, async ({ page }) => {
-    test.skip(!SHOTS, 'CHATS_SHOTS not set')
-    await page.emulateMedia({ colorScheme: scheme })
-    await openChats(page, theme)
-    await search(page).fill('north')
-    await expect(rows(page)).toHaveCount(2)
-    await page.locator('.side-panel').screenshot({ path: `${SHOTS}/chats-search-${scheme}-${theme}.png` })
-    await rows(page).first().click()
-    await expect(page.locator('.side-panel-head').getByTestId('chat-title')).toBeVisible()
-    await page.locator('.side-panel').screenshot({ path: `${SHOTS}/chats-header-${scheme}-${theme}.png` })
-  })
-}
+test.describe('chats search screenshots', () => {
+  test.skip(!SHOTS, 'CHATS_SHOTS not set')
+  for (const [scheme, theme] of [['dark', 'classic'], ['light', 'cards'], ['dark', 'office']] as const) {
+    test(`Chats search screenshot: ${theme}, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme })
+      await openChats(page, theme)
+      await search(page).fill('north')
+      await expect(rows(page)).toHaveCount(2)
+      await page.locator('.side-panel').screenshot({ path: `${SHOTS}/chats-search-${scheme}-${theme}.png` })
+      await rows(page).first().click()
+      await expect(page.locator('.side-panel-head').getByTestId('chat-title')).toBeVisible()
+      await page.locator('.side-panel').screenshot({ path: `${SHOTS}/chats-header-${scheme}-${theme}.png` })
+    })
+  }
+})

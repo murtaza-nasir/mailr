@@ -436,12 +436,26 @@ async def claimed_conditions(db: AsyncSession, p: Principal, layout_id: str, tab
     return out
 
 
+_SETTINGS_MEMO = "mailr.settings_memo"
+
+
+def memo_settings(db: AsyncSession) -> None:
+    """Read the user's merged settings once for the rest of this read-only request."""
+    db.info.setdefault(_SETTINGS_MEMO, {})
+
+
 async def _settings(db: AsyncSession, p: Principal) -> dict[str, Any]:
+    memo = db.info.get(_SETTINGS_MEMO)
+    if memo is not None and p.user_id in memo:
+        return memo[p.user_id]
     from mailr.api.auth_routes import DEFAULT_SETTINGS
     from mailr.models import User
 
     u = await db.get(User, p.user_id)
-    return {**DEFAULT_SETTINGS, **((u.settings if u else None) or {})}
+    out = {**DEFAULT_SETTINGS, **((u.settings if u else None) or {})}
+    if memo is not None:
+        memo[p.user_id] = out
+    return out
 
 
 @router.get("/conversations", response_model=C.mail.ConversationPage, **C.TYPED)
@@ -501,10 +515,19 @@ async def list_conversation_pages(
     """Several lists' pages in one answer, in the order asked: the web asks for the inbox's other
     tabs this way. Each result is the page GET /conversations would give for that address, or the
     error it would answer (`status`, `detail`, `code`); one list's error leaves the others alone."""
+    memo_labels(db)
+    memo_settings(db)
+    from mailr.core.mailaccounts import memo_accounts
+
+    memo_accounts(db)
+    change: int | None = None
     results: list[dict[str, Any]] = []
     for address in u:
         try:
-            page = await conversation_page(db, p, _list_query(address))
+            lq = _list_query(address)
+            if lq.count is not False and change is None:
+                change = await _change_cursor(db, p.user_id)
+            page = await conversation_page(db, p, lq, commit=False, change=change)
         except ApiError as e:
             results.append({"status": e.status_code, "detail": str(e.detail), "code": e.code})
             continue
@@ -512,6 +535,7 @@ async def list_conversation_pages(
             results.append({"status": 422, "detail": str(e.errors(include_url=False)[0].get("msg", "invalid"))})
             continue
         results.append({"page": page})
+    await db.commit()
     return {"results": results}
 
 
@@ -528,11 +552,13 @@ def _list_query(address: str) -> ListQuery:
     return ListQuery.model_validate(dict(pairs))
 
 
-async def conversation_page(db: AsyncSession, p: Principal, lq: ListQuery) -> dict[str, Any]:
+async def conversation_page(db: AsyncSession, p: Principal, lq: ListQuery, *, commit: bool = True,
+                            change: int | None = None) -> dict[str, Any]:
     """One page of a list: GET /conversations, and each list of GET /conversation-lists."""
     view, q, section, sections, exclude, category = lq.view, lq.q, lq.section, lq.sections, lq.exclude, lq.category
     layout, tab, sec, cursor, limit, count = lq.layout, lq.tab, lq.sec, lq.cursor, lq.limit, lq.count
     memo_labels(db)
+    memo_settings(db)
     from mailr.core.mailaccounts import memo_accounts
 
     memo_accounts(db)
@@ -552,19 +578,19 @@ async def conversation_page(db: AsyncSession, p: Principal, lq: ListQuery) -> di
     capped = False
     seen: str | None = None
     if count is not False:
-        change = await _change_cursor(db, p.user_id)
-        seen = _seen_tag(p.user_id, change)
+        cur_change = change if change is not None else await _change_cursor(db, p.user_id)
+        seen = _seen_tag(p.user_id, cur_change)
         # The carried total holds only while nothing changed since it was counted: after a delete
         # or an archive, page 2 counted again (28 Nov 2026: page 2 said "0 of 59" after its 9 rows
         # were deleted; the list held 50).
         if cursor and count is None and carried is not None and (carried[2] is None or carried[2] == seen):
-            total = await list_total(db, p, conds, cached_only=True, change=change)
+            total = await list_total(db, p, conds, cached_only=True, change=cur_change)
             if total is None:
                 total, capped = carried[0], carried[1]
             else:
                 total, capped = min(total, TOTAL_CAP), total > TOTAL_CAP
         else:
-            n = await list_total(db, p, conds, change=change)
+            n = await list_total(db, p, conds, change=cur_change)
             total, capped = min(n, TOTAL_CAP), n > TOTAL_CAP
     rows = (
         await db.execute(
@@ -589,7 +615,8 @@ async def conversation_page(db: AsyncSession, p: Principal, lq: ListQuery) -> di
         words = searchmod.plain_words(q)
         in_attached = await searchmod.attached_only_matches(db, p.user_id, [c.id for c in rows], words)
     await audit(db, p, "conversations.list", view, {"q": q, "section": section}, {"count": len(rows)})
-    await db.commit()
+    if commit:
+        await db.commit()
     return {
         "items": [conversation_out(c, {**views.get(c.id, {}), "attachments_preview": previews.get(c.id, []),
                                        "signals": signals.get(c.id, []),

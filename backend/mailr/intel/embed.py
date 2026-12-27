@@ -15,12 +15,14 @@ Cost control:
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import numpy as np
-from sqlalchemy import exists, select, text
+from sqlalchemy import exists, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
@@ -195,13 +197,70 @@ async def embed_pending_passages(db: AsyncSession, user_id: int, message_ids: li
         vecs = await embed_texts(r, [passage_input(m, p) for p, m in uniq.values()])
         for h, v in zip(uniq, vecs, strict=True):
             known[h] = v
-    for p, _ in todo:
-        p.embedding = known[p.content_hash]
-        p.embed_model = key
-    await db.flush()
+    pvals = [{"id": p.id, "embedding": known[p.content_hash], "embed_model": key} for p, _ in todo]
+    await db.execute(update(MessagePassage), pvals)
     await update_message_vectors(db, list({m.id for _, m in todo}), key)
     return {"embedded": len(uniq), "reused": len(todo) - len(uniq), "pending": len(todo),
             "before": min(p.message_id for p, _ in other) if other else None, "model": key}
+
+
+def text_digest(content: str) -> str:
+    return hashlib.sha256(content.encode()).hexdigest()
+
+
+async def embed_owned_records(
+    db: AsyncSession,
+    user_id: int | None,
+    group: str | None,
+    *,
+    load_rows: Callable[[bool, str], Awaitable[list[Any]]],
+    load_texts: Callable[[list[Any]], Awaitable[list[str]]],
+    min_chars: int = 300,
+    batch_size: int = 64,
+    max_chars: int = 8000,
+) -> int:
+    """Shared batch embedder for user- or group-owned records (notes, tables).
+
+    Applies the same local-only and group-strictness guards, skips unchanged hashes, clears
+    vectors for short records, and batches calls to the embedding endpoint.
+    """
+    from mailr.intel import locality
+
+    if user_id is None and not group:
+        return 0
+    done = 0
+    group_strict = user_id is None and await locality.group_strict(db, group)
+    for local_only in (False, True):
+        cur = await current(db, sensitive=local_only or group_strict, user_id=user_id)
+        if cur is None:
+            continue
+        r, key = cur
+        if not outbound.allowed(local_only, r.endpoint):
+            continue
+        rows = await load_rows(local_only, key)
+        if not rows:
+            continue
+        texts = await load_texts(rows)
+        todo: list[tuple[Any, str, str]] = []
+        for rec, content in zip(rows, texts, strict=True):
+            h = text_digest(content)
+            if rec.embed_hash == h and rec.embed_model == key:
+                continue
+            if len(content) < min_chars:
+                rec.embedding, rec.embed_model, rec.embed_hash = None, key, h
+                continue
+            todo.append((rec, content[:max_chars], h))
+        for i in range(0, len(todo), batch_size):
+            part = todo[i:i + batch_size]
+            try:
+                vecs = await embed_texts(r, [t for _, t, _ in part])
+            except llm.EmbedUnavailable:
+                return done
+            for (rec, _, h), v in zip(part, vecs, strict=True):
+                rec.embedding, rec.embed_model, rec.embed_hash = v, key, h
+                done += 1
+        await db.flush()
+    return done
 
 
 # Messages whose passages have vectors of the model but that have no message vector: after a

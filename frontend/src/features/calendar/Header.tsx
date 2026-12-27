@@ -4,6 +4,7 @@
 
 import { CalendarCheck, CalendarSearch, ChevronDown, ChevronLeft, ChevronRight, Globe, Menu, RefreshCw } from 'lucide-react'
 import { useMemo, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { MenuItem, Popover } from '../../components/Popover'
 import { formatDate, isoDate, MONTH_SHORT, parseISODate, zoneAbbr, type ISODate } from '../../lib/dates'
 import type { CalendarView } from '../../lib/routes'
@@ -40,7 +41,7 @@ export interface HeaderProps {
 
 export function Header(p: HeaderProps) {
   const cal = useCal()
-  const saved = useSavedView()
+  const saved = useSavedView(useShallow((s) => ({ ndays: s.ndays, leftOpen: s.leftOpen, hideWeekends: s.hideWeekends, set: s.set })))
   const [picker, setPicker] = useState<HTMLElement | null>(null)
   const [zoneMenu, setZoneMenu] = useState<HTMLElement | null>(null)
   const [viewMenu, setViewMenu] = useState<HTMLElement | null>(null)
@@ -169,12 +170,12 @@ function MonthPicker({ anchor, onClose }: { anchor: HTMLElement; onClose: () => 
 
 function ZoneMenu({ anchor, onClose }: { anchor: HTMLElement; onClose: () => void }) {
   const cal = useCal()
-  const saved = useSavedView()
+  const setSaved = useSavedView((s) => s.set)
   const [mode, setMode] = useState<'display' | 'secondary'>('display')
   const list = useMemo(() => [...new Set([cal.prefs.homeZone, ...ZONES])], [cal.prefs.homeZone])
   const pick = (z: string | null) => {
-    if (mode === 'display') saved.set({ displayZone: z && z !== cal.prefs.homeZone ? z : null })
-    else saved.set({ secondaryZone: z })
+    if (mode === 'display') setSaved({ displayZone: z && z !== cal.prefs.homeZone ? z : null })
+    else setSaved({ secondaryZone: z })
     onClose()
   }
   const chosen = mode === 'display' ? cal.prefs.zone : cal.prefs.secondaryZone

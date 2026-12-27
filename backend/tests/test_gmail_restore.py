@@ -27,6 +27,7 @@ def _conn(monkeypatch, *, caps=("MOVE", "UIDPLUS"), hits=None):
 
     class FakeSession:
         client = FakeClient()
+        conn = client
 
         async def call(self, fn, *a, **kw):
             return fn(*a, **kw)

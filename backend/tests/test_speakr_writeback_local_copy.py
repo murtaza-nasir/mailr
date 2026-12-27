@@ -3,6 +3,7 @@
 an edit of a recording on a Speakr account that is not local-only asks first, with the local-copy
 reason, even when a rule allows speakr.write; on a local-only Speakr account the rule holds."""
 
+import pytest
 from helpers.speakr_tools import _ctx
 from helpers.speakr_writeback import _switch
 from speakr_fake import connect, speakr  # noqa: F401
@@ -11,6 +12,8 @@ from mailr.agent.agentwrite import LOCAL_COPY
 from mailr.agent.tools import run_tool
 from mailr.db import sessionmaker
 from mailr.models import PendingAction, PermissionRule
+
+pytestmark = pytest.mark.db_user
 
 
 async def _edit(user_id, sensitive):

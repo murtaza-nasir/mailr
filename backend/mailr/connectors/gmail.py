@@ -145,7 +145,7 @@ class GmailConnector(ImapConnector):
                 if ctx.stopping.is_set():
                     return changed
                 chunk = known[i:i + 500]
-                data = await s.call(s.client.fetch, chunk, [b"FLAGS", b"X-GM-LABELS"])
+                data = await s.call(s.conn.fetch, chunk, [b"FLAGS", b"X-GM-LABELS"])
                 updates: dict[int, dict[str, Any]] = {}
                 for uid, d in data.items():
                     k = keywords_from_flags(d.get(b"FLAGS", ()))
@@ -175,7 +175,7 @@ class GmailConnector(ImapConnector):
         cats: dict[int, str] = {}
         for c in CATEGORIES:
             try:
-                uids = await s.call(s.client.gmail_search, f"category:{c}")
+                uids = await s.call(s.conn.gmail_search, f"category:{c}")
             except Exception as e:  # noqa: BLE001
                 log.info("gmail category search %s failed: %s", c, e)
                 continue
@@ -233,7 +233,7 @@ class GmailConnector(ImapConnector):
         present, exists, listed = listing
         mods = [f"CHANGEDSINCE {fs['modseq']}"] if s.has("CONDSTORE") and fs.get("modseq") else None
         targets = sorted(present) if mods else sorted(present)[-2000:]
-        changed = await s.call(s.client.fetch, targets, [b"FLAGS", b"X-GM-LABELS"], modifiers=mods) if targets else {}
+        changed = await s.call(s.conn.fetch, targets, [b"FLAGS", b"X-GM-LABELS"], modifiers=mods) if targets else {}
         # The labels this account has (each Gmail label is an IMAP folder). Only these, and the
         # placement roles, follow Gmail; a label that exists only in mailr stays.
         mapped = [n for n, _flags, _d in await self.folders()
@@ -251,7 +251,7 @@ class GmailConnector(ImapConnector):
             await ctx.apply_remote(folder, uv, updates, since=pulled_since(fs))
         # The same sweep as a plain folder: an All Mail listing identical to the last clean pass
         # skips the lookup of every stored UID.
-        gone = await self._sweep_gone(ctx, s, folder, uv, fs, present, exists, listed, last_uid)  # pyright: ignore[reportAttributeAccessIssue]  # register() types the class as MailConnector
+        gone = await self._sweep_gone(ctx, s, folder, uv, fs, present, exists, listed, last_uid)
         if gone:
             # Gone from All Mail = deleted forever or moved to Spam/Trash upstream. All Mail has no
             # label of its own to take away; a message no account holds any more is trashed by
@@ -289,9 +289,9 @@ class GmailConnector(ImapConnector):
                     continue
                 uid = [r["uid"]]
                 if ch.seen is not None:
-                    await s.call(s.client.add_flags if ch.seen else s.client.remove_flags, uid, [b"\\Seen"])
+                    await s.call(s.conn.add_flags if ch.seen else s.conn.remove_flags, uid, [b"\\Seen"])
                 if ch.flagged is not None:
-                    await s.call(s.client.add_flags if ch.flagged else s.client.remove_flags, uid, [b"\\Flagged"])
+                    await s.call(s.conn.add_flags if ch.flagged else s.conn.remove_flags, uid, [b"\\Flagged"])
                 add = [self._gm_label(x) for x in ch.add_labels if x not in ("trash", "junk", "archive")]
                 # Report spam: Gmail keeps a message's labels while it is in Spam and leaves spam out
                 # of the label folders itself, so only the Inbox goes (mailr keeps the labels aside;
@@ -299,14 +299,14 @@ class GmailConnector(ImapConnector):
                 rem = [self._gm_label(x) for x in ch.remove_labels if x not in ("trash", "junk", "archive")
                        and ("junk" not in ch.add_labels or x == "inbox")]
                 if add:
-                    await s.call(s.client.add_gmail_labels, uid, [a for a in add if a])
+                    await s.call(s.conn.add_gmail_labels, uid, [a for a in add if a])
                 if rem:
-                    await s.call(s.client.remove_gmail_labels, uid, [a for a in rem if a])
+                    await s.call(s.conn.remove_gmail_labels, uid, [a for a in rem if a])
                 if ch.delete or "trash" in ch.add_labels:
-                    await s.call(s.client.copy, uid, plan.get(("role", "trash")) or await _special(self, b"\\trash")
+                    await s.call(s.conn.copy, uid, plan.get(("role", "trash")) or await _special(self, b"\\trash")
                                  or "[Gmail]/Trash")
                 elif "junk" in ch.add_labels:
-                    await s.call(s.client.copy, uid, plan.get(("role", "junk")) or await _special(self, b"\\junk")
+                    await s.call(s.conn.copy, uid, plan.get(("role", "junk")) or await _special(self, b"\\junk")
                                  or "[Gmail]/Spam")
                 out.append(refs_to_upstream(refs, keep=ch.upstream))
         finally:
@@ -334,7 +334,7 @@ class GmailConnector(ImapConnector):
                 f["kind"] = "system" if system else "label"
                 if f["kind"] == "label" or f.get("target") in (list(ALL_MAIL), ["role", "junk"], ["role", "trash"]):
                     try:
-                        st = await s.call(s.client.folder_status, name, [b"MESSAGES"])
+                        st = await s.call(s.conn.folder_status, name, [b"MESSAGES"])
                         f["messages"] = int(st.get(b"MESSAGES", 0))
                     except Exception:  # noqa: BLE001, S110
                         pass

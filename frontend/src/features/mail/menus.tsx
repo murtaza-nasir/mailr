@@ -504,5 +504,3 @@ export function CreateLabelDialog({ open, onClose, onCreated, initialName = '', 
     </Dialog>
   )
 }
-
-export { ColorPicker } from './LabelColourPicker'

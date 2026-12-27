@@ -233,6 +233,8 @@ async def _bulk_by_query(body: ActionIn, p: Principal, db: AsyncSession):
     if body.action == "delete_forever":
         raise ApiError(400, "mail.no_delete_forever_list")
     q = body.query
+    if q is None:
+        return {"ok": True, "affected": 0, "undo": None}
     conds = await conversation_conditions(db, p, q.view, q.q, q.section, q.sections, q.exclude, q.category,
                                           q.layout, q.tab, q.sec)
     if conds is None:

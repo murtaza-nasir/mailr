@@ -97,7 +97,11 @@ def _write_failed(uid: str) -> None:
 
 async def _dav(db: AsyncSession, connector_id: int) -> dav.DavClient:
     conn = await db.get(Connector, connector_id)
+    if conn is None:
+        raise ValueError("unknown calendar connector")
     user = await db.get(User, conn.user_id)
+    if user is None:
+        raise ValueError("unknown calendar user")
     return dav_client(conn, user)
 
 
@@ -142,6 +146,8 @@ async def refresh(db: AsyncSession, obj: CalObject, client: dav.DavClient | None
             await record_change(db, obj.user_id, obj.kind, obj.id, op="delete")
             return None
         coll = await db.get(CalCollection, obj.collection_id)
+        if coll is None:
+            return obj
         user_tz, me = await _ctx(db, obj.user_id)
         got = await mirror.upsert_object(db, coll, obj.href, etag, ics, user_tz=user_tz, me=me, force=True)
         if got is not None:
@@ -195,6 +201,8 @@ async def rmw(db: AsyncSession, user_id: int, p: Any, obj: CalObject, mutate: Ca
     if obj.deleted_at is not None:
         raise Gone(obj.uid)
     coll = await db.get(CalCollection, obj.collection_id)
+    if coll is None:
+        raise Gone(obj.uid)
     refuse_read_only(coll)
     client = await _dav(db, obj.connector_id)
     async with client:
@@ -306,6 +314,8 @@ async def delete(db: AsyncSession, user_id: int, obj: CalObject, *, client_etag:
     if obj.deleted_at is not None:
         return
     coll = await db.get(CalCollection, obj.collection_id)
+    if coll is None:
+        raise Gone(obj.uid)
     refuse_read_only(coll)
     client = await _dav(db, obj.connector_id)
     async with client:
@@ -491,7 +501,8 @@ async def update_event(db: AsyncSession, user_id: int, uid: str, changes: dict[s
         return await _instance(db, obj, rid, user_tz)
 
     if obj.recurring and occ is not None and scope == "following":
-        if ical.as_utc(occ, user_tz) <= (obj.start_at or ical.as_utc(occ, user_tz)):
+        occ_utc = ical.as_utc(occ, user_tz)
+        if occ_utc is not None and occ_utc <= (obj.start_at or occ_utc):
             scope = "all"  # "following" from the first occurrence is the whole series
         else:
             return await _split(db, user_id, p, obj, occ, changes, target or coll, user_tz, etag)
@@ -581,8 +592,9 @@ async def delete_event(db: AsyncSession, user_id: int, uid: str, scope: str = "a
         return False
     user_tz = await tzmod.user_zone(db, user_id)
     occ = _occurrence_value(occurrence, user_tz)
+    occ_utc = ical.as_utc(occ, user_tz) if occ is not None else None
     if obj.recurring and occ is not None and scope in ("this", "following") and not (
-            scope == "following" and obj.start_at is not None and ical.as_utc(occ, user_tz) <= obj.start_at):
+            scope == "following" and obj.start_at is not None and occ_utc is not None and occ_utc <= obj.start_at):
         if scope == "this" and not _has_occurrence(Calendar.from_ical(obj.ics), occ, user_tz):
             if _excluded(Calendar.from_ical(obj.ics), occ):
                 return True  # already removed
@@ -592,8 +604,9 @@ async def delete_event(db: AsyncSession, user_id: int, uid: str, scope: str = "a
             master, overrides = ical.master_and_overrides(cal)
             for o in overrides:
                 rid = o.get("recurrence-id")
+                rid_utc = ical.as_utc(getattr(rid, "dt", rid), user_tz)
                 if (scope == "this" and ical.same_instant(rid, occ)) or (
-                        scope == "following" and ical.as_utc(getattr(rid, "dt", rid), user_tz) >= ical.as_utc(occ, user_tz)):
+                        scope == "following" and rid_utc is not None and occ_utc is not None and rid_utc >= occ_utc):
                     cal.subcomponents.remove(o)
             if scope == "this":
                 master.add("exdate", ical.in_zone_of(master.get("dtstart"), occ, user_tz))
@@ -694,7 +707,7 @@ def answer_occurrences(cal: Calendar, attendee: str, partstat: str, scope: str, 
       From the first occurrence it is `all`."""
     master, overrides = ical.master_and_overrides(cal)
     recurring = master is not None and (master.get("rrule") is not None or master.get("rdate") is not None)
-    if not recurring or occ is None or scope == "all":
+    if not recurring or master is None or occ is None or scope == "all":
         for comp in cal.walk("VEVENT"):
             ical.set_attendee(comp, attendee, partstat)
         return None
@@ -710,6 +723,8 @@ def answer_occurrences(cal: Calendar, attendee: str, partstat: str, scope: str, 
     # following
     from mailr.calendar import expand
 
+    if occ_utc is None:
+        return None
     first = ical.as_utc(ical.value(master.get("dtstart"), cal, user_tz)[0], user_tz)
     if first is not None and occ_utc <= first:
         for comp in cal.walk("VEVENT"):
@@ -721,7 +736,10 @@ def answer_occurrences(cal: Calendar, attendee: str, partstat: str, scope: str, 
     for inst in earlier:
         if inst.occurrence in rid_of or inst.start_at >= occ_utc:
             continue
-        ov = ical.make_override(master, ical.parse_when(inst.occurrence, user_tz), user_tz)
+        inst_when = ical.parse_when(inst.occurrence, user_tz)
+        if inst_when is None:
+            continue
+        ov = ical.make_override(master, inst_when, user_tz)
         if before is not None:
             ical.set_attendee(ov, attendee, before)
         cal.add_component(ov)

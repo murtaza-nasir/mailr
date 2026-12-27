@@ -316,7 +316,7 @@ async def login(body: LoginIn, request: Request, response: Response, db: AsyncSe
     taken = await throttle.attempt(db, checked, counted)
     usable = u is not None and not u.disabled and bool(u.password_hash)
     ok = await run_hashing(verify_password, body.password, u.password_hash if usable and u is not None else dummy_hash())
-    if not (usable and ok):
+    if not (usable and ok and u is not None):
         raise ApiError(401, "auth.wrong_credentials")
     await throttle.forgive(db, taken)
     raw, s = await create_session(db, u, request.headers.get("user-agent", ""), ip,
@@ -458,13 +458,14 @@ async def _oidc_callback(request: Request, code: str, state: str, error: str, db
         raise ApiError(400, "auth.state_mismatch")
     d = await _discovery()
     async with httpx.AsyncClient(timeout=15) as c:
-        tr = await c.post(
-            d["token_endpoint"],
-            data={"grant_type": "authorization_code", "code": code,
-                  "redirect_uri": s.base_url.rstrip("/") + "/api/v1/auth/oidc/callback",
-                  "client_id": s.oidc_client_id, "code_verifier": data["v"]},
-            auth=(s.oidc_client_id, s.oidc_client_secret) if s.oidc_client_secret else None,
-        )
+        post_kw: dict[str, Any] = {
+            "data": {"grant_type": "authorization_code", "code": code,
+                     "redirect_uri": s.base_url.rstrip("/") + "/api/v1/auth/oidc/callback",
+                     "client_id": s.oidc_client_id, "code_verifier": data["v"]},
+        }
+        if s.oidc_client_secret:
+            post_kw["auth"] = (s.oidc_client_id, s.oidc_client_secret)
+        tr = await c.post(d["token_endpoint"], **post_kw)
         if tr.status_code >= 400:
             log.warning("OIDC token exchange failed: %s %s", tr.status_code, tr.text[:300])
             raise ApiError(400, "auth.provider_not_accepted")
@@ -535,7 +536,7 @@ def picture_refresh(user_id: int, claims: dict, access_token: str | None = None)
 
 @router.get("/me", response_model=C.account.Me, **C.TYPED)
 async def me(request: Request, p: Principal = Depends(current), db: AsyncSession = Depends(get_db)):
-    if p.is_token and not p.has("read"):
+    if p.token is not None and not p.has("read"):
         # A token without `read` learns who it belongs to and what it may do, nothing more.
         return {"user": {"id": p.user.id, "name": p.user.name, "email": p.user.email}, "csrf": None,
                 "scopes": sorted(p.scopes), "token": {"name": p.token.name, "local_only": p.token.local_only}}
@@ -860,8 +861,10 @@ async def patch_settings(body: dict, p: Principal = Depends(current), db: AsyncS
     # would otherwise both merge into the same old settings, and the later write would drop the
     # other's keys.
     u = await db.get(User, p.user_id, with_for_update=True, populate_existing=True)
+    if u is None:
+        raise ApiError(404, "common.not_found")
     recency_before = {**DEFAULT_SETTINGS, **(u.settings or {})}["label_recency"]
-    tz_before = ((u.settings if u is not None else None) or {}).get("timezone")
+    tz_before = (u.settings or {}).get("timezone")
     u.settings = {k: v for k, v in {**(u.settings or {}), **body}.items() if k not in cleared}
     if "label_recency" in body and body["label_recency"] != recency_before:
         # Retrain the label models with the new weights (Settings → Ambrose → Models).
@@ -902,6 +905,8 @@ async def patch_me(body: ProfileIn, p: Principal = Depends(current), db: AsyncSe
     if not name:
         raise ApiError(400, "auth.name_required")
     u = await db.get(User, p.user_id)
+    if u is None:
+        raise ApiError(404, "common.not_found")
     u.name = name
     await db.commit()
     from mailr.calendar import builtin
@@ -1071,6 +1076,8 @@ async def imap_app_password(p: Principal = Depends(current), db: AsyncSession = 
     if p.is_token:
         raise ApiError(403, "auth.imap_password_user_only")
     u = await db.get(User, p.user_id)
+    if u is None:
+        raise ApiError(404, "common.not_found")
     pw = await imap_password(db, u)
     return {"username": u.stalwart_login, "password": pw,
             "note": "Shown once. Creating a new one replaces this password on every device."}

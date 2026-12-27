@@ -5,6 +5,10 @@ it commits. Without the lock the later write carried an older copy and dropped t
 
 import asyncio
 
+import pytest
+
+pytestmark = pytest.mark.db_user
+
 
 async def test_parallel_settings_saves_keep_every_change(client):
     keys = {"week_start": 1, "time_format": "24h", "date_order": "dmy", "currency": "EUR", "images": "never",

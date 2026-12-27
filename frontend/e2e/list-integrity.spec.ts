@@ -52,7 +52,7 @@ const SURFACES: Surface[] = [
     open: async (page) => {
       await page.goto('/mail/inbox')
       await page.getByRole('tab').filter({ hasText: 'Bulk' }).click()
-      await expect(toolbarRange(page)).toContainText(`of 25`)
+      await expect(toolbarRange(page)).toContainText('1–10 of 25')
     },
     check: (page, ids) => ({ layout: ids.layout, lists: [{
       name: 'Bulk mail', api: { view: 'inbox', layout: ids.layout, tab: ids.bulk, sec: ids.bulkSec },
@@ -104,7 +104,7 @@ const SURFACES: Surface[] = [
     name: 'a search',
     open: async (page) => {
       await page.goto('/mail/search?q=' + encodeURIComponent('subject:"E2E Bulk"'))
-      await expect(toolbarRange(page)).toContainText('of 25')
+      await expect(toolbarRange(page)).toContainText('1–10 of 25')
     },
     check: (page) => ({ lists: [{ name: 'Search', api: { view: 'all', q: 'subject:"E2E Bulk"' }, rows: rowsIn(list(page)), range: toolbarRange(page) }] }),
     paged: toolbarPaged,
@@ -122,9 +122,15 @@ const ACTIONS = [
 
 async function goTo(p: ReturnType<Surface['paged']>, where: Where) {
   if (where === 'the first row of page 1') return
+  await expect.poll(async () => (parseRange(await p.range.innerText())?.[0] ?? 0)).toBeGreaterThanOrEqual(1)
   for (;;) {
     const r = parseRange(await p.range.innerText())!
-    if (r[1] >= r[2] || (where === 'every row of page 2' && r[0] === 11)) return
+    if (where === 'every row of page 2') {
+      if (r[0] === 11) return
+      expect(r[0]).toBeLessThan(11)
+    } else if (r[1] >= r[2]) {
+      return
+    }
     await p.older.click()
     await expect.poll(async () => parseRange(await p.range.innerText())?.[0]).toBeGreaterThan(r[0])
   }

@@ -42,10 +42,16 @@ test('web.panel: complete, reopen and open the email', async ({ page, seeded }) 
   await row.getByRole('checkbox', { name: 'Complete E2E Finish report' }).click()
   await expect.poll(async () => (await tasks(page.request)).find((t) => t.summary === 'E2E Finish report')?.status).toBe('completed')
   await panel.getByRole('button', { name: /^Completed/ }).click()
-  await panel.getByTestId('task-row').filter({ hasText: 'E2E Finish report' }).getByRole('checkbox', { name: 'Reopen E2E Finish report' }).click()
+  // The completed row can linger briefly in the open list while also shown under Completed; use the Completed row.
+  await panel.getByTestId('task-row').filter({ hasText: 'E2E Finish report' }).last().getByRole('checkbox', { name: 'Reopen E2E Finish report' }).click()
   await expect.poll(async () => (await tasks(page.request)).find((t) => t.summary === 'E2E Finish report')?.status).not.toBe('completed')
 
-  await panel.getByTestId('task-row').filter({ hasText: 'E2E Finish report' }).first().getByRole('button', { name: 'Open the email' }).click()
+  // Wait for the reopened row in the active list; hover first because in the narrow side panel
+  // hovering hides .tk-trail and reveals the clickable button in .tk-hover.
+  const reopened = panel.getByTestId('task-row').filter({ hasText: 'E2E Finish report' }).first()
+  await expect(reopened.getByRole('checkbox', { name: 'Complete E2E Finish report' })).toBeVisible()
+  await reopened.hover()
+  await reopened.locator('.tk-hover button[aria-label="Open the email"]').click()
   await expect(page.getByRole('heading', { name: 'E2E Reply to me' })).toBeVisible()
 })
 

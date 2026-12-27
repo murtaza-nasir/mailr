@@ -714,7 +714,7 @@ async def restore(file: Path, into: str, *, drill: bool = False, keep_failed: bo
     role = await _restricted_role() if drill else None
     await _create_database(into, owner=role)
     try:
-        counts, revision = await _load(file, into, role)
+        counts, revision = await _load(file, into, role, drill=drill)
     except BaseException as e:
         if keep_failed:
             raise DumpError(f"{e}; the half-restored database {into} was kept") from e
@@ -731,7 +731,7 @@ async def restore(file: Path, into: str, *, drill: bool = False, keep_failed: bo
             "excluded_data": (manifest or {}).get("excluded_data") or {}}
 
 
-async def _load(file: Path, into: str, role: str | None) -> tuple[dict[str, int], list[str]]:
+async def _load(file: Path, into: str, role: str | None, *, drill: bool = False) -> tuple[dict[str, int], list[str]]:
     """pg_restore `file` into the new database `into`; its row counts and schema revision."""
     import asyncpg
 
@@ -740,7 +740,13 @@ async def _load(file: Path, into: str, role: str | None) -> tuple[dict[str, int]
         await _create_extensions(into)
         # As the restricted role: no COPY ... FROM PROGRAM, no other superuser statement.
         args += [f"--role={role}", "--no-privileges", "--no-comments"]
-    await _run_from_file(args, _env(into), file)
+    env = _env(into)
+    if drill:
+        # Parallel index/gather workers in pg_restore can exhaust small container /dev/shm
+        # limits (64 MB default in Docker) under concurrent load.
+        extra = "-c max_parallel_workers_per_gather=0 -c max_parallel_maintenance_workers=0"
+        env["PGOPTIONS"] = f"{env['PGOPTIONS']} {extra}".strip() if env.get("PGOPTIONS") else extra
+    await _run_from_file(args, env, file)
     conn = await asyncpg.connect(_dsn(into))
     try:
         return await count_rows(conn), await _revision(conn)

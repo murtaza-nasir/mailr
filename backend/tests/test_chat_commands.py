@@ -6,6 +6,7 @@ agent.chat_retitle (POST /agent/sessions/{id}/retitle)."""
 
 from __future__ import annotations
 
+import pytest
 from helpers.agent import _drop_endpoint, _endpoint, _events, _text_turn, fake_llm  # noqa: F401
 from sqlalchemy import select
 
@@ -13,6 +14,8 @@ from mailr.agent import commands
 from mailr.db import sessionmaker
 from mailr.intel import llm
 from mailr.models import ChatMessage, ChatSession
+
+pytestmark = pytest.mark.db_user
 
 
 def test_parse_takes_a_leading_command_only():

@@ -14,6 +14,8 @@ from mailr.config import get_settings
 from mailr.db import sessionmaker
 from mailr.models import AuditLog
 
+pytestmark = pytest.mark.db_user
+
 CLIP = b"\x00\x00\x00\x18ftypM4A " + b"\x01" * 4096
 
 

@@ -11,7 +11,7 @@ import secrets
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, Literal, overload
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import distinct_on
@@ -177,6 +177,14 @@ async def sections_of(db: AsyncSession, note: Note, *, deleted: bool = False) ->
 async def items_of(db: AsyncSession, note: Note) -> list[NoteItem]:
     return list((await db.execute(select(NoteItem).where(
         NoteItem.note_id == note.id, NoteItem.deleted_at.is_(None)))).scalars())
+
+
+@overload
+async def state_of(db: AsyncSession, user: User, note: Note, *, create: Literal[True]) -> NoteViewerState: ...
+
+
+@overload
+async def state_of(db: AsyncSession, user: User, note: Note, *, create: bool = False) -> NoteViewerState | None: ...
 
 
 async def state_of(db: AsyncSession, user: User, note: Note, *, create: bool = False) -> NoteViewerState | None:

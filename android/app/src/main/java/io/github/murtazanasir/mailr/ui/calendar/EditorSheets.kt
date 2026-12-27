@@ -254,6 +254,8 @@ fun FindTimeSheet(duration: Int, zone: ZoneId, findTime: suspend (FindTimeReques
         try {
             slots = findTime(FindTimeRequest(minutes, from.atStartOfDay(zone).toOffsetDateTime().toString(),
                 to.atStartOfDay(zone).toOffsetDateTime().toString(), tz = zone.id, bufferMinutes = buffer, limit = 8)).slots.take(8)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: IOException) {
             error = needsConnection
         } catch (e: Exception) {

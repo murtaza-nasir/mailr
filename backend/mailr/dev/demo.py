@@ -797,6 +797,7 @@ async def seed_mail(w: World) -> None:
     specs = {s["key"]: s for s in dc.MAILS}
     async with sessionmaker()() as db:
         user = await db.get(User, w.user.id)
+        assert user is not None
         w.p.user = user
         store = await user_store(db, user)
         conns = {k: await db.get(Connector, cid) for k, cid in w.conns.items()}
@@ -825,6 +826,8 @@ async def seed_mail(w: World) -> None:
         try:
             for mid in w.msgs.values():
                 m = await db.get(Message, mid)
+                if m is None:
+                    continue
                 await process_message(db, m, user, allow_llm=False)
                 await db.commit()
         finally:
@@ -834,7 +837,7 @@ async def seed_mail(w: World) -> None:
         for key, mid in w.msgs.items():
             spec = specs[key]
             m = await db.get(Message, mid)
-            if m.sent_by_me:
+            if m is None or m.sent_by_me:
                 continue
             ruled = (await db.execute(select(LabelDecision.id).where(
                 LabelDecision.message_id == mid, LabelDecision.kind == "category",
@@ -896,9 +899,11 @@ async def seed_mail(w: World) -> None:
                 await act.apply(ctx, msgs, "follow_up", {"until": (future + timedelta(days=1, hours=2)).isoformat()})
             if spec.get("nudged"):
                 conv = await db.get(Conversation, cid)
+                assert conv is not None
                 conv.follow_up_since = w.clock.ago(spec["ago"])
                 conv.nudged_at = w.clock.now - timedelta(days=2)
                 inbox = await store.role_label(db, "inbox")
+                assert inbox is not None
                 await store.set_labels(msgs, add=[inbox.id], remove=[], db=db)
             await db.commit()
         await threading.refresh(db, user.id, sorted(set(w.convs.values())))
@@ -934,6 +939,7 @@ async def seed_screener(w: World) -> None:
     specs = {s["key"]: s for s in dc.SCREENED}
     async with sessionmaker()() as db:
         user = await db.get(User, w.user.id)
+        assert user is not None
         user.settings = {**(user.settings or {}), SETTING: True}
         await db.commit()
         store = await user_store(db, user)
@@ -1225,6 +1231,7 @@ async def seed_assistant(w: World) -> None:
                                 actions=[{"action": "add_labels", "ok": True}],
                                 finished_at=w.clock.now - timedelta(hours=9)))
         o = await db.get(AssistantOrder, made["Client asks"])
+        assert o is not None
         o.runs, o.last_run_at = 3, w.clock.now - timedelta(hours=1)
 
         # Label suggestions (the classifier's, waiting for the user).
@@ -1232,7 +1239,7 @@ async def seed_assistant(w: World) -> None:
                            ("ops-closed", "Studio"), ("trailhead", "Reading")):
             if key in w.msgs:
                 already = await db.get(Message, w.msgs[key])
-                if L[label] in (already.label_ids or []):
+                if already is None or L[label] in (already.label_ids or []):
                     continue
                 db.add(LabelDecision(user_id=user.id, message_id=w.msgs[key], kind="label", target=str(L[label]),
                                      value=True, source="classifier", source_ref=f"label:{L[label]}", confidence=0.84,

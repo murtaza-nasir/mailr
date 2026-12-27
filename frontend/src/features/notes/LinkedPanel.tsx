@@ -139,6 +139,12 @@ export function LinkPickerPopover({ linked: l, anchor, open, onClose, withNew }:
   )
 }
 
+/** Link a conversation to a note or table (lazy-loaded by RowContextMenu). */
+export function ConversationLinkPopover({ conversationId, subject, at, onClose }: { conversationId: number; subject: string; at: DOMRect; onClose: () => void }) {
+  const linked = useLinked('conversation', { conversation_id: conversationId }, subject)
+  return <LinkPickerPopover linked={linked} anchor={at} open onClose={onClose} />
+}
+
 /** The links of an event, a task or a recording: the chips and one "Link a note or table" button,
  *  on one wrapping line. */
 export function LinkedPanel({ kind, target, title, className }: LinkedPanelProps) {

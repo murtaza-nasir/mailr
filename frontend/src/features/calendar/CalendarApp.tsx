@@ -73,7 +73,10 @@ export function CalendarApp() {
   const nav = useNavigate()
   const qc = useQueryClient()
   const prefs = useCalPrefs()
-  const saved = useSavedView()
+  const saved = useSavedView(useShallow((s) => ({
+    view: s.view, ndays: s.ndays, hideWeekends: s.hideWeekends,
+    tasksOnCalendar: s.tasksOnCalendar, hiddenLists: s.hiddenLists, leftOpen: s.leftOpen, set: s.set,
+  })))
   const settings = useSettings()
   const meLoaded = useMe().isSuccess
   // The fields this page draws, not the whole store: a keyboard drag (kbdDrag) changes on every

@@ -14,6 +14,8 @@ from mailr.core import permissions
 from mailr.db import sessionmaker
 from mailr.models import PendingAction, PermissionRule, User
 
+pytestmark = pytest.mark.db_user
+
 
 async def test_writeback_switches_user_edits_and_share(client, user, speakr):
     speakr.add(1, "Weekly sync", notes="Agenda: budget")

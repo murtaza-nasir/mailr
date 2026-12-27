@@ -313,6 +313,8 @@ suspend fun decideFromNotification(g: AppGraph, id: Long, outboxId: Long?, appro
         g.api.decide(a, approve, "once")
         Notifier.cancelApproval(g.context, NotifyDecisions.approvalKey(a))
         true
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: Exception) {
         false
     }

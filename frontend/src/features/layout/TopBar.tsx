@@ -18,7 +18,7 @@ import { LazyThemePicker, preloadThemePicker } from '../../themes/LazyThemePicke
 import { AmbroseButton } from './AmbroseButton'
 import { useAppNav } from './mailboxes'
 import { useInstall } from '../../lib/pwa'
-import { useStandalone } from '../pwa/InstallGuide'
+import { useStandalone } from '../pwa/useStandalone'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useThemeMeta } from '../../themes/useUITheme'
 import { t } from '../../i18n'

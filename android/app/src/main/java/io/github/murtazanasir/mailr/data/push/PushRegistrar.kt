@@ -270,6 +270,8 @@ class PushRegistrar(
         // The connector takes only an 87-character base64url key (a P-256 point, unpadded) and
         // throws on anything else; a key it would refuse is treated as none.
         api.pushTargets().vapidPublicKey?.trim()?.trimEnd('=')?.takeIf { VAPID_KEY.matches(it) }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: io.github.murtazanasir.mailr.data.api.ApiException) {
         // 404/405: a server older than the push key (and older proxies); the unsigned registration works there.
         if (e.code == 404 || e.code == 405) null else throw KeyUnread(e.retryable, e.shownDetail())
@@ -307,6 +309,8 @@ class PushRegistrar(
             cur.uploadedVapid == vapid) return@withLock true
         val target = try {
             api.addPushTarget(endpoint, device, PUSH_EVENTS, cur.pubKey, cur.auth, vapid = vapid)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: io.github.murtazanasir.mailr.data.api.ApiException) {
             if (e.retryable) return@withLock false
             set { it.copy(status = PushStatus.FAILED, error = e.shownDetail()) }
@@ -382,6 +386,8 @@ class PushRegistrar(
                 start()
             }
             PushTestResult(r.ok, r.error)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             PushTestResult(false, (e as? io.github.murtazanasir.mailr.data.api.ApiException)?.shownDetail() ?: AppText.get(R.string.push_test_offline))
         }

@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
+import pytest
 from helpers.agent import (  # noqa: F401
     _drop_endpoint,
     _endpoint,
@@ -22,6 +23,8 @@ from mailr.agent import prompts, when
 from mailr.calendar import tz as tzmod
 from mailr.db import sessionmaker
 from mailr.models import User
+
+pytestmark = pytest.mark.db_user
 
 CHI = ZoneInfo("America/Chicago")
 

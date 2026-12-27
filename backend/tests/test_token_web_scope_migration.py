@@ -7,10 +7,13 @@ import importlib.util
 import pathlib
 import uuid
 
+import pytest
 from sqlalchemy import update
 
 from mailr.db import sessionmaker
 from mailr.models import ApiToken
+
+pytestmark = pytest.mark.db_user
 
 PATH = pathlib.Path(__file__).parents[1] / "migrations/versions/b7d1e4a9c3f5_token_web_scope_reader_shares.py"
 

@@ -118,6 +118,8 @@ class ConversationViewModel(
             _loadError.value = null
             initExpansion(d)
             if (d.conversation.unread) g.mail.act(listOf(conversationId), "read")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             val cached = detail.value
             if (cached != null) initExpansion(cached) else _loadError.value = e.userMessage()
@@ -192,6 +194,8 @@ class ConversationViewModel(
                 // that the address is live. ACT mail.show_images @android.reader
                 if (allowImages == null && images && b.junk) BodyState.Ready(g.mail.body(messageId, false, q, cache = !draft), false)
                 else BodyState.Ready(b, images)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 BodyState.Failed(e.userMessage())
             }
@@ -223,6 +227,8 @@ class ConversationViewModel(
                 } + if (out.queuedOffline) AppText.get(R.string.conv_will_sync_suffix) else ""
                 _messages.emit(if (undo != null) UiMessage(text, AppText.get(R.string.conv_undo)) { g.mail.undo(undo) } else UiMessage(text))
                 if (!closes) g.mail.refreshConversation(conversationId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _messages.emit(UiMessage(e.userMessage()))
             }
@@ -243,6 +249,8 @@ class ConversationViewModel(
         viewModelScope.launch {
             val draft = try {
                 g.calendar.api.fromMessage(m.id, if (kind == "meeting") "event" else kind).draft
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: java.io.IOException) {
                 _fromEmail.value = null
                 _messages.emit(UiMessage(e.userMessage()))
@@ -283,6 +291,8 @@ class ConversationViewModel(
                 }
                 _fromEmail.value = null
                 _messages.emit(msg)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _fromEmail.update { it?.copy(saving = false) }
                 _messages.emit(UiMessage(e.userMessage()))
@@ -322,6 +332,8 @@ class ConversationViewModel(
         viewModelScope.launch {
             val text = try {
                 importSummary(g.calendar.importFromMessage(messageId, a.part))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: java.io.IOException) {
                 AppText.get(R.string.conv_ics_offline)
             } catch (e: Exception) {
@@ -340,6 +352,8 @@ class ConversationViewModel(
                 val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, a.type)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(Intent.createChooser(view, a.filename).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: android.content.ActivityNotFoundException) {
                 _messages.emit(UiMessage(AppText.get(R.string.conv_no_app_opens, a.filename)))
             } catch (e: Exception) {

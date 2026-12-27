@@ -342,6 +342,8 @@ class ShareToSelfViewModel(
                 val rowId = g.selfSend.create(shared ?: SharedContent(), resolver, startEditing = shared == null)
                 id = rowId
                 g.selfSend.watch(rowId).collect { row -> row?.let(::apply) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: TooLargeException) {
                 _state.update { it.copy(phase = SelfPhase.FAILED, error = AppText.get(R.string.sharing_too_large, e.name, AppText.get(R.string.sharing_size_limit))) }
             } catch (e: Exception) {

@@ -5,12 +5,15 @@ itself, as Qwen3's does). intel/llm.py ThinkSplitter, agent/loop.py stream_round
 
 from __future__ import annotations
 
+import pytest
 from helpers.agent import _drop_endpoint, _endpoint, _events, fake_llm  # noqa: F401
 from sqlalchemy import select
 
 from mailr.db import sessionmaker
 from mailr.intel import llm
 from mailr.models import ChatMessage
+
+pytestmark = pytest.mark.db_user
 
 THOUGHT = "The user wants me to run review_mail on the screen scope."
 

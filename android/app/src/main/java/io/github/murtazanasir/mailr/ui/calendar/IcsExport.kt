@@ -41,6 +41,8 @@ object IcsExport {
             context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(bytes) } ?: error(AppText.get(R.string.cal_export_open_failed))
         }
         AppText.get(R.string.cal_export_saved, c.name)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
     } catch (e: java.io.IOException) {
         AppText.get(R.string.cal_export_offline)
     } catch (e: Exception) {

@@ -248,6 +248,7 @@ async def _memory_extras(db, user) -> dict[str, Any]:
                        sensitive=False)
     db.add(chat)
     await db.flush()
+    stated: int = 0
     stated_row: ChatMessage | None = None
     for role, text in (("user", "Find a restaurant near the office for Friday."),
                        ("assistant", "Northwind Bistro is two blocks away and has a table at 7 PM."),

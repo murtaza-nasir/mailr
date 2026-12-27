@@ -3,11 +3,15 @@ which the web app opens as the approvals drawer on that card (frontend router: /
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from mailr.agent import tools
 from mailr.config import get_settings
 from mailr.core import permissions, push
 from mailr.db import sessionmaker
 from mailr.models import PendingAction
+
+pytestmark = pytest.mark.db_user
 
 
 def _expected(pid: int) -> str:

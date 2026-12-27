@@ -20,6 +20,8 @@ from mailr.db import sessionmaker
 from mailr.intel import llm, locality
 from mailr.models import InstanceSetting, ModelEndpoint, User
 
+pytestmark = pytest.mark.db_user
+
 API = "/api/v1"
 
 

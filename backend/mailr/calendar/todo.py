@@ -25,7 +25,7 @@ import copy
 import hashlib
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import UTC, date, datetime, timedelta, tzinfo
 from typing import Any
 
@@ -108,7 +108,7 @@ def normalize_rule(rule: str, anchor: date | datetime | None) -> str:
     if anchor is None:
         return rule
     d = anchor.date() if isinstance(anchor, datetime) else anchor
-    r = {k.upper(): list(v) for k, v in dict(vRecur.from_ical(rule)).items()}
+    r: dict[str, list[Any]] = {k.upper(): list(v) for k, v in dict(vRecur.from_ical(rule)).items()}
     freq = str((r.get("FREQ") or [""])[0]).upper()
     other = any(k in r for k in ("BYDAY", "BYSETPOS", "BYYEARDAY", "BYWEEKNO", "BYHOUR", "BYMINUTE"))
     days = [int(x) for x in r.get("BYMONTHDAY") or []]
@@ -202,7 +202,10 @@ def advance(comp: Any, cal: Any, *, when: datetime, user_tz: tzinfo, copy_uid: s
     count = int(rule.pop("COUNT")[0]) if rule.get("COUNT") else None
     until = rule.pop("UNTIL")[0] if rule.get("UNTIL") else None
     rule_text = vRecur(rule).to_ical().decode()
-    anchor = _naive(av if isinstance(raw, datetime) else raw)
+    raw_anchor = av if isinstance(raw, datetime) and av is not None else raw
+    if not isinstance(raw_anchor, (datetime, date)):
+        raise ValueError("a repeating task needs a due date or a start")
+    anchor = _naive(raw_anchor)
     if text_of_repeat(comp) == "completion":
         zone = av.tzinfo if isinstance(av, datetime) else user_tz
         local_done = when.astimezone(zone or user_tz)
@@ -214,8 +217,8 @@ def advance(comp: Any, cal: Any, *, when: datetime, user_tz: tzinfo, copy_uid: s
     except Exception as e:  # noqa: BLE001
         raise ValueError(f"the repeat rule cannot be expanded: {e}") from None
     ended = nxt is None or (count is not None and count <= 1)
-    if not ended and until is not None:
-        if isinstance(raw, datetime):
+    if not ended and nxt is not None and until is not None:
+        if isinstance(raw, datetime) and isinstance(av, datetime):
             u = until if isinstance(until, datetime) else datetime(until.year, until.month, until.day, 23, 59, 59,
                                                                    tzinfo=av.tzinfo)
             u = u if u.tzinfo else u.replace(tzinfo=av.tzinfo or UTC)
@@ -226,7 +229,7 @@ def advance(comp: Any, cal: Any, *, when: datetime, user_tz: tzinfo, copy_uid: s
             ended = nxt.date() > u
     undo = {"base": base, "due": _dump(comp.get("due")), "start": _dump(comp.get("dtstart")), "count": count,
             "ended": ended, "copy": copy_uid, "status": ical.text_of(comp, "status").upper() or "NEEDS-ACTION"}
-    if ended:
+    if ended or nxt is None:
         ical.complete(comp, True, when)
         out_next = None
     else:
@@ -241,12 +244,14 @@ def advance(comp: Any, cal: Any, *, when: datetime, user_tz: tzinfo, copy_uid: s
             comp.pop("dtstart", None)
             comp.add("dtstart", _rebuild(_naive(sraw) + delta_wall, sraw, s_floating))
         new_instant = ical.as_utc(ical.value(comp.get(key), cal, user_tz)[0], user_tz)
-        _shift_absolute_alarms(comp, new_instant - old_instant)
+        if new_instant is not None and old_instant is not None:
+            _shift_absolute_alarms(comp, new_instant - old_instant)
         if count is not None:
             r = _rule_of(comp)
-            r["COUNT"] = [count - 1]
-            comp.pop("rrule", None)
-            comp.add("rrule", r)
+            if r is not None:
+                r["COUNT"] = [count - 1]
+                comp.pop("rrule", None)
+                comp.add("rrule", r)
         if ical.text_of(comp, "status").upper() == "COMPLETED":
             ical.complete(comp, False)
         out_next = ical.canonical_occurrence(ical.value(comp.get(key), cal, user_tz)[0])
@@ -280,7 +285,10 @@ def unadvance(comp: Any, cal: Any, user_tz: tzinfo) -> dict[str, Any] | None:
             comp.add(k, v)
     new = ical.value(comp.get(key), cal, user_tz)[0]
     if cur is not None and new is not None:
-        _shift_absolute_alarms(comp, ical.as_utc(new, user_tz) - ical.as_utc(cur, user_tz))
+        new_u = ical.as_utc(new, user_tz)
+        cur_u = ical.as_utc(cur, user_tz)
+        if new_u is not None and cur_u is not None:
+            _shift_absolute_alarms(comp, new_u - cur_u)
     r = _rule_of(comp)
     if r is not None:
         r.pop("COUNT", None)
@@ -457,12 +465,13 @@ async def complete(db: AsyncSession, user: User, p: Any, uid: str, *, done: bool
     out["history_uid"] = None
     if holder.get("copy") is not None:
         coll = await db.get(CalCollection, obj.collection_id)
-        try:
-            await writer.create(db, user.id, coll, holder["copy"], holder["hist"])
-        except writer.Conflict as c:
-            if c.error != "exists":
-                raise
-        out["history_uid"] = holder["hist"]
+        if coll is not None:
+            try:
+                await writer.create(db, user.id, coll, holder["copy"], holder["hist"])
+            except writer.Conflict as c:
+                if c.error != "exists":
+                    raise
+            out["history_uid"] = holder["hist"]
     return out
 
 
@@ -498,7 +507,8 @@ async def create(db: AsyncSession, user: User, p: Any, payload: dict[str, Any]) 
     cal = ical.build_todo(payload, user_tz)
     comp = _master(cal)
     if payload.get("reminders_at"):
-        set_absolute_alarms(comp, [ical.parse_when(x, user_tz) for x in payload["reminders_at"]])
+        moments = [m for x in payload["reminders_at"] if isinstance(m := ical.parse_when(x, user_tz), datetime)]
+        set_absolute_alarms(comp, moments)
     obj, existed = await writer.create_once(db, user.id, coll, cal, str(comp["uid"]), payload, "task", p)
     out = await task_dict(db, obj, user_tz)
     return {**out, "existing": True} if existed else out
@@ -542,7 +552,8 @@ async def update(db: AsyncSession, user: User, p: Any, uid: str, changes: dict[s
         if "reminders" in changes and reminders_at is None:
             comp.subcomponents.extend(absolute)  # a new list of relative reminders keeps the absolute ones
         if reminders_at is not None:
-            set_absolute_alarms(comp, [ical.parse_when(x, user_tz) for x in reminders_at])
+            moments = [m for x in reminders_at if isinstance(m := ical.parse_when(x, user_tz), datetime)]
+            set_absolute_alarms(comp, moments)
         if any(k in changes for k in ("due", "start", "recurrence")):
             comp.pop("x-mailr-undo", None)  # an edited date ends what an undo could restore
         if (("reminders" in changes or reminders_at is not None)
@@ -810,18 +821,21 @@ async def move(db: AsyncSession, user: User, p: Any, uid: str, *, list_url: str 
             if await mirror.subtask_counts(db, user.id, [uid]):
                 raise ValueError("a task with subtasks cannot become a subtask (one level only)")
             pcoll = await db.get(CalCollection, pobj.collection_id)
-            if list_url and pcoll.id != target.id:
+            if pcoll is None:
+                raise LookupError("parent list not found")
+            if list_url and target is not None and pcoll.id != target.id:
                 raise ValueError("a subtask stays in its parent's list")
             target = pcoll
+    assert target is not None
     order: int | None | str = "keep"
     plan: list[str] | None = None
     if before or after:
         sibs = await siblings(db, user.id, target.id, new_parent, exclude=obj.id)
         uids = [s.uid for s in sibs]
         ref = after or before
-        if ref not in uids:
+        if ref is None or ref not in uids:
             raise ValueError(f"{ref} is not in the same list and level")
-        idx = uids.index(after) + 1 if after else uids.index(before)
+        idx = uids.index(after) + 1 if after else uids.index(ref)
         order = slot_value(sibs, idx)
         if order is None:
             plan = uids[:idx] + [uid] + uids[idx:]
@@ -941,8 +955,8 @@ async def bulk(db: AsyncSession, user: User, p: Any, uids: list[str], op: str, a
 # ---------------- tags ----------------
 
 
-async def retag_one(db: AsyncSession, user_id: int, p: Any, uid: str, *, add: list[str] = (),
-                    remove: list[str] = (), rename: dict[str, str] | None = None,
+async def retag_one(db: AsyncSession, user_id: int, p: Any, uid: str, *, add: Sequence[str] = (),
+                    remove: Sequence[str] = (), rename: dict[str, str] | None = None,
                     etag: str | None = None) -> dict[str, Any]:
     obj = await _find(db, user_id, uid, p)
     gone = {r.lower() for r in remove}
@@ -1171,14 +1185,16 @@ def section_of(t: dict[str, Any], smart: str | None, w: Window) -> str | None:
         return datetime.fromisoformat(v).astimezone(w.zone).date()
 
     due = t.get("due")
+    due_d = day(due)
     if smart == "today":
-        if due and (len(due) == 10 and day(due) < w.today or len(due) > 10 and datetime.fromisoformat(due) < w.now):
+        if due and (len(due) == 10 and due_d is not None and due_d < w.today
+                    or len(due) > 10 and datetime.fromisoformat(due) < w.now):
             return "overdue"
-        if due and day(due) <= w.today:
+        if due and due_d is not None and due_d <= w.today:
             return "today"
         return "started"
     if smart == "upcoming":
-        d = day(due) if due and day(due) > w.today else day(t.get("start"))
+        d = due_d if due and due_d is not None and due_d > w.today else day(t.get("start"))
         return d.isoformat() if d else None
     return None
 
@@ -1243,11 +1259,13 @@ async def list_tasks(db: AsyncSession, user: User, p: Any, *, smart: str | None 
     for val, op in ((due_before, "<"), (due_after, ">=")):
         if val:
             v = ical.parse_when(val, zone)
-            at = w.day_start(v) if not isinstance(v, datetime) else v
-            where.append(o.due_at < at if op == "<" else o.due_at >= at)
+            if v is not None:
+                at = w.day_start(v) if not isinstance(v, datetime) else v
+                where.append(o.due_at < at if op == "<" else o.due_at >= at)
     if start_before:
         v = ical.parse_when(start_before, zone)
-        where.append(o.start_at < (w.day_start(v) if not isinstance(v, datetime) else v))
+        if v is not None:
+            where.append(o.start_at < (w.day_start(v) if not isinstance(v, datetime) else v))
     if qr.words or qr.ops:
         cond, _ = text_condition(qr.words)
         where.append(cond)

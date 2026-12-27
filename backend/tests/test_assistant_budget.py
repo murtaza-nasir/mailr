@@ -3,11 +3,14 @@ way first, this question's tool results are cut down for the answer, and a quest
 not fit, or an endpoint that refuses a prompt as too long, gets the reason instead of "The model
 did not respond"."""
 
+import pytest
 from helpers.agent import _drop_endpoint, _endpoint, _text_turn, _tool_turn
 from helpers.assistant_knowledge import _all_events, fake  # noqa: F401
 
 from mailr.agent import loop
 from mailr.config import get_settings
+
+pytestmark = pytest.mark.db_user
 
 
 def _turn(i, size=4000):

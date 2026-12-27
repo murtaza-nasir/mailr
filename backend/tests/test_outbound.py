@@ -11,6 +11,8 @@ import pytest
 
 from mailr.core import netguard, outbound
 
+pytestmark = pytest.mark.db_user
+
 
 def _fake_dns(monkeypatch, table: dict[str, list[str]]):
     real = socket.getaddrinfo

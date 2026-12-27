@@ -45,9 +45,10 @@ for (const [theme, pane] of [['cards', 'right'], ['classic', 'below']]) {
     // Select A, open it, delete it from the reader.
     await row(page, 'E2E Bulk 5').hover()
     await row(page, 'E2E Bulk 5').locator('[aria-label="Select"]').first().click()
-    await row(page, 'E2E Bulk 5').click({ position: { x: 300, y: 10 } })
+    await row(page, 'E2E Bulk 5').getByText('E2E Bulk 5', { exact: true }).click()
     await expect(page.getByRole('heading', { name: 'E2E Bulk 5' })).toBeVisible()
     await page.locator('.conv-view').getByRole('button', { name: 'Delete', exact: true }).first().click()
+    await page.mouse.move(0, 0)
     await expect(row(page, 'E2E Bulk 5')).toHaveCount(0)
     await expect.poll(() => sent.some((x) => x.action === 'trash' && x.ids.includes(a))).toBe(true)
 
@@ -61,8 +62,9 @@ for (const [theme, pane] of [['cards', 'right'], ['classic', 'below']]) {
     await expect.poll(() => sent.filter((x) => x.action === 'archive').map((x) => x.ids)).toEqual([[b]])
 
     // The e key archives the open conversation C, not A.
-    await row(page, 'E2E Bulk 1').click({ position: { x: 300, y: 10 } })
+    await row(page, 'E2E Bulk 1').getByText('E2E Bulk 1', { exact: true }).click()
     await expect(page.getByRole('heading', { name: 'E2E Bulk 1' })).toBeVisible()
+    await page.mouse.move(0, 0)
     await page.locator('body').press('e')
     await expect.poll(() => sent.filter((x) => x.action === 'archive').map((x) => x.ids)).toEqual([[b], [c]])
 
@@ -89,11 +91,12 @@ test('cards: a selected conversation removed elsewhere leaves the selection', as
   const csrf = (await r.json()).csrf
   expect((await other.request.post('/api/v1/conversations/actions', { data: { ids: [a], action: 'trash' }, headers: { 'X-CSRF-Token': csrf } })).ok()).toBeTruthy()
   await other.close()
+  await page.mouse.move(0, 0)
   // The live stream takes it out of the list.
   await expect(row(page, 'E2E Bulk 4')).toHaveCount(0)
   await expect(toolbar.getByRole('button', { name: 'Archive' })).toHaveCount(0)
   await page.locator('body').press('e')
-  await page.waitForTimeout(500)
+  await expect(page.locator('[data-mail-list]')).toBeVisible()
   expect(sent.filter((x) => x.ids.includes(a))).toEqual([])
 })
 

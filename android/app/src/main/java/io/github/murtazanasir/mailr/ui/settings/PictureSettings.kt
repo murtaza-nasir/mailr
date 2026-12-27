@@ -1,6 +1,7 @@
 package io.github.murtazanasir.mailr.ui.settings
 
 import io.github.murtazanasir.mailr.util.catching
+import io.github.murtazanasir.mailr.util.exifRotationDegrees
 
 import io.github.murtazanasir.mailr.i18n.AppText
 import androidx.compose.ui.res.stringResource
@@ -13,7 +14,6 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.media.ExifInterface
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -105,7 +105,7 @@ object AccountPictureImage {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw Refused(AppText.get(R.string.settings_picture_unreadable))
-        val rotation = rotationOf(bytes)
+        val rotation = exifRotationDegrees(bytes)
         val turned = rotation == 90 || rotation == 270
         val (tw, th) = targetSize(if (turned) bounds.outHeight else bounds.outWidth, if (turned) bounds.outWidth else bounds.outHeight)
         // Decode at about the target size (powers of two), then scale exactly.
@@ -137,15 +137,6 @@ object AccountPictureImage {
         out.recycle()
         return buf.toByteArray()
     }
-
-    private fun rotationOf(bytes: ByteArray): Int = catching {
-        when (ExifInterface(bytes.inputStream()).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270
-            else -> 0
-        }
-    }.getOrDefault(0)
 }
 
 /** The three changes, each followed by a fresh GET /me so every avatar in the app follows. */

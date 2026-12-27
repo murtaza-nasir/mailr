@@ -8,10 +8,13 @@ them in this recording" is skipped for that recording only."""
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from speakr_fake import connect, speakr  # noqa: F401
 
 from mailr.db import sessionmaker
 from mailr.models import Person, RecordingLink, SpeakrSpeakerPerson
+
+pytestmark = pytest.mark.db_user
 
 
 async def test_recordings_list_pages_and_annotates(client, user, speakr):

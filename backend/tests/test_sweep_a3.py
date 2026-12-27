@@ -29,6 +29,7 @@ async def test_a3_001_gmail_all_mail_sweep_skips_unchanged_folder(monkeypatch):
 
     class FakeSession:
         client = SimpleNamespace(fetch=None)
+        conn = client
 
         def has(self, _cap):
             return False

@@ -87,8 +87,8 @@ test('the service worker precaches the build and controls the app', async ({ pag
   // Every lazy app is there too (Calendar, Tasks, Settings open offline).
   expect(state.cached.some((p) => /\/assets\/CalendarApp-/.test(p))).toBe(true)
   expect(state.cached.some((p) => /\/assets\/SettingsPage-/.test(p))).toBe(true)
-  // The signed-in user's mail cache.
-  expect(state.keys.some((k) => k.startsWith('mailr-data-'))).toBe(true)
+  // The signed-in user's mail cache is populated asynchronously by warmCache() after control.
+  await expect.poll(async () => page.evaluate(async () => (await caches.keys()).some((k) => k.startsWith('mailr-data-')))).toBe(true)
   // A first install never waits for a reload.
   expect(state.waiting).toBe(false)
 })
@@ -112,19 +112,19 @@ test('offline: the app starts and a conversation read before opens; one never op
   await expect(page.frameLocator('iframe[title="Message body"]').last().getByText('Body of E2E Read me.')).toBeVisible()
   await page.goBack()
   await expect(row(page, 'E2E Star me')).toBeVisible()
-  // Let the worker finish writing what it fetched.
-  await page.waitForTimeout(500)
-
-  // The conversation, its body and the list are in this user's cache.
-  const kept = await page.evaluate(async () => {
+  // Wait for the worker to finish caching the session, conversation, body and list.
+  const readKept = () => page.evaluate(async () => {
     const out: string[] = []
     for (const k of await caches.keys()) if (k.startsWith('mailr-data-')) for (const r of await (await caches.open(k)).keys()) out.push(new URL(r.url).pathname)
     return out
   })
-  expect(kept).toContain('/api/v1/auth/session')
-  expect(kept.some((p) => /^\/api\/v1\/conversations\/\d+$/.test(p))).toBe(true)
-  expect(kept.some((p) => /^\/api\/v1\/messages\/\d+\/body$/.test(p))).toBe(true)
-  expect(kept).toContain('/api/v1/conversations')
+  await expect.poll(async () => {
+    const kept = await readKept()
+    return kept.includes('/api/v1/auth/session')
+      && kept.includes('/api/v1/conversations')
+      && kept.some((p) => /^\/api\/v1\/conversations\/\d+$/.test(p))
+      && kept.some((p) => /^\/api\/v1\/messages\/\d+\/body$/.test(p))
+  }).toBe(true)
   // Playwright's WebKit cannot load a page offline, even from a service worker (an internal
   // error); Safari can. The cold start is checked in Chromium.
   test.skip(isIPhone(info.project.name), 'offline page loads are Chromium-only in Playwright')
@@ -148,7 +148,13 @@ test('offline changes wait on the device, survive a restart and are sent when ba
   await page.goto('/mail/inbox')
   await controlled(page)
   await expect(row(page, 'E2E Move me')).toBeVisible()
-  await page.waitForTimeout(500)
+  await expect.poll(async () => page.evaluate(async () => {
+    for (const k of await caches.keys()) {
+      if (!k.startsWith('mailr-data-')) continue
+      for (const r of await (await caches.open(k)).keys()) if (new URL(r.url).pathname === '/api/v1/conversations') return true
+    }
+    return false
+  })).toBe(true)
   await context.setOffline(true)
   const width = page.viewportSize()!.width
   await drag(row(page, 'E2E Move me'), width * 0.6, 0)

@@ -8,11 +8,12 @@
 //
 // ACT activity.list @web.settings, ACT activity.undo @web.settings
 
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { Bot, CalendarDays, CircleCheck, History, Mail, Settings2, ShieldCheck, StickyNote, Table2, UserRound } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../../api/client'
+import { qk } from '../../api/hooks'
 import { addDaysISO, formatDate, formatTime, todayISO } from '../../lib/dates'
 import { eventPath, notePath, tableRoutePath, taskPath } from '../../lib/routes'
 import { mailPath } from '../../lib/views'
@@ -107,6 +108,35 @@ async function send(u: NonNullable<ActivityItem['undo']>) {
   else await api.post(u.path, body)
 }
 
+/** Invalidate only the caches an undone request could have changed. */
+function invalidateForUndo(qc: QueryClient, path: string) {
+  void qc.invalidateQueries({ queryKey: ['activity'] })
+  if (path.startsWith('/conversations') || path.startsWith('/messages')) {
+    void qc.invalidateQueries({ queryKey: qk.conversations })
+    void qc.invalidateQueries({ queryKey: qk.labels })
+    void qc.invalidateQueries({ queryKey: qk.layouts })
+    void qc.invalidateQueries({ queryKey: ['outbox'] })
+    void qc.invalidateQueries({ queryKey: ['conversation'] })
+    void qc.invalidateQueries({ queryKey: ['body'] })
+    void qc.invalidateQueries({ queryKey: ['summary'] })
+  } else if (path.startsWith('/calendar')) {
+    void qc.invalidateQueries({ queryKey: qk.calendar.all })
+    void qc.invalidateQueries({ queryKey: qk.reminders.all })
+  } else if (path.startsWith('/tasks')) {
+    void qc.invalidateQueries({ queryKey: qk.tasks.all })
+    void qc.invalidateQueries({ queryKey: qk.calendar.all })
+    void qc.invalidateQueries({ queryKey: qk.reminders.all })
+  } else if (path.startsWith('/notes')) {
+    void qc.invalidateQueries({ queryKey: ['notes'] })
+    void qc.invalidateQueries({ queryKey: qk.reminders.all })
+  } else if (path.startsWith('/tables')) {
+    void qc.invalidateQueries({ queryKey: ['tables'] })
+    void qc.invalidateQueries({ queryKey: ['notes'] })
+  } else {
+    void qc.invalidateQueries({ refetchType: 'active' })
+  }
+}
+
 export function ActivityPage() {
   const prefs = useCalPrefs()
   const qc = useQueryClient()
@@ -132,8 +162,7 @@ export function ActivityPage() {
       await send(a.undo)
       await api.post(`/activity/${a.id}/undone`)
       toast({ message: tr('activity.activityPage.undone', { text: a.text }) })
-      // The undo can touch any app: everything refetches what it shows.
-      void qc.invalidateQueries()
+      invalidateForUndo(qc, a.undo.path)
     } catch (e) {
       toastError(e, tr('common.couldNotUndo'))
       void qc.invalidateQueries({ queryKey: ['activity'] })

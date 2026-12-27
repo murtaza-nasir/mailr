@@ -8,11 +8,14 @@ import asyncio
 import threading
 import uuid
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import text
 
 from mailr.core import throttle
 from mailr.db import sessionmaker
+
+pytestmark = pytest.mark.db_user
 
 
 async def _clear() -> None:

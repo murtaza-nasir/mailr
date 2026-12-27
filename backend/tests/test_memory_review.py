@@ -10,12 +10,15 @@ No real model is called: completions come from scripted fakes."""
 import json
 from datetime import datetime
 
+import pytest
 from helpers.agent import _drop_endpoint, _endpoint
 from helpers.assistant_knowledge import fake  # noqa: F401  (fixture)
 from sqlalchemy import select
 
 from mailr.db import sessionmaker
 from mailr.models import ChatMessage, ChatSession, Memory
+
+pytestmark = pytest.mark.db_user
 
 
 def _row(user_id, text, *, status="suggested", **kw):

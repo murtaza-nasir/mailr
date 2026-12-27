@@ -1,3 +1,7 @@
+
+import pytest
+
+pytestmark = pytest.mark.db_user
 # ACT-SURFACES: api
 """Favorites in the mail navigation: nav.favorite_add, nav.favorite_remove and
 nav.favorite_reorder save the whole ordered list as the `nav_favorites` setting."""

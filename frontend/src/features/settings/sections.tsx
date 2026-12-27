@@ -1,152 +1,170 @@
 // The component of each section in groups.ts, by section id. The settings shell draws a page's
 // sections in the order groups.ts gives; a section id without a component here fails the test in
 // groups.test.ts.
+//
+// Each module loads on demand so opening Settings fetches only the sections on the visible page.
 
-import type { ComponentType } from 'react'
-import { ActivityPage } from '../activity/ActivityPage'
-import { PeopleTab } from '../people/PeopleTab'
-import { AccessTab } from './access/AccessTab'
-import { AppPasswordsSection, DevicesSection, IdentitiesSection, MailAccountsSection, PasswordSection, SignOutEverywhereSection } from './AccountsTab'
-import { AdminSpeakrSection } from './AdminSpeakr'
-import { CalendarsSection, DefaultsSection, GroupCalendarsSection, ImageProxySection, InvitesSection, LocalPolicySection, ModelsSection as AdminModelsSection, PhoneAccessSection, PoliciesSection, PresetsSection, SharingSection, UsersSection } from './AdminTab'
-import { AuditPart, PermissionsPart, TokensPart } from './AgentsTab'
-import { BriefsSection, ReplySuggestionsSection } from './AmbroseSections'
-import { ImportanceReview } from './assistant/ImportanceReview'
-import { LabelLearningSection } from './assistant/LabelLearningSection'
-import { LabSection } from './assistant/LabSection'
-import { LocalModelsSection, ModelUseSection } from './assistant/LocalModelsSection'
-import { AboutYouMemories, MemorySection } from './assistant/MemorySection'
-import { ModelsSection } from './assistant/ModelsSection'
-import { OrdersSection } from './assistant/OrdersSection'
-import { ProfileSection } from './assistant/ProfileSection'
-import { SkillsSection } from './assistant/SkillsSection'
-import { SweepSection } from './assistant/SweepSection'
-import { HandledElsewhereSection, TrustedAddressesSection } from './assistant/TrustedAddressesSection'
-import { CalendarAccountsSection } from './CalendarTab'
-import { FreeBusySection } from './FreeBusySection'
-import { InvitesAndTasksSection, RegionSection, RemindersSection, WorkingHoursSection } from './CalendarPrefs'
-import { DiagnosticsSection } from './DiagnosticsAdmin'
-import { EmailLinksSection } from './EmailLinks'
-import { BlockedSection, FiltersTab } from './FiltersTab'
-import { AccountFoldersSection, ImportanceMarkersSection, InboxTab } from './InboxTab'
-import { LabelColoursSetting } from './LabelColours'
-import { LabelsTab } from './LabelsTab'
-import { ColoursSection, KeyboardSection, LightDarkSection, StyleSection, TextSpacingSection, ThisLayoutSection } from './LookSections'
-import { ArchiveSection, AwaySection, ReadingSection, VipSection, WritingSection } from './MailSections'
-import { NotificationTypesSection, QuietHoursSection, ReminderNotificationsSection, ThisDeviceSection } from './NotificationsTab'
-import { PhoneAppsSection as AdminPhoneAppsSection } from './PhoneAppsAdmin'
-import { PictureSection } from './PictureSection'
-import { ScreenerTab } from './ScreenerTab'
-import { SpamTab } from './SpamTab'
-import { SpeakrSection } from './SpeakrSection'
-import { TemplatesTab } from './TemplatesTab'
-import { WebSearchSection } from './WebSearchAdmin'
-import { PageReadersSection } from './PageReadersAdmin'
-import { ImportsSection, InstallSection, NameSection, NotesExportSection, SetupGuideSection } from './YouSections'
-import { PhoneCalendarsSection } from './PhoneCalendars'
-import { AdminConnectSection } from './ManagedAccounts'
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
 
-function Labels() {
-  return (
-    <>
-      <LabelsTab />
-      <LabelColoursSetting />
-    </>
-  )
+type Loader<M> = () => Promise<M>
+
+function memo<M>(load: Loader<M>): Loader<M> {
+  let promise: Promise<M> | null = null
+  return () => (promise ??= load())
 }
+
+function lazyFrom<M, K extends keyof M>(load: Loader<M>, key: K): LazyExoticComponent<ComponentType> {
+  return lazy(() => load().then((m) => ({ default: m[key] as unknown as ComponentType })))
+}
+
+const activityPage = memo(() => import('../activity/ActivityPage'))
+const peopleTab = memo(() => import('../people/PeopleTab'))
+const accessTab = memo(() => import('./access/AccessTab'))
+const accountsTab = memo(() => import('./AccountsTab'))
+const adminSpeakr = memo(() => import('./AdminSpeakr'))
+const adminTab = memo(() => import('./AdminTab'))
+const agentsTab = memo(() => import('./AgentsTab'))
+const ambroseSections = memo(() => import('./AmbroseSections'))
+const importanceReview = memo(() => import('./assistant/ImportanceReview'))
+const labelLearningSection = memo(() => import('./assistant/LabelLearningSection'))
+const labSection = memo(() => import('./assistant/LabSection'))
+const localModelsSection = memo(() => import('./assistant/LocalModelsSection'))
+const memorySection = memo(() => import('./assistant/MemorySection'))
+const modelsSection = memo(() => import('./assistant/ModelsSection'))
+const ordersSection = memo(() => import('./assistant/OrdersSection'))
+const profileSection = memo(() => import('./assistant/ProfileSection'))
+const skillsSection = memo(() => import('./assistant/SkillsSection'))
+const sweepSection = memo(() => import('./assistant/SweepSection'))
+const trustedAddresses = memo(() => import('./assistant/TrustedAddressesSection'))
+const calendarTab = memo(() => import('./CalendarTab'))
+const freeBusySection = memo(() => import('./FreeBusySection'))
+const calendarPrefs = memo(() => import('./CalendarPrefs'))
+const diagnosticsAdmin = memo(() => import('./DiagnosticsAdmin'))
+const emailLinks = memo(() => import('./EmailLinks'))
+const filtersTab = memo(() => import('./FiltersTab'))
+const inboxTab = memo(() => import('./InboxTab'))
+const labelsTab = memo(() => import('./LabelsTab'))
+const labelColours = memo(() => import('./LabelColours'))
+const lookSections = memo(() => import('./LookSections'))
+const mailSections = memo(() => import('./MailSections'))
+const notificationsTab = memo(() => import('./NotificationsTab'))
+const phoneAppsAdmin = memo(() => import('./PhoneAppsAdmin'))
+const pictureSection = memo(() => import('./PictureSection'))
+const screenerTab = memo(() => import('./ScreenerTab'))
+const spamTab = memo(() => import('./SpamTab'))
+const speakrSection = memo(() => import('./SpeakrSection'))
+const templatesTab = memo(() => import('./TemplatesTab'))
+const webSearchAdmin = memo(() => import('./WebSearchAdmin'))
+const pageReadersAdmin = memo(() => import('./PageReadersAdmin'))
+const youSections = memo(() => import('./YouSections'))
+const phoneCalendars = memo(() => import('./PhoneCalendars'))
+const managedAccounts = memo(() => import('./ManagedAccounts'))
+
+const Labels = lazy(() =>
+  Promise.all([labelsTab(), labelColours()]).then(([{ LabelsTab }, { LabelColoursSetting }]) => ({
+    default: function Labels() {
+      return (
+        <>
+          <LabelsTab />
+          <LabelColoursSetting />
+        </>
+      )
+    },
+  })),
+)
 
 export const SECTION_COMPONENTS: Record<string, ComponentType> = {
   // You
-  picture: PictureSection,
-  name: NameSection,
-  'setup-guide': SetupGuideSection,
-  region: RegionSection,
-  password: PasswordSection,
-  'sign-out-everywhere': SignOutEverywhereSection,
-  devices: DevicesSection,
-  install: InstallSection,
-  'app-passwords': AppPasswordsSection,
-  'phone-calendars': PhoneCalendarsSection,
-  'email-links': EmailLinksSection,
-  activity: ActivityPage,
-  'notes-export': NotesExportSection,
-  imports: ImportsSection,
+  picture: lazyFrom(pictureSection, 'PictureSection'),
+  name: lazyFrom(youSections, 'NameSection'),
+  'setup-guide': lazyFrom(youSections, 'SetupGuideSection'),
+  region: lazyFrom(calendarPrefs, 'RegionSection'),
+  password: lazyFrom(accountsTab, 'PasswordSection'),
+  'sign-out-everywhere': lazyFrom(accountsTab, 'SignOutEverywhereSection'),
+  devices: lazyFrom(accountsTab, 'DevicesSection'),
+  install: lazyFrom(youSections, 'InstallSection'),
+  'app-passwords': lazyFrom(accountsTab, 'AppPasswordsSection'),
+  'phone-calendars': lazyFrom(phoneCalendars, 'PhoneCalendarsSection'),
+  'email-links': lazyFrom(emailLinks, 'EmailLinksSection'),
+  activity: lazyFrom(activityPage, 'ActivityPage'),
+  'notes-export': lazyFrom(youSections, 'NotesExportSection'),
+  imports: lazyFrom(youSections, 'ImportsSection'),
   // Look
-  style: StyleSection,
-  colours: ColoursSection,
-  'light-dark': LightDarkSection,
-  'text-spacing': TextSpacingSection,
-  'this-layout': ThisLayoutSection,
-  keyboard: KeyboardSection,
+  style: lazyFrom(lookSections, 'StyleSection'),
+  colours: lazyFrom(lookSections, 'ColoursSection'),
+  'light-dark': lazyFrom(lookSections, 'LightDarkSection'),
+  'text-spacing': lazyFrom(lookSections, 'TextSpacingSection'),
+  'this-layout': lazyFrom(lookSections, 'ThisLayoutSection'),
+  keyboard: lazyFrom(lookSections, 'KeyboardSection'),
   // Mail
-  reading: ReadingSection,
-  archive: ArchiveSection,
-  writing: WritingSection,
-  identities: IdentitiesSection,
-  templates: TemplatesTab,
-  away: AwaySection,
-  inbox: InboxTab,
-  'importance-markers': ImportanceMarkersSection,
-  vip: VipSection,
-  importance: ImportanceReview,
+  reading: lazyFrom(mailSections, 'ReadingSection'),
+  archive: lazyFrom(mailSections, 'ArchiveSection'),
+  writing: lazyFrom(mailSections, 'WritingSection'),
+  identities: lazyFrom(accountsTab, 'IdentitiesSection'),
+  templates: lazyFrom(templatesTab, 'TemplatesTab'),
+  away: lazyFrom(mailSections, 'AwaySection'),
+  inbox: lazyFrom(inboxTab, 'InboxTab'),
+  'importance-markers': lazyFrom(inboxTab, 'ImportanceMarkersSection'),
+  vip: lazyFrom(mailSections, 'VipSection'),
+  importance: lazyFrom(importanceReview, 'ImportanceReview'),
   labels: Labels,
-  'label-learning': LabelLearningSection,
-  'account-folders': AccountFoldersSection,
-  filters: FiltersTab,
-  spam: SpamTab,
-  blocked: BlockedSection,
-  screener: ScreenerTab,
-  people: PeopleTab,
-  accounts: MailAccountsSection,
-  speakr: SpeakrSection,
+  'label-learning': lazyFrom(labelLearningSection, 'LabelLearningSection'),
+  'account-folders': lazyFrom(inboxTab, 'AccountFoldersSection'),
+  filters: lazyFrom(filtersTab, 'FiltersTab'),
+  spam: lazyFrom(spamTab, 'SpamTab'),
+  blocked: lazyFrom(filtersTab, 'BlockedSection'),
+  screener: lazyFrom(screenerTab, 'ScreenerTab'),
+  people: lazyFrom(peopleTab, 'PeopleTab'),
+  accounts: lazyFrom(accountsTab, 'MailAccountsSection'),
+  speakr: lazyFrom(speakrSection, 'SpeakrSection'),
   // Calendar & tasks
-  'calendar-accounts': CalendarAccountsSection,
-  'working-hours': WorkingHoursSection,
-  'reminder-defaults': RemindersSection,
-  invitations: InvitesAndTasksSection,
-  'free-busy': FreeBusySection,
+  'calendar-accounts': lazyFrom(calendarTab, 'CalendarAccountsSection'),
+  'working-hours': lazyFrom(calendarPrefs, 'WorkingHoursSection'),
+  'reminder-defaults': lazyFrom(calendarPrefs, 'RemindersSection'),
+  invitations: lazyFrom(calendarPrefs, 'InvitesAndTasksSection'),
+  'free-busy': lazyFrom(freeBusySection, 'FreeBusySection'),
   // Notifications
-  notifications: NotificationTypesSection,
-  'quiet-hours': QuietHoursSection,
-  'this-device': ThisDeviceSection,
-  reminders: ReminderNotificationsSection,
+  notifications: lazyFrom(notificationsTab, 'NotificationTypesSection'),
+  'quiet-hours': lazyFrom(notificationsTab, 'QuietHoursSection'),
+  'this-device': lazyFrom(notificationsTab, 'ThisDeviceSection'),
+  reminders: lazyFrom(notificationsTab, 'ReminderNotificationsSection'),
   // Ambrose
-  about: ProfileSection,
-  'about-memories': AboutYouMemories,
-  memory: MemorySection,
-  orders: OrdersSection,
-  skills: SkillsSection,
-  sweep: SweepSection,
-  briefs: BriefsSection,
-  'reply-suggestions': ReplySuggestionsSection,
-  'trusted-addresses': TrustedAddressesSection,
-  'handled-elsewhere': HandledElsewhereSection,
-  'local-models': LocalModelsSection,
-  models: ModelsSection,
-  'model-use': ModelUseSection,
-  lab: LabSection,
+  about: lazyFrom(profileSection, 'ProfileSection'),
+  'about-memories': lazyFrom(memorySection, 'AboutYouMemories'),
+  memory: lazyFrom(memorySection, 'MemorySection'),
+  orders: lazyFrom(ordersSection, 'OrdersSection'),
+  skills: lazyFrom(skillsSection, 'SkillsSection'),
+  sweep: lazyFrom(sweepSection, 'SweepSection'),
+  briefs: lazyFrom(ambroseSections, 'BriefsSection'),
+  'reply-suggestions': lazyFrom(ambroseSections, 'ReplySuggestionsSection'),
+  'trusted-addresses': lazyFrom(trustedAddresses, 'TrustedAddressesSection'),
+  'handled-elsewhere': lazyFrom(trustedAddresses, 'HandledElsewhereSection'),
+  'local-models': lazyFrom(localModelsSection, 'LocalModelsSection'),
+  models: lazyFrom(modelsSection, 'ModelsSection'),
+  'model-use': lazyFrom(localModelsSection, 'ModelUseSection'),
+  lab: lazyFrom(labSection, 'LabSection'),
   // Agents & API
-  permissions: PermissionsPart,
-  tokens: TokensPart,
-  audit: AuditPart,
+  permissions: lazyFrom(agentsTab, 'PermissionsPart'),
+  tokens: lazyFrom(agentsTab, 'TokensPart'),
+  audit: lazyFrom(agentsTab, 'AuditPart'),
   // Admin
-  users: UsersSection,
-  invites: InvitesSection,
-  presets: PresetsSection,
-  access: AccessTab,
-  'admin-connect': AdminConnectSection,
-  'admin-model-defaults': DefaultsSection,
-  'admin-local-policy': LocalPolicySection,
-  'admin-models': AdminModelsSection,
-  'web-search': WebSearchSection,
-  'page-readers': PageReadersSection,
-  'admin-calendars': CalendarsSection,
-  'admin-sharing': SharingSection,
-  'group-calendars': GroupCalendarsSection,
-  'admin-phone-access': PhoneAccessSection,
-  'admin-phones': AdminPhoneAppsSection,
-  diagnostics: DiagnosticsSection,
-  'data-policies': PoliciesSection,
-  'image-proxy': ImageProxySection,
-  'admin-speakr': AdminSpeakrSection,
+  users: lazyFrom(adminTab, 'UsersSection'),
+  invites: lazyFrom(adminTab, 'InvitesSection'),
+  presets: lazyFrom(adminTab, 'PresetsSection'),
+  access: lazyFrom(accessTab, 'AccessTab'),
+  'admin-connect': lazyFrom(managedAccounts, 'AdminConnectSection'),
+  'admin-model-defaults': lazyFrom(adminTab, 'DefaultsSection'),
+  'admin-local-policy': lazyFrom(adminTab, 'LocalPolicySection'),
+  'admin-models': lazyFrom(adminTab, 'ModelsSection'),
+  'web-search': lazyFrom(webSearchAdmin, 'WebSearchSection'),
+  'page-readers': lazyFrom(pageReadersAdmin, 'PageReadersSection'),
+  'admin-calendars': lazyFrom(adminTab, 'CalendarsSection'),
+  'admin-sharing': lazyFrom(adminTab, 'SharingSection'),
+  'group-calendars': lazyFrom(adminTab, 'GroupCalendarsSection'),
+  'admin-phone-access': lazyFrom(adminTab, 'PhoneAccessSection'),
+  'admin-phones': lazyFrom(phoneAppsAdmin, 'PhoneAppsSection'),
+  diagnostics: lazyFrom(diagnosticsAdmin, 'DiagnosticsSection'),
+  'data-policies': lazyFrom(adminTab, 'PoliciesSection'),
+  'image-proxy': lazyFrom(adminTab, 'ImageProxySection'),
+  'admin-speakr': lazyFrom(adminSpeakr, 'AdminSpeakrSection'),
 }

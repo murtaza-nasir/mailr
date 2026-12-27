@@ -1132,7 +1132,6 @@ async def patch_section(db: AsyncSession, user: User, note: Note, sid: str, body
     collapse; "Reset learned order"."""
     need_list(note)
     top = sid == "top"
-    sec = None if top else await get_section(db, note, sid)
     ops: list[dict[str, Any]] = []
     label = said("section_changed")
     if top:
@@ -1151,6 +1150,7 @@ async def patch_section(db: AsyncSession, user: User, note: Note, sid: str, body
         await core.touch(db, note)
         return {"section": {"id": "top", "order_mode": note.top_order_mode, "trips": note.top_trips or 0},
                 "undo": revert_undo(note, ops, label)}
+    sec = await get_section(db, note, sid)
     if body.get("name") is not None:
         name = " ".join(str(body["name"]).split())[:LIMITS["section"]]
         if not name:
@@ -1275,6 +1275,7 @@ async def revert(db: AsyncSession, user: User, note: Note, ops: list[dict[str, A
             ids = [x for x in (core.valid_uuid(i) for i in op.get("ids") or []) if x]
             rows = list((await db.execute(select(NoteItem).where(NoteItem.note_id == note.id, NoteItem.id.in_(ids))))
                         .scalars()) if ids else []
+            secs: set[str] = set()
             if kind == "restore_items":
                 live_count = len(await core.items_of(db, note))
                 if live_count + sum(1 for r in rows if r.deleted_at is not None) > LIMITS["items"]:

@@ -710,9 +710,13 @@ async def find_time(body: FindTimeIn, p: Principal = Depends(scope("read")), db:
     if zone is None:
         raise HTTPException(400, f"unknown time zone {body.tz!r}")  # i18n: internal
     now = _when(body.now, zone) if body.now and len(body.now) > 10 else datetime.now(UTC)
+    if now is None:
+        now = datetime.now(UTC)
     start = _when(body.frm, zone) or now
     if body.frm and len(body.frm) == 10:  # a date: from that local midnight
         d = ical.parse_when(body.frm, zone)
+        if d is None:
+            raise ApiError(400, "calendar.range_positive_62_days")
         start = datetime(d.year, d.month, d.day, tzinfo=zone).astimezone(UTC)
     start = max(start, now)
     gran = timedelta(minutes=body.granularity)
@@ -720,7 +724,11 @@ async def find_time(body: FindTimeIn, p: Principal = Depends(scope("read")), db:
         end = _when(body.to, zone)
         if len(body.to) == 10:
             d = ical.parse_when(body.to, zone)
+            if d is None:
+                raise ApiError(400, "calendar.range_positive_62_days")
             end = datetime(d.year, d.month, d.day, tzinfo=zone).astimezone(UTC)
+        if end is None:
+            raise ApiError(400, "calendar.range_positive_62_days")
     else:
         end = start + timedelta(days=7)  # about five working days
     if end <= start or end - start > freebusy.MAX_RANGE:

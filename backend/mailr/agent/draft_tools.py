@@ -326,8 +326,9 @@ async def create_draft(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
         raise ToolError(str(e.detail)) from None
     await _audit(ctx, "agent.create_draft", str(m.id), {"to": payload.get("to"), "subject": payload.get("subject")})
     await ctx.db.commit()
-    r = live.ref("draft", m.id, m.live_version)
-    data = {"draft_id": m.id, "version": m.live_version, "conversation_id": m.conversation_id,
+    live_ver = getattr(m, "live_version", 0)
+    r = live.ref("draft", m.id, live_ver)
+    data = {"draft_id": m.id, "version": live_ver, "conversation_id": m.conversation_id,
             "to": [a["email"] for a in payload.get("to", [])],
             "cc": [a["email"] for a in payload.get("cc", [])], "subject": payload.get("subject"),
             "ref": r}
@@ -571,7 +572,7 @@ async def update_draft(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
     content_change = edits or a.get("body") is not None or a.get("subject") is not None \
         or any(a.get(k) is not None for k in ("to", "cc", "bcc", "identity_id"))
     if not content_change:
-        if proposed:
+        if proposed and w is not None:
             await _audit(ctx, "agent.update_open_draft", w["id"], {"window": w["id"], "draft_id": did,
                                                                     "fields": ["proposed_recipients"]})
             return ToolResult({"status": "recipient changes are shown to the user to accept or reject in the compose "
@@ -598,14 +599,16 @@ async def update_draft(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
                         "change on its current text, or ask the user.") from None
     except HTTPException as e:
         raise ToolError(str(e.detail)) from None
-    await _audit(ctx, "agent.update_draft", str(did), {"merged": True} if m.live_merged else None)
+    live_merged = bool(getattr(m, "live_merged", False))
+    live_ver = getattr(m, "live_version", 0)
+    await _audit(ctx, "agent.update_draft", str(did), {"merged": True} if live_merged else None)
     await ctx.db.commit()
-    r = live.ref("draft", m.id, m.live_version)
+    r = live.ref("draft", m.id, live_ver)
     status = "saved in place" + ("; the open compose window shows it and the user can undo it" if w is not None else "")
-    if m.live_merged:
+    if live_merged:
         status += "; the user's own changes made meanwhile were kept"
-    out = m.live_payload or payload
-    return ToolResult({"draft_id": m.id, "version": m.live_version, "status": status, "subject": out.get("subject"),
+    out = getattr(m, "live_payload", None) or payload
+    return ToolResult({"draft_id": m.id, "version": live_ver, "status": status, "subject": out.get("subject"),
                        "to": [x["email"] for x in out.get("to", [])], "ref": r},
                       message_ids=[m.id], events=events,
                       draft={"draft_id": m.id, "payload": out, "message": message_out(m), "ref": r},
@@ -626,6 +629,8 @@ async def send_draft(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
     from mailr.core.sendgate import SendGate
 
     did = _int(args, "draft_id")
+    if did is None:
+        raise ToolError("draft_id is required")
     m = await _load_draft(ctx, did)
     payload = await draft_payload(ctx.db, ctx.p, m)
     if ctx.p.is_token and not ctx.p.has("send"):

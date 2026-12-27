@@ -1,12 +1,15 @@
 """A bulk task card (bulk_tasks) names the tasks by title, not by uid."""
 import uuid
 
+import pytest
 from helpers.agent_calendar import _connect_direct
 
 from mailr.agent.tools import ToolCtx, run_tool
 from mailr.core.auth import ALL_SCOPES, Principal
 from mailr.db import sessionmaker
 from mailr.models import PendingAction, User
+
+pytestmark = pytest.mark.db_user
 
 
 async def test_bulk_delete_card_shows_task_titles(client, user):

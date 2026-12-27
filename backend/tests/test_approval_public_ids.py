@@ -14,6 +14,8 @@ from mailr.core import publicid
 from mailr.db import sessionmaker
 from mailr.models import PendingAction
 
+pytestmark = pytest.mark.db_user
+
 
 def _set(monkeypatch, name, value):
     from mailr.config import get_settings
@@ -45,12 +47,9 @@ async def _pending(user_id: int, *, hours: float = 1, status: str = "pending") -
 
 
 async def _other_user():
-    import uuid
+    from conftest import make_db_user
 
-    from mailr.core.users import create_user
-
-    async with sessionmaker()() as db:
-        return await create_user(db, f"o-{uuid.uuid4().hex[:8]}@example.com", "Other", password="test-password-123")
+    return await make_db_user()
 
 
 def test_codec_has_an_approval_kind(pub):

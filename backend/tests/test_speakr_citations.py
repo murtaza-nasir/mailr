@@ -2,12 +2,15 @@
 checked against the transcript within ±30 s, a wrong quote stays unverified, an invisible recording
 is dropped, and the url is Speakr's deep link at that moment."""
 
+import pytest
 from speakr_fake import connect, speakr  # noqa: F401
 
 from mailr.core.auth import ALL_SCOPES, Principal
 from mailr.db import sessionmaker
 from mailr.intel import citations
 from mailr.models import User
+
+pytestmark = pytest.mark.db_user
 
 
 async def _p(db, uid):

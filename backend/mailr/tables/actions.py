@@ -1103,6 +1103,7 @@ async def edit_row(db: AsyncSession, user: User, t: DataTable, row_id: str, cell
     uid = access.live_uid(t)
     merged = False
     head: int | None = None
+    now: dict[str, Any] = {}
     if base_version is not None:
         await live.lock(db, uid, "row", r.id, r)  # and read the row again under it
         now = core.row_live(r)

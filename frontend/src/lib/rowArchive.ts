@@ -30,6 +30,11 @@ type Roles = ReadonlyMap<number, Pick<Label, 'role'>>
 const hasRole = (c: Pick<ConversationSummary, 'label_ids'>, labelsById: Roles, ...roles: string[]) =>
   c.label_ids.some((id) => roles.includes(labelsById.get(id)?.role ?? ''))
 
+function hasInboxRole(labelsById: Roles): boolean {
+  for (const l of labelsById.values()) if (l.role === 'inbox') return true
+  return false
+}
+
 /** Archive for rows when it would change one of them: a row in the Inbox, or a row that carries
  *  the list's label when Archive also removes it (the Later tab: Archive means done). Otherwise
  *  Move to Inbox. Rows in Trash or Spam (or a Trash or Spam list) keep their own actions. No rows
@@ -38,7 +43,7 @@ export function archiveSlot(rows: Rows, view: string, labelsById: Roles, ctx: Ar
   const v = baseView(view)
   if (v === 'trash' || v === 'spam') return 'keep'
   // Nothing loaded yet (no rows, or no labels to tell the Inbox by): Archive, as before.
-  if (!rows.length || ![...labelsById.values()].some((l) => l.role === 'inbox')) return 'archive'
+  if (!rows.length || !hasInboxRole(labelsById)) return 'archive'
   if (rows.every((c) => hasRole(c, labelsById, 'trash', 'junk'))) return 'keep'
   const ctxLabel = ctx.removesCurrent ? ctx.contextLabelId : null
   return rows.some((c) => hasRole(c, labelsById, 'inbox') || (ctxLabel != null && c.label_ids.includes(ctxLabel)))
@@ -50,7 +55,7 @@ export function archiveSlot(rows: Rows, view: string, labelsById: Roles, ctx: Ar
 export function useArchiveContext(): ArchiveContext {
   const contextLabelId = useUI((s) => s.contextLabelId)
   const removesCurrent = useSettings().archive_removes_current_label ?? true
-  return { contextLabelId, removesCurrent }
+  return useMemo(() => ({ contextLabelId, removesCurrent }), [contextLabelId, removesCurrent])
 }
 
 /** archiveSlot for rows rendered by a component. */

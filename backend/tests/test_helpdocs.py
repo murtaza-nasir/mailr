@@ -14,6 +14,8 @@ import pytest
 import yaml
 from helpers.helpdocs import INLINE
 
+pytestmark = pytest.mark.db_user
+
 REPO = Path(__file__).resolve().parents[2]
 
 

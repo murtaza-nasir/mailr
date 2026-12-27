@@ -720,6 +720,8 @@ class AssistantViewModel(private val g: AppGraph, private val saved: SavedStateH
                 // While a reply still runs (the continuation of another approval), this one waits
                 // for it: one continuation reports every approval decided since the last.
                 if (_state.value.busy) queuedResume = _state.value.sessionId to a.id else continueAfter(a.id)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 updateLast { it.copy(error = e.userMessage()) }
             }

@@ -308,6 +308,8 @@ async def _reply(db: AsyncSession, user: User, obj: Any, inc: Calendar, comp: An
         if tgt is None:
             m_ = _find_comp(cal, "", user_tz)
             when = ical.parse_when(rid, user_tz)
+            if m_ is None or when is None:
+                return
             tgt = ical.make_override(m_, when, user_tz)
             cal.add_component(tgt)
         atts_ = ical.as_list(tgt.get("attendee"))
@@ -378,8 +380,14 @@ async def _from_organizer(db: AsyncSession, user: User, obj: Any, inc: Calendar,
                 rid = _rid_key(c, inc, user_tz)
                 tgt = _find_comp(cal, rid, user_tz)
                 if tgt is None and rid:
-                    tgt = ical.make_override(_find_comp(cal, "", user_tz), ical.parse_when(rid, user_tz), user_tz)
+                    master = _find_comp(cal, "", user_tz)
+                    when = ical.parse_when(rid, user_tz)
+                    if master is None or when is None:
+                        continue
+                    tgt = ical.make_override(master, when, user_tz)
                     cal.add_component(tgt)
+                if tgt is None:
+                    continue
                 for k, v in (("status", "CANCELLED"), ("sequence", int(c.get("sequence", 0) or 0))):
                     tgt.pop(k, None)
                     tgt.add(k, v)
@@ -503,15 +511,23 @@ async def itip_incoming(payload: dict[str, Any], ctx) -> None:
         if m is None or m.deleted:
             return
         user = await db.get(User, m.user_id)
+        if user is None:
+            return
         raw = await (await user_store(db, user)).get_raw(m)
     async with session_scope() as db:
         m = await db.get(Message, payload["message_id"])
+        if m is None:
+            return
         user = await db.get(User, m.user_id)
+        if user is None:
+            return
         try:
             out = await handle(db, user, m, raw)
         except Exception as e:  # noqa: BLE001  a CalDAV failure: recorded, not retried forever
             log.warning("iTIP message %s not applied: %s", payload["message_id"], e)
             await db.rollback()
             m = await db.get(Message, payload["message_id"])
+            if m is None:
+                return
             out = _result(False, _t("server_refused"), "")
         m.upstream = {**(m.upstream or {}), "itip": out}

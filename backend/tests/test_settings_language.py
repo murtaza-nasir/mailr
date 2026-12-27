@@ -1,3 +1,7 @@
+
+import pytest
+
+pytestmark = pytest.mark.db_user
 """The web app's language (Settings → You → Region): a language tag, saved with
 the other settings; null clears it, and the app then follows the browser."""
 

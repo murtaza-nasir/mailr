@@ -2,7 +2,7 @@ import {
   ChevronDown, ChevronRight, ChevronUp, EllipsisVertical, Pencil, Plus, Tag, Trash2, Settings2, EyeOff, Eye, Palette, FolderPlus, ListTree, Folders, Pin,
 } from 'lucide-react'
 import { resetInboxFocus } from '../mail/inboxFocus'
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useLabelList, useLabelMutations } from '../../api/hooks'
 import type { Label, MailAccount } from '../../api/types'
@@ -15,7 +15,8 @@ import { accountLabelView, labelTree, mailPath, viewAccount, viewLabelOf } from 
 import { splitAccountFolders } from '../../lib/accountFolders'
 import { useCompose } from '../../stores/compose'
 import { useUI } from '../../stores/ui'
-import { ColorPicker, CreateLabelDialog } from '../mail/menus'
+import { CreateLabelDialog } from '../mail/menus'
+const ColorPicker = lazy(() => import('../mail/LabelColourPicker').then((m) => ({ default: m.ColorPicker })))
 import { useDragExpand, useDragging, useDropTarget } from '../mail/dragDrop'
 import { FavoriteMenuItems, useFavoriteEntries, useNavTarget } from './favorites'
 import { useAppNav, useMailboxes, useMailRoute, type NavEntry } from './mailboxes'
@@ -489,14 +490,16 @@ function LabelRow({ label, view, unread, home, inAccount, depth, hasChildren, co
           {label.show_in_message_list ? tr('layout.sidebar.hideInMessageList') : tr('layout.sidebar.showInMessageList')}
         </MenuItem>
         <SubMenu icon={<Palette />} label={tr('layout.sidebar.labelColour')} panelRole="dialog" minWidth={0}>
-          <ColorPicker
-            value={label.color}
-            name={label.name}
-            onPick={(col) => {
-              menu.close()
-              update.mutate({ id: label.id, color: col })
-            }}
-          />
+          <Suspense fallback={null}>
+            <ColorPicker
+              value={label.color}
+              name={label.name}
+              onPick={(col) => {
+                menu.close()
+                update.mutate({ id: label.id, color: col })
+              }}
+            />
+          </Suspense>
         </SubMenu>
         <MenuSep />
         <MenuItem icon={<Pencil />} onSelect={() => { menu.close(); setName(label.name); setEditing(true) }}>

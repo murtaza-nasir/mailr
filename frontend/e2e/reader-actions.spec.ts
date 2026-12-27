@@ -6,7 +6,10 @@
 import { conv, expect, roles, test } from './fixtures'
 import { openConversation } from './helpers'
 
-const open = (page: import('@playwright/test').Page, subject: string, view = 'inbox') => openConversation(page, subject, { view })
+const open = async (page: import('@playwright/test').Page, subject: string, view = 'inbox') => {
+  await openConversation(page, subject, { view })
+  await expect(page.locator('.conv-view')).toContainText(subject)
+}
 const bar = (page: import('@playwright/test').Page) => page.locator('.conv-toolbar, .conv-view').first()
 
 test('mail.archive, mail.delete and mail.spam from the reader', async ({ page }) => {
@@ -57,7 +60,7 @@ test('mail.move, mail.mute and mail.important from the reader', async ({ page, s
   await expect.poll(async () => (await conv(page.request, 'E2E Mute me')).muted).toBe(true)
 
   await open(page, 'E2E Important me')
-  await page.getByRole('button', { name: /Mark (as )?important|Not important/ }).first().click()
+  await page.locator('.conv-view').getByRole('button', { name: /Mark (as )?important|Not important/ }).first().click()
   await expect.poll(async () => (await conv(page.request, 'E2E Important me')).important).toBe(true)
 })
 

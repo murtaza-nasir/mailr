@@ -262,6 +262,8 @@ async def run_errand(run_id: int, conversation_ids: list[int] | None = None) -> 
             if via is not None:
                 activity.VIA.reset(via)
         run = await db.get(AssistantRun, run_id)
+        if run is None:
+            return None
         order = await db.get(AssistantOrder, run.order_id) if run.order_id else None
         if final is None or not (final.get("content") or "").strip():
             run.status, run.error = "failed", error or "the assistant gave no answer"

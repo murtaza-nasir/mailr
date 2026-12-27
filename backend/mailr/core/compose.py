@@ -236,15 +236,9 @@ def clean_html(html: str) -> str:
 
 def sniff_image(data: bytes) -> str | None:
     """The raster type the bytes really are (png, jpeg, gif, webp), or None (SVG, HTML, other)."""
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return "image/gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    return None
+    from mailr.core.images import sniff_raster
+
+    return sniff_raster(data)
 
 
 def content_id(key: str, domain: str) -> str:

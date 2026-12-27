@@ -9,9 +9,9 @@ import logging
 import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any, Literal, overload
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import delete, func, select, text, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core import live
@@ -398,11 +398,12 @@ async def titles(db: AsyncSession, user: User, refs: list[dict[str, Any]], *, ow
         tables = {x.pid: x for x in (await db.execute(select(DataTable).where(DataTable.pid.in_(tpids)))).scalars()}
         rids = [r["row"] for r in rows]
         found = {x.id: x for x in (await db.execute(select(TableRow).where(TableRow.id.in_(rids)))).scalars()}
+        prim_keys = [(x.id, x.primary_column) for x in tables.values() if x.primary_column]
         prim: dict[int, Col | None] = {}
-        for x in tables.values():
-            if x.primary_column:
-                c = await db.get(TableColumn, (x.id, x.primary_column))
-                prim[x.id] = ty.col_of(c) if c is not None else None
+        if prim_keys:
+            for c in (await db.execute(select(TableColumn).where(
+                tuple_(TableColumn.table_id, TableColumn.col_id).in_(prim_keys)))).scalars():
+                prim[c.table_id] = ty.col_of(c)
         for r in rows:
             key = ty.ref_key(r)
             tb = tables.get(r["table"])
@@ -567,7 +568,19 @@ async def links_of(db: AsyncSession, table_ids: list[int], user: User | None = N
     return out
 
 
-async def state_of(db: AsyncSession, user: User, t: DataTable, *, create: bool = False):
+if TYPE_CHECKING:
+    from mailr.notes.models import NoteViewerState
+
+
+@overload
+async def state_of(db: AsyncSession, user: User, t: DataTable, *, create: Literal[True]) -> NoteViewerState: ...
+
+
+@overload
+async def state_of(db: AsyncSession, user: User, t: DataTable, *, create: bool = False) -> NoteViewerState | None: ...
+
+
+async def state_of(db: AsyncSession, user: User, t: DataTable, *, create: bool = False) -> NoteViewerState | None:
     from mailr.notes.models import NoteViewerState
 
     st = await db.get(NoteViewerState, (user.id, "table", t.id))
@@ -632,7 +645,11 @@ async def table_cards(db: AsyncSession, user: User, tables: list[DataTable]) -> 
         TableView.table_id.in_(ids), TableView.is_default.is_(True)))).scalars()}
     lnks = await links_of(db, ids, user)
     nm = await names(db, {x.owner_user_id for x in tables} | {x.created_by for x in tables} | acl.user_ids(tables))
-    out = []
+    # Prepare each table's default view spec so preview rows can be fetched in at most two batched
+    # queries instead of one per table (unfiltered/unsorted tables only need PREVIEW_ROWS rows).
+    prepared: list[tuple[DataTable, list[TableColumn], dict[str, Col], dict[str, Any], list[TableColumn], bool]] = []
+    plain_ids: list[int] = []
+    custom_ids: list[int] = []
     for x in tables:
         cols = allcols.get(x.id, [])
         cmap = cols_map(cols)
@@ -644,20 +661,48 @@ async def table_cards(db: AsyncSession, user: User, tables: list[DataTable]) -> 
         shown = [c for c in cols if c.col_id not in hidden][:4]
         if x.primary_column in cmap and all(c.col_id != x.primary_column for c in shown):
             shown = [c for c in cols if c.col_id == x.primary_column] + shown[:3]
-        rows = list((await db.execute(select(TableRow).where(TableRow.table_id == x.id, TableRow.deleted_at.is_(None))
-                                      .limit(2000))).scalars()) if x.deleted_at is None else []
-        try:
-            rows = vw.sort_rows(vw.apply_filters(rows, spec.get("filters") or [], cmap, Ctx()), spec.get("sort") or [],
-                                cmap, {})
-        except Exception:  # one table's view never empties the whole Notes grid
-            log.warning("table %s: preview rows in the stored order", x.id, exc_info=True)
-        card = base_out(x, user, nm, 0, states.get(x.id), {"rows": int(counts.get(x.id, 0)), "columns": len(cols)},
+        has_view_ops = bool(spec.get("filters") or spec.get("sort"))
+        prepared.append((x, cols, cmap, spec, shown, has_view_ops))
+        if x.deleted_at is None and int(counts.get(x.id, 0)) > 0:
+            (custom_ids if has_view_ops else plain_ids).append(x.id)
+
+    rows_by_table: dict[int, list[TableRow]] = {}
+    if plain_ids:
+        rn = func.row_number().over(partition_by=TableRow.table_id, order_by=(TableRow.order, TableRow.id)).label("rn")
+        sub = select(TableRow.id, rn).where(
+            TableRow.table_id.in_(plain_ids), TableRow.deleted_at.is_(None)).subquery()
+        for r in (await db.execute(select(TableRow).join(sub, TableRow.id == sub.c.id)
+                                   .where(sub.c.rn <= PREVIEW_ROWS)
+                                   .order_by(TableRow.table_id, TableRow.order, TableRow.id))).scalars():
+            rows_by_table.setdefault(r.table_id, []).append(r)
+    if custom_ids:
+        rn = func.row_number().over(partition_by=TableRow.table_id, order_by=(TableRow.order, TableRow.id)).label("rn")
+        sub = select(TableRow.id, rn).where(
+            TableRow.table_id.in_(custom_ids), TableRow.deleted_at.is_(None)).subquery()
+        for r in (await db.execute(select(TableRow).join(sub, TableRow.id == sub.c.id)
+                                   .where(sub.c.rn <= 2000))).scalars():
+            rows_by_table.setdefault(r.table_id, []).append(r)
+
+    out = []
+    for x, cols, cmap, spec, shown, has_view_ops in prepared:
+        total_rows = int(counts.get(x.id, 0))
+        rows = rows_by_table.get(x.id, [])
+        if has_view_ops and rows:
+            try:
+                rows = vw.sort_rows(vw.apply_filters(rows, spec.get("filters") or [], cmap, Ctx()),
+                                    spec.get("sort") or [], cmap, {})
+            except Exception:  # one table's view never empties the whole Notes grid
+                log.warning("table %s: preview rows in the stored order", x.id, exc_info=True)
+            more = max(0, len(rows) - PREVIEW_ROWS)
+        else:
+            more = max(0, min(total_rows, 2000) - PREVIEW_ROWS) if x.deleted_at is None else 0
+        card = base_out(x, user, nm, 0, states.get(x.id), {"rows": total_rows, "columns": len(cols)},
                         lnks.get(x.id, []))
         card["version"] = None
         card["preview"] = {"columns": [{"id": c.col_id, "name": c.name, "type": c.type} for c in shown],
                            "rows": [[ty.plain(cmap[c.col_id], (r.cells or {}).get(c.col_id)) for c in shown]
                                     for r in rows[:PREVIEW_ROWS]],
-                           "more": max(0, len(rows) - PREVIEW_ROWS)}
+                           "more": more}
         out.append(card)
     return out
 

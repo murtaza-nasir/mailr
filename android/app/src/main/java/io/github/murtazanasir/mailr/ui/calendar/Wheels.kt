@@ -106,7 +106,7 @@ fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
             .background(MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.shapes.small))
         LazyColumn(state = state, flingBehavior = rememberSnapFlingBehavior(state),
             contentPadding = PaddingValues(vertical = row * (visible / 2))) {
-            itemsIndexed(items) { i, text ->
+            itemsIndexed(items, key = { i, _ -> i }) { i, text ->
                 val d = kotlin.math.abs(i - centre)
                 Box(Modifier.fillMaxWidth().height(row).alpha(if (!enabled(i)) 0.3f else when (d) { 0 -> 1f; 1 -> 0.6f; else -> 0.3f }),
                     contentAlignment = Alignment.Center) {

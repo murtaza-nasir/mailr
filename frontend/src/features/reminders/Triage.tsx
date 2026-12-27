@@ -10,6 +10,7 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useModalFocus } from '../../hooks/useModalFocus'
+import './reminders.css'
 import { createPortal } from 'react-dom'
 import { toast } from '../../stores/ui'
 import { useActiveReminders, useReminderActions, useReminderUI } from './api'

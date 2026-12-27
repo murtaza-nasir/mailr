@@ -634,6 +634,8 @@ class TasksViewModel(private val g: AppGraph, private val clock: () -> Long = Ap
                 if ((_view.value as? TaskView.ListView)?.url == c.url) open(TaskView.TODAY)
                 _messages.emit(UiMessage(AppText.get(R.string.cal_tasks_list_deleted, c.name)))
                 onDone(true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _messages.emit(UiMessage(e.userMessage()))
                 onDone(false)
@@ -727,6 +729,8 @@ class TasksViewModel(private val g: AppGraph, private val clock: () -> Long = Ap
         viewModelScope.launch {
             try {
                 block()?.let { _messages.emit(it) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _messages.emit(UiMessage(e.userMessage().ifBlank { fail }))
             }

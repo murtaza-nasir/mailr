@@ -7,23 +7,13 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import caldav
-import httpx
 import pytest
+from dev_services import RADICALE, radicale_up
 
 from mailr.db import sessionmaker
 from mailr.models import Connector, Identity
 
-RADICALE = "http://localhost:15232/"
-
-
-def _radicale_up() -> bool:
-    try:
-        return httpx.get(RADICALE, timeout=2).status_code < 500
-    except httpx.HTTPError:
-        return False
-
-
-pytestmark = pytest.mark.skipif(not _radicale_up(), reason="Radicale dev server not running on :15232")
+pytestmark = pytest.mark.skipif(not radicale_up(), reason="Radicale dev server not running on :15232")
 
 
 async def _connect(client) -> tuple[str, caldav.Calendar]:

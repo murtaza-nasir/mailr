@@ -237,10 +237,11 @@ test('web.reader: Meeting with these people (Create from email) opens the editor
   expect(links.some((l) => l.kind === 'event')).toBe(true)
   await page.getByRole('button', { name: 'Reply in the conversation' }).click()
   await expect(page.locator('[data-inline-reply]')).toContainText('I\'ve sent an invitation for E2E Reply to me')
-  // The links panel shows the meeting with its time.
+  // The links panel shows the meeting with its day: Today, Tomorrow, or a date ("Mon, Dec 28" or "Mon 28 Dec")
+  // when the first free time is later, as on a weekend.
   const linked = page.getByRole('group', { name: 'Linked events and tasks' })
   await expect(linked).toContainText('E2E Reply to me')
-  await expect(linked.locator('.cl-status')).toHaveText(/Today|Tomorrow|\w{3} \d+ \w{3}/)
+  await expect(linked.locator('.cl-status')).toHaveText(/Today|Tomorrow|\w{3},? (\w{3} \d+|\d+ \w{3})/)
   await page.screenshot({ path: `${SHOTS}/schedule-reply-links.png` })
 })
 

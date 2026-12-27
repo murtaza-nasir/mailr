@@ -4,6 +4,11 @@ member does for push, and how many people's phones push through which server. Co
 
 
 
+import pytest
+
+pytestmark = pytest.mark.db_user
+
+
 async def test_admin_push_setup_counts_phones_by_push_server(app, admin_client, monkeypatch):
     # ACT admin.push_setup
     from mailr.config import get_settings

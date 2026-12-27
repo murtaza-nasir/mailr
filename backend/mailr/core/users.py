@@ -309,6 +309,7 @@ async def bootstrap(run_migrations: bool = True, *, first_admin: bool = False) -
     import asyncpg
 
     dsn = get_settings().database_url.replace("postgresql+asyncpg", "postgresql")
+    lock_conn: asyncpg.Connection | None = None
     for attempt in range(30):
         try:
             lock_conn = await asyncpg.connect(dsn)
@@ -317,6 +318,7 @@ async def bootstrap(run_migrations: bool = True, *, first_admin: bool = False) -
             if attempt == 29:
                 raise
             await asyncio.sleep(2)
+    assert lock_conn is not None
     try:
         # Poll, never block: a session blocked in pg_advisory_lock is a running statement, and a
         # migration's CREATE INDEX CONCURRENTLY waits for every running statement to finish, so

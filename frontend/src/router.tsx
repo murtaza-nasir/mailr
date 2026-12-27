@@ -10,7 +10,6 @@ import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 're
 import { Spinner } from './components/bits'
 import { Toasts } from './components/Toasts'
 import { parseApprovalId, requestApprovalFocus } from './features/approvals/focus'
-import { LoginPage } from './features/auth/LoginPage'
 import { AppShell } from './features/layout/AppShell'
 import { MailPage } from './features/mail/MailPage'
 import { ComposeLink } from './features/compose/ComposeLink'
@@ -20,6 +19,8 @@ import { legacyTableRedirect, notesPath } from './lib/routes'
 // from hooks/useAppRoute and lib/routes, which keeps their tests free of the whole app).
 export { useAppRoute, type AppRoute } from './hooks/useAppRoute'
 export * from './lib/routes'
+
+const LoginPage = lazy(() => import('./features/auth/LoginPage').then((m) => ({ default: m.LoginPage })))
 
 const SettingsPage = lazy(() => import('./features/settings/SettingsPage'))
 const CalendarApp = lazy(() => import('./features/calendar/CalendarApp'))
@@ -73,7 +74,7 @@ export function AppRoutes() {
         path="/login"
         element={
           <>
-            <LoginPage />
+            <Lazy><LoginPage /></Lazy>
             <Toasts />
           </>
         }

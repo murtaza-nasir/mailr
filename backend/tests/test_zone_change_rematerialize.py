@@ -3,10 +3,13 @@ all-day and floating events again in the new zone (calendar.rematerialize)."""
 
 from __future__ import annotations
 
+import pytest
 from sqlalchemy import select
 
 from mailr.db import session_scope, sessionmaker
 from mailr.models import Job, User
+
+pytestmark = pytest.mark.db_user
 
 
 async def _queued(user) -> list[dict]:

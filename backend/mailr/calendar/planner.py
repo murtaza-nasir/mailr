@@ -394,17 +394,16 @@ async def plan_object(db: AsyncSession, obj: CalObject, *, now: datetime | None 
     rows = {r.key: r for r in (await db.execute(select(ReminderSchedule).where(
         ReminderSchedule.user_id == obj.user_id,
         or_(ReminderSchedule.object_id == obj.id, ReminderSchedule.key.in_(keys or [""]))))).scalars()}
+    to_insert: dict[str, dict[str, Any]] = {}
     for p in planned:
         r = rows.get(p.key)
         if r is None:
             # ON CONFLICT: a sync and the hourly replan may plan the same new key at once; the
             # second insert would fail its whole transaction on the unique key.
-            vals = dict(user_id=obj.user_id, key=p.key, kind=p.kind, object_id=obj.id, uid=p.uid,
-                        occurrence=p.occurrence, minutes=p.minutes, anchor_at=p.anchor_at, fire_at=p.fire_at,
-                        title=p.title, detail=p.detail, source=p.source, local_only=local_only, planned_at=now)
-            await db.execute(pg_insert(ReminderSchedule).values(**vals).on_conflict_do_update(
-                constraint="uq_reminder_schedule_user_key",
-                set_={k: vals[k] for k in ("object_id", "anchor_at", "title", "detail", "local_only", "planned_at")}))
+            to_insert[p.key] = dict(user_id=obj.user_id, key=p.key, kind=p.kind, object_id=obj.id, uid=p.uid,
+                                    occurrence=p.occurrence, minutes=p.minutes, anchor_at=p.anchor_at,
+                                    fire_at=p.fire_at, title=p.title, detail=p.detail, source=p.source,
+                                    local_only=local_only, planned_at=now)
             continue
         r.object_id, r.title, r.detail, r.anchor_at, r.local_only = obj.id, p.title, p.detail, p.anchor_at, local_only
         if r.source in ("snooze", "oneoff"):
@@ -414,6 +413,12 @@ async def plan_object(db: AsyncSession, obj: CalObject, *, now: datetime | None 
             # fired for the new time.
             r.fire_at, r.fired_at = p.fire_at, None
         r.source, r.planned_at = p.source, now
+    if to_insert:
+        stmt = pg_insert(ReminderSchedule).values(list(to_insert.values()))
+        await db.execute(stmt.on_conflict_do_update(
+            constraint="uq_reminder_schedule_user_key",
+            set_={k: getattr(stmt.excluded, k)
+                  for k in ("object_id", "anchor_at", "title", "detail", "local_only", "planned_at")}))
     gone = [k for k, r in rows.items() if k not in set(keys) and r.object_id == obj.id and r.fired_at is None
             and r.source in ("valarm", "default")]
     if gone:
@@ -492,16 +497,36 @@ async def sync_states(db: AsyncSession, user_id: int, rows: list[ReminderState])
     from mailr.calendar import mirror
     from mailr.calendar import tz as tzmod
 
+    if not rows:
+        return
     zone = await tzmod.user_zone(db, user_id)
     lang = i18n.user_language(await db.get(User, user_id))
+    keys = [st.key for st in rows]
+    sched_by_key = {r.key: r for r in (await db.execute(select(ReminderSchedule).where(
+        ReminderSchedule.user_id == user_id, ReminderSchedule.key.in_(keys)))).scalars()}
+    cal_uids = {st.uid for st in rows if st.kind != "n" and st.uid}
+    obj_by_key: dict[tuple[str, str], CalObject] = {}
+    if cal_uids:
+        cids = await mirror.visible_connector_ids(db, user_id, None)
+        if cids:
+            for o in (await db.execute(
+                select(CalObject).join(CalCollection, CalCollection.id == CalObject.collection_id).where(
+                    CalObject.user_id == user_id, CalObject.uid.in_(cal_uids),
+                    CalObject.kind.in_(("event", "task")), CalObject.deleted_at.is_(None),
+                    CalCollection.deleted_at.is_(None), CalObject.connector_id.in_(cids))
+                .order_by(CalObject.kind, CalObject.id)
+            )).scalars():
+                obj_by_key.setdefault((o.kind, o.uid), o)
+    conn_ids = {o.connector_id for o in obj_by_key.values()}
+    conns = {c.id: c for c in (await db.execute(
+        select(Connector).where(Connector.id.in_(conn_ids)))).scalars()} if conn_ids else {}
     replan: set[int] = set()
     for st in rows:
-        r = (await db.execute(select(ReminderSchedule).where(ReminderSchedule.user_id == user_id,
-                                                              ReminderSchedule.key == st.key))).scalar_one_or_none()
+        r = sched_by_key.get(st.key)
         if st.kind == "n":
             await _sync_note_state(db, user_id, st, r)
             continue
-        obj = await mirror.find_by_uid(db, user_id, st.uid, "event" if st.kind == "e" else "task")
+        obj = obj_by_key.get(("event" if st.kind == "e" else "task", st.uid))
         fire: datetime | None = None
         source = None
         if st.state == "snoozed" and st.snoozed_until is not None:
@@ -513,29 +538,37 @@ async def sync_states(db: AsyncSession, user_id: int, rows: list[ReminderState])
         elif st.state == "pending" and r is not None and r.source == "snooze" and obj is not None:
             replan.add(obj.id)  # an undone snooze: back to the planned time
             await db.delete(r)
+            sched_by_key.pop(st.key, None)
             continue
         if fire is None:
             continue
         if r is None:
-            # The fire time goes in with the row: the connector lookup below can flush it.
+            # The fire time goes in with the row: any lookup below can flush it.
             r = ReminderSchedule(user_id=user_id, key=st.key, kind=st.kind, uid=st.uid, occurrence=st.occurrence,
                                  minutes=st.minutes, fire_at=fire, source=source)
             db.add(r)
+            sched_by_key[st.key] = r
         if obj is not None:
             r.object_id = obj.id
             if not r.title:
                 r.title = obj.summary or i18n.t("reminders.no_title", lang)
-            conn = await db.get(Connector, obj.connector_id)
+            conn = conns.get(obj.connector_id)
             r.local_only = bool(conn and conn.data_class == "local_only")
         if r.anchor_at is None and st.occurrence:
             a = ical.parse_when(st.occurrence, zone)
             r.anchor_at = a if isinstance(a, datetime) else _midnight(a, zone)
         r.fire_at, r.fired_at, r.source, r.planned_at = fire, None, source, datetime.now(UTC)
     await db.flush()
-    for oid in replan:
-        obj = await db.get(CalObject, oid)
-        if obj is not None:
-            await plan_object(db, obj)
+    if replan:
+        ctx = await _context(db, user_id)
+        objs = (await db.execute(select(CalObject).where(CalObject.id.in_(replan)))).scalars().all()
+        held = [*(await db.execute(select(CalCollection).where(
+                    CalCollection.id.in_({o.collection_id for o in objs} or {0})))).scalars().all(),
+                *(await db.execute(select(Connector).where(
+                    Connector.id.in_({o.connector_id for o in objs} or {0})))).scalars().all()]
+        for obj in objs:
+            await plan_object(db, obj, ctx=ctx)
+        del held
 
 
 async def _sync_note_state(db: AsyncSession, user_id: int, st: ReminderState, r: ReminderSchedule | None) -> None:

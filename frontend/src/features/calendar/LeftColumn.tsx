@@ -4,6 +4,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { CalendarPlus, Check, ChevronLeft, ChevronRight, ListTodo, Lock, MoreVertical, Plus, Users, X } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useNavigate } from 'react-router'
 import { api } from '../../api/client'
 import { useModalFocus } from '../../hooks/useModalFocus'
@@ -506,7 +507,7 @@ function NewCalendar({ onClose }: { onClose: () => void }) {
 
 function TaskSection() {
   const cal = useCal()
-  const saved = useSavedView()
+  const saved = useSavedView(useShallow((s) => ({ tasksOnCalendar: s.tasksOnCalendar, hiddenLists: s.hiddenLists, set: s.set })))
   const lists = cal.collections.filter((c) => c.tasks)
   if (!lists.length) return null
   return (

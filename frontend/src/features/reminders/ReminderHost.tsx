@@ -9,23 +9,24 @@
 // ACT reminder.repeat @web.notification, ACT reminder.fire @web.notification, ACT reminder.sync @web.notification, ACT notification.open @web.notification, ACT notification.open_stack @web.notification, ACT event.remind_before @web.notification
 
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { useModalFocus } from '../../hooks/useModalFocus'
+import './reminders.css'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router'
 import { api } from '../../api/client'
 import { qk } from '../../api/hooks'
-import { conferenceLink } from '../calendar/eventInfo'
 import type { ApiEvent } from '../calendar/types'
 import { toast, useUI } from '../../stores/ui'
 import { openAsk, reminderAbout } from '../ask/askStore'
-import { useActiveReminders, useReminderActions, useReminderSettings, useReminderUI } from './api'
+import { useActiveReminders, useReminderActions, useReminderPrefs, useReminderSettings, useReminderUI } from './api'
 import {
   EXPAND_PARAM, itemFromPayload, kindOfKey, newMissed, planBurst, SHEET_PARAM, stackOrder, staleTags, TRIAGE_PARAM, whenLine, type ReminderItem, type ReminderPayload,
 } from './logic'
 import { chimeOnce, claim, closeTag, permission, setOpener, setReminderSound, showMissed, showReminder, showSummary, shownTags, viaWorker } from './notify'
-import { ReminderSheet, useReminderPrefs } from './ReminderSheet'
 import { t as tr } from '../../i18n'
+
+const ReminderSheet = lazy(() => import('./ReminderSheet').then((m) => ({ default: m.ReminderSheet })))
 
 const ANNOUNCED = 'mailr.reminders.announced'
 
@@ -56,7 +57,11 @@ async function joinLink(p: ReminderPayload): Promise<string | null> {
   if (p.join_url !== undefined) return p.join_url || null
   try {
     // ACT event.join @web.notification
-    return conferenceLink(await api.get<ApiEvent>(`/calendar/events/${encodeURIComponent(p.item.uid)}`))
+    const [{ conferenceLink }, ev] = await Promise.all([
+      import('../calendar/eventInfo'),
+      api.get<ApiEvent>(`/calendar/events/${encodeURIComponent(p.item.uid)}`),
+    ])
+    return conferenceLink(ev)
   } catch {
     return null
   }
@@ -258,7 +263,9 @@ function SheetDialog({ k, mode, items, loading }: { k: string; mode: 'offset' | 
   return (
     <div className="scrim rm-triage-scrim" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <div ref={ref} className="rm-triage rm-single" role="dialog" aria-modal="true" aria-label={item.title}>
-        <ReminderSheet key={`${item.key}|${mode ?? ''}`} item={item} actions={actions} onDone={close} onOpen={close} initialMode={mode} />
+        <Suspense fallback={null}>
+          <ReminderSheet key={`${item.key}|${mode ?? ''}`} item={item} actions={actions} onDone={close} onOpen={close} initialMode={mode} />
+        </Suspense>
       </div>
     </div>
   )

@@ -7,6 +7,7 @@ import importlib.util
 import pathlib
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy import select, text
 
 from mailr.db import engine, sessionmaker
@@ -19,6 +20,8 @@ from mailr.integrations.speakr.people import (
     title_words,
 )
 from mailr.models import Connector, SpeakrSpeakerPerson
+
+pytestmark = pytest.mark.db_user
 
 _MIG = pathlib.Path(__file__).parent.parent / "migrations" / "versions" / "d4b7f2a9c1e6_speakr_speaker_global.py"
 

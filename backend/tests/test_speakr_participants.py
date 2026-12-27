@@ -9,11 +9,14 @@ merges can be dismissed."""
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
 from speakr_fake import connect, speakr  # noqa: F401
 
 from mailr.db import sessionmaker
 from mailr.integrations.speakr.participants import display
 from mailr.models import Person, SpeakrSpeakerPerson
+
+pytestmark = pytest.mark.db_user
 
 
 async def _setup(client, user, speakr):

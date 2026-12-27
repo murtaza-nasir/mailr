@@ -6,7 +6,7 @@ import asyncio
 import json
 import logging
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import select, text
 
@@ -69,7 +69,8 @@ class _ConnectorLock:
 
     async def __aexit__(self, *exc):
         try:
-            await self.conn.close()
+            if self.conn is not None:
+                await self.conn.close()
         except Exception:  # noqa: BLE001, S110
             pass
 
@@ -266,13 +267,16 @@ async def folder_op(payload: dict[str, Any], ctx) -> None:
 
     Delete never loses mail: a message whose only upstream copy is in the doomed folder is first
     copied to where mailr has it (INBOX if it is in the Inbox locally, otherwise Archive)."""
+    from mailr.connectors.imap import ImapConnector
+
     cid = int(payload["connector_id"])
     async with _ConnectorLock(cid) as lock:
         async with session_scope() as db:
             row = await db.get(Connector, cid)
             if row is None or row.mode != "mirror" or not row.enabled or row.kind not in ("imap", "gmail"):
                 return
-            conn = await connector_for(db, row)
+            # Only mirrored IMAP and Gmail accounts reach this point, and both are IMAP connectors.
+            conn = cast(ImapConnector, await connector_for(db, row))
             inbox_id = (await db.execute(select(Label.id).where(Label.user_id == row.user_id,
                                                                  Label.role == "inbox"))).scalar()
         await lock.ensure()
@@ -315,9 +319,11 @@ async def folder_op(payload: dict[str, Any], ctx) -> None:
                             await _wait_for_sync(payload, ctx, folder, len(unknown - orphans))
                     if orphans:
                         # An IMAP connector: only those have folders to delete.
-                        archive = await conn.folder_for(("role", "archive"))  # pyright: ignore[reportAttributeAccessIssue]
+                        archive = await conn.folder_for(("role", "archive"))
+                        if archive is None:
+                            raise RuntimeError(f"no Archive folder for the only copies in {folder}; folder kept")
                         for u in sorted(orphans):
-                            await conn._copy({"connector": cid, "folder": folder, "uidvalidity": uv, "uid": u}, archive)  # pyright: ignore[reportAttributeAccessIssue]
+                            await conn._copy({"connector": cid, "folder": folder, "uidvalidity": uv, "uid": u}, archive)
                     rescue = []
                     alive_cache: dict[tuple[str, int], set[int] | None] = {}
                     for m in msgs:
@@ -334,18 +340,21 @@ async def folder_op(payload: dict[str, Any], ctx) -> None:
                             k = (r["folder"], int(r.get("uidvalidity") or 0))
                             if k not in alive_cache:
                                 alive_cache[k] = await conn.live_uids(r["folder"], k[1])
-                            if alive_cache[k] and int(r["uid"]) in alive_cache[k]:
+                            live = alive_cache[k]
+                            if live is not None and int(r["uid"]) in live:
                                 alive = True
                                 break
                         if not alive:
                             rescue.append((m, here[0]))
                     for m, r in rescue:
                         dest = await conn.folder_for(("role", "inbox" if inbox_id in (m.label_ids or []) else "archive"))
-                        new = await conn._copy(r, dest, m.message_id_hdr)
+                        new = await conn._copy(r, dest, m.message_id_hdr) if dest is not None else None
                         if new is None:
                             raise RuntimeError(f"could not rescue message {m.id} from {folder}; folder kept")
                         async with session_scope() as db:
                             cur = await db.get(Message, m.id, with_for_update=True)
+                            if cur is None:
+                                continue
                             refs = [x for x in all_refs(cur.upstream) if _ref_key(x) != _ref_key(r)] + [new]
                             await db.execute(text("UPDATE messages SET upstream = CAST(:u AS jsonb) WHERE id = :id"),
                                              {"u": _json(refs_to_upstream(refs, keep=cur.upstream)), "id": m.id})
@@ -354,6 +363,8 @@ async def folder_op(payload: dict[str, Any], ctx) -> None:
                     async with session_scope() as db:
                         for m in msgs:
                             cur = await db.get(Message, m.id, with_for_update=True)
+                            if cur is None:
+                                continue
                             refs = [x for x in all_refs(cur.upstream) if not (x.get("connector") == cid and x.get("folder") == folder)]
                             await db.execute(text("UPDATE messages SET upstream = CAST(:u AS jsonb) WHERE id = :id"),
                                              {"u": _json(refs_to_upstream(refs, keep=cur.upstream)), "id": m.id})
@@ -512,6 +523,8 @@ async def retention(payload: dict[str, Any], ctx) -> None:
             await db.execute(text("UPDATE messages SET upstream_deleted_at = now() WHERE id = ANY(:ids)"),
                              {"ids": finished})
         row = await db.get(Connector, payload["connector_id"])
+        if row is None:
+            return
         log.info("retention %s: deleted %s upstream (%s refs), %s waiting for export", row.id, len(finished),
                  len(deleted), skipped)
         if len(msgs) == RETENTION_BATCH:

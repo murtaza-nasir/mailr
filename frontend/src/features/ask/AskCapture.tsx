@@ -7,6 +7,7 @@
 
 import { CalendarDays, CircleCheck, ListChecks, Mail, Mic, MicOff, Play, ShieldCheck, Square, StickyNote, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { createPortal } from 'react-dom'
 import { askLabel, type AskAbout } from '../assistant-context/askAbout'
 import { useAssistantName } from '../rail/assistant/useAssistantName'
@@ -41,7 +42,12 @@ function place(anchor: AskAnchor | null, w: number, h: number, vw: number, vh: n
 }
 
 export function AskCapture() {
-  const { about, anchor, draft, autoSend, setDraft, close, detach, setAutoSend, send, openChat } = useAskCapture()
+  const { about, anchor, draft, autoSend, setDraft, close, detach, setAutoSend, send, openChat } = useAskCapture(
+    useShallow((s) => ({
+      about: s.about, anchor: s.anchor, draft: s.draft, autoSend: s.autoSend,
+      setDraft: s.setDraft, close: s.close, detach: s.detach, setAutoSend: s.setAutoSend, send: s.send, openChat: s.openChat,
+    })),
+  )
   const aName = useAssistantName()
   const canDictate = useTranscribeAvailable()
   const ref = useRef<HTMLDivElement>(null)

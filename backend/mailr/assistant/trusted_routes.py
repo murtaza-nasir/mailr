@@ -6,7 +6,7 @@ because a trusted address lets mail give Ambrose instructions. Every change is i
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NoReturn
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -40,7 +40,7 @@ async def _session_only(p: Principal, db: AsyncSession) -> None:
         raise ApiError(403, "trusted.user_managed", name=await profile.name_of(db, p.user_id))
 
 
-def _raise(e: trusted.TrustedError) -> None:
+def _raise(e: trusted.TrustedError) -> NoReturn:
     raise ApiError(e.status, e.code, **e.params) from None
 
 

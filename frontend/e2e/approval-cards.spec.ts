@@ -56,16 +56,18 @@ async function shots(page: Page, name: string) {
   await page.emulateMedia({ colorScheme: 'light' })
 }
 
-test('review shots of the bell with two task requests from one agent', async ({ page, seeded }) => {
+test.describe('approval review shots', () => {
   test.skip(!SHOTS, 'APPROVAL_SHOTS not set')
-  expect(seeded.email).toBeTruthy()
-  await taskRequests(page.request, [{ summary: 'Update the workshop RSVP form', due: inDays(1) }, { summary: LONG, due: inDays(25) }])
-  for (const [w, h, where] of [[1280, 900, 'panel'], [376, 800, 'narrow']] as const) {
-    await page.setViewportSize({ width: w, height: h })
-    await openBell(page)
-    await shots(page, `bell-${where}`)
-    await page.keyboard.press('Escape')
-  }
+  test('review shots of the bell with two task requests from one agent', async ({ page, seeded }) => {
+    expect(seeded.email).toBeTruthy()
+    await taskRequests(page.request, [{ summary: 'Update the workshop RSVP form', due: inDays(1) }, { summary: LONG, due: inDays(25) }])
+    for (const [w, h, where] of [[1280, 900, 'panel'], [376, 800, 'narrow']] as const) {
+      await page.setViewportSize({ width: w, height: h })
+      await openBell(page)
+      await shots(page, `bell-${where}`)
+      await page.keyboard.press('Escape')
+    }
+  })
 })
 
 test('approval.approve_many: Approve all on a group of two tasks from one token allows exactly those two', async ({ page, seeded }) => {

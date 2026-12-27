@@ -18,6 +18,8 @@ from mailr.db import sessionmaker
 from mailr.models import WebSearchProvider
 from mailr.websearch import pages, readers, service
 
+pytestmark = pytest.mark.db_user
+
 EGRESS = "http://mailr:egress-pass-123@egress:8888"
 HTML = {"content-type": "text/html", "x-response-code": "200"}
 

@@ -26,6 +26,8 @@ from mailr.db import sessionmaker
 from mailr.models import WebSearchProvider
 from mailr.websearch import readers, service
 
+pytestmark = pytest.mark.db_user
+
 HOST = "rebind.attacker.test"
 INTERNAL = ("<html><head><title>Router admin</title></head><body><main><p>" + "WAN PPPoE password hunter2. " * 20
             + "</p></main></body></html>")

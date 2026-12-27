@@ -97,14 +97,11 @@ def _store(path: Path, data: bytes, ctype: str) -> None:
 
 def _sniff(data: bytes, declared: str) -> str | None:
     """Accept only real images (by magic bytes) and safe SVG."""
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if data[:3] == b"\xff\xd8\xff":
-        return "image/jpeg"
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return "image/gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
+    from mailr.core.images import sniff_raster
+
+    raster = sniff_raster(data)
+    if raster is not None:
+        return raster
     head = data[:512].lstrip().lower()
     if (declared == "image/svg+xml" or head.startswith(b"<?xml") or head.startswith(b"<svg")) and b"<svg" in data[:2048].lower():
         text = data.decode("utf-8", "replace")

@@ -207,9 +207,14 @@ def wrote_in_transaction(db: AsyncSession) -> bool:
     return tx is not None and tx is db.sync_session.get_transaction() and tx.is_active
 
 
+def _next_rev() -> Any:
+    return text("nextval('cal_rev_seq')")
+
+
 async def upsert_object(db: AsyncSession, coll: CalCollection, href: str, etag: str | None, ics: str, *,
                         user_tz: tzinfo, me: set[str], force: bool = False,
-                        skip_if_updated_after: datetime | None = None) -> CalObject | None:
+                        skip_if_updated_after: datetime | None = None,
+                        parsed: ical.Parsed | None = None) -> CalObject | None:
     """Parse one resource and write it to the mirror (row, occurrences, reminder plan). Returns
     the row, or None when nothing changed (same ETag) or the resource holds no event or task."""
     from mailr.calendar.dav import norm_href
@@ -222,11 +227,12 @@ async def upsert_object(db: AsyncSession, coll: CalCollection, href: str, etag: 
     if existing is not None and skip_if_updated_after is not None and existing.updated_at \
             and existing.updated_at > skip_if_updated_after:
         return None
-    try:
-        parsed = ical.parse_resource(ics, user_tz)
-    except Exception as e:  # noqa: BLE001  unreadable data: keep the old row, if any
-        log.warning("cannot parse %s: %s", href, e)
-        return None
+    if parsed is None:
+        try:
+            parsed = ical.parse_resource(ics, user_tz)
+        except Exception as e:  # noqa: BLE001  unreadable data: keep the old row, if any
+            log.warning("cannot parse %s: %s", href, e)
+            return None
     if parsed.kind not in ("event", "task"):
         return None
     now = datetime.now(UTC)
@@ -237,7 +243,7 @@ async def upsert_object(db: AsyncSession, coll: CalCollection, href: str, etag: 
         db.add(obj)
     _apply_fields(obj, parsed.fields, me)
     obj.etag, obj.ics, obj.deleted_at, obj.fetched_at, obj.updated_at = etag, ics, None, now, now
-    obj.rev = text("nextval('cal_rev_seq')")
+    obj.rev = _next_rev()
     _mark_written(db)
     await db.flush()
     await db.refresh(obj, ["rev"])
@@ -375,7 +381,7 @@ async def soft_delete(db: AsyncSession, obj: CalObject) -> None:
     """A tombstone (kept TOMBSTONE_DAYS for /calendar/delta); occurrences and unfired
     reminders go."""
     obj.deleted_at = obj.updated_at = datetime.now(UTC)
-    obj.rev = text("nextval('cal_rev_seq')")
+    obj.rev = _next_rev()
     _mark_written(db)
     await db.execute(delete(CalOccurrence).where(CalOccurrence.object_id == obj.id))
     await db.execute(delete(ReminderSchedule).where(ReminderSchedule.object_id == obj.id,
@@ -392,7 +398,7 @@ async def soft_delete_collection(db: AsyncSession, coll: CalCollection) -> list[
         await soft_delete(db, o)
         out.append((o.kind, o.id))
     coll.deleted_at = coll.updated_at = datetime.now(UTC)
-    coll.rev = text("nextval('cal_rev_seq')")
+    coll.rev = _next_rev()
     await db.flush()
     return out
 
@@ -407,8 +413,11 @@ async def purge_tombstones(db: AsyncSession, days: int = TOMBSTONE_DAYS) -> None
         {"c": cutoff})).all()
     from mailr.core import usersettings
 
+    existing_users = set((await db.execute(
+        select(User.id).where(User.id.in_([uid for uid, _ in rows]))
+    )).scalars()) if rows else set()
     for uid, rev in rows:
-        if await db.get(User, uid) is not None:
+        if uid in existing_users:
             purged = int((await usersettings.current(db, uid)).get("calendar_purged_rev") or 0)
             await usersettings.patch(db, uid, {"calendar_purged_rev": max(purged, int(rev))})
     await db.execute(delete(CalObject).where(CalObject.deleted_at < cutoff))
@@ -678,7 +687,7 @@ async def subtask_counts(db: AsyncSession, user_id: int, uids: list[str]) -> dic
         func.count().filter(and_(CalObject.status != "COMPLETED", CalObject.completed_at.is_(None)))).where(
         CalObject.user_id == user_id, CalObject.kind == "task", CalObject.deleted_at.is_(None),
         CalObject.parent_uid.in_(uids)).group_by(CalObject.parent_uid))).all()
-    return {r[0]: (int(r[1]), int(r[2])) for r in rows}
+    return {uid: (int(total), int(open_)) for uid, total, open_ in rows if uid is not None}
 
 
 # ---------------- reads ----------------
@@ -925,8 +934,8 @@ async def delta(db: AsyncSession, user_id: int, p: Any, cursor: int, limit: int,
     live_events = [o for o in live_objs if o.kind == "event" and not (
         all_cols.get(o.collection_id) and all_cols[o.collection_id].deleted_at)]
     insts_of = await _instances_many(db, live_events, window_from, window_to, user_tz)
-    for _, t, row in page:
-        if t == "c":
+    for _, _, row in page:
+        if isinstance(row, CalCollection):
             if row.deleted_at is not None:
                 out["deleted_collections"].append({"calendar_id": row.id, "url": row.href})
             else:
@@ -1004,7 +1013,7 @@ def _inst_when(at: datetime, occurrence: str | None, all_day: bool, user_tz: tzi
 
 
 async def mark_collection_rev(db: AsyncSession, coll: CalCollection) -> None:
-    coll.rev = text("nextval('cal_rev_seq')")
+    coll.rev = _next_rev()
     coll.updated_at = datetime.now(UTC)
     await db.flush()
 

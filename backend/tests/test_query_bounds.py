@@ -4,6 +4,8 @@ skipped every pending change."""
 
 import pytest
 
+pytestmark = pytest.mark.db_user
+
 BAD = [
     "/api/v1/changes?since=0&limit=-1",
     "/api/v1/changes?since=0&limit=0",

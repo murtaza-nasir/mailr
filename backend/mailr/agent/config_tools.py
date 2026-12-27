@@ -529,10 +529,12 @@ async def manage_filter(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
         if existing:
             undo = _undo("PATCH", f"/rules/{existing.id}", {**base, "apply_existing": False})
     elif action == "delete":
+        assert existing is not None
         lines = [f"Matches: {existing.query}"]
         undo = _undo("POST", "/rules", {"name": existing.name, "query": existing.query, "actions": existing.actions,
                                         "enabled": existing.enabled, "stop": existing.stop})
     elif action == "apply":
+        assert existing is not None
         lines = [f"Run on existing mail: {existing.query}"]
     else:
         raise ToolError("action must be create, update, delete or apply")
@@ -648,7 +650,10 @@ async def manage_label(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
 
 async def _custom_layout_ids(ctx: ToolCtx) -> set[str]:
     user = await ctx.db.get(User, ctx.p.user_id)
-    return {x.get("id") for x in (user.settings or {}).get("inbox_layouts") or [] if isinstance(x, dict)}
+    if user is None:
+        return set()
+    return {lid for x in (user.settings or {}).get("inbox_layouts") or []
+            if isinstance(x, dict) and isinstance(lid := x.get("id"), str)}
 
 
 @tool("update_settings",
@@ -680,7 +685,7 @@ async def manage_layout(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
     from mailr.core import layouts
 
     user = await ctx.db.get(User, ctx.p.user_id)
-    settings = dict(user.settings or {})
+    settings = dict((user.settings if user is not None else None) or {})
     custom = [x for x in settings.get("inbox_layouts") or [] if isinstance(x, dict)]
     action = args.get("action")
     lid = str(args.get("layout_id") or "").strip()

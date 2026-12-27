@@ -103,6 +103,8 @@ export default function NotesApp() {
   const cardW = narrow ? 150 : theme.id === 'desk' ? 220 : 240
   const gap = narrow ? 8 : 14
   const open = route?.open ?? null
+  // The whole store: with a narrower subscription, a household member's tick on a shared list did
+  // not stay checked (the open editor depends on this page rendering on every change of the store).
   const ui = useNotesUI()
   const shownNote = useNote(open)
   useDocumentTitle(open ? shownNote.data?.title || tr('common.note') : null, tr('common.notes'))

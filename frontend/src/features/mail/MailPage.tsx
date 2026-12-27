@@ -11,8 +11,8 @@ import { LazyConversationView as ConversationView, preloadReader } from '../conv
 import { useInboxCount } from '../layout/inboxCount'
 import { useMailAccounts } from '../layout/accounts'
 import { inboxNavCounts } from '../../lib/inboxCount'
-import { AttachmentsView } from './AttachmentsView'
-// Pages of their own (Mail → Screener, Clean up, Subscriptions) load when first opened.
+// Pages of their own (Mail → Attachments, Screener, Clean up, Subscriptions) load when first opened.
+const AttachmentsView = lazy(() => import('./AttachmentsView').then((m) => ({ default: m.AttachmentsView })))
 const ScreenerView = lazy(() => import('./ScreenerView').then((m) => ({ default: m.ScreenerView })))
 const CleanupView = lazy(() => import('./CleanupView').then((m) => ({ default: m.CleanupView })))
 const SubscriptionsView = lazy(() => import('./SubscriptionsView').then((m) => ({ default: m.SubscriptionsView })))
@@ -55,7 +55,9 @@ export function MailPage() {
   if (view === 'attachments' && !convId) {
     return (
       <ErrorBoundary>
-        <AttachmentsView q={q} />
+        <Suspense fallback={null}>
+          <AttachmentsView q={q} />
+        </Suspense>
       </ErrorBoundary>
     )
   }

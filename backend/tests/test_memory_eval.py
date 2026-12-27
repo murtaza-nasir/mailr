@@ -15,6 +15,8 @@ from sqlalchemy import delete
 from mailr.db import sessionmaker
 from mailr.models import ModelEndpoint, User
 
+pytestmark = pytest.mark.db_user
+
 
 async def _principal(user_id):
     from mailr.core.auth import ALL_SCOPES, Principal

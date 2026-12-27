@@ -27,11 +27,12 @@ import { ImportanceMarker, LabelChip } from '../../components/bits'
 import { attachmentKind } from '../../lib/safeText'
 import { NudgeChip } from './NudgeChip'
 import { SignalChips } from './SignalChips'
-import { RecordingChip } from '../speakr/MailCard'
+import { RecordingChip } from '../speakr/RecordingChip'
 import type { RowHandlers } from './ConversationRow'
 import { t } from '../../i18n'
 import { baseView } from '../../lib/views'
-import { useArchiveSlot } from '../../lib/rowArchive'
+import { archiveSlot, useArchiveContext, type ArchiveContext } from '../../lib/rowArchive'
+import { useListRowEnv } from './rowEnv'
 import { arrowStep } from '../../lib/rtl'
 import { FOCUSABLE } from '../../hooks/useModalFocus'
 
@@ -190,25 +191,22 @@ export function useRowA11y({ focused, selected, tabStop, rowIndex, gone = false,
   }
 }
 
-/** The row's quick actions (ACT mail.archive, mail.move, mail.untrash, mail.delete, mail.read,
- *  mail.unread, mail.snooze @web.list): Archive, or Move to Inbox on a row outside the Inbox
- *  (lib/rowArchive.ts), or Restore in Trash; Delete; Mark as read or unread; Snooze. The buttons
- *  run the list's handlers, so the undo toasts and the keys are those of every other surface.
- *  `btn` is the class of each button (the theme's size). */
-export function RowQuickActions({ c, view, labelsById, onAction, onSnooze, btn = 'icon-btn' }: {
+interface RowQuickActionsProps {
   c: ConversationSummary
   view: string
   labelsById: Map<number, Label>
   onAction: RowHandlers['onAction']
   onSnooze: RowHandlers['onSnooze']
   btn?: string
-}) {
+}
+
+function RowQuickActionsView({ c, view, labelsById, onAction, onSnooze, btn = 'icon-btn', archiveCtx }: RowQuickActionsProps & { archiveCtx: ArchiveContext }) {
   const snoozeRef = useRef<HTMLButtonElement>(null)
   const unread = c.unread_count > 0
   const inTrash = baseView(view) === 'trash'
   const archived = !c.label_ids.some((id) => labelsById.get(id)?.role === 'inbox')
   // Archive or Move to Inbox by the row's own state (lib/rowArchive.ts); Trash and Spam keep theirs.
-  const slot = useArchiveSlot([c], view, labelsById)
+  const slot = archiveSlot([c], view, labelsById, archiveCtx)
   const offerInbox = slot === 'inbox' || (slot === 'keep' && archived && baseView(view) !== 'inbox')
   return (
     <>
@@ -244,6 +242,22 @@ export function RowQuickActions({ c, view, labelsById, onAction, onSnooze, btn =
       </button>
     </>
   )
+}
+
+function RowQuickActionsStandalone(props: RowQuickActionsProps) {
+  const archiveCtx = useArchiveContext()
+  return <RowQuickActionsView {...props} archiveCtx={archiveCtx} />
+}
+
+/** The row's quick actions (ACT mail.archive, mail.move, mail.untrash, mail.delete, mail.read,
+ *  mail.unread, mail.snooze @web.list): Archive, or Move to Inbox on a row outside the Inbox
+ *  (lib/rowArchive.ts), or Restore in Trash; Delete; Mark as read or unread; Snooze. The buttons
+ *  run the list's handlers, so the undo toasts and the keys are those of every other surface.
+ *  `btn` is the class of each button (the theme's size). */
+export function RowQuickActions(props: RowQuickActionsProps) {
+  const env = useListRowEnv()
+  if (env) return <RowQuickActionsView {...props} archiveCtx={env.archiveCtx} />
+  return <RowQuickActionsStandalone {...props} />
 }
 
 /**

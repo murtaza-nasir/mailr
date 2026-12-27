@@ -121,9 +121,10 @@ test('settings: a new scheme recolours scheme labels; old colours convert only a
   await expect(page.getByRole('button', { name: 'Convert my labels…' })).toHaveCount(0)
 })
 
-test('screenshots of the picker in light and dark for two themes', async ({ page, seeded }) => {
+test.describe('label picker screenshots', () => {
   test.skip(!SHOTS, 'set LABEL_SHOTS=<dir> to save the screenshots')
-  mkdirSync(SHOTS!, { recursive: true })
+  test('screenshots of the picker in light and dark for two themes', async ({ page, seeded }) => {
+    mkdirSync(SHOTS!, { recursive: true })
   await setColor(page.request, seeded.labels['E2E Label'], '@default/teal/3')
   await setColor(page.request, seeded.labels['E2E Other'], '@default/orange/2')
   const c = await conv(page.request, 'E2E Reply to me')
@@ -154,4 +155,5 @@ test('screenshots of the picker in light and dark for two themes', async ({ page
       }
     }
   }
+  })
 })

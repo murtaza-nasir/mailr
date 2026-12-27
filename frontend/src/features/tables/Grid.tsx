@@ -82,7 +82,7 @@ export function Grid({ table, columns, data, spec, canEdit, onOpenRow, onSpec, o
   const [menu, setMenu] = useState<{ x: number; y: number; row: string; col: string } | null>(null)
   const [colMenu, setColMenu] = useState<{ col: Column; anchor: HTMLElement } | null>(null)
   const [footMenu, setFootMenu] = useState<{ col: Column; anchor: HTMLElement } | null>(null)
-  const [scrollTop, setScrollTop] = useState(0)
+  const [scrollRow, setScrollRow] = useState(0)
   const [height, setHeight] = useState(600)
   const [askPaste, setAskPaste] = useState<{ rows: { id?: string; cells: Record<string, string> }[]; added: number } | null>(null)
   const [widths, setWidths] = useState<Record<string, number>>({})
@@ -92,19 +92,28 @@ export function Grid({ table, columns, data, spec, canEdit, onOpenRow, onSpec, o
   const refs = data.refs ?? {}
 
   const byId = useMemo(() => new Map(data.rows.map((r) => [r.id, r])), [data.rows])
-  const lines: Line[] = useMemo(() => {
+  const { lines, rowToLine } = useMemo(() => {
     const out: Line[] = []
+    const r2l: number[] = []
     let i = 0
     if (data.groups) {
       for (const g of data.groups) {
         out.push({ kind: 'group', key: g.key, label: g.label, count: g.count, footers: g.footers })
         for (const id of g.rows) {
           const row = byId.get(id)
-          if (row) out.push({ kind: 'row', row, idx: i++ })
+          if (row) {
+            r2l.push(out.length)
+            out.push({ kind: 'row', row, idx: i++ })
+          }
         }
       }
-    } else for (const row of data.rows) out.push({ kind: 'row', row, idx: i++ })
-    return out
+    } else {
+      for (const row of data.rows) {
+        r2l.push(out.length)
+        out.push({ kind: 'row', row, idx: i++ })
+      }
+    }
+    return { lines: out, rowToLine: r2l }
   }, [data.groups, data.rows, byId])
   const rowLines = useMemo(() => lines.filter((l): l is Extract<Line, { kind: 'row' }> => l.kind === 'row').map((l) => l.row), [lines])
   const nRows = rowLines.length
@@ -142,7 +151,7 @@ export function Grid({ table, columns, data, spec, canEdit, onOpenRow, onSpec, o
     return () => ro.disconnect()
   }, [])
 
-  const lineOfRow = useCallback((r: number) => lines.findIndex((l) => l.kind === 'row' && l.idx === r), [lines])
+  const lineOfRow = useCallback((r: number) => rowToLine[r] ?? -1, [rowToLine])
   const scrollTo = useCallback((r: number) => {
     const el = scroller.current
     if (!el) return
@@ -458,8 +467,10 @@ export function Grid({ table, columns, data, spec, canEdit, onOpenRow, onSpec, o
     const w0 = widthOf(col)
     let w = w0
     const move = (ev: PointerEvent) => {
-      w = Math.max(60, Math.min(1200, w0 + (ev.clientX - x0) * dirSign()))
-      setWidths((s) => ({ ...s, [col.id]: w }))
+      const next = Math.round(Math.max(60, Math.min(1200, w0 + (ev.clientX - x0) * dirSign())))
+      if (next === w) return
+      w = next
+      setWidths((s) => (s[col.id] === w ? s : { ...s, [col.id]: w }))
     }
     const up = () => {
       window.removeEventListener('pointermove', move)
@@ -488,8 +499,8 @@ export function Grid({ table, columns, data, spec, canEdit, onOpenRow, onSpec, o
 
   // ---------------------------------------------------------------- drawing
 
-  const first = Math.max(0, Math.floor(scrollTop / ROW_H) - OVERSCAN)
-  const last = Math.min(lines.length, Math.ceil((scrollTop + height) / ROW_H) + OVERSCAN)
+  const first = Math.max(0, scrollRow - OVERSCAN)
+  const last = Math.min(lines.length, scrollRow + Math.ceil(height / ROW_H) + 1 + OVERSCAN)
   const visible = lines.slice(first, last)
   const rangeN = range ? normRange(range) : null
   const conflictFor = (row: string, col: string) => conflict && conflict.row === row && conflict.col === col
@@ -510,7 +521,7 @@ export function Grid({ table, columns, data, spec, canEdit, onOpenRow, onSpec, o
       <div ref={scroller} className="tb-grid" role="grid" aria-label={table.name} aria-rowcount={nRows + 1} aria-colcount={nCols} tabIndex={0}
         aria-multiselectable data-testid="table-grid"
         onKeyDown={onKey}
-        onScroll={(e) => setScrollTop((e.target as HTMLElement).scrollTop)}
+        onScroll={(e) => setScrollRow(Math.floor((e.target as HTMLElement).scrollTop / ROW_H))}
         onCopy={(e) => {
           if (editing) return
           e.preventDefault()

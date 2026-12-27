@@ -2,6 +2,7 @@
 the browser's as "web" (before, both were recorded as "session")."""
 from datetime import UTC, datetime, timedelta
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
@@ -9,6 +10,8 @@ from sqlalchemy import select
 from mailr.core.auth import create_session
 from mailr.db import sessionmaker
 from mailr.models import ReminderState, User
+
+pytestmark = pytest.mark.db_user
 
 
 @pytest_asyncio.fixture

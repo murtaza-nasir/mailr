@@ -1,6 +1,14 @@
 // A day with an optional time of day, as the date-and-time field edits it (fields.tsx).
-import { gridInstant } from './geometry'
-import { minutesOfDay, toISODate, todayISO, type ISODate } from '../../lib/dates'
+import { addDaysISO, fromZoned, minutesOfDay, parseISODate, toISODate, todayISO, type ISODate } from '../../lib/dates'
+
+/** The UTC instant for `minutes` into `day` in `zone`. Kept here so date-time fields do not
+ *  statically import the full calendar layout geometry module. */
+export function gridInstant(day: ISODate, minutes: number, zone: string, later = false): Date {
+  const extra = Math.floor(minutes / 1440)
+  const m = minutes - extra * 1440
+  const { year, month, day: d } = parseISODate(addDaysISO(day, extra))
+  return fromZoned({ year, month, day: d, hour: Math.floor(m / 60), minute: m % 60 }, zone, later ? 'later' : 'compatible')
+}
 
 export interface DayTime {
   day: ISODate | null

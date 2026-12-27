@@ -6,10 +6,9 @@
 
 import { assistantNameNow } from '../rail/assistant/useAssistantName'
 import { AlarmClock, AlarmClockPlus, ArrowLeft, BellOff, Bot, CalendarClock, CalendarDays, Check, CircleCheck, ClipboardList, ExternalLink, StickyNote } from 'lucide-react'
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
-import { useSettings } from '../../api/hooks'
-import { resolveDatePrefs, formatTime } from '../../lib/dates'
+import { formatTime } from '../../lib/dates'
 import { offsetLabel, offsets } from '../../lib/quickChoices'
 import { overdueText, type SheetSpec } from '../../lib/whenSheet'
 import { describe, join } from '../tasks/when'
@@ -18,17 +17,13 @@ import { FullPicker, WhenSheet } from './WhenSheet'
 import { LastTime } from '../speakr/LastTime'
 import { openAsk, reminderAbout, useAskTarget } from '../ask/askStore'
 import '../ask/ask.css'
-import { useMorningHour, type ReminderActions } from './api'
+import { useReminderPrefs, type ReminderActions } from './api'
 import { anchorOf, GENERIC_TITLE, recordPath, started, whenLine, type ReminderItem } from './logic'
 import { t } from '../../i18n'
 
-type Mode = 'actions' | 'snooze' | 'offset' | 'reschedule'
+export { useReminderPrefs }
 
-export function useReminderPrefs() {
-  const s = useSettings() as unknown as { timezone?: string; week_start?: number | string; time_format?: string }
-  const morningHour = useMorningHour()
-  return useMemo(() => ({ ...resolveDatePrefs(s), morningHour }), [s, morningHour])
-}
+type Mode = 'actions' | 'snooze' | 'offset' | 'reschedule'
 
 export function ReminderSheet({ item, actions, onDone, onOpen, counter, nav: navSlot, initialMode }: {
   item: ReminderItem

@@ -56,9 +56,16 @@ test('Older twice in a row moves one page at a time', async ({ page }) => {
   await older.click()
   await older.click({ force: true }) // at once, while page 2 loads
   await expect(range).toContainText(/^(6–10|11–15) of /)
-  // Whichever page it is, its rows are the server's rows for that place in the list.
-  const [first] = (await range.innerText()).match(/\d+/)!.map(Number)
+  // Whichever page it settles on (6–10 or 11–15), its rows must match the server's rows for that range.
   const r = await page.request.get('/api/v1/conversations', { params: { view: 'inbox', limit: 200 } })
-  const want = ((await r.json()).items as { id: number }[]).slice(first - 1, first + 4).map((c) => c.id)
-  await expect.poll(async () => page.locator('[data-mail-list] .conv-row[data-id]').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-id'))))).toEqual(want)
+  const allIds = ((await r.json()).items as { id: number }[]).map((c) => c.id)
+  await expect.poll(async () => {
+    const m = (await range.innerText()).match(/(\d+)–(\d+) of /)
+    if (!m) return { ok: false, first: 0, got: [] as number[], want: [] as number[] }
+    const first = Number(m[1])
+    const last = Number(m[2])
+    const got = await page.locator('[data-mail-list] .conv-row[data-id]').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-id'))))
+    const want = allIds.slice(first - 1, last)
+    return { ok: (first === 6 || first === 11) && got.length === want.length && got.every((id, i) => id === want[i]), first, got, want }
+  }).toMatchObject({ ok: true })
 })

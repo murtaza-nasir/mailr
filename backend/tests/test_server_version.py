@@ -3,7 +3,11 @@ GET /me carries it for the web's help menu and the phone's Settings."""
 
 from importlib.metadata import version
 
+import pytest
+
 from mailr.config import get_settings, server_version
+
+pytestmark = pytest.mark.db_user
 
 
 def test_release_wins_without_its_v(monkeypatch):

@@ -253,19 +253,9 @@ def _maybe_prune() -> None:
 
 def sniff(data: bytes) -> str | None:
     """The image type by magic bytes, for the allowed types only."""
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if data[:6] in (b"GIF87a", b"GIF89a"):
-        return "image/gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    if data[4:8] == b"ftyp":
-        head = data[8:64]
-        if b"avif" in head or b"avis" in head:
-            return "image/avif"
-    return None
+    from mailr.core.images import sniff_raster
+
+    return sniff_raster(data, allow_avif=True)
 
 
 def dimensions(data: bytes, ctype: str) -> tuple[int | None, int | None]:

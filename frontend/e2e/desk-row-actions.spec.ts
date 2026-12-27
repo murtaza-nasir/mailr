@@ -158,10 +158,11 @@ test('desk: no quick actions on the two-line rows of a phone or a narrow list', 
   await expect(page.locator('.d-actions')).toHaveCount(0)
 })
 
-test('desk: screenshots of the quick actions', async ({ page }) => {
+test.describe('desk quick-action screenshots', () => {
   const dir = process.env.DESK_SHOTS
   test.skip(!dir, 'DESK_SHOTS=<dir> takes the matrix')
-  test.setTimeout(600_000)
+  test('desk: screenshots of the quick actions', async ({ page }) => {
+    test.setTimeout(600_000)
   const c = await conv(page.request, 'E2E Delete me')
   const t = (await (await page.request.get('/api/v1/me')).json()).csrf
   await page.request.post('/api/v1/conversations/actions', { headers: t ? { 'X-CSRF-Token': t } : {}, data: { ids: [c.id], action: 'archive' } })
@@ -207,4 +208,5 @@ test('desk: screenshots of the quick actions', async ({ page }) => {
       }
     }
   }
+  })
 })

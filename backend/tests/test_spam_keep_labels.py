@@ -241,6 +241,7 @@ async def test_gmail_keeps_its_labels_on_reported_spam(monkeypatch):
 
     class FakeSession:
         client = FakeClient()
+        conn = client
 
         async def call(self, fn, *a, **kw):
             return fn(*a, **kw)

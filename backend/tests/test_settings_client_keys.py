@@ -18,6 +18,8 @@ from mailr.api.auth_routes import CLIENT_SETTINGS, ROUTED_SETTINGS
 from mailr.db import sessionmaker
 from mailr.models import User
 
+pytestmark = pytest.mark.db_user
+
 ROOT = Path(__file__).resolve().parents[2]
 
 # A valid value other than the default for every setting, as the route stores it.

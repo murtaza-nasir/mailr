@@ -114,6 +114,6 @@ class SyncContext:
 REGISTRY: dict[str, type[MailConnector]] = {}
 
 
-def register(cls: type[MailConnector]) -> type[MailConnector]:
+def register[T: type[MailConnector]](cls: T) -> T:
     REGISTRY[cls.kind] = cls
     return cls

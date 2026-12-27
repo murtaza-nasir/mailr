@@ -1,7 +1,7 @@
 import { setLocalPictures, setSenderPictures } from '../../lib/avatars'
 import { resolveDatePrefs, setClockSetting, setUserZone, todayISO } from '../../lib/dates'
 import { Plane } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router'
 import { setCsrf } from '../../api/client'
 import { rememberAppPath } from '../../lib/routes'
@@ -23,10 +23,15 @@ import { useRestoreDrafts } from '../compose/useRestoreDrafts'
 import { loginNext } from '../compose/ComposeLink'
 import { useMailtoLinks } from '../compose/mailtoLinks'
 import { ConnectionBanner, useReconnect } from './ConnectionBanner'
-import { ImportProgress } from '../onboarding/ImportProgress'
-import { SetupCard, setupCardPlace } from '../onboarding/SetupCard'
+const ImportProgress = lazy(() => import('../onboarding/ImportProgress').then((m) => ({ default: m.ImportProgress })))
+const SetupCard = lazy(() => import('../onboarding/SetupCard').then((m) => ({ default: m.SetupCard })))
 import { setAppNavigate } from '../../lib/appNav'
-import { InstallBanner, InstallSheet } from '../pwa/InstallGuide'
+import { useInstall } from '../../lib/pwa'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { PHONE_QUERY } from '../../lib/breakpoints'
+const installGuide = () => import('../pwa/InstallGuide')
+const InstallBanner = lazy(() => installGuide().then((m) => ({ default: m.InstallBanner })))
+const InstallSheet = lazy(() => installGuide().then((m) => ({ default: m.InstallSheet })))
 import { PendingChip, PendingSheet } from '../pwa/PendingChanges'
 import { PhoneChrome } from '../pwa/PhoneChrome'
 import { Quiet } from '../pwa/Quiet'
@@ -132,6 +137,8 @@ function Shell() {
 
   const theme = useThemeCode((s) => s.defs[themeId])
   const setup = (settings.onboarding as { status?: string } | undefined)?.status
+  const narrowPhone = useMediaQuery(PHONE_QUERY)
+  const installGuideOpen = useInstall((s) => s.guideOpen)
 
   // The setup guide is a page of its own, without the theme's frame (features/onboarding).
   if (location.pathname.startsWith('/setup')) {
@@ -147,16 +154,30 @@ function Shell() {
   // frame stays, so the list never shows without its theme's look.
   if (!theme) return <AppSkeleton />
 
+  const showSetupCard = (location.pathname === '/' || location.pathname.startsWith('/mail')) && me.identities.length === 0 && setup !== 'done' && setup !== 'dismissed'
+
   return (
     <>
     <SkipLink />
     <theme.Shell>
-      {setupCardPlace(location.pathname) && <SetupCard />}
-      <ImportProgress />
+      {showSetupCard && (
+        <Suspense fallback={null}>
+          <SetupCard />
+        </Suspense>
+      )}
+      {me.identities.length > 0 && (
+        <Suspense fallback={null}>
+          <ImportProgress />
+        </Suspense>
+      )}
       <ConnectionBanner />
       <Quiet>
         <PendingChip />
-        {location.pathname.startsWith('/mail/') && !/^\/mail\/[^/]+\/[^/]+/.test(location.pathname) && <InstallBanner />}
+        {narrowPhone && location.pathname.startsWith('/mail/') && !/^\/mail\/[^/]+\/[^/]+/.test(location.pathname) && (
+          <Suspense fallback={null}>
+            <InstallBanner />
+          </Suspense>
+        )}
       </Quiet>
       <AwayBanner />
       {/* Keyed on the app (mail, calendar, …): leaving a crashed app clears its error. */}
@@ -166,7 +187,11 @@ function Shell() {
       <RecordingSheetSlot />
       <Quiet>
         <PhoneChrome />
-        <InstallSheet />
+        {installGuideOpen && (
+          <Suspense fallback={null}>
+            <InstallSheet />
+          </Suspense>
+        )}
         <PendingSheet />
       </Quiet>
     </theme.Shell>

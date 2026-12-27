@@ -16,6 +16,8 @@ from mailr.core.auth import ALL_SCOPES, Principal
 from mailr.db import sessionmaker
 from mailr.models import ApiToken, User
 
+pytestmark = pytest.mark.db_user
+
 
 def _long(n=60):
     return [(i * 10.0, "Dana" if i % 2 else "Evan", f"Point number {i} about the course redesign.") for i in range(n)]

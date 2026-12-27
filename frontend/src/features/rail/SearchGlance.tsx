@@ -4,85 +4,22 @@
 // Mail operators that mean a person pass through as `with:`; other mail-only operators drop out.
 // ACT event.search @web.list, ACT task.search @web.list, ACT note.search @web.list
 
-import { useQuery } from '@tanstack/react-query'
 import { CalendarDays, CircleCheck, ListChecks, StickyNote, Table2 } from 'lucide-react'
-import { Fragment, type ReactNode } from 'react'
+import { Fragment, useMemo, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { api } from '../../api/client'
-import { qk } from '../../api/hooks'
-import { formatDate, formatTime, parseISO, isISODate } from '../../lib/dates'
+import { useSettings } from '../../api/hooks'
+import { formatDate, formatTime, parseISO, isISODate, resolveDatePrefs } from '../../lib/dates'
 import { calendarSearchPath, eventPath, notePath, notesPath, tableRoutePath, taskPath, taskSearchPath } from '../../lib/routes'
-import { useNoteSearchAll } from '../notes/api'
-import { useDatePrefs } from '../tasks/api'
-import { isDone } from '../tasks/model'
 import type { GlanceGroup } from '../search/scope'
+import { toCalendarQuery, useGlance } from './searchGlanceQuery'
 import './panels.css'
 import { t as tr } from '../../i18n'
 
-const PERSON = /^-?(from|to|cc|bcc|with):/i
-const DROP = /^-?(in|label|is|has|category|filename|larger|smaller|older_than|newer_than|after|before|subject|list|deliveredto|rfc822msgid|size|recording):/i
-
-/** A mail query as a calendar query: free words and quoted phrases stay, people become `with:`. */
-export function toCalendarQuery(q: string): string {
-  const parts = q.match(/-?\w+:"[^"]*"|-?\w+:\S+|"[^"]*"|\S+/g) ?? []
-  const out: string[] = []
-  for (const p of parts) {
-    if (PERSON.test(p)) {
-      const neg = p.startsWith('-')
-      const v = p.slice(p.indexOf(':') + 1)
-      if (v) out.push(`${neg ? '-' : ''}with:${v}`)
-    } else if (!DROP.test(p) && !/^(OR|AND)$/.test(p)) out.push(p)
-  }
-  return out.join(' ').trim()
-}
-
-interface Hit {
-  kind: 'event' | 'task'
-  uid: string
-  summary: string
-  start?: string
-  end?: string | null
-  all_day?: boolean
-  occurrence?: string
-  location?: string
-  due?: string | null
-  status?: string
-  completed?: boolean
-  calendar_color?: string | null
-  color?: string | null
-}
-
-function useHits(q: string, kind: 'event' | 'task') {
-  const query = kind === 'task' ? `${q} -is:done` : q  // i18n-ignore: search operator, not prose
-  return useQuery<Hit[]>({
-    queryKey: [...qk.calendar.search(query), kind],
-    queryFn: async ({ signal }) => {
-      const r = await api.get<{ items: Hit[] }>('/calendar/search', { q: query, kind, limit: 3 }, signal)
-      return (r.items ?? []).filter((h) => (kind === 'task' ? !isDone({ status: h.status ?? '', completed: h.completed } as never) : true)).slice(0, 3)
-    },
-    enabled: !!q,
-    staleTime: 30_000,
-    retry: false,
-  })
-}
-
-/** The groups' hits for a mail query (shared with the mail list, which says "No mail matches" when
- * only these have hits). */
-export function useGlance(q: string, enabled = true) {
-  const cq = enabled ? toCalendarQuery(q) : ''
-  const ev = useHits(cq, 'event')
-  const tk = useHits(cq, 'task')
-  const nt = useNoteSearchAll(cq, 3, !!cq)
-  const events = ev.data ?? []
-  const tasks = tk.data ?? []
-  const notes = (nt.data?.notes ?? []).slice(0, 3)
-  // Tables share the Notes section: the top 3 of both.
-  const tables = (nt.data?.tables ?? []).slice(0, Math.max(0, 3 - notes.length))
-  return { cq, events, tasks, notes, tables, total: events.length + tasks.length + notes.length + tables.length }
-}
+export { toCalendarQuery, useGlance }
 
 export function SearchGlance({ q, order = ['notes', 'events', 'tasks'] }: { q: string; order?: GlanceGroup[] }) {
-  const prefs = useDatePrefs()
+  const s = useSettings() as unknown as { timezone?: string; week_start?: number | string; time_format?: string }
+  const prefs = useMemo(() => resolveDatePrefs(s), [s])
   const { cq, events, tasks, notes, tables, total } = useGlance(q)
   if (!cq || !total) return null
   const when = (s: string | null | undefined, allDay?: boolean) => {

@@ -113,6 +113,8 @@ fun ShareTaskScreen(g: AppGraph, draft: TaskDraft, morningHour: Int, done: (Stri
                 try {
                     val r = g.calendar.createTask(s.draft())
                     done(context.getString(if (r == WriteResult.QUEUED) R.string.tasks_share_queued else R.string.tasks_share_added))
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     saving = false
                     Toast.makeText(context, e.userMessage(), Toast.LENGTH_LONG).show()

@@ -60,6 +60,7 @@ import io.github.murtazanasir.mailr.data.api.CalendarEvent
 import io.github.murtazanasir.mailr.data.api.ApiException
 import io.github.murtazanasir.mailr.data.api.shownDetail
 import io.github.murtazanasir.mailr.ui.components.EmptyState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.time.ZoneId
 
@@ -96,8 +97,7 @@ fun CalendarSearch(vm: CalendarViewModel, collections: List<CalendarCollection>,
         if (q.isBlank()) { results = null; return@LaunchedEffect }
         delay(300)
         loading = true
-        try { results = vm.search(q.trim()) } catch (x: ApiException) { error = x.shownDetail() } catch (x: Exception) { error = searchFailed }
-        loading = false
+        try { results = vm.search(q.trim()) } catch (x: CancellationException) { throw x } catch (x: ApiException) { error = x.shownDetail() } catch (x: Exception) { error = searchFailed } finally { loading = false }
     }
     fun open(e: CalendarEvent) { vm.prefs.addRecent(q); onOpen(e) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {

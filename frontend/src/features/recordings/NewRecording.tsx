@@ -10,6 +10,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, Check, Mic, Pause, Play, Square, Trash2, Upload, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { BlockedImage } from '../../lib/markdownImages'
@@ -339,14 +340,17 @@ function ParticipantsField({ value, onChange, disabled }: { value: string[]; onC
 
 /** The bar a minimised recording shows at the bottom of the window. */
 export function RecorderBar() {
-  const s = useRecorder()
+  const s = useRecorder(useShallow((st) => ({
+    dialog: st.dialog, phase: st.phase, elapsedMs: st.elapsedMs,
+    title: st.form.title, level: st.level, set: st.set,
+  })))
   const live = s.phase === 'recording' || s.phase === 'paused'
   if (s.dialog || (!live && s.phase !== 'stopped' && s.phase !== 'uploading')) return null
   return (
     <div className={`rx-bar ${s.phase}`} role="region" aria-label={tr('recordings.newRecording.recordingInProgress')} data-testid="recorder-bar">
       {live ? <span className={`rx-dot${s.phase === 'paused' ? ' paused' : ''}`} aria-hidden /> : <Check size={16} aria-hidden />}
       <span className="rx-bar-clock">{clock(s.elapsedMs)}</span>
-      <span className="rx-bar-title">{s.form.title || (live ? tr('common.recording') : tr('recordings.newRecording.recordingReadyToUpload'))}</span>
+      <span className="rx-bar-title">{s.title || (live ? tr('common.recording') : tr('recordings.newRecording.recordingReadyToUpload'))}</span>
       {live && <LevelMeter level={s.level} bars={8} live={s.phase === 'recording'} />}
       {s.phase === 'recording' && <button type="button" className="icon-btn sm" aria-label={tr('common.pause')} data-tip={tr('common.pause')} onClick={() => recorder.pause()}><Pause size={16} /></button>}
       {s.phase === 'paused' && <button type="button" className="icon-btn sm" aria-label={tr('common.resume')} data-tip={tr('common.resume')} onClick={() => recorder.resume()}><Play size={16} /></button>}

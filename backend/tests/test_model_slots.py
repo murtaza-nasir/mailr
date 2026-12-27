@@ -11,6 +11,8 @@ import pytest
 
 from mailr.intel import slots
 
+pytestmark = pytest.mark.db_user
+
 WAIT = 10.0
 
 

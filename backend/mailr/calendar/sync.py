@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.calendar import builtin, dav, ical, mirror, sync_errors
@@ -395,6 +395,8 @@ async def _diff_collections(connector_id: int, infos: list[dav.CollectionInfo], 
     out: dict[str, int] = {}
     async with session_scope() as db:
         conn = await db.get(Connector, connector_id)
+        if conn is None:
+            return out
         rows = {c.href: c for c in await mirror.collections_of(db, [connector_id], include_deleted=True)}
         changed: list[int] = []
         for info in infos:
@@ -467,8 +469,10 @@ async def _sync_collection(client: dav.DavClient, coll_id: int, info: dav.Collec
     started = datetime.now(UTC)
     async with session_scope() as db:
         coll = await db.get(CalCollection, coll_id)
+        if coll is None:
+            return False
         initial = coll.last_full_sync_at is None
-        due_full = full or initial or (coll.last_full_sync_at < started - FULL_EVERY)
+        due_full = full or initial or (coll.last_full_sync_at is not None and coll.last_full_sync_at < started - FULL_EVERY)
         unchanged = (not due_full and coll.sync_status not in ("error", "backoff") and (
             (info.sync_token and coll.sync_token == info.sync_token)
             or (not info.sync_token and info.ctag and coll.ctag == info.ctag)))
@@ -530,17 +534,21 @@ async def _sync_collection(client: dav.DavClient, coll_id: int, info: dav.Collec
         got = await client.multiget(info.href, fetch[i:i + BATCH])
         async with session_scope() as db:
             coll = await db.get(CalCollection, coll_id)
+            if coll is None:
+                return False
             ids: dict[str, list[int]] = {"event": [], "task": []}
             for href, etag, ics in got:
+                parsed = None
                 try:
-                    uid = ical.parse_resource(ics, user_tz).fields.get("uid") or href
+                    parsed = ical.parse_resource(ics, user_tz)
+                    uid = parsed.fields.get("uid") or href
                 except Exception:  # noqa: BLE001
                     uid = href
                 if not await uid_lock(db, coll.user_id, uid, wait=False):
                     skipped = True  # a writer has it; the next run sees the change again
                     continue
                 obj = await mirror.upsert_object(db, coll, href, etag, ics, user_tz=user_tz, me=me,
-                                                 skip_if_updated_after=started)
+                                                 skip_if_updated_after=started, parsed=parsed)
                 if obj is not None:
                     ids.setdefault(obj.kind, []).append(obj.id)
                     res.changed += 1
@@ -551,6 +559,8 @@ async def _sync_collection(client: dav.DavClient, coll_id: int, info: dav.Collec
     if removed:
         async with session_scope() as db:
             coll = await db.get(CalCollection, coll_id)
+            if coll is None:
+                return False
             rows = (await db.execute(select(CalObject).where(
                 CalObject.collection_id == coll_id, CalObject.href.in_(removed),
                 CalObject.deleted_at.is_(None)))).scalars().all()
@@ -567,6 +577,8 @@ async def _sync_collection(client: dav.DavClient, coll_id: int, info: dav.Collec
                         await record_change(db, coll.user_id, kind, kids, op="delete")
     async with session_scope() as db:
         coll = await db.get(CalCollection, coll_id)
+        if coll is None:
+            return False
         now = datetime.now(UTC)
         if incomplete:
             coll.fail_count = (coll.fail_count or 0) + 1
@@ -627,10 +639,16 @@ async def rematerialize(user_id: int, *, only_stale: bool = False) -> int:
             q = q.where(CalObject.recurring.is_(True), CalObject.expanded_until < datetime.now(UTC) + timedelta(days=700))
         ids = (await db.execute(q)).scalars().all()
     for i in range(0, len(ids), BATCH):
+        batch_ids = ids[i:i + BATCH]
         async with session_scope() as db:
-            for oid in ids[i:i + BATCH]:
-                obj = await db.get(CalObject, oid)
-                coll = await db.get(CalCollection, obj.collection_id) if obj else None
+            objs = {o.id: o for o in (await db.execute(
+                select(CalObject).where(CalObject.id.in_(batch_ids)))).scalars()}
+            cids = {o.collection_id for o in objs.values()}
+            colls = {c.id: c for c in (await db.execute(
+                select(CalCollection).where(CalCollection.id.in_(cids)))).scalars()} if cids else {}
+            for oid in batch_ids:
+                obj = objs.get(oid)
+                coll = colls.get(obj.collection_id) if obj is not None else None
                 if obj is None or coll is None:
                     continue
                 await mirror.upsert_object(db, coll, obj.href, obj.etag, obj.ics, user_tz=user_tz, me=me, force=True)
@@ -646,15 +664,30 @@ async def due_syncs() -> None:
             q = q.where(Connector.builtin.is_(False))
         rows = (await db.execute(q)).scalars().all()
         now = datetime.now(UTC)
+        eligible: list[tuple[Connector, dict[str, Any]]] = []
         for c in rows:
             if c.builtin and not await builtin.active(db, c):  # the group policy leaves this user out
                 continue
             st = (c.state or {}).get("caldav") or {}
             if st.get("auth_failed"):
                 continue
-            nxt = (await db.execute(select(CalCollection.next_sync_at).where(
-                CalCollection.connector_id == c.id, CalCollection.deleted_at.is_(None))
-                .order_by(CalCollection.next_sync_at.nulls_first()).limit(1))).scalar()
+            eligible.append((c, st))
+        if not eligible:
+            return
+        earliest: dict[int, datetime | None] = {}
+        for cid, mn, has_null in (await db.execute(
+            select(
+                CalCollection.connector_id,
+                func.min(CalCollection.next_sync_at),
+                func.bool_or(CalCollection.next_sync_at.is_(None)),
+            ).where(
+                CalCollection.connector_id.in_([c.id for c, _ in eligible]),
+                CalCollection.deleted_at.is_(None),
+            ).group_by(CalCollection.connector_id)
+        )).all():
+            earliest[cid] = None if has_null else mn
+        for c, st in eligible:
+            nxt = earliest.get(c.id)
             if st.get("initial_done") and nxt is not None and nxt > now:
                 continue
             await enqueue(db, "calendar.sync", {"connector_id": c.id}, user_id=c.user_id,

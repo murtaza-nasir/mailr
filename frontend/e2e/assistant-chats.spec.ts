@@ -235,19 +235,21 @@ test('a chat that cannot be read stays closed, and the open chat stays as it was
   await expect(page.getByTestId('chats')).toBeVisible()
 })
 
-for (const [scheme, theme] of [['dark', 'classic'], ['light', 'cards']] as const) {
-  test(`Chats screenshot: ${theme}, ${scheme}`, async ({ page }) => {
-    test.skip(!SHOTS, 'CHATS_SHOTS not set')
-    await page.emulateMedia({ colorScheme: scheme })
-    await fakeChats(page, { list: CHATS, deletes: [], replay: REPLAY })
-    await openAmbrose(page, theme)
-    await chatsButton(page).click()
-    await rows(page).first().click()
-    await chatsButton(page).click()
-    await expect(page.getByTestId('chats').locator('.chats-item.current')).toBeVisible()
-    await page.locator('.side-panel').screenshot({ path: `${SHOTS}/chats-${scheme}-${theme}.png` })
-  })
-}
+test.describe('chats screenshots', () => {
+  test.skip(!SHOTS, 'CHATS_SHOTS not set')
+  for (const [scheme, theme] of [['dark', 'classic'], ['light', 'cards']] as const) {
+    test(`Chats screenshot: ${theme}, ${scheme}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme })
+      await fakeChats(page, { list: CHATS, deletes: [], replay: REPLAY })
+      await openAmbrose(page, theme)
+      await chatsButton(page).click()
+      await rows(page).first().click()
+      await chatsButton(page).click()
+      await expect(page.getByTestId('chats').locator('.chats-item.current')).toBeVisible()
+      await page.locator('.side-panel').screenshot({ path: `${SHOTS}/chats-${scheme}-${theme}.png` })
+    })
+  }
+})
 
 // A list request that started before a rename and is answered after it (a search cleared right after
 // Enter) carries the old title; it must not put that title back (seen on a slow runner, 27 Oct 2026).

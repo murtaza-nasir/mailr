@@ -216,7 +216,7 @@ def day_of(col: Col, v: Any, tz: str) -> date | None:
         return datetime.fromisoformat(v["at"]).date()
 
 
-def sort_key(col: Col, v: Any, titles: dict[str, str]) -> Any:
+def sort_key(col: Col, v: Any, titles: dict[str, str], opt_idx: dict[str, int] | None = None) -> Any:
     t = col.type
     if t == "text":
         return v.casefold()
@@ -229,7 +229,7 @@ def sort_key(col: Col, v: Any, titles: dict[str, str]) -> Any:
     if t == "checkbox":
         return 1 if v else 0
     if t in ("select", "multi_select"):
-        idx = {o["id"]: i for i, o in enumerate(col.options)}
+        idx = opt_idx if opt_idx is not None else {o["id"]: i for i, o in enumerate(col.options)}
         ids = v if isinstance(v, list) else [v]
         return tuple(idx.get(i, 999) for i in ids)
     if t == "link":
@@ -255,18 +255,26 @@ class _Rev:
 def sort_rows(rows: list[Any], sort: list[dict[str, Any]], cols: dict[str, Col], titles: dict[str, str]) -> list[Any]:
     """Rows in the view's order: its keys (empty cells last whatever the direction), then the
     manual order. No keys: the manual order."""
+    specs: list[tuple[Col, bool, dict[str, int] | None]] = []
+    for k in sort:
+        c = cols.get(k["col"])
+        if c is None:
+            continue
+        opt_idx = {o["id"]: i for i, o in enumerate(c.options)} if c.type in ("select", "multi_select") else None
+        specs.append((c, k["dir"] == "desc", opt_idx))
+    if not specs:
+        return sorted(rows, key=lambda r: (r.order, r.id))
+
     def key(r: Any) -> tuple:
+        cells = r.cells or {}
         parts: list[Any] = []
-        for k in sort:
-            c = cols.get(k["col"])
-            if c is None:
-                continue
-            v = (r.cells or {}).get(c.col_id)
+        for c, desc, opt_idx in specs:
+            v = cells.get(c.col_id)
             if ty.is_empty(v):
                 parts.append((1, 0))
                 continue
-            sk = sort_key(c, v, titles)
-            parts.append((0, _Rev(sk) if k["dir"] == "desc" else sk))
+            sk = sort_key(c, v, titles, opt_idx)
+            parts.append((0, _Rev(sk) if desc else sk))
         parts.append((r.order, r.id))
         return tuple(parts)
 
@@ -340,7 +348,7 @@ def match(col: Col, f: dict[str, Any], v: Any, ctx: Ctx) -> bool:
     if empty:
         return op in ("ne", "is_not")
     if t in ("number", "currency"):
-        x = Decimal(v)
+        x = Decimal(str(v))
         if op == "between":
             lo, hi = (want if isinstance(want, list) else [want, want])[:2]
             return _num(lo) <= x <= _num(hi)
@@ -348,6 +356,8 @@ def match(col: Col, f: dict[str, Any], v: Any, ctx: Ctx) -> bool:
         return {"eq": x == w, "ne": x != w, "lt": x < w, "lte": x <= w, "gt": x > w, "gte": x >= w}[op]
     if t in ("date", "datetime"):
         d = day_of(col, v, ctx.tz)
+        if d is None:
+            return False
         if op in ("last_days", "next_days"):
             w = _num(want)
             n = min(max(int(w), 0), MAX_DAYS) if w.is_finite() else 0  # a view saved before the check
@@ -381,7 +391,8 @@ def filled_by_filters(filters: list[dict[str, Any]], cols: dict[str, Col], ctx: 
     fills Squat; a checked filter checks the box; a date "is" fills that date."""
     out: dict[str, Any] = {}
     for f in filters:
-        c = cols.get(f.get("col"))
+        col_key = f.get("col")
+        c = cols.get(col_key) if isinstance(col_key, str) else None
         if c is None:
             continue
         op, v = f["op"], f.get("value")
@@ -445,7 +456,7 @@ def aggregate(col: Col, agg: str, values: list[Any], ctx: Ctx) -> Any:
         if agg == "max":
             return ty.norm_decimal(max(nums))
     if t in ("date", "datetime"):
-        days = sorted(day_of(col, v, ctx.tz) for v in filled)
+        days = sorted(d for v in filled if (d := day_of(col, v, ctx.tz)) is not None)
         if not days:
             return None
         if agg == "earliest":
@@ -515,7 +526,8 @@ def group_rows(rows: list[Any], g: dict[str, Any], cols: dict[str, Col], ctx: Ct
                ) -> list[Group]:
     """Groups in their order (options in option order, dates ascending, empty last). A
     multi-select row shows in each of its groups."""
-    c = cols.get(g.get("col"))
+    col_key = g.get("col")
+    c = cols.get(col_key) if isinstance(col_key, str) else None
     if c is None:
         return [Group("", "", list(rows))]
     groups: dict[str, Group] = {}
@@ -534,12 +546,18 @@ def group_rows(rows: list[Any], g: dict[str, Any], cols: dict[str, Col], ctx: Ct
         elif c.type in ("select", "multi_select"):
             idx = {o["id"]: (i, o["name"]) for i, o in enumerate(c.options)}
             for oid in v if isinstance(v, list) else [v]:
+                if not isinstance(oid, str):
+                    continue
                 i, name = idx.get(oid, (999, ""))
                 groups.setdefault(oid, Group(oid, name, [], (0, i))).rows.append(r)
         elif c.type in ("date", "datetime"):
-            k, label, s = _bucket(day_of(c, v, ctx.tz), g.get("by") or "day")
+            d = day_of(c, v, ctx.tz)
+            if d is None:
+                empty.rows.append(r)
+                continue
+            k, label, s = _bucket(d, g.get("by") or "day")
             groups.setdefault(k, Group(k, label, [], (0, s))).rows.append(r)
-        elif c.type == "link":
+        elif c.type == "link" and isinstance(v, list) and v:
             k = ty.ref_key(v[0])
             groups.setdefault(k, Group(k, titles.get(k) or k, [], (0, (titles.get(k) or k).casefold()))).rows.append(r)
     out = sorted(groups.values(), key=lambda gr: gr.sort)

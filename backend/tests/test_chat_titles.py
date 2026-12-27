@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import pytest
 from helpers.agent import _drop_endpoint, _endpoint, _events, _text_turn, fake_llm  # noqa: F401
 
 from mailr.agent import chat_title
 from mailr.intel import llm
+
+pytestmark = pytest.mark.db_user
 
 
 def test_clean_keeps_a_short_title_only():

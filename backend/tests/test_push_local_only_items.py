@@ -5,9 +5,13 @@ The same kinds of item without the mark stay ordinary."""
 
 import uuid
 
+import pytest
+
 from mailr.core import push
 from mailr.db import sessionmaker
 from mailr.models import CalCollection, CalObject, Connector, SpeakrRecording
+
+pytestmark = pytest.mark.db_user
 
 
 async def _cal(db, user_id, data_class):

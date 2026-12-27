@@ -15,12 +15,14 @@ import type { Attachment, Message } from '../../api/types'
 import { Spinner } from '../../components/bits'
 import { toast, toastError } from '../../stores/ui'
 import { FollowUpButtons } from './actions'
-import { speakrKeys, transcribeAttachment, useLinkedConversations, useMailCard, useRecordingHits, useRecordingList, useSpeakrStatus, type Recording } from './api'
+import { speakrKeys, transcribeAttachment, useMailCard, useRecordingHits, useRecordingList, useSpeakrStatus, type Recording } from './api'
 import { fmtDuration, fmtT, isMedia, recordingQuery } from './format'
 import { useRecordingSheet } from './store'
 import './speakr.css'
 import { t, dateLocale } from '../../i18n'
 import { clockOpts } from '../../lib/dates'
+
+export { RecordingChip } from './RecordingChip'
 
 function whenOf(r: Recording): string {
   const v = r.meeting_date ?? r.created_at
@@ -100,18 +102,6 @@ export function TranscribeButton({ m, a }: { m: Message; a: Attachment }) {
       aria-label={t('speakr.mailCard.transcribeInSpeakr', { filename: a.filename })} data-tip={t('speakr.mailCard.transcribeInSpeakr2')}>
       {busy ? <Spinner small /> : <Mic />}
     </button>
-  )
-}
-
-// ACT recording.search @web.list (the list chip)
-export function RecordingChip({ id }: { id: number }) {
-  const status = useSpeakrStatus()
-  const linked = useLinkedConversations(!!status.data?.connected)
-  if (!linked.data?.has(id)) return null
-  return (
-    <span className="chip-mini rec-chip" data-tip={t('speakr.mailCard.linkedToARecording')} aria-label={t('speakr.mailCard.linkedToARecording')} data-testid="recording-chip">
-      <Play size={10} aria-hidden />
-    </span>
   )
 }
 

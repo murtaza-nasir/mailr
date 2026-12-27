@@ -6,7 +6,8 @@
 // ACT event.search @web.calendar, ACT task.search @web.tasks, ACT note.search @web.notes (the box pre-scoped to the app)
 
 import { ArrowLeft, ChevronDown, Clock, Folder, Search, SlidersHorizontal, Tag, X } from 'lucide-react'
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useLabels, usePeople } from '../../api/hooks'
 import { Avatar } from '../../components/bits'
@@ -17,7 +18,7 @@ import { mailPath, viewAccount } from '../../lib/views'
 import { scopeToAccount } from '../../lib/search'
 import { useMailAccounts } from '../layout/accounts'
 import { useTasksUI } from '../tasks/store'
-import { AdvancedSearchForm } from './AdvancedSearchForm'
+const AdvancedSearchForm = lazy(() => import('./AdvancedSearchForm').then((m) => ({ default: m.AdvancedSearchForm })))
 import { IN_FOLDERS, lastToken, matchNames, operatorValue, operatorWord } from './operatorSuggest'
 import { appScopeOf, SCOPES, scopeLabel, useSearchResults, type SearchScope } from './scope'
 import { t as tr } from '../../i18n'
@@ -73,7 +74,7 @@ export function SearchBar() {
   const nav = useNavigate()
   const path = location.pathname
   const app = appScopeOf(path)
-  const results = useSearchResults()
+  const results = useSearchResults(useShallow((s) => ({ scope: s.scope, set: s.set })))
   // Inside an account's own folder a mail search stays in that account (account:<address>; the
   // results show it as a chip that takes it out). ACT mail.search_account @web.list
   const { byId } = useMailAccounts()
@@ -325,14 +326,16 @@ export function SearchBar() {
         // The suggestions are a listbox; the search options form is not.
         <div className="search-panel" id={panelId} role={adv ? undefined : 'listbox'} aria-label={adv ? undefined : tr('common.search')}>
           {adv ? (
-            <AdvancedSearchForm
-              initialQuery={value}
-              onSearch={(q) => submit(q, scope === 'all' ? 'all' : 'mail')}
-              onCreateFilter={(q) => {
-                setAdv(false)
-                nav(`/settings/mail/filters?new=${encodeURIComponent(q)}`)
-              }}
-            />
+            <Suspense fallback={null}>
+              <AdvancedSearchForm
+                initialQuery={value}
+                onSearch={(q) => submit(q, scope === 'all' ? 'all' : 'mail')}
+                onCreateFilter={(q) => {
+                  setAdv(false)
+                  nav(`/settings/mail/filters?new=${encodeURIComponent(q)}`)
+                }}
+              />
+            </Suspense>
           ) : (
             suggestions.map((s, i) => (
               <button

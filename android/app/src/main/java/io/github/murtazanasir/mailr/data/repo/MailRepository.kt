@@ -386,6 +386,8 @@ class MailRepository(val api: MailrApi, private val db: MailrDb) {
         else api.conversationAction(req, key)
         invalidate()
         true
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         false
     }

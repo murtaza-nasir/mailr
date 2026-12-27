@@ -1,3 +1,7 @@
+
+import pytest
+
+pytestmark = pytest.mark.db_user
 # ACT-SURFACES: api
 """The colours (`ui_accent`): {preset, seed, harmony}, checked on save
 (ACT settings.colours_preset, ACT settings.colours_custom).

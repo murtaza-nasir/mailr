@@ -9,10 +9,13 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import pytest
 from sqlalchemy import text
 
 from mailr.db import sessionmaker
 from mailr.models import AssistantProfile, User
+
+pytestmark = pytest.mark.db_user
 
 API = "/api/v1"
 

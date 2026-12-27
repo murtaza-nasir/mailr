@@ -15,9 +15,6 @@ import type { Message } from '../../api/types'
 import { MenuItem, MenuSep } from '../../components/Popover'
 import { notePath } from '../../lib/routes'
 import { toast } from '../../stores/ui'
-import { noteFromEmail } from '../notes/actions'
-import { runUndo } from '../notes/api'
-import { refreshLinked } from '../notes/LinkedPanel'
 import { t } from '../../i18n'
 
 export interface CreateFromHandlers {
@@ -46,6 +43,11 @@ export function CreateFromChoices({ convId, message, online = true, onClose, onF
     const sel = window.getSelection()?.toString().trim() || null
     onClose()
     try {
+      const [{ noteFromEmail }, { runUndo }, { refreshLinked }] = await Promise.all([
+        import('../notes/actions'),
+        import('../notes/api'),
+        import('../notes/LinkedPanel'),
+      ])
       const { note, undo } = await noteFromEmail(qc, convId, sel, kind)
       refreshLinked(qc)
       const undoChoice = undo ? { secondaryLabel: t('common.undo'), onSecondary: () => void runUndo(qc, undo).then(() => refreshLinked(qc)) } : {}

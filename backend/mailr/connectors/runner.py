@@ -64,6 +64,8 @@ class RunnerContext(SyncContext):
         async with session_scope() as db:
             row = await db.get(Connector, self.connector_id)
             user = await db.get(User, self.user_id)
+            if user is None:
+                raise RuntimeError(f"user {self.user_id} not found")
             store = await user_store(db, user)
             res = await ingest_raw(db, store, raw, IngestOptions(connector=row, **kw))
             m = res.message
@@ -74,7 +76,7 @@ class RunnerContext(SyncContext):
                 await apply_provider_state(db, store, m, roles=kw.get("roles", []),
                                            label_names=kw.get("label_names", []),
                                            keywords=kw.get("keywords", {}), category=category,
-                                           provider=row.name)
+                                           provider=row.name if row is not None else None)
             elif category and not res.duplicate and not m.category:
                 m.category = None if category == "primary" else category
                 await db.flush()
@@ -155,6 +157,8 @@ class RunnerContext(SyncContext):
             n = 0
             for mid in rows:
                 m = await db.get(Message, mid)
+                if m is None:
+                    continue
                 refs = all_refs(m.upstream)
                 keep = [r for r in refs if not (r.get("folder") == folder and int(r.get("uidvalidity") or -1) == int(old_uidvalidity)
                                                 and str(r.get("connector")) == str(self.connector_id))]
@@ -202,6 +206,8 @@ class RunnerContext(SyncContext):
         await self.ensure_lease()
         async with session_scope() as db:
             user = await db.get(User, self.user_id)
+            if user is None:
+                return
             store = await user_store(db, user)
             touched: set[int] = set()
             pending = await _pending_write_backs(db, self.connector_id)
@@ -215,7 +221,8 @@ class RunnerContext(SyncContext):
                 changed = {k: v for k, v in flags.items() if getattr(m, k) != v}
                 if changed:
                     await store.set_keywords([m], **changed)
-                    touched.add(m.conversation_id)
+                    if m.conversation_id is not None:
+                        touched.add(m.conversation_id)
                 ls = u.get("label_state")
                 if ls is not None:
                     ids = set(await _label_ids(db, store, self.user_id, ls["roles"], ls["label_names"]))
@@ -225,7 +232,8 @@ class RunnerContext(SyncContext):
                     target = sorted((current - (owned - keep_local)) | ids)
                     if target != sorted(current):
                         await store.replace_labels([m], target, db)
-                        touched.add(m.conversation_id)
+                        if m.conversation_id is not None:
+                            touched.add(m.conversation_id)
                         # Moved to Spam upstream: the classifier's labels come off (labels never
                         # apply to spam; intel/classify.py withdraw_labels).
                         from mailr.intel.classify import withdraw_if_moved_to_spam
@@ -242,6 +250,8 @@ class RunnerContext(SyncContext):
         async with session_scope() as db:
             row = await db.get(Connector, self.connector_id)
             user = await db.get(User, self.user_id)
+            if user is None:
+                return 0
             store = await user_store(db, user)
             for m, uid in await self._messages_for_uids(db, folder, uidvalidity, list(updates)):
                 if m.local_change_at is not None:
@@ -249,7 +259,7 @@ class RunnerContext(SyncContext):
                 u = updates[uid]
                 if await apply_provider_state(db, store, m, roles=u["roles"], label_names=u["label_names"],
                                               keywords=u["keywords"], category=u.get("category"),
-                                              provider=row.name):
+                                              provider=row.name if row is not None else None):
                     n += 1
         return n
 
@@ -262,6 +272,8 @@ class RunnerContext(SyncContext):
         await self.ensure_lease()
         async with session_scope() as db:
             user = await db.get(User, self.user_id)
+            if user is None:
+                return
             store = await user_store(db, user)
             touched: set[int] = set()
             for m, uid in await self._messages_for_uids(db, folder, uidvalidity, uids):
@@ -278,7 +290,8 @@ class RunnerContext(SyncContext):
                 m.upstream = up
                 if ids:
                     await store.set_labels([m], add=[], remove=ids, db=db)
-                touched.add(m.conversation_id)
+                if m.conversation_id is not None:
+                    touched.add(m.conversation_id)
             await db.flush()
             await threading.refresh(db, self.user_id, [c for c in touched if c])
 
@@ -298,6 +311,8 @@ class RunnerContext(SyncContext):
             if not rows:
                 return 0
             user = await db.get(User, self.user_id)
+            if user is None:
+                return 0
             store = await user_store(db, user)
             trash = await store.role_label(db, "trash")
             n = 0
@@ -539,11 +554,12 @@ async def _run_connector_leased(cid: int, lease: _Lease | None = None) -> None:
             ctx.lease = lease
             uid = row.user_id
         try:
-            if not ctx.state.get("initial_done") and hasattr(conn, "sync_once") and row.kind != "file":
+            sync_once: Any = getattr(conn, "sync_once", None)
+            if not ctx.state.get("initial_done") and sync_once is not None and row.kind != "file":
                 sem = _initial_per_user.setdefault(uid, asyncio.Semaphore(1))
                 await ctx.set_status("syncing", "Waiting for other imports to finish…")
                 async with sem, _initial_global:
-                    await conn.sync_once(ctx)
+                    await sync_once(ctx)
             await conn.run(ctx)
             return
         except (asyncio.CancelledError, LeaseLost):

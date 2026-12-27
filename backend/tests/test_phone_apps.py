@@ -20,6 +20,8 @@ from mailr.core import apk, appversion, phone_apps
 from mailr.db import sessionmaker
 from mailr.models import AuditLog
 
+pytestmark = pytest.mark.db_user
+
 API = "/api/v1"
 
 

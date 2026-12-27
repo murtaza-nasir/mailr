@@ -11,9 +11,14 @@ import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { useNavigate } from 'react-router'
 import { Popover, useAnchor } from '../../components/Popover'
 import { mailPath } from '../../lib/views'
-// The approvals list (with the assistant's approval cards) loads when the bell first opens.
+// The approvals and reminders lists load when the bell or triage first opens.
 const ApprovalsSection = lazy(() => import('../approvals/ApprovalsSection').then((m) => ({ default: m.ApprovalsSection })))
 const ApprovalHistory = lazy(() => import('../approvals/ApprovalHistory').then((m) => ({ default: m.ApprovalHistory })))
+const remindersModule = () => import('../reminders/RemindersSection')
+const ReminderBanner = lazy(() => remindersModule().then((m) => ({ default: m.ReminderBanner })))
+const ReminderSheetInPlace = lazy(() => remindersModule().then((m) => ({ default: m.ReminderSheetInPlace })))
+const RemindersSection = lazy(() => remindersModule().then((m) => ({ default: m.RemindersSection })))
+const Triage = lazy(() => import('../reminders/Triage').then((m) => ({ default: m.Triage })))
 import { useApprovals } from '../approvals/approvals'
 import { clearApprovalFocus, useApprovalFocus, type ApprovalFocus } from '../approvals/focus'
 import { appNavigate } from '../../lib/appNav'
@@ -21,8 +26,6 @@ import { ACCOUNTS_PATH, noOutgoingServer, notSent, plainSendError, useActiveOutb
 import { useActiveReminders, useReminderUI } from '../reminders/api'
 import { stackOrder } from '../reminders/logic'
 import { ReminderHost } from '../reminders/ReminderHost'
-import { ReminderBanner, ReminderSheetInPlace, RemindersSection } from '../reminders/RemindersSection'
-import { Triage } from '../reminders/Triage'
 import { waitingLabel } from './label'
 import './waiting.css'
 import { t } from '../../i18n'
@@ -68,11 +71,16 @@ export function WaitingBell({ className = 'icon-btn' }: { className?: string }) 
     show(el && r && r.width > 0 ? el : new DOMRect(window.innerWidth - 12, 48, 0, 0))
   }, [request, show])
 
+  const triageOpen = useReminderUI((s) => !!s.triage)
   const current = sheet ? reminders.find((r) => r.key === sheet) : null
   return (
     <>
       <ReminderHost />
-      <Triage />
+      {triageOpen && (
+        <Suspense fallback={null}>
+          <Triage />
+        </Suspense>
+      )}
       <button
         ref={btn}
         type="button"
@@ -96,7 +104,9 @@ export function WaitingBell({ className = 'icon-btn' }: { className?: string }) 
       </button>
       <Popover anchor={bell.anchor} open={bell.open} onClose={close} placement="bottom-end" role="dialog" label={t('waiting.waitingBell.waitingForYou')} className="wb-pop rm-tray" minWidth={360}>
         {current ? (
-          <ReminderSheetInPlace item={current} onBack={() => setSheet(null)} onLeave={close} />
+          <Suspense fallback={null}>
+            <ReminderSheetInPlace item={current} onBack={() => setSheet(null)} onLeave={close} />
+          </Suspense>
         ) : history ? (
           <div className="wb-body">
             <div className="wb-scroll">
@@ -132,13 +142,17 @@ function WaitingBody({ target, reminders, failed, empty, onOpenReminder, onHisto
       <header className="wb-head">
         <b>{t('waiting.waitingBell.waitingForYou')}</b>
       </header>
-      <ReminderBanner />
+      <Suspense fallback={null}>
+        <ReminderBanner />
+      </Suspense>
       <div className="wb-scroll">
         <Suspense fallback={null}>
           <ApprovalsSection target={target} onLeave={onLeave} />
         </Suspense>
         <NotSentSection rows={failed} onOutbox={() => go(mailPath('outbox'))} />
-        <RemindersSection items={reminders} onOpen={onOpenReminder} onLeave={onLeave} />
+        <Suspense fallback={null}>
+          <RemindersSection items={reminders} onOpen={onOpenReminder} onLeave={onLeave} />
+        </Suspense>
         {empty && !target && (
           <div className="rm-empty wb-empty">
             <Bell size={28} aria-hidden />

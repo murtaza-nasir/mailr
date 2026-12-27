@@ -8,8 +8,9 @@ import { useSettings, useUpdateSettings } from '../../api/hooks'
 import type { Settings } from '../../api/types'
 import { resolveDatePrefs, type DatePrefs, type Weekday } from '../../lib/dates'
 import { isCalendarView, type CalendarView } from '../../lib/routes'
-import { DEFAULT_WORK_DAYS } from './geometry'
 import { useMorningHour } from '../reminders/api'
+
+const DEFAULT_WORK_DAYS = [1, 2, 3, 4, 5]
 
 /** Account settings the app reads. W3's settings tab writes them; absent keys use these defaults. */
 export interface CalSettings {
