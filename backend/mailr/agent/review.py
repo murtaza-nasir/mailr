@@ -407,6 +407,9 @@ async def review_job(payload: dict[str, Any], jctx) -> None:
                 r = await db.get(MailReview, rid, with_for_update=False)
                 if r is None:
                     return
+                from mailr.core import account_state
+
+                await account_state.wait_while_off(db, r.user_id)  # resumes when the account is on again
                 if r.status == "stopping":
                     r.status = "stopped"
                     await _notify(db, r)

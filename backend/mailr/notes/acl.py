@@ -3,7 +3,8 @@
 A note or a table is seen by:
 - its owner (`owner`);
 - the members of its owning group (`edit`; its creator, while a member, at `share`, so someone in the
-  group can bring other people in);
+  group can bring other people in; once the creator is deleted nobody is at `share` by making it,
+  `maker_id`);
 - the users it is shared with directly, at their row's level, unless they left it;
 - the members of the groups it is shared with, at the best of those levels, unless they have a row
   of their own: a user's own row wins over their groups' rows (as in calendar sharing), so a user
@@ -18,7 +19,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import and_, exists, false, or_, select
+from sqlalchemy import and_, exists, false, func, or_, select
 
 from mailr.core.access import effective_groups
 from mailr.models import User
@@ -49,8 +50,21 @@ def shared_level(user: User, acl: list[list[Any]], gs: list[str] | None = None) 
     own = next((r for r in acl if r[0] == "user" and str(r[1]) == me), None)
     if own is not None:
         return "none" if own[3] or own[2] not in SHARE_LEVELS else own[2]
-    gs = set(gs if gs is not None else effective_groups(user))
-    return best("none", *[r[2] for r in acl if r[0] == "group" and r[1] in gs and not r[3] and r[2] in SHARE_LEVELS])
+    folded = _fold(gs if gs is not None else effective_groups(user))
+    return best("none", *[r[2] for r in acl if r[0] == "group" and str(r[1]).lower() in folded and not r[3]
+                          and r[2] in SHARE_LEVELS])
+
+
+def _fold(groups: Any) -> set[str]:
+    """Group names compare without regard to letter case (core/idp.py)."""
+    return {str(g).lower() for g in groups or ()}
+
+
+def maker_id(obj: Any) -> int | None:
+    """The person who made a group-owned item and has the maker's rights (share level, delete, Move
+    out of the group, turning Local models only off). None once they were deleted: the member who
+    then holds its version store (`created_by`) is an ordinary member."""
+    return None if getattr(obj, "maker_left", False) else obj.created_by
 
 
 def level(user: User, obj: Any, acl: list[list[Any]] | None = None) -> str:
@@ -59,8 +73,8 @@ def level(user: User, obj: Any, acl: list[list[Any]] | None = None) -> str:
         return "owner"
     gs = effective_groups(user)
     base = "none"
-    if obj.owner_group is not None and obj.owner_group in gs and not getattr(user, "disabled", False):
-        base = "share" if obj.created_by == user.id else "edit"
+    if obj.owner_group is not None and obj.owner_group.lower() in _fold(gs) and not getattr(user, "disabled", False):
+        base = "share" if maker_id(obj) == user.id else "edit"
     return best(base, shared_level(user, acl if acl is not None else acl_of(obj), gs))
 
 
@@ -71,13 +85,14 @@ def visible(user: User, kind: str, model: Any) -> Any:
     on = and_(s.item_kind == kind, s.item_id == model.id)
     me = and_(on, s.principal_kind == "user", s.principal == str(user.id))
     conds = [model.owner_user_id == user.id]
+    gs = sorted(_fold(gs))
     if gs:
-        conds.append(model.owner_group.in_(gs))
+        conds.append(func.lower(model.owner_group).in_(gs))
     if not getattr(user, "disabled", False):
         conds.append(exists(select(s.id).where(me, s.left_at.is_(None), s.level.in_(SHARE_LEVELS))))
         if gs:
             conds.append(and_(~exists(select(s.id).where(me)),
-                              exists(select(s.id).where(on, s.principal_kind == "group", s.principal.in_(gs),
+                              exists(select(s.id).where(on, s.principal_kind == "group", func.lower(s.principal).in_(gs),
                                                         s.left_at.is_(None)))))
     return or_(*conds) if conds else false()
 
@@ -86,11 +101,11 @@ def shared_since(user: User, kind: str, since: Any) -> Any:
     """The ids of the items of `kind` shared with `user`, or with one of their groups, after `since`
     (a select for `.in_()`): the phone's delta sync lists them even when the item itself did not
     change."""
-    gs = effective_groups(user)
+    gs = sorted(_fold(effective_groups(user)))
     s = NoteShare
     who = and_(s.principal_kind == "user", s.principal == str(user.id))
     if gs:
-        who = or_(who, and_(s.principal_kind == "group", s.principal.in_(gs)))
+        who = or_(who, and_(s.principal_kind == "group", func.lower(s.principal).in_(gs)))
     return select(s.item_id).where(s.item_kind == kind, s.created_at > since, who)
 
 
@@ -99,6 +114,23 @@ async def rows(db: Any, kind: str, item_id: int) -> list[list[Any]]:
     return [[r.principal_kind, r.principal, r.level, r.left_at is not None]
             for r in (await db.execute(select(NoteShare).where(NoteShare.item_kind == kind,
                                                                NoteShare.item_id == item_id))).scalars()]
+
+
+async def history_since(db: Any, user: User, kind: str, obj: Any) -> Any:
+    """For a view-only sharee, the time the item was shared with them: their history (a note's
+    versions; a table's changes, deleted rows and deleted columns) starts there, so what was removed
+    before the share stays private. None for everyone else."""
+    if level(user, obj) != "view":
+        return None
+    gs = sorted(_fold(effective_groups(user)))
+    s = NoteShare
+    found = (await db.execute(select(s.principal_kind, s.created_at).where(
+        s.item_kind == kind, s.item_id == obj.id, s.left_at.is_(None),
+        (s.principal_kind == "user") & (s.principal == str(user.id))
+        | ((s.principal_kind == "group") & func.lower(s.principal).in_(gs or [""]))))).all()
+    own = [r.created_at for r in found if r.principal_kind == "user"]
+    times = own or [r.created_at for r in found]
+    return min(times) if times else None
 
 
 async def audience(db: Any, kind: str, obj: Any) -> list[int]:

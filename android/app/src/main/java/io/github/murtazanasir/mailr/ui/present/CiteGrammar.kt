@@ -39,8 +39,8 @@ object CiteGrammar {
     /** A note: its id (letters and digits), and after "#" one of its items. */
     private val NOTE = Regex("""^([A-Za-z0-9]{2,40})(?:#([A-Za-z0-9-]{1,64}))?$""")
 
-    /** One marker: `[[body]]`, or a legacy `[c:12]`, `[event:uid]`, `[task:uid]` that is not a Markdown link's text. */
-    val MARKER = Regex("""([ \t]*)(?:\[\[((?:(?!\]\]|\[\[)[^\n]){0,500})\]\]|\[(c:\d{1,12}|(?:event|task):[^\]\s]{1,300})\](?!\())""")
+    /** One marker: `[[body]]`, or a legacy `[c:12]`, `[event:uid]`, `[task:uid]`, `[note:id]`, `[table:id]` that is not a Markdown link's text. */
+    val MARKER = Regex("""([ \t]*)(?:\[\[((?:(?!\]\]|\[\[)[^\n]){0,500})\]\]|\[(c:\d{1,12}|(?:event|task|note|table):[^\]\s]{1,300})\](?!\())""")
     private val OPEN = Regex("""[ \t]*\[\[\s*[A-Za-z]+\s*:[^\]\n]{0,500}$""")
     private val PARTIAL = Regex("""[ \t]*\[\[?[^\]\n]{0,500}$""")
 

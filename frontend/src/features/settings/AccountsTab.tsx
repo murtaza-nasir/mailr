@@ -668,7 +668,7 @@ export function PasswordSection() {
   if (me && me.sign_in && !me.sign_in.password)
     return (
       <Section title={t('settings.groups.changePassword')}>
-        <p className="muted" style={{ margin: 0 }} data-testid="no-password">{t('settings.accountsTab.noPasswordHere')}</p>
+        <p className="muted" style={{ margin: 0 }} data-testid="no-password">{me.sign_in.ldap ? t('settings.accountsTab.passwordInDirectory') : t('settings.accountsTab.noPasswordHere')}</p>
       </Section>
     )
   return <PasswordForm />

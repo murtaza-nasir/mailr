@@ -470,3 +470,30 @@ async def test_free_busy_only_group_calendar(family):
     assert r.status_code == 200, r.text
     await groups.reconcile()
     assert not _named(await _sync(users["bob"]), "Rota")
+
+
+async def test_members_without_a_calendar_of_their_own_see_the_group_calendars(family):
+    """With Mailr calendars given by group and no policy giving alice and bob one, they still see
+    their group's calendars, and nothing of their own home (calendar/builtin.mode_for "groups")."""
+    from mailr.db import sessionmaker
+
+    group, users, clients = family
+    async with sessionmaker()() as db:
+        await builtin.set_instance_enabled(db, True, "groups")
+        await db.commit()
+    r = await clients["admin"].post(f"{API}/admin/calendars/groups", json={
+        "group": group, "name": "Family", "color": "#2E7D32", "access": "write"})
+    assert r.status_code == 200, r.text
+    async with sessionmaker()() as db:
+        assert await builtin.mode_for(db, await db.get(type(users["alice"]), users["alice"].id)) == "groups"
+        assert not await builtin.shown_for(db, users["carol"].id)
+    cals = await _sync(users["alice"])
+    assert [c["name"] for c in cals] == ["Family"], [c["name"] for c in cals]
+    r = await clients["alice"].post(f"{API}/calendar/events", json={
+        "summary": "Picnic", "start": "2026-11-21T12:00:00Z", "end": "2026-11-21T14:00:00Z",
+        "calendar": cals[0]["url"]})
+    assert r.status_code == 200, r.text
+    bob = await _sync(users["bob"])
+    assert [c["name"] for c in bob] == ["Family"]
+    r = await clients["bob"].get(f"{API}/calendar/agenda", params={"from": "2026-11-21", "to": "2026-11-22"})
+    assert any(e["summary"] == "Picnic" for e in r.json()["events"]), r.json()

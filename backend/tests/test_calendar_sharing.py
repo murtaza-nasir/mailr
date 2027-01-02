@@ -24,6 +24,7 @@ from sqlalchemy import delete, select
 
 from mailr.calendar import builtin, dav, groups, sharing
 from mailr.db import sessionmaker
+from mailr.i18n import ApiError
 from mailr.models import CalCollection, Connector, Job, User
 
 API = "/api/v1"
@@ -283,9 +284,9 @@ async def test_share_change_stop_and_the_sharees_marks(acl, app):
         # Ann's own calendar now says nothing about sharing; refusals.
         with pytest.raises(sharing.SharingError):
             await sharing.set_level(db, a, coll, ann.id, "view")  # the owner
-        with pytest.raises(sharing.SharingError) as e:
+        with pytest.raises(ApiError) as e:  # the same answer as for someone the sharer may not pick
             await sharing.set_level(db, a, coll, 999999999, "view")
-        assert e.value.status == 404
+        assert (e.value.status_code, e.value.code) == (404, "sharing.no_such_person")
         await sharing.set_policy(db, "nobody")
         with pytest.raises(sharing.SharingError) as e:
             await sharing.set_level(db, a, coll, cal.id, "view")
@@ -333,11 +334,11 @@ async def test_resharing_needs_the_share_level(acl, app):
             await sharing.set_level(db, b, mine, bob.id, "view")
         with pytest.raises(sharing.SharingError):
             await sharing.set_level(db, b, mine, ann.id, "view")
-        # The policy applies to the person re-sharing.
+        # The policy applies to the person re-sharing: someone outside it reads as no such person.
         await sharing.set_policy(db, "groups")
-        with pytest.raises(sharing.SharingError) as e:
+        with pytest.raises(ApiError) as e:
             await sharing.set_level(db, b, mine, dee.id, "view")
-        assert e.value.status == 403
+        assert (e.value.status_code, e.value.code) == (404, "sharing.no_such_person")
         await db.rollback()
 
 

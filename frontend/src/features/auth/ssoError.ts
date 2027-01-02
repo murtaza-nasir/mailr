@@ -29,6 +29,14 @@ export function ssoErrorText(error: string | null, code: string | null): string 
       return t('auth.loginPage.ssoErrors.linkedElsewhere')
     case 'auth.account_disabled':
       return t('auth.loginPage.ssoErrors.accountDisabled')
+    case 'auth.group_not_allowed':
+      return t('auth.loginPage.ssoErrors.groupNotAllowed')
+    case 'auth.groups_overage':
+      return t('auth.loginPage.ssoErrors.groupsOverage')
+    case 'auth.groups_unavailable':
+      return t('auth.loginPage.ssoErrors.groupsUnavailable')
+    case 'auth.domain_not_allowed':
+      return t('auth.loginPage.ssoErrors.domainNotAllowed')
     case 'auth.oidc_not_configured':
       return t('auth.loginPage.ssoErrors.notConfigured')
     default:

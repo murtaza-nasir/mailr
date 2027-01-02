@@ -11,7 +11,7 @@ import { liveCounts } from './liveState'
 import { qk } from './hooks'
 import { CHANGE_KEYS } from './queryKeys'
 import { convSlug } from '../lib/pubid'
-import { toast } from '../stores/ui'
+import { toast, useUI } from '../stores/ui'
 import { mailPath } from '../lib/views'
 import { safeText } from '../lib/safeText'
 import { applyServerCounts, type SidebarCounts } from '../features/layout/sidebarCounts'
@@ -100,6 +100,9 @@ export interface ServerEvent {
 // The approval notifications this tab showed, by tag, so an approval decided anywhere closes its
 // notification here too (a page's own notifications are not in the worker's getNotifications()).
 const shownApprovals = new Map<string, Notification>()
+/** The open "… shared … with you · Open" toast of each note or table (by id): a "stopped sharing"
+ *  event for the same item closes it. */
+const shareToasts = new Map<string, number>()
 
 /** ACT approval.sync @web.notification: approvals that left pending (decided here or elsewhere,
  *  expired or withdrawn) lose their notifications, this tab's and the worker's. */
@@ -258,8 +261,19 @@ export function useLiveUpdates(enabled: boolean, assistantDesktop = true) {
             // Who sees a note or a table changed: the tables lists and the notices follow too.
             queue('tables')
             if (ev.what === 'unshared') {
-              noteUnshared(String(ev.id ?? ''), String(ev.by_name ?? t('api.events.theOwner')))
-              toast({ message: t('api.events.stoppedSharingWithYou', { string: String(ev.by_name ?? t('api.events.theOwner')), string2: String(ev.name ?? '') }), duration: 6000 })
+              const id = String(ev.id ?? '')
+              // The "shared with you · Open" toast of the same item would open nothing now.
+              const shared = shareToasts.get(id)
+              if (shared !== undefined) useUI.getState().dismissToast(shared)
+              shareToasts.delete(id)
+              if (ev.group) {
+                // Access through a group the person left (their groups changed): nobody stopped it.
+                noteUnshared(id, '')
+                toast({ message: t('api.events.noLongerSharedWithYou', { name: String(ev.name ?? '') }), duration: 6000 })
+              } else {
+                noteUnshared(id, String(ev.by_name ?? t('api.events.theOwner')))
+                toast({ message: t('api.events.stoppedSharingWithYou', { string: String(ev.by_name ?? t('api.events.theOwner')), string2: String(ev.name ?? '') }), duration: 6000 })
+              }
             }
           }
         }
@@ -326,7 +340,10 @@ export function useLiveUpdates(enabled: boolean, assistantDesktop = true) {
           // Someone shared a note or a table with this user (notes/sharing.py): a quiet toast, never
           // a desktop notification. The notes lists and the notice line refetch.
           const id = String(ev.id ?? '')
-          toast({ message: ev.title ?? t('api.events.aNoteWasSharedWith'), duration: 8_000, actionLabel: t('common.open'), onAction: () => appNavigate(id.startsWith('t') ? tableRoutePath(id) : notePath(id)) })
+          let tid = -1
+          tid = toast({ message: ev.title ?? t('api.events.aNoteWasSharedWith'), duration: 8_000, actionLabel: t('common.open'), onAction: () => appNavigate(id.startsWith('t') ? tableRoutePath(id) : notePath(id)),
+            onGone: () => { if (shareToasts.get(id) === tid) shareToasts.delete(id) } })
+          shareToasts.set(id, tid)
           void qc.invalidateQueries({ queryKey: ['notes'] })
           void qc.invalidateQueries({ queryKey: ['tables'] })
         } else if (ev.type === 'notification' && ev.kind === 'account') {

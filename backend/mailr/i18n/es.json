@@ -110,6 +110,7 @@
       "window_two_years": "El intervalo debe ser positivo y de un máximo de dos años.",
       "phone_read_only": "«{{name}}» muestra los horarios ocupados de tu teléfono y no se puede modificar aquí. Cambia el evento en el teléfono.",
       "shared_busy_read_only": "«{{name}}» está compartido contigo solo como disponibilidad. Solo su propietario puede cambiar sus eventos.",
+      "private_read_only": "Este es un evento privado. Solo el propietario del calendario puede ver o cambiar sus detalles.",
       "phone_limit": "Como máximo {{max}} calendarios del teléfono",
       "phone_needs_allow": "Según una regla, las actualizaciones de calendarios del teléfono requieren aprobación; permítelas para este token en Ajustes → Agentes y API → Permisos.",
       "rule_invalid": "«{{rule}}» no es una regla de repetición válida.",
@@ -137,6 +138,9 @@
       "api_key_again": "Introduce la clave de API de nuevo para probar una URL diferente.",
       "cannot_delete_self": "No puedes eliminarte a ti mismo.",
       "cannot_demote_self": "No puedes degradar ni desactivar tu propia cuenta.",
+      "not_linked_sso": "Esta cuenta no está vinculada al inicio de sesión único.",
+      "cannot_unlink_self": "No puedes desvincular el inicio de sesión único de tu propia cuenta.",
+      "sso_link_by_signin": "Una cuenta solo se vincula al inicio de sesión único al iniciar sesión.",
       "egress_from_env": "El proxy de salida está configurado en el entorno del servidor (MAILR_IMAGE_PROXY_EGRESS).",
       "list_models_failed": "No se pudo listar los modelos: {{error}}",
       "local_only_needs_local": "El correo solo local requiere un punto de conexión local.",
@@ -146,7 +150,8 @@
       "public_address_first": "Introduce primero la dirección pública.",
       "speakr_address": "La dirección de Speakr debe empezar por https:// (o http:// en una red privada).",
       "speakr_needs_sso": "La conexión al iniciar sesión requiere inicio de sesión único en este servidor de Mailr.",
-      "endpoint_name_taken": "ya existe un endpoint de modelo llamado {{name}}"
+      "endpoint_name_taken": "ya existe un endpoint de modelo llamado {{name}}",
+      "password_in_directory": "Esta cuenta inicia sesión con la contraseña del directorio; establece la contraseña en el directorio."
     },
     "accounts": {
       "account_not_found": "Cuenta no encontrada",
@@ -227,7 +232,16 @@
       "email_unverified_link": "Tu proveedor de inicio de sesión no ha verificado esta dirección de correo. Pide a un administrador que vincule la cuenta.",
       "linked_to_other_signin": "Esta cuenta de Mailr está vinculada a otro inicio de sesión.",
       "signup_unverified": "Esta cuenta de Mailr se creó mediante registro y su dirección nunca se verificó. Pide a un administrador que la vincule.",
-      "account_disabled": "Esta cuenta está desactivada. Consulta a un administrador."
+      "account_disabled": "Esta cuenta está desactivada. Consulta a un administrador.",
+      "group_not_allowed": "Tu proveedor de inicio de sesión no te incluye en ningún grupo que pueda usar Mailr. Pregunta a un administrador.",
+      "groups_overage": "Tu proveedor de inicio de sesión no envió la lista de grupos porque perteneces a demasiados grupos. Pregunta a un administrador.",
+      "groups_unavailable": "No se pudieron leer tus grupos del proveedor de inicio de sesión. Inténtalo de nuevo.",
+      "domain_not_allowed": "El inicio de sesión no crea cuentas para este dominio de correo. Pregunta a un administrador.",
+      "directory_unavailable": "El directorio no pudo comprobar la contraseña. Inténtalo más tarde.",
+      "directory_no_email": "Tu entrada del directorio no tiene dirección de correo, que una cuenta de Mailr necesita. Pregunta a un administrador.",
+      "password_in_directory": "Esta cuenta inicia sesión con la contraseña del directorio. Cámbiala en el directorio.",
+      "admin_not_joined": "Esta dirección de correo es de una cuenta de administrador, que nunca se vincula por correo. Inicia sesión con su contraseña.",
+      "use_single_sign_on": "Esta cuenta inicia sesión con inicio de sesión único, no con contraseña."
     },
     "outbox": {
       "message_state": "El mensaje está {{status}}",
@@ -245,6 +259,7 @@
       "not_link_column": "No es una columna de enlace",
       "tokens_use_tools": "Los tokens de API solo pueden acceder a las tablas a través de las herramientas de {{name}}.",
       "view_only": "Puede ver esta tabla, pero no cambiarla.",
+      "not_shared": "Esta tabla ya no se comparte con usted.",
       "owner_deletes": "Solo el propietario puede eliminar esta tabla.",
       "in_trash": "Esta tabla está en la Papelera. Restáurela para cambiarla."
     },
@@ -330,6 +345,8 @@
       "item_too_long": "Un elemento puede tener hasta {{max}} caracteres.",
       "view_only": "Puede ver esta nota, pero no cambiarla.",
       "view_only_list": "Puede ver esta lista, pero no cambiarla.",
+      "not_shared": "Esta nota ya no se comparte con usted.",
+      "not_shared_list": "Esta lista ya no se comparte con usted.",
       "owner_deletes": "Solo el propietario puede eliminar esta nota.",
       "owner_deletes_list": "Solo el propietario puede eliminar esta lista.",
       "in_trash": "Esta nota está en la Papelera. Restáurela para cambiarla.",
@@ -717,7 +734,8 @@
       "db_dump": "Volcado de la base de datos",
       "disk": "Espacio libre en disco",
       "jobs_failed": "Tareas fallidas",
-      "store_sync": "Indexación del almacén de correo"
+      "store_sync": "Indexación del almacén de correo",
+      "directory": "Comprobación del directorio (LDAP)"
     },
     "ready": {
       "reachable": "accesible",
@@ -800,7 +818,17 @@
       "failed": "la comprobación falló",
       "store_sync_ok": "ningún mensaje ha fallado al indexarse",
       "store_sync_failed_one": "{{count}} mensaje del almacén de correo no se pudo indexar",
-      "store_sync_failed_other": "{{count}} mensajes del almacén de correo no se pudieron indexar"
+      "store_sync_failed_other": "{{count}} mensajes del almacén de correo no se pudieron indexar",
+      "directory_off": "desactivada (MAILR_LDAP_ENABLED=false)",
+      "directory_not_run": "todavía no se ha ejecutado",
+      "directory_unavailable": "no se pudo acceder al directorio; no se cambió ninguna cuenta",
+      "directory_none_found": "no se encontró ninguna cuenta en el directorio; no se cambió ninguna cuenta",
+      "directory_all_off": "se habrían desactivado todas las cuentas; no se cambió ninguna cuenta",
+      "directory_no_groups": "no se leyó ningún grupo aunque hay una regla de grupos; no se cambió ninguna cuenta",
+      "directory_groups_kept_one": "{{count}} cuenta comprobada; no se leyó ningún grupo, así que se conservan los grupos guardados",
+      "directory_groups_kept_other": "{{count}} cuentas comprobadas; no se leyó ningún grupo, así que se conservan los grupos guardados",
+      "directory_ok_one": "{{count}} cuenta comprobada",
+      "directory_ok_other": "{{count}} cuentas comprobadas"
     },
     "model": {
       "timeout": "El servidor agotó el tiempo de espera.",
@@ -1017,6 +1045,7 @@
       "password_reset_tokens_other": "Tu administrador ha restablecido tu contraseña. Se ha cerrado tu sesión en todos los dispositivos y {{count}} tokens de API han dejado de funcionar.",
       "email_verified": "Tu administrador ha marcado tu dirección de correo electrónico como verificada.",
       "email_unverified": "Tu administrador ha marcado tu dirección de correo electrónico como no verificada.",
+      "sso_unlinked": "Tu administrador desvinculó el inicio de sesión único de tu cuenta. El próximo inicio de sesión único la vuelve a vincular.",
       "account_local_only": "Tu administrador ha configurado {{name}} como solo local. Su correo ahora solo se envía a modelos locales.",
       "account_connected": "Tu administrador ha conectado {{address}} para ti. Puedes desconectarlo en Ajustes → Correo → Cuentas.",
       "account_reconnected": "Tu administrador ha vuelto a conectar {{address}} para ti después de que lo desconectaste. Puedes desconectarlo en Ajustes → Correo → Cuentas.",
@@ -1026,6 +1055,17 @@
       "policy_removed": "Tu administrador ha eliminado las reglas de acceso de tu grupo {{group}}.",
       "groups": "Tu administrador ha cambiado tus grupos a {{groups}}. El acceso a las funciones depende de tus grupos.",
       "groups_none": "Tu administrador te ha eliminado de todos los grupos. El acceso a las funciones depende de tus grupos."
+    },
+    "idp": {
+      "role_added": "Ahora eres administrador: tus grupos en el proveedor de inicio de sesión incluyen un grupo de administradores.",
+      "role_removed": "Tu rol de administrador terminó: tus grupos en el proveedor de inicio de sesión ya no incluyen un grupo de administradores.",
+      "ldap_linked": "Tu cuenta se unió a tu entrada del directorio: ahora inicias sesión con la contraseña del directorio. Se cerraron las sesiones, los tokens de API y las contraseñas de aplicaciones anteriores.",
+      "directory_gone": "Tu cuenta se desactivó: tu entrada ya no está en el directorio.",
+      "directory_not_allowed": "Tu cuenta se desactivó: tus grupos del directorio ya no incluyen ningún grupo que pueda usar Mailr.",
+      "directory_enabled": "Tu cuenta se volvió a activar: tu entrada del directorio puede usar Mailr de nuevo.",
+      "provider_gone": "Tu cuenta se desactivó: el proveedor de inicio de sesión ya no te deja entrar.",
+      "provider_not_allowed": "Tu cuenta se desactivó: tus grupos en el proveedor de inicio de sesión ya no incluyen un grupo que pueda usar Mailr.",
+      "provider_on": "Tu cuenta se volvió a activar: el proveedor de inicio de sesión te deja entrar de nuevo."
     }
   },
   "approvals": {
@@ -2191,6 +2231,7 @@
       "untitled": "(sin título)",
       "when": "Cuándo: {{when}}",
       "where": "Dónde: {{where}}",
+      "for_owner": "{{owner}} (enviado por {{sender}})",
       "was": "Antes: {{when}}"
     },
     "rsvp": {
@@ -2274,6 +2315,9 @@
   },
   "calendar_phone": {
     "busy": "Ocupado"
+  },
+  "calendar_private": {
+    "title": "Evento privado"
   },
   "forwarding": {
     "mail": {

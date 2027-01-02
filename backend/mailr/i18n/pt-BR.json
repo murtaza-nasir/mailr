@@ -110,6 +110,7 @@
       "window_two_years": "O período deve ser positivo e de no máximo dois anos.",
       "phone_read_only": "“{{name}}” mostra horários ocupados do seu celular e não pode ser alterada aqui. Altere o evento no celular.",
       "shared_busy_read_only": "“{{name}}” está compartilhada com você apenas como disponibilidade. Somente o proprietário pode alterar os eventos dela.",
+      "private_read_only": "Este é um evento particular. Somente o proprietário da agenda pode ver ou alterar os detalhes.",
       "phone_limit": "No máximo {{max}} agendas do celular",
       "phone_needs_allow": "Por uma regra, as atualizações de agendas do celular pedem aprovação antes; permita-as para este token em Configurações → Agentes e API → Permissões.",
       "rule_invalid": "“{{rule}}” não é uma regra de repetição válida.",
@@ -137,6 +138,9 @@
       "api_key_again": "Insira a chave de API novamente para testar uma URL diferente.",
       "cannot_delete_self": "Você não pode excluir a si mesmo.",
       "cannot_demote_self": "Você não pode rebaixar ou desativar a si mesmo.",
+      "not_linked_sso": "Esta conta não está vinculada ao login único.",
+      "cannot_unlink_self": "Você não pode desvincular o login único da sua própria conta.",
+      "sso_link_by_signin": "Uma conta só é vinculada ao login único ao entrar.",
       "egress_from_env": "O proxy de saída está definido no ambiente do servidor (MAILR_IMAGE_PROXY_EGRESS).",
       "list_models_failed": "Não foi possível listar os modelos: {{error}}",
       "local_only_needs_local": "E-mail somente local requer um endpoint local.",
@@ -146,7 +150,8 @@
       "public_address_first": "Insira o endereço público primeiro.",
       "speakr_address": "O endereço do Speakr deve começar com https:// (ou http:// em uma rede privada).",
       "speakr_needs_sso": "Conectar no login requer login único neste servidor Mailr.",
-      "endpoint_name_taken": "já existe um endpoint de modelo chamado {{name}}"
+      "endpoint_name_taken": "já existe um endpoint de modelo chamado {{name}}",
+      "password_in_directory": "Esta conta entra com a senha do diretório; defina a senha no diretório."
     },
     "accounts": {
       "account_not_found": "Conta não encontrada",
@@ -227,7 +232,16 @@
       "email_unverified_link": "Seu provedor de login não verificou este endereço de e-mail. Peça a um administrador para vincular a conta.",
       "linked_to_other_signin": "Esta conta do Mailr está vinculada a outro login.",
       "signup_unverified": "Esta conta do Mailr foi criada por cadastro e o endereço nunca foi verificado. Peça a um administrador para vinculá-la.",
-      "account_disabled": "Esta conta está desativada. Fale com um administrador."
+      "account_disabled": "Esta conta está desativada. Fale com um administrador.",
+      "group_not_allowed": "Seu provedor de login não inclui você em nenhum grupo que possa usar o Mailr. Fale com um administrador.",
+      "groups_overage": "Seu provedor de login não enviou a lista de grupos porque você está em grupos demais. Fale com um administrador.",
+      "groups_unavailable": "Não foi possível ler seus grupos no provedor de login. Tente novamente.",
+      "domain_not_allowed": "O login não cria contas para este domínio de e-mail. Fale com um administrador.",
+      "directory_unavailable": "O diretório não conseguiu verificar a senha. Tente novamente mais tarde.",
+      "directory_no_email": "Sua entrada no diretório não tem endereço de e-mail, que uma conta do Mailr exige. Fale com um administrador.",
+      "password_in_directory": "Esta conta entra com a senha do diretório. Altere-a no diretório.",
+      "admin_not_joined": "Este endereço de e-mail é de uma conta de administrador, que nunca é vinculada por e-mail. Entre com a senha dela.",
+      "use_single_sign_on": "Esta conta entra com login único, não com senha."
     },
     "outbox": {
       "message_state": "A mensagem está {{status}}",
@@ -245,6 +259,7 @@
       "not_link_column": "Não é uma coluna de link",
       "tokens_use_tools": "Os tokens de API só podem acessar tabelas por meio das ferramentas de {{name}}.",
       "view_only": "Você pode ver esta tabela, mas não alterá-la.",
+      "not_shared": "Esta tabela não está mais compartilhada com você.",
       "owner_deletes": "Somente o proprietário pode excluir esta tabela.",
       "in_trash": "Esta tabela está na Lixeira. Restaure-a para alterá-la."
     },
@@ -330,6 +345,8 @@
       "item_too_long": "Um item pode ter até {{max}} caracteres.",
       "view_only": "Você pode ver esta nota, mas não alterá-la.",
       "view_only_list": "Você pode ver esta lista, mas não alterá-la.",
+      "not_shared": "Esta nota não está mais compartilhada com você.",
+      "not_shared_list": "Esta lista não está mais compartilhada com você.",
       "owner_deletes": "Somente o proprietário pode excluir esta nota.",
       "owner_deletes_list": "Somente o proprietário pode excluir esta lista.",
       "in_trash": "Esta nota está na Lixeira. Restaure-a para alterá-la.",
@@ -717,7 +734,8 @@
       "db_dump": "Despejo do banco de dados",
       "disk": "Espaço livre em disco",
       "jobs_failed": "Tarefas com falha",
-      "store_sync": "Indexação do armazenamento de e-mail"
+      "store_sync": "Indexação do armazenamento de e-mail",
+      "directory": "Verificação do diretório (LDAP)"
     },
     "ready": {
       "reachable": "acessível",
@@ -800,7 +818,17 @@
       "failed": "falha na verificação",
       "store_sync_ok": "nenhuma mensagem falhou ao ser indexada",
       "store_sync_failed_one": "{{count}} mensagem do armazenamento de e-mail não pôde ser indexada",
-      "store_sync_failed_other": "{{count}} mensagens do armazenamento de e-mail não puderam ser indexadas"
+      "store_sync_failed_other": "{{count}} mensagens do armazenamento de e-mail não puderam ser indexadas",
+      "directory_off": "desativada (MAILR_LDAP_ENABLED=false)",
+      "directory_not_run": "ainda não foi executada",
+      "directory_unavailable": "não foi possível acessar o diretório; nenhuma conta foi alterada",
+      "directory_none_found": "nenhuma conta foi encontrada no diretório; nenhuma conta foi alterada",
+      "directory_all_off": "todas as contas teriam sido desativadas; nenhuma conta foi alterada",
+      "directory_no_groups": "nenhum grupo foi lido, embora haja uma regra de grupos; nenhuma conta foi alterada",
+      "directory_groups_kept_one": "{{count}} conta verificada; nenhum grupo foi lido, então os grupos registrados foram mantidos",
+      "directory_groups_kept_other": "{{count}} contas verificadas; nenhum grupo foi lido, então os grupos registrados foram mantidos",
+      "directory_ok_one": "{{count}} conta verificada",
+      "directory_ok_other": "{{count}} contas verificadas"
     },
     "model": {
       "timeout": "O servidor expirou.",
@@ -1017,6 +1045,7 @@
       "password_reset_tokens_other": "Seu administrador redefiniu sua senha. Você foi desconectado de todos os dispositivos e {{count}} tokens de API pararam de funcionar.",
       "email_verified": "Seu administrador marcou seu endereço de e-mail como verificado.",
       "email_unverified": "Seu administrador marcou seu endereço de e-mail como não verificado.",
+      "sso_unlinked": "Seu administrador desvinculou o login único da sua conta. O próximo login único a vincula novamente.",
       "account_local_only": "Seu administrador definiu {{name}} como somente local. Seus e-mails agora são enviados somente para modelos locais.",
       "account_connected": "Seu administrador conectou {{address}} para você. Desconecte-o em Configurações → E-mail → Contas.",
       "account_reconnected": "Seu administrador reconectou {{address}} para você depois que você o desconectou. Desconecte-o em Configurações → E-mail → Contas.",
@@ -1026,6 +1055,17 @@
       "policy_removed": "Seu administrador removeu as regras de acesso do seu grupo {{group}}.",
       "groups": "Seu administrador alterou seus grupos para {{groups}}. O acesso aos recursos depende dos seus grupos.",
       "groups_none": "Seu administrador removeu você de todos os grupos. O acesso aos recursos depende dos seus grupos."
+    },
+    "idp": {
+      "role_added": "Agora você é administrador: seus grupos no provedor de login incluem um grupo de administradores.",
+      "role_removed": "Seu papel de administrador terminou: seus grupos no provedor de login não incluem mais um grupo de administradores.",
+      "ldap_linked": "Sua conta foi vinculada à sua entrada no diretório: agora você entra com a senha do diretório. Sessões, tokens de API e senhas de aplicativo anteriores foram encerrados.",
+      "directory_gone": "Sua conta foi desativada: sua entrada não está mais no diretório.",
+      "directory_not_allowed": "Sua conta foi desativada: seus grupos no diretório não incluem mais um grupo que possa usar o Mailr.",
+      "directory_enabled": "Sua conta foi reativada: sua entrada no diretório pode usar o Mailr novamente.",
+      "provider_gone": "Sua conta foi desativada: o provedor de login não permite mais sua entrada.",
+      "provider_not_allowed": "Sua conta foi desativada: seus grupos no provedor de login não incluem mais um grupo que pode usar o Mailr.",
+      "provider_on": "Sua conta foi reativada: o provedor de login permite sua entrada novamente."
     }
   },
   "approvals": {
@@ -2191,6 +2231,7 @@
       "untitled": "(sem título)",
       "when": "Quando: {{when}}",
       "where": "Onde: {{where}}",
+      "for_owner": "{{owner}} (enviado por {{sender}})",
       "was": "Antes: {{when}}"
     },
     "rsvp": {
@@ -2274,6 +2315,9 @@
   },
   "calendar_phone": {
     "busy": "Ocupado"
+  },
+  "calendar_private": {
+    "title": "Evento particular"
   },
   "forwarding": {
     "mail": {

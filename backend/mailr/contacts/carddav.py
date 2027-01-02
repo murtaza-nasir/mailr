@@ -493,6 +493,6 @@ async def due_syncs() -> None:
             if c.builtin:
                 from mailr.calendar import builtin
 
-                if not await builtin.active(db, c):  # off, or the group policy leaves this user out
+                if not await builtin.full_for(db, c.user_id):  # off, or no Mailr calendar of their own
                     continue
             await enqueue(db, "contacts.sync", {"connector_id": c.id}, user_id=c.user_id, dedupe_key=f"contacts.sync:{c.id}")

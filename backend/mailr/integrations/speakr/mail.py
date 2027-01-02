@@ -195,6 +195,10 @@ async def mail_job(payload: dict[str, Any], ctx) -> None:
         m = await db.get(Message, int(payload["message_id"]))
         if m is None or m.deleted:
             return
+        from mailr.core import account_state
+
+        if await account_state.is_off(db, m.user_id):
+            return  # no Speakr sync while the account is turned off
         await link_message(db, m)
         await db.commit()
 

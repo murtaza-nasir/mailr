@@ -22,9 +22,10 @@ import { Popover, MenuItem, useAnchor } from '../../../components/Popover'
 import { formatRelative } from '../../../lib/format'
 import { alsoLabel, scopeHelp } from '../../approvals/grant'
 import { headingOf, kindLabel, reasonOf, splitFields } from '../../approvals/cardHead'
-import { postDecision, type Scope } from '../../approvals/decide'
+import { followOutcome, postDecision, type Scope } from '../../approvals/decide'
 import { followApprovedSend } from '../../mail/outbox'
-import { openPath, type ApprovalOpen } from '../../approvals/openTarget'
+import { mailPath } from '../../../lib/views'
+import { openPath, type ApprovalOpen, type ApprovalReplyTo } from '../../approvals/openTarget'
 import { AppLink } from './AppLink'
 import { openDraftById } from './openDraft'
 import { openAsk } from '../../ask/askStore'
@@ -195,6 +196,19 @@ function Heading({ text, decided, open, onOpen }: { text: string; decided: boole
   )
 }
 
+/** Under the heading of a reply or forward whose draft is not saved yet: the email it answers, as
+ *  its own link (the heading itself has nothing to open until the draft is saved). */
+function ReplyTo({ to, onOpen }: { to: ApprovalReplyTo; onOpen?: () => void }) {
+  const subject = to.subject.trim() || tr('common.noSubject')
+  return (
+    <p className="ap-reply-to" dir="auto">
+      <AppLink className="ap-open" to={mailPath('all', to.id)} onOpen={onOpen} testId="approval-reply-to">
+        {tr(to.forward ? 'rail.assistant.approvalCard.forwardOf' : 'rail.assistant.approvalCard.replyTo', { subject })}
+      </AppLink>
+    </p>
+  )
+}
+
 /** Whether a clamped heading hides some of its text. */
 export function isClamped(el: HTMLElement): boolean {
   return el.scrollHeight > el.clientHeight + 1
@@ -279,16 +293,10 @@ export function ApprovalCard({ a, onStatus, onDecided, actorName = assistantName
     try {
       const r = await postDecision(a.id, decision, scope, sessionLabel, qc,
         review && changed && decision === 'approve' ? { changes } : {})
-      let status = r.status
-      let last: ApprovalCardData = r
-      onStatus(a.id, status, r)
+      onStatus(a.id, r.status, r)
       // Wait (briefly) for an approved action to run, then let the chat continue.
-      for (let i = 0; i < 30 && (status === 'approved' || status === 'executing'); i++) {
-        await new Promise((res) => setTimeout(res, i < 10 ? 400 : 1000))
-        last = await api.get<ApprovalCardData>(`/approvals/${a.id}`)
-        status = last.status
-        onStatus(a.id, status, last)
-      }
+      const last: ApprovalCardData = (await followOutcome(a.id, r.status, onStatus)) ?? r
+      const status = last.status
       // An approved send waits the undo window: "Sending…" with Undo, as after Send.
       const sent = last.result as { outbox_id?: number; send_at?: string | null } | null | undefined
       if (decision === 'approve' && a.action === 'mail.send' && status === 'executed' && sent?.outbox_id && sent.send_at) {
@@ -352,6 +360,7 @@ export function ApprovalCard({ a, onStatus, onDecided, actorName = assistantName
         )}
       </div>
       <Heading text={heading} decided={!pending} open={a.open} onOpen={onOpenItem} />
+      {a.reply_to && <ReplyTo to={a.reply_to} onOpen={onOpenItem} />}
       {danger && pending && (
         <div className="ap-warning">
           <AlertTriangle size={14} />{' '}{tr('rail.assistant.approvalCard.thisCantBeUndoneFrom')}

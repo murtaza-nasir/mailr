@@ -276,6 +276,17 @@
   white-space: nowrap;
   text-align: end;
 }
+/* Under a reply's heading before its draft is saved: the email it answers, one line. */
+.ap-reply-to {
+  margin: 2px 0 0;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  unicode-bidi: plaintext;
+}
 /* The heading: the object's own title, two lines at most until "more". */
 .ap-heading-row {
   display: flex;

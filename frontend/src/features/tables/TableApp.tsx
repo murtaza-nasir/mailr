@@ -146,7 +146,7 @@ function TableScreen() {
     const gone = t.error instanceof ApiError && t.error.status === 404
     return (
       <section className="app-frame nt-app tb-app" aria-label={tr('common.table')}>
-        <div className="nt-empty"><span className="nt-empty-icon" aria-hidden><Table2 /></span><h2>{gone && unsharedBy ? tr('tables.tableApp.stoppedSharingThisTable', { unsharedBy }) : gone ? tr('tables.tableApp.thisTableIsNotHere') : tr('tables.tableApp.theTableCouldNotBe')}</h2>
+        <div className="nt-empty"><span className="nt-empty-icon" aria-hidden><Table2 /></span><h2>{gone && unsharedBy ? tr('tables.tableApp.stoppedSharingThisTable', { unsharedBy }) : gone && unsharedBy === '' ? t.error.message : gone ? tr('tables.tableApp.thisTableIsNotHere') : tr('tables.tableApp.theTableCouldNotBe')}</h2>
           <p className="muted">{gone ? tr('tables.tableApp.itWasDeletedOrIt') : tr('tables.tableApp.tryAgainInAMoment')}</p>
           <button type="button" className="btn tonal" onClick={() => nav(notesPath('tables'))}>{tr('common.goToTables')}</button></div>
       </section>

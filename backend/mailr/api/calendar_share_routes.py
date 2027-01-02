@@ -42,6 +42,8 @@ async def _own(db: AsyncSession, p: Principal, calendar_id: int) -> tuple[User, 
 def _fail(e: Exception) -> HTTPException:
     if isinstance(e, sharing.SharingError):
         return HTTPException(e.status, str(e))
+    if isinstance(e, HTTPException):  # an ApiError with its code (sharing.no_such_person)
+        return e
     from mailr.calendar import dav
 
     logging.getLogger("mailr.calendar").warning("calendar sharing failed: %s", str(e)[:500])

@@ -84,6 +84,9 @@ async def write_back(payload: dict[str, Any], ctx) -> None:
     """Mirror mode: reflect a local action upstream. payload: {connector_id, message_ids, change}
     where change has add_labels / remove_labels (role or label names), seen, flagged, delete."""
     change = payload.get("change") or {}
+    from mailr.core import account_state
+
+    await account_state.wait_while_off(connector_id=int(payload["connector_id"]))  # held while the account is off
     async with _ConnectorLock(int(payload["connector_id"])) as lock:
         async with session_scope() as db:
             row = await db.get(Connector, payload["connector_id"])
@@ -270,6 +273,9 @@ async def folder_op(payload: dict[str, Any], ctx) -> None:
     from mailr.connectors.imap import ImapConnector
 
     cid = int(payload["connector_id"])
+    from mailr.core import account_state
+
+    await account_state.wait_while_off(connector_id=int(payload["connector_id"]))  # held while the account is off
     async with _ConnectorLock(cid) as lock:
         async with session_scope() as db:
             row = await db.get(Connector, cid)
@@ -475,6 +481,9 @@ async def retention(payload: dict[str, Any], ctx) -> None:
     if checked and not get_settings().mail_export:
         log.info("retention %s: paused, the mail export is off (MAILR_MAIL_EXPORT=false)", payload["connector_id"])
         return
+    from mailr.core import account_state
+
+    await account_state.wait_while_off(connector_id=int(payload["connector_id"]))  # held while the account is off
     async with session_scope() as db:
         row = await db.get(Connector, payload["connector_id"])
         if row is None or row.mode != "store" or not row.delete_upstream or not row.enabled:
@@ -588,6 +597,9 @@ async def delete_forever_upstream(payload: dict[str, Any], ctx) -> None:
     their copies still at this account's provider are deleted too, at once, whatever the
     retention window and whether or not deletion is armed. Queued by that action only: a row
     marked deleted for another reason (a store that lost its mail) never deletes anything here."""
+    from mailr.core import account_state
+
+    await account_state.wait_while_off(connector_id=int(payload["connector_id"]))  # held while the account is off
     async with _ConnectorLock(int(payload["connector_id"])) as lock:
         async with session_scope() as db:
             row = await db.get(Connector, payload["connector_id"])

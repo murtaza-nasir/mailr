@@ -42,6 +42,21 @@ export async function postDecision(
 
 export type DecidedCard = ApprovalCardData & { id: number; status: string }
 
+/** After an approval, follow the card while its action runs (approved → executing → executed or
+ * failed), about 20 seconds at most, reporting each status. Returns the last card read. */
+export async function followOutcome(
+  id: number, status: string, onStatus: (id: number, status: string, card: ApprovalCardData) => void,
+): Promise<ApprovalCardData | null> {
+  let last: ApprovalCardData | null = null
+  for (let i = 0; i < 30 && (status === 'approved' || status === 'executing'); i++) {
+    await new Promise((res) => setTimeout(res, i < 10 ? 400 : 1000))
+    last = await api.get<ApprovalCardData>(`/approvals/${id}`)
+    status = last.status
+    onStatus(id, status, last)
+  }
+  return last
+}
+
 /** Allow all / Deny all of a group: exactly these requests, each decided once. The toast says how
  * many, and how many had been decided elsewhere meanwhile. */
 export async function decideAll(ids: number[], decision: 'approve' | 'deny'): Promise<DecidedCard[] | null> {

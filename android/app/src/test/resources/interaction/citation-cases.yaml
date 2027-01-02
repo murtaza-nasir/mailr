@@ -5,7 +5,7 @@
 # android/app/src/test/resources/interaction/; that copy is checked against this file in vitest).
 # Same restricted shape as quickadd-cases.yaml: `key: <json>` lines, `  - <json>` cases, `#` comments.
 #
-# A marker is `[[kind:id…]]`, or a legacy `[c:12]`, `[event:uid]`, `[task:uid]` that is not the text of a
+# A marker is `[[kind:id…]]`, or a legacy `[c:12]`, `[event:uid]`, `[task:uid]`, `[note:id]`, `[table:id]` that is not the text of a
 # Markdown link. The rules:
 # 1. Kind: m, p, c, r, event, task, web, note, table, in any case, with spaces around the colon; message, msg, passage,
 #    conversation, thread and recording are read as m, p, c, c, c and r.
@@ -54,6 +54,8 @@ cases:
   - {"id": "unknown-kind-with-title", "in": "See [[doc:42 \"Budget memo\"]] here", "markers": [], "clean": "See Budget memo here", "stream": "See Budget memo here"}
   - {"id": "note-plain", "in": "On your list [[note:n3k9x2m4q7ab]].", "markers": [{"kind": "note", "id": "n3k9x2m4q7ab", "at": null, "quote": null}], "clean": "On your list.", "stream": "On your list."}
   - {"id": "note-item", "in": "Milk is there [[note:n3k9x2m4q7ab#0192f0c4-7b1e-7c3a-9d2e-4f5a6b7c8d9e]] already.", "markers": [{"kind": "note", "id": "n3k9x2m4q7ab", "at": "0192f0c4-7b1e-7c3a-9d2e-4f5a6b7c8d9e", "quote": null}], "clean": "Milk is there already.", "stream": "Milk is there already."}
+  - {"id": "legacy-note-and-table", "in": "Berries is on the list [note:n69pvegs3zy6] and [note:n3k9x2m4q7ab#0192f0c4-7b1e-7c3a-9d2e-4f5a6b7c8d9e], see [table:tab12cd34].", "markers": [{"kind": "note", "id": "n69pvegs3zy6", "at": null, "quote": null}, {"kind": "note", "id": "n3k9x2m4q7ab", "at": "0192f0c4-7b1e-7c3a-9d2e-4f5a6b7c8d9e", "quote": null}, {"kind": "table", "id": "tab12cd34", "at": null, "quote": null}], "clean": "Berries is on the list and, see.", "stream": "Berries is on the list and, see."}
+  - {"id": "markdown-link-not-legacy-note", "in": "Open [note:x](https://example.com) now", "markers": [], "clean": "Open [note:x](https://example.com) now", "stream": "Open [note:x](https://example.com) now"}
   - {"id": "note-title-spaces-capital", "in": "See [[ Note : n3k9x2m4q7ab \"Shopping\"]] now", "markers": [{"kind": "note", "id": "n3k9x2m4q7ab", "at": null, "quote": "Shopping"}], "clean": "See now", "stream": "See now"}
   - {"id": "note-bad-id", "in": "See [[note:not/an/id \"Shopping\"]] now", "markers": [], "clean": "See Shopping now", "stream": "See Shopping now"}
   - {"id": "note-empty-item", "in": "See [[note:n3k9x2m4q7ab#]] now", "markers": [], "clean": "See now", "stream": "See now"}

@@ -246,6 +246,19 @@ class AndroidHardeningTest {
         runBlocking { AuthApi(ApiClient(sessions)).nativeSignIn("eyJhbGciOiJSUzI1NiJ9.ID.sig", "Pixel 9", null, "seed-123") }
         val body = Json.parseToJsonElement(seen.first { it.path == "/api/v1/auth/oidc/native" }.body.readUtf8()).jsonObject
         assertEquals("seed-123", body["nonce_seed"]!!.jsonPrimitive.content)
+        assertNull(body["access_token"])
+    }
+
+    @Test fun theAccessTokenGoesWithTheIdTokenForTheGroups() {
+        val seen = CopyOnWriteArrayList<RecordedRequest>()
+        val s = server(seen) { r ->
+            if (r.path == "/api/v1/auth/oidc/native") MockResponse().setBody(
+                """{"session_token":"x","csrf":"y","user":{"id":1,"email":"me@example.com","name":"Me"}}""") else null
+        }
+        val sessions = SessionStore(app).apply { server = origin(s) }
+        runBlocking { AuthApi(ApiClient(sessions)).nativeSignIn("eyJhbGciOiJSUzI1NiJ9.ID.sig", "Pixel 9", null, "seed-123", "at-456") }
+        val body = Json.parseToJsonElement(seen.first { it.path == "/api/v1/auth/oidc/native" }.body.readUtf8()).jsonObject
+        assertEquals("at-456", body["access_token"]!!.jsonPrimitive.content)
     }
 
     // ---------------- Allow all and Deny all refuse touches through overlays ----------------

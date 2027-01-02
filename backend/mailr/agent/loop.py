@@ -435,6 +435,21 @@ async def history_untrusted(db: AsyncSession, s: ChatSession, before_id: int | N
                for role, name, mark in rows)
 
 
+def approval_cite(pa) -> str | None:
+    """The citation marker of the note or table an approved change applies to, so the reply
+    after the approval cites it the way the note tools' `cite` values do (none for a deletion)."""
+    result = pa.result if isinstance(pa.result, dict) else {}
+    payload = pa.payload if isinstance(pa.payload, dict) else {}
+    if pa.action.startswith("tables.") or pa.action.endswith(":table"):
+        pid = result.get("table") or payload.get("table")
+        gone = pa.action.startswith("notes.delete")  # the table itself went to Trash (deleting rows keeps it)
+        return f"[[table:{pid}]]" if isinstance(pid, str) and pid and not gone else None
+    if pa.action.startswith("notes.") and not pa.action.startswith("notes.delete"):
+        pid = ((pa.preview or {}).get("note") or {}).get("id")
+        return f"[[note:{pid}]]" if isinstance(pid, str) and pid else None
+    return None
+
+
 async def _approval_notes(db: AsyncSession, s: ChatSession, *, wait_for: int | None = None,
                           wait_seconds: float = 15.0, decided: list | None = None) -> list[str]:
     """Outcomes of this session's approvals that the model has not been told about yet.
@@ -478,7 +493,9 @@ async def _approval_notes(db: AsyncSession, s: ChatSession, *, wait_for: int | N
 
             result = await for_model(db, s.user_id, result)
         res = json.dumps(result, default=str)[:600] if result else ""
-        notes.append(f"Approval {pa.id} ({title}): {verdict}." + (f" Result: {res}" if res else ""))
+        cite = approval_cite(pa) if pa.status == "executed" else None
+        notes.append(f"Approval {pa.id} ({title}): {verdict}." + (f" Result: {res}" if res else "")
+                     + (f" Cite it as {cite}." if cite else ""))
         told.append(pa.id)
         if decided is not None:
             decided.append(pa)

@@ -20,6 +20,16 @@ the server schedules by itself (RFC 6638 `calendar-auto-schedule`), and a signif
 (core/compose.py builds the text/calendar alternative and the invite.ics attachment). The undo
 window of the user applies. Route gating (calendar.invite / calendar.cancel) happens before the
 write, in calendar/routes.py, with `invite_context`.
+
+Acting for the owner (owner's choice, 1 Jan 2027):
+on a calendar another person shares with me at Edit (mirror.acting_owner_id; never a group
+calendar), the calendar's owner organizes the events with guests, as in Exchange and Google.
+`stamp` writes ORGANIZER as the owner's sending identity with SENT-BY my own sending address, and
+`plan` treats the owner's addresses as the organizer's. The mail goes out from my own account,
+through my own SendGate: my approvals, my undo window, my Sent folder. The guests' calendars
+answer to ORGANIZER, so the replies reach the owner, whose copy they update (calendar/inbound.py).
+When the owner changes the event, SENT-BY goes again. Both of us count as its organizer
+(`is_organizer`).
 """
 
 from __future__ import annotations
@@ -62,6 +72,17 @@ class ItipMsg:
     recurrence_id: str | None = None
     comp: Any = field(default=None, repr=False)  # the VEVENT the mail text describes
     previous: Any = field(default=None, repr=False)  # an occurrence's copy before a change ("Was: …")
+    for_owner: str = ""  # the calendar owner's name when I send for them (SENT-BY)
+
+
+@dataclass
+class Delegation:
+    """A calendar shared with me at Edit: its owner organizes its events with guests."""
+
+    owner_id: int
+    addresses: set[str]  # the owner's (mirror.my_addresses)
+    email: str  # ORGANIZER: the owner's sending identity
+    name: str
 
 
 # ---------------- reading ----------------
@@ -350,9 +371,10 @@ def _cancel_occurrence(cal: Calendar, rid: str, rcpts: list[dict[str, str]], uid
 
 
 def stamp(cal: Calendar, old: Calendar | None, ident_email: str, ident_name: str, me: set[str],
-          auto_schedule: bool = False) -> None:
+          auto_schedule: bool = False, sent_by: str | None = None) -> None:
     """Organizer fields on an event with guests (see the module docstring). Events organized by
-    someone else are left alone."""
+    someone else are left alone. `sent_by`: I write for the organizer (the calendar's owner), who
+    is `ident_email` and `me`; ORGANIZER gets SENT-BY with my address. Without it SENT-BY goes."""
     me = {x.lower() for x in me}
     comps = _events(cal)
     if not comps:
@@ -371,6 +393,7 @@ def stamp(cal: Calendar, old: Calendar | None, ident_email: str, ident_name: str
                 o.params["CN"] = ident_name
             c.pop("organizer", None)
             c.add("organizer", o, encode=0)
+        _set_sent_by(c, sent_by)
         mine = ({_addr(c.get("organizer"))} | me)
         atts = ical.as_list(c.get("attendee"))
         if atts and not any(_addr(a) in mine for a in atts):
@@ -406,6 +429,28 @@ def stamp(cal: Calendar, old: Calendar | None, ident_email: str, ident_name: str
             if int(c.get("sequence", 0) or 0) <= old_seq:
                 c.pop("sequence", None)
                 c.add("sequence", old_seq + 1)
+
+
+def _set_sent_by(comp: Any, sent_by: str | None) -> None:
+    org = comp.get("organizer")
+    if org is None or not hasattr(org, "params"):
+        return
+    if sent_by:
+        org.params["SENT-BY"] = f"mailto:{sent_by}"
+    else:
+        org.params.pop("SENT-BY", None)
+
+
+def with_sent_by(ics: str, sent_by: str | None) -> str:
+    """An outgoing message's ORGANIZER with SENT-BY `sent_by`, or without SENT-BY."""
+    if not sent_by and "SENT-BY" not in ics.upper():
+        return ics
+    cal = _load(ics)
+    if cal is None:
+        return ics
+    for c in _events(cal):
+        _set_sent_by(c, sent_by)
+    return ical.serialize(cal)
 
 
 def _as_occurrence(master: Any, override: Any) -> Any:
@@ -445,6 +490,55 @@ async def sending_identity(db: AsyncSession, user_id: int, identity_id: int | No
         return ident
     return (await db.execute(select(Identity).where(Identity.user_id == user_id, Identity.connector_id.is_not(None))
                              .order_by(Identity.is_default.desc(), Identity.id))).scalars().first()
+
+
+async def delegation(db: AsyncSession, user_id: int, coll: Any) -> Delegation | None:
+    """The owner of `coll` when I act for them there (mirror.acting_owner_id), with the address
+    that organizes: their sending identity, else their sign-in address."""
+    from mailr.calendar import mirror
+
+    if coll is None or coll.user_id != user_id:
+        return None
+    oid = await mirror.acting_owner_id(db, coll)
+    if oid is None:
+        return None
+    owner = await db.get(User, oid)
+    if owner is None:
+        return None
+    ident = await sending_identity(db, oid)
+    return Delegation(oid, await mirror.my_addresses(db, oid), ident.email if ident else owner.email,
+                      (ident.name if ident else "") or owner.name or "")
+
+
+async def delegations(db: AsyncSession, user_id: int) -> dict[int, Delegation]:
+    """`delegation` for every calendar of my built-in account, by collection id."""
+    from mailr.calendar import builtin, mirror
+
+    conn = await builtin.find(db, user_id)
+    if conn is None or not ((conn.state or {}).get("caldav") or {}).get("shared_in"):
+        return {}
+    out: dict[int, Delegation] = {}
+    for coll in await mirror.collections_of(db, [conn.id]):
+        d = await delegation(db, user_id, coll)
+        if d is not None:
+            out[coll.id] = d
+    return out
+
+
+async def _write_target(db: AsyncSession, p: Any, action: str, payload: dict[str, Any], obj: Any) -> Any:
+    """The calendar a write lands in: a create's calendar (or the default), else the event's own."""
+    from mailr.calendar import client as facade
+    from mailr.calendar import mirror
+
+    if obj is not None:
+        return await db.get(mirror.CalCollection, obj.collection_id)
+    url = payload.get("calendar")
+    try:
+        if not url:
+            url = (await facade.defaults(db, p.user_id, p=p)).get("calendar")
+        return await mirror.collection_by_url(db, p.user_id, url, p) if url else None
+    except Exception:  # noqa: BLE001  the write itself reports an unknown calendar
+        return None
 
 
 _OPTIONS_RETRY_S = 86400  # a failed OPTIONS is asked again after a day
@@ -488,10 +582,16 @@ async def invite_context(db: AsyncSession, p: Any, action: str, payload: dict[st
     me = await mirror.my_addresses(db, p.user_id)
     cls = "calendar.invite"
     if action == "calendar.create":
+        d = await delegation(db, p.user_id, await _write_target(db, p, action, payload, None))
+        if d is not None:
+            me = d.addresses  # the owner organizes; I am mailed like any guest I add
         rcpts = [a.get("email") if isinstance(a, dict) else str(a) for a in payload.get("attendees") or []]
         rcpts = [r.lower() for r in rcpts if r and r.lower() not in me]
     else:
         obj = await mirror.find_by_uid(db, p.user_id, payload.get("uid") or "", "event", p)
+        d = await delegation(db, p.user_id, await _write_target(db, p, action, payload, obj)) if obj else None
+        if d is not None:
+            me = d.addresses
         if obj is None or (obj.organizer and obj.organizer.lower() not in me):
             return None
         # Every guest of every component, uncapped: the same list `plan` mails (the mirror's
@@ -537,8 +637,12 @@ class Session:
     """Collects the writes of one request (writer.WRITE_HOOK) and sends their mail afterwards."""
 
     def __init__(self, user: User, ident: Identity | None, me: set[str], auto: dict[int, bool], send: bool,
-                 message: str = "", tz: tzinfo | None = None, allowed: list[str] | None = None):
+                 message: str = "", tz: tzinfo | None = None, allowed: list[str] | None = None,
+                 acting: dict[int, Delegation] | None = None):
         self.user, self.ident, self.me, self.auto, self.send = user, ident, me, auto, send
+        # Calendars I write on for their owner (by collection id), and which of the writes did.
+        self.acting = acting or {}
+        self.for_owner: dict[str, Delegation] = {}
         self.message, self.tz = message, tz
         # The recipients the request was checked (and approved) against; None: not recorded.
         self.allowed = {a.lower() for a in allowed} if allowed is not None else None
@@ -546,12 +650,22 @@ class Session:
         self.writes: dict[str, tuple[str | None, Calendar | None]] = {}
         self._undo: dict[str, tuple[str | None, Calendar | None] | None] = {}
 
-    def before_write(self, uid: str, old_ics: str | None, cal: Calendar | None, connector_id: int) -> None:
+    def before_write(self, uid: str, old_ics: str | None, cal: Calendar | None, connector_id: int,
+                     collection_id: int | None = None) -> None:
         if cal is not None and not _events(cal):
             return  # a task
+        d = self.acting.get(collection_id) if collection_id is not None else None
+        if d is not None:
+            self.for_owner[uid] = d
+        else:
+            self.for_owner.pop(uid, None)
         if cal is not None and self.ident is not None:
-            stamp(cal, _load(old_ics), self.ident.email, self.ident.name or self.user.name or "", self.me,
-                  self.auto.get(connector_id, False))
+            if d is not None:
+                stamp(cal, _load(old_ics), d.email, d.name, d.addresses, self.auto.get(connector_id, False),
+                      sent_by=self.ident.email)
+            else:
+                stamp(cal, _load(old_ics), self.ident.email, self.ident.name or self.user.name or "", self.me,
+                      self.auto.get(connector_id, False))
         first_old = self.writes[uid][0] if uid in self.writes else old_ics
         self._undo[uid] = self.writes.get(uid)
         self.writes[uid] = (first_old, cal)
@@ -569,8 +683,13 @@ class Session:
 
     def planned(self) -> list[ItipMsg]:
         out: list[ItipMsg] = []
-        for old, new in self.writes.values():
-            out += plan(old, new, self.me, self.tz)
+        for uid, (old, new) in self.writes.items():
+            d = self.for_owner.get(uid)
+            for m in plan(old, new, d.addresses if d is not None else self.me, self.tz):
+                # SENT-BY names the one who sends: me for the owner, nobody when I organize myself.
+                m.ics = with_sent_by(m.ics, self.ident.email if d is not None and self.ident is not None else None)
+                m.for_owner = (d.name or d.email) if d is not None else ""
+                out.append(m)
         return out
 
     async def finish(self, db: AsyncSession, result: Any = None) -> Any:
@@ -621,7 +740,7 @@ async def session(db: AsyncSession, user: User, payload: dict[str, Any]) -> Asyn
         auto[c.id] = await auto_schedule(db, c)
     s = Session(user, ident, me, auto, payload.get("send_updates") is not False,
                 message=str(payload.get("message") or ""), tz=await tzmod.user_zone(db, user),
-                allowed=payload.get("_itip_to"))
+                allowed=payload.get("_itip_to"), acting=await delegations(db, user.id))
     token = writer.WRITE_HOOK.set(s)
     try:
         yield s
@@ -729,9 +848,10 @@ async def send(db: AsyncSession, user: User, msgs: list[ItipMsg], ident: Identit
     for m in msgs:
         if not m.to:
             continue
+        by = i18n.t("mail.itip.for_owner", lang, owner=m.for_owner, sender=who) if m.for_owner else who
         payload = {"identity_id": ident.id, "to": m.to, "cc": [], "bcc": [],
                    "subject": subject_text(m.kind, m.summary, lang),
-                   "text": body_text(m, who, tz, message, lang)}
+                   "text": body_text(m, by, tz, message, lang)}
         ob = await SendGate(db, _SystemPrincipal(user)).submit(payload, system={"itip": {"method": m.method,
                                                                                          "blob": m.ics}})
         ids.append(ob.id)

@@ -229,6 +229,8 @@ export interface AccessInfo {
 
 export interface AuthConfig {
   local_login: boolean
+  /** LDAP sign-in: the password form takes a directory login too (core/ldap.py). */
+  ldap?: boolean
   oidc: boolean
   oidc_name?: string
   /** Where phones download the Android app (the Get the app page). */
@@ -567,6 +569,12 @@ export interface CalendarDefaults {
 
 export interface AdminUser extends User {
   disabled: boolean
+  /** Linked to single sign-on (an OIDC subject). */
+  oidc?: boolean
+  /** Linked to a directory entry (LDAP) while LDAP sign-in is on: the password is the directory's. */
+  ldap?: boolean
+  /** Turned off by the directory check (the entry is gone or outside the allowed groups), not by an admin. */
+  directory_disabled?: boolean
   /** The effective groups: the identity provider's, else the ones an admin assigned. */
   groups?: string[]
   groups_source?: 'idp' | 'assigned'

@@ -208,7 +208,7 @@ function EventDetailBody({ e, mode, anchor, onClose, deleted, onRestore }: Event
         </Line>
       )}
       <Line icon={<span className="cal-dot" style={{ background: colour }} />}>
-        {col?.name ?? tr('common.calendar')}{e.readOnly && <span className="cal-ro"><Lock size={12} aria-hidden />{' '}{tr('common.readOnlyCalendar')}</span>}
+        {col?.name ?? tr('common.calendar')}{e.readOnly && !(e.private_busy && !col?.read_only) && <span className="cal-ro"><Lock size={12} aria-hidden />{' '}{tr('common.readOnlyCalendar')}</span>}
       </Line>
       {fresh && (
         // ACT calendar.phone_list @web.calendar: a phone calendar's busy time says where it comes from and how fresh it is.
@@ -227,6 +227,12 @@ function EventDetailBody({ e, mode, anchor, onClose, deleted, onRestore }: Event
               ? tr('calendar.eventDetail.groupBusyNote', { group: col.shared.group })
               : tr('calendar.eventDetail.sharedBusyNote', { owner: col?.shared?.kind === 'user' ? col.shared.owner : tr('calendar.eventDetail.itsOwner') })}
           </span>
+        </Line>
+      )}
+      {e.private_busy && (
+        // A private event on someone else's calendar: its times only (calendar/private_events.py).
+        <Line icon={<Lock />}>
+          <span className="cal-note" data-testid="private-busy-note">{tr('calendar.eventDetail.privateNote')}</span>
         </Line>
       )}
       {(e.attendee_list?.length ?? 0) > 0 && (
@@ -273,7 +279,7 @@ function EventDetailBody({ e, mode, anchor, onClose, deleted, onRestore }: Event
         </div>
       )}
       {/* A phone calendar's busy time has no reminders: the phone's own calendar app reminds. */}
-      {!e.phone_busy && !e.shared_busy && (
+      {!e.phone_busy && !e.shared_busy && !e.private_busy && (
         <div className="cal-line">
           <span className="cal-line-icon" aria-hidden><AlarmClock /></span>
           <span className="cal-line-body cal-reminders">

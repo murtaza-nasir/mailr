@@ -82,24 +82,65 @@ async def policy_allows(db: AsyncSession, user: User) -> bool:
     groups = effective_groups(user)
     if not groups:
         return False
-    pols = (await db.execute(select(AccessPolicy.features).where(AccessPolicy.group_name.in_(groups)))).scalars()
+    from sqlalchemy import func
+
+    # Policy names match the provider's groups without regard to case, as in core/access.for_user.
+    pols = (await db.execute(select(AccessPolicy.features).where(
+        func.lower(AccessPolicy.group_name).in_([g.lower() for g in groups])))).scalars()
     return any(bool((f or {}).get(POLICY_FEATURE)) for f in pols)
 
 
+async def in_group_with_calendar(db: AsyncSession, user: User) -> bool:
+    """Is the user in a group that has a group calendar (calendar/groups.py)?"""
+    from mailr.core.access import effective_groups
+    from mailr.models import GroupCalendar
+
+    mine = {g.lower() for g in effective_groups(user)}  # without regard to letter case (core/idp.py)
+    if not mine:
+        return False
+    names = {n.lower() for n in (await db.execute(select(GroupCalendar.group_name).distinct())).scalars()}
+    return bool(names & mine)
+
+
+async def mode_for(db: AsyncSession, user: User | None) -> str | None:
+    """What the built-in connector gives this user: "full" (their own calendar and task list,
+    the calendars people share with them and their group calendars), "groups" (only the group
+    calendars of their groups: the group policy gives them no Mailr calendar of their own, and
+    members of a group see its group calendars all the same), or None (nothing)."""
+    if user is None or user.disabled or not await instance_enabled(db):
+        return None
+    if await policy_allows(db, user):
+        return "full"
+    if await in_group_with_calendar(db, user):
+        return "groups"
+    return None
+
+
 async def builtin_calendar_wanted(db: AsyncSession, user: User) -> bool:
-    """Should this user have the built-in calendar? The instance switch, then the group policy."""
+    """Should this user have the built-in connector? The instance switch, then the group policy
+    or a group calendar of one of their groups (mode_for)."""
     if user is None or not user.stalwart_account_id or user.disabled:
         return False
-    return await instance_enabled(db) and await policy_allows(db, user)
+    return await mode_for(db, user) is not None
 
 
 async def shown_for(db: AsyncSession, user_id: int) -> bool:
-    """Is this user's built-in connector listed and synced? Instance on and the policy allows it.
-    Not shown: kept as it is, data included."""
+    """Is this user's built-in connector listed and synced? Instance on, and the policy gives a
+    Mailr calendar or a group of theirs has a group calendar. Not shown: kept as it is, data
+    included."""
     if not await instance_enabled(db):
         return False
     user = await db.get(User, user_id)
-    return user is not None and await policy_allows(db, user)
+    return await mode_for(db, user) is not None
+
+
+async def full_for(db: AsyncSession, user_id: int) -> bool:
+    """Does this user have a Mailr calendar of their own (mode "full")? Phone access, the
+    household calendar and people's shares need it; group calendars alone do not."""
+    if not await instance_enabled(db):
+        return False
+    user = await db.get(User, user_id)
+    return user is not None and not user.disabled and await policy_allows(db, user)
 
 
 async def active(db: AsyncSession, conn: Connector) -> bool:

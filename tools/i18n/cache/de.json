@@ -18868,6 +18868,11 @@
    "state": "model",
    "text": "E-Mail"
   },
+  "android:session-core:session_email_or_username": {
+   "sha": "7825111dc8b5696d",
+   "state": "manual",
+   "text": "E-Mail oder Benutzername"
+  },
   "android:session-core:session_error_generic": {
    "sha": "873ea205890ce6f0",
    "state": "model",
@@ -19231,6 +19236,11 @@
    "state": "model",
    "text": "Dein Administrator hat deine Administrator-Rolle entfernt."
   },
+  "server:activity.admin.sso_unlinked": {
+   "sha": "c51b7b8adda49c6d",
+   "state": "manual",
+   "text": "Dein Administrator hat Single Sign-On von deinem Konto getrennt. Die nächste Anmeldung mit Single Sign-On verknüpft es wieder."
+  },
   "server:activity.calendar.cancelled": {
    "sha": "4be115332a203033",
    "state": "model",
@@ -19255,6 +19265,51 @@
    "sha": "3ebdabb4bfd04535",
    "state": "model",
    "text": "Termin {{what}} verschoben"
+  },
+  "server:activity.idp.directory_enabled": {
+   "sha": "0883cd58c79d5e90",
+   "state": "manual",
+   "text": "Dein Konto wurde wieder eingeschaltet: Dein Verzeichniseintrag darf Mailr wieder nutzen."
+  },
+  "server:activity.idp.directory_gone": {
+   "sha": "1fcf4781b940f2c1",
+   "state": "manual",
+   "text": "Dein Konto wurde ausgeschaltet: Dein Eintrag ist nicht mehr im Verzeichnis."
+  },
+  "server:activity.idp.directory_not_allowed": {
+   "sha": "c678ae13e97d14bd",
+   "state": "manual",
+   "text": "Dein Konto wurde ausgeschaltet: Deine Verzeichnisgruppen enthalten keine Gruppe mehr, die Mailr nutzen darf."
+  },
+  "server:activity.idp.ldap_linked": {
+   "sha": "eb332b6214e7f4e8",
+   "state": "manual",
+   "text": "Dein Konto wurde mit deinem Verzeichniseintrag verbunden: Du meldest dich jetzt mit dem Verzeichnispasswort an. Frühere Sitzungen, API-Tokens und App-Passwörter wurden beendet."
+  },
+  "server:activity.idp.provider_gone": {
+   "sha": "038a6a78d0665167",
+   "state": "manual",
+   "text": "Dein Konto wurde ausgeschaltet: Der Anmeldeanbieter lässt dich nicht mehr herein."
+  },
+  "server:activity.idp.provider_not_allowed": {
+   "sha": "3306db2e2e42e0ad",
+   "state": "manual",
+   "text": "Dein Konto wurde ausgeschaltet: Deine Gruppen beim Anmeldeanbieter enthalten keine Gruppe mehr, die Mailr nutzen darf."
+  },
+  "server:activity.idp.provider_on": {
+   "sha": "c28466c73c099f4a",
+   "state": "manual",
+   "text": "Dein Konto wurde wieder eingeschaltet: Der Anmeldeanbieter lässt dich wieder herein."
+  },
+  "server:activity.idp.role_added": {
+   "sha": "cf482a317c3a8cd7",
+   "state": "manual",
+   "text": "Du bist jetzt Administrator: Deine Gruppen beim Anmeldedienst enthalten eine Administratorgruppe."
+  },
+  "server:activity.idp.role_removed": {
+   "sha": "1e2597de0642e915",
+   "state": "manual",
+   "text": "Deine Administratorrolle ist beendet: Deine Gruppen beim Anmeldedienst enthalten keine Administratorgruppe mehr."
   },
   "server:activity.mail.add_labels": {
    "sha": "4ca32513cb6e6368",
@@ -23946,6 +24001,11 @@
    "state": "model",
    "text": "Beschäftigt"
   },
+  "server:calendar_private.title": {
+   "sha": "c16d0e840292d93f",
+   "state": "manual",
+   "text": "Privater Termin"
+  },
   "server:calendar_write.forbidden": {
    "sha": "e7a7028994bd3a30",
    "state": "manual",
@@ -24229,6 +24289,11 @@
    "state": "manual",
    "text": "Du kannst dich nicht selbst herabstufen oder deaktivieren."
   },
+  "server:errors.admin.cannot_unlink_self": {
+   "sha": "cdfdd99c1d6098fb",
+   "state": "manual",
+   "text": "Du kannst Single Sign-On nicht von deinem eigenen Konto trennen."
+  },
   "server:errors.admin.egress_from_env": {
    "sha": "2215f72add3ce816",
    "state": "model",
@@ -24264,6 +24329,16 @@
    "state": "model",
    "text": "Dies ist eine öffentliche Adresse und kann daher nicht als lokal markiert werden. Verwende eine Adresse in deinem Netzwerk oder auf diesem Rechner oder markiere sie als gehostet."
   },
+  "server:errors.admin.not_linked_sso": {
+   "sha": "8a788569ed57992a",
+   "state": "manual",
+   "text": "Dieses Konto ist nicht mit Single Sign-On verknüpft."
+  },
+  "server:errors.admin.password_in_directory": {
+   "sha": "4073293183faf2c8",
+   "state": "manual",
+   "text": "Dieses Konto meldet sich mit dem Verzeichnispasswort an; setze das Passwort im Verzeichnis."
+  },
   "server:errors.admin.password_not_by_token": {
    "sha": "8af9c9768b611d59",
    "state": "manual",
@@ -24283,6 +24358,11 @@
    "sha": "85776e8bba064c81",
    "state": "model",
    "text": "Das Verbinden bei der Anmeldung erfordert Single Sign-On auf diesem Mailr-Server."
+  },
+  "server:errors.admin.sso_link_by_signin": {
+   "sha": "7cf8eb1662bc4324",
+   "state": "manual",
+   "text": "Ein Konto wird nur durch eine Anmeldung mit Single Sign-On verknüpft."
   },
   "server:errors.admin.user_not_found": {
    "sha": "279f9515f26fb753",
@@ -24427,6 +24507,11 @@
    "state": "manual",
    "text": "Dieses Konto ist deaktiviert. Wende dich an einen Administrator."
   },
+  "server:errors.auth.admin_not_joined": {
+   "sha": "97fab5a8bd69835d",
+   "state": "manual",
+   "text": "Diese E-Mail-Adresse gehört zu einem Administratorkonto, das nie per E-Mail verknüpft wird. Melde dich mit seinem Passwort an."
+  },
   "server:errors.auth.admin_only": {
    "sha": "c6e174dc4347c87a",
    "state": "manual",
@@ -24437,6 +24522,21 @@
    "state": "manual",
    "text": "Das aktuelle Passwort ist falsch."
   },
+  "server:errors.auth.directory_no_email": {
+   "sha": "93790ac4e55a6a21",
+   "state": "manual",
+   "text": "Dein Verzeichniseintrag hat keine E-Mail-Adresse, die ein Mailr-Konto braucht. Frage einen Administrator."
+  },
+  "server:errors.auth.directory_unavailable": {
+   "sha": "0c20d7b472459790",
+   "state": "manual",
+   "text": "Das Verzeichnis konnte das Passwort nicht prüfen. Versuche es später erneut."
+  },
+  "server:errors.auth.domain_not_allowed": {
+   "sha": "83d192828309d140",
+   "state": "manual",
+   "text": "Für diese E-Mail-Domain legt die Anmeldung keine Konten an. Frage einen Administrator."
+  },
   "server:errors.auth.email_unverified": {
    "sha": "82a2dca9f45f7ac6",
    "state": "manual",
@@ -24446,6 +24546,21 @@
    "sha": "79c6e0378f6e367a",
    "state": "manual",
    "text": "Dein Anmeldeanbieter hat diese E-Mail-Adresse nicht bestätigt. Bitte einen Administrator, das Konto zu verknüpfen."
+  },
+  "server:errors.auth.group_not_allowed": {
+   "sha": "355f732b94d4ece1",
+   "state": "manual",
+   "text": "Dein Anmeldedienst führt dich in keiner Gruppe, die Mailr nutzen darf. Frage einen Administrator."
+  },
+  "server:errors.auth.groups_overage": {
+   "sha": "1823ac89beca935f",
+   "state": "manual",
+   "text": "Dein Anmeldedienst hat keine Gruppenliste gesendet, weil du in zu vielen Gruppen bist. Frage einen Administrator."
+  },
+  "server:errors.auth.groups_unavailable": {
+   "sha": "10de6a50f64b11b1",
+   "state": "manual",
+   "text": "Deine Gruppen konnten nicht vom Anmeldedienst gelesen werden. Versuche es erneut."
   },
   "server:errors.auth.handover_app_only": {
    "sha": "daff651133aba412",
@@ -24557,6 +24672,11 @@
    "state": "manual",
    "text": "OIDC ist nicht konfiguriert."
   },
+  "server:errors.auth.password_in_directory": {
+   "sha": "571f636f9645cb57",
+   "state": "manual",
+   "text": "Dieses Konto meldet sich mit dem Verzeichnispasswort an. Ändere es im Verzeichnis."
+  },
   "server:errors.auth.password_signin_off": {
    "sha": "20f551a3d77514ab",
    "state": "manual",
@@ -24613,7 +24733,7 @@
    "text": "Diese Anmeldung wurde bereits verwendet; melde dich erneut an."
   },
   "server:errors.auth.signs_in_with_sso": {
-   "sha": "615c2ccbab3a1fa0",
+   "sha": "2ca8cbd1df1c100e",
    "state": "manual",
    "text": "Dieses Konto verwendet Single Sign-On; ein Administrator kann ein Passwort festlegen."
   },
@@ -24646,6 +24766,11 @@
    "sha": "bd4918cd5af6cc2d",
    "state": "manual",
    "text": "Unbekannte Sitzungs-ID"
+  },
+  "server:errors.auth.use_single_sign_on": {
+   "sha": "958665d54f256852",
+   "state": "manual",
+   "text": "Dieses Konto meldet sich per Single Sign-On an, nicht mit einem Passwort."
   },
   "server:errors.auth.wrong_credentials": {
    "sha": "3e14929dce78d4a1",
@@ -24881,6 +25006,11 @@
    "sha": "11758b47c47bb66e",
    "state": "model",
    "text": "„{{name}}“ zeigt Belegungszeiten von deinem Telefon an und kann hier nicht geändert werden. Ändere den Termin auf dem Telefon."
+  },
+  "server:errors.calendar.private_read_only": {
+   "sha": "44e823034df79143",
+   "state": "manual",
+   "text": "Das ist ein privater Termin. Nur der Besitzer des Kalenders kann seine Details sehen oder ändern."
   },
   "server:errors.calendar.proposal_no_time": {
    "sha": "e676db44bfdbda04",
@@ -26225,6 +26355,11 @@
    "state": "manual",
    "text": "Keine Link-Spalte"
   },
+  "server:errors.tables.not_shared": {
+   "sha": "6a94a138d2bc0103",
+   "state": "manual",
+   "text": "Diese Tabelle wird nicht mehr mit Ihnen geteilt."
+  },
   "server:errors.tables.row_not_found": {
    "sha": "e7d95d01481bfdcc",
    "state": "manual",
@@ -26455,6 +26590,11 @@
    "state": "model",
    "text": "Datenbanksicherung"
   },
+  "server:health.check.directory": {
+   "sha": "d62f293258022f8c",
+   "state": "manual",
+   "text": "Verzeichnisprüfung (LDAP)"
+  },
   "server:health.check.disk": {
    "sha": "4cfea758444e3d6a",
    "state": "model",
@@ -26653,6 +26793,52 @@
    "sha": "9e85d9ba150b3f28",
    "state": "model",
    "text": "Datenbank nicht erreichbar"
+  },
+  "server:health.ready.directory_all_off": {
+   "sha": "afa9ee5a21ce8ddd",
+   "state": "manual",
+   "text": "jedes Konto wäre ausgeschaltet worden; kein Konto wurde geändert"
+  },
+  "server:health.ready.directory_groups_kept": {
+   "sha": "3e3daf56a591c08c",
+   "state": "manual",
+   "text": {
+    "one": "{{count}} Konto geprüft; es wurden keine Gruppen gelesen, die gespeicherten Gruppen bleiben",
+    "other": "{{count}} Konten geprüft; es wurden keine Gruppen gelesen, die gespeicherten Gruppen bleiben"
+   }
+  },
+  "server:health.ready.directory_no_groups": {
+   "sha": "84d33df67f129e98",
+   "state": "manual",
+   "text": "es wurden keine Gruppen gelesen, obwohl eine Gruppenregel gesetzt ist; kein Konto wurde geändert"
+  },
+  "server:health.ready.directory_none_found": {
+   "sha": "07e0f72d6442857e",
+   "state": "manual",
+   "text": "kein Konto wurde im Verzeichnis gefunden; kein Konto wurde geändert"
+  },
+  "server:health.ready.directory_not_run": {
+   "sha": "91abc82998c2c2f3",
+   "state": "manual",
+   "text": "noch nicht gelaufen"
+  },
+  "server:health.ready.directory_off": {
+   "sha": "659b6602868185bf",
+   "state": "manual",
+   "text": "aus (MAILR_LDAP_ENABLED=false)"
+  },
+  "server:health.ready.directory_ok": {
+   "sha": "6bcc96a3cd7f7137",
+   "state": "manual",
+   "text": {
+    "one": "{{count}} Konto geprüft",
+    "other": "{{count}} Konten geprüft"
+   }
+  },
+  "server:health.ready.directory_unavailable": {
+   "sha": "8402156ccde605ef",
+   "state": "manual",
+   "text": "das Verzeichnis war nicht erreichbar; kein Konto wurde geändert"
   },
   "server:health.ready.disk_full": {
    "sha": "d56f90efe02c3333",
@@ -27176,6 +27362,11 @@
    "sha": "191a0d12d5cc6a81",
    "state": "manual",
    "text": "{{organizer}} hat einen Termin dieser Serie geändert."
+  },
+  "server:mail.itip.for_owner": {
+   "sha": "b0c8e5396d0651db",
+   "state": "manual",
+   "text": "{{owner}} (gesendet von {{sender}})"
   },
   "server:mail.itip.subject.cancel": {
    "sha": "884f84b7f18d88c8",
@@ -27813,6 +28004,11 @@
    "sha": "caa0ae318bceb693",
    "state": "manual",
    "text": "Eine freigegebene Agent-Aktion ist fehlgeschlagen. Das Ergebnis steht unter Ausstehend → Freigabeverlauf."
+  },
+  "web:api.events.noLongerSharedWithYou": {
+   "sha": "d345732e2f1c022e",
+   "state": "manual",
+   "text": "„{{name}}“ wird nicht mehr mit dir geteilt"
   },
   "web:api.events.openOutbox": {
    "sha": "94bd176a77204115",
@@ -28863,6 +29059,11 @@
    "state": "model",
    "text": "Mit {{oidcName}} fortfahren"
   },
+  "web:auth.loginPage.emailOrUsername": {
+   "sha": "7825111dc8b5696d",
+   "state": "manual",
+   "text": "E-Mail oder Benutzername"
+  },
   "web:auth.loginPage.orUseAPassword": {
    "sha": "1c04250c424685b4",
    "state": "model",
@@ -28888,6 +29089,11 @@
    "state": "manual",
    "text": "Dieses Konto ist deaktiviert. Wende dich an einen Administrator."
   },
+  "web:auth.loginPage.ssoErrors.domainNotAllowed": {
+   "sha": "83d192828309d140",
+   "state": "manual",
+   "text": "Für diese E-Mail-Domain legt die Anmeldung keine Konten an. Frage einen Administrator."
+  },
   "web:auth.loginPage.ssoErrors.emailUnverified": {
    "sha": "4c101595cb405366",
    "state": "manual",
@@ -28902,6 +29108,21 @@
    "sha": "8830bc831d73ad35",
    "state": "manual",
    "text": "Single Sign-On ist fehlgeschlagen. Versuche es erneut."
+  },
+  "web:auth.loginPage.ssoErrors.groupNotAllowed": {
+   "sha": "355f732b94d4ece1",
+   "state": "manual",
+   "text": "Dein Anmeldedienst führt dich in keiner Gruppe, die Mailr nutzen darf. Frage einen Administrator."
+  },
+  "web:auth.loginPage.ssoErrors.groupsOverage": {
+   "sha": "1823ac89beca935f",
+   "state": "manual",
+   "text": "Dein Anmeldedienst hat keine Gruppenliste gesendet, weil du in zu vielen Gruppen bist. Frage einen Administrator."
+  },
+  "web:auth.loginPage.ssoErrors.groupsUnavailable": {
+   "sha": "10de6a50f64b11b1",
+   "state": "manual",
+   "text": "Deine Gruppen konnten nicht vom Anmeldedienst gelesen werden. Versuche es erneut."
   },
   "web:auth.loginPage.ssoErrors.linkedElsewhere": {
    "sha": "887b404f99c86e66",
@@ -28947,6 +29168,11 @@
    "sha": "6053eaac0ac7bb7f",
    "state": "model",
    "text": "E-Mail-Adresse oder Passwort falsch."
+  },
+  "web:auth.loginPage.wrongLoginOrPassword": {
+   "sha": "65c88b6ca4e9bad6",
+   "state": "manual",
+   "text": "Falscher Benutzername oder falsches Passwort."
   },
   "web:calendar.actions.andMore": {
    "sha": "e9d182e23730372c",
@@ -29501,6 +29727,16 @@
    "sha": "f9d7bf021a1a875b",
    "state": "model",
    "text": "Organisator"
+  },
+  "web:calendar.eventDetail.privateEvent": {
+   "sha": "c16d0e840292d93f",
+   "state": "manual",
+   "text": "Privater Termin"
+  },
+  "web:calendar.eventDetail.privateNote": {
+   "sha": "7c82e4272cada251",
+   "state": "manual",
+   "text": "Ein privater Termin. Nur der Besitzer des Kalenders sieht die Details."
   },
   "web:calendar.eventDetail.recolour": {
    "sha": "fea7ae00ccc1896d",
@@ -46242,6 +46478,11 @@
    "state": "model",
    "text": "Fällig {{when}}"
   },
+  "web:rail.assistant.approvalCard.forwardOf": {
+   "sha": "5f0385e3e0d5f2c0",
+   "state": "manual",
+   "text": "Weiterleitung von „{{subject}}“"
+  },
   "web:rail.assistant.approvalCard.fromNowOnLetWithout": {
    "sha": "9d605962c174a81c",
    "state": "manual",
@@ -46306,6 +46547,11 @@
    "sha": "192bff08d2d4dd50",
    "state": "model",
    "text": "Externe Bilder"
+  },
+  "web:rail.assistant.approvalCard.replyTo": {
+   "sha": "9f2fea525dbb011e",
+   "state": "manual",
+   "text": "Antwort auf „{{subject}}“"
   },
   "web:rail.assistant.approvalCard.reportSpam": {
    "sha": "5ffc6d1787870f28",
@@ -50110,6 +50356,11 @@
     "other": "Passwort geändert. {{count}} API-Tokens wurden widerrufen; erstelle neue für deine Agenten."
    }
   },
+  "web:settings.accountsTab.passwordInDirectory": {
+   "sha": "7e397c67e59d4c66",
+   "state": "manual",
+   "text": "Dieses Konto meldet sich mit dem Verzeichnispasswort an. Es wird im Verzeichnis geändert."
+  },
   "web:settings.accountsTab.passwordNotChanged": {
    "sha": "214b8208df9998e3",
    "state": "model",
@@ -51310,6 +51561,11 @@
    "state": "model",
    "text": "Sprache-zu-Text"
   },
+  "web:settings.adminTab.ssoUnlinked": {
+   "sha": "595eb4966664f421",
+   "state": "manual",
+   "text": "Single Sign-On von {{who}} getrennt"
+  },
   "web:settings.adminTab.tasksMappedToThisEndpoint": {
    "sha": "203683dd2a733786",
    "state": "model",
@@ -51346,9 +51602,9 @@
    "text": "Anmeldung deaktivieren"
   },
   "web:settings.adminTab.turnOffSignInBody": {
-   "sha": "7736737887e87564",
+   "sha": "c9dd654b3accb9a4",
    "state": "manual",
-   "text": "Die Person wird auf allen Geräten abgemeldet, und ihre API-Token werden widerrufen. E-Mails und Kalender bleiben erhalten, und die Anmeldung kann wieder aktiviert werden."
+   "text": "Die Person wird auf allen Geräten abgemeldet. Ihre API-Token und App-Passwörter funktionieren nicht, solange die Anmeldung deaktiviert ist, und wieder, sobald sie aktiviert wird. E-Mails und Kalender bleiben erhalten."
   },
   "web:settings.adminTab.turnOffSignInTitle": {
    "sha": "7946e75e1ca881b3",
@@ -51359,6 +51615,26 @@
    "sha": "72bb6b14cc788266",
    "state": "model",
    "text": "Aktiviere „Mitglieder erhalten einen Mailr-Kalender“ in der Richtlinie einer Gruppe unter <link>Admin → Zugriffsrichtlinien</link>. Administratoren erhalten immer einen. Personen, die diese Gruppen verlassen, behalten ihren Kalender, der bis zu ihrer Rückkehr ausgeblendet ist."
+  },
+  "web:settings.adminTab.turnedOffAutomatically": {
+   "sha": "2734e3cde53b9062",
+   "state": "manual",
+   "text": "Vom Verzeichnis oder vom Anmeldeanbieter ausgeschaltet"
+  },
+  "web:settings.adminTab.unlinkSso": {
+   "sha": "48c4a531988795e2",
+   "state": "manual",
+   "text": "Single Sign-On trennen"
+  },
+  "web:settings.adminTab.unlinkSsoBody": {
+   "sha": "9a876965b840795f",
+   "state": "manual",
+   "text": "Das Konto wird überall abgemeldet. E-Mails, API-Tokens und Gruppen bleiben erhalten. Die nächste Anmeldung mit Single Sign-On und derselben verifizierten E-Mail-Adresse verknüpft das Konto wieder, zum Beispiel nachdem die Person im Verzeichnis gelöscht und neu angelegt wurde."
+  },
+  "web:settings.adminTab.unlinkSsoTitle": {
+   "sha": "25f1d0e3821cb90e",
+   "state": "manual",
+   "text": "Single Sign-On von {{who}} trennen?"
   },
   "web:settings.adminTab.usedFor": {
    "sha": "42d36fd1b9eca986",
@@ -61826,6 +62102,11 @@
    "state": "manual",
    "text": "Speakr konnte nicht über Single Sign-On verbunden werden. Füge stattdessen einen API-Token ein."
   },
+  "web:settings.speakrSection.sso.groupNotAllowed": {
+   "sha": "f5300677b14be704",
+   "state": "manual",
+   "text": "Du bist in keiner Gruppe, die diesen Speakr-Server nutzen darf, oder in keiner Gruppe, die Mailr nutzen darf. Frage den Administrator."
+  },
   "web:settings.speakrSection.sso.help": {
    "sha": "1715bb58a73f9e42",
    "state": "model",
@@ -69049,6 +69330,16 @@
    "sha": "1679252d048f48c7",
    "state": "manual",
    "text": "Diese Notiz ist keine Liste. Wandeln Sie sie zuerst in eine Liste um."
+  },
+  "server:errors.notes.not_shared": {
+   "sha": "c48fd4e530874bd5",
+   "state": "manual",
+   "text": "Diese Notiz wird nicht mehr mit Ihnen geteilt."
+  },
+  "server:errors.notes.not_shared_list": {
+   "sha": "9ce75bfd89fbfc61",
+   "state": "manual",
+   "text": "Diese Liste wird nicht mehr mit Ihnen geteilt."
   },
   "server:errors.notes.trash_first": {
    "sha": "fbd5869e258a7b83",

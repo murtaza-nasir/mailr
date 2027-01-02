@@ -30,7 +30,7 @@ from typing import Any
 from icalendar import Calendar
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from mailr.calendar import dav, ical, mirror
+from mailr.calendar import dav, ical, mirror, private_events
 from mailr.calendar import tz as tzmod
 from mailr.calendar.sync import dav_client, uid_lock
 from mailr.core.events import record_change
@@ -68,10 +68,11 @@ class Gone(Exception):
 WRITE_HOOK: ContextVar[Any] = ContextVar("calendar_write_hook", default=None)
 
 
-def _before_write(uid: str, old_ics: str | None, cal: Calendar | None, connector_id: int) -> None:
+def _before_write(uid: str, old_ics: str | None, cal: Calendar | None, connector_id: int,
+                  collection_id: int | None = None) -> None:
     hook = WRITE_HOOK.get()
     if hook is not None:
-        hook.before_write(uid, old_ics, cal, connector_id)
+        hook.before_write(uid, old_ics, cal, connector_id, collection_id)
 
 
 async def _client_scheduling(db: AsyncSession, user_id: int, connector_id: int, cal: Calendar) -> None:
@@ -204,6 +205,7 @@ async def rmw(db: AsyncSession, user_id: int, p: Any, obj: CalObject, mutate: Ca
     if coll is None:
         raise Gone(obj.uid)
     refuse_read_only(coll)
+    private_events.refuse(obj)
     client = await _dav(db, obj.connector_id)
     async with client:
         if client_etag and obj.etag and client_etag != obj.etag:
@@ -216,7 +218,7 @@ async def rmw(db: AsyncSession, user_id: int, p: Any, obj: CalObject, mutate: Ca
         for attempt in (0, 1):
             cal = Calendar.from_ical(obj.ics)
             result = mutate(cal)
-            _before_write(obj.uid, obj.ics, cal, obj.connector_id)
+            _before_write(obj.uid, obj.ics, cal, obj.connector_id, coll.id)
             await _client_scheduling(db, user_id, obj.connector_id, cal)
             ics = ical.serialize(cal)
             try:
@@ -251,7 +253,7 @@ async def create(db: AsyncSession, user_id: int, coll: CalCollection, cal: Calen
     if existing is not None:
         raise Conflict(kind, await _out(db, existing), error="exists")
     href = dav.norm_href(coll.href.rstrip("/") + "/" + safe_name(uid) + ".ics")
-    _before_write(uid, None, cal, coll.connector_id)
+    _before_write(uid, None, cal, coll.connector_id, coll.id)
     await _client_scheduling(db, user_id, coll.connector_id, cal)
     ics = ical.serialize(cal)
     client = await _dav(db, coll.connector_id)
@@ -277,11 +279,12 @@ async def move(db: AsyncSession, user_id: int, obj: CalObject, target: CalCollec
         raise Conflict(obj.kind, await _out(db, obj))
     refuse_read_only(await db.get(CalCollection, obj.collection_id))
     refuse_read_only(target)
+    private_events.refuse(obj)
     if target.connector_id != obj.connector_id:
         raise ValueError("an item can only move between calendars of the same account")
     cal = Calendar.from_ical(obj.ics)
     result = mutate(cal) if mutate else None
-    _before_write(obj.uid, obj.ics, cal, obj.connector_id)
+    _before_write(obj.uid, obj.ics, cal, obj.connector_id, target.id)
     await _client_scheduling(db, user_id, obj.connector_id, cal)
     ics = ical.serialize(cal)
     new_href = dav.norm_href(target.href.rstrip("/") + "/" + safe_name(obj.uid) + ".ics")
@@ -317,6 +320,7 @@ async def delete(db: AsyncSession, user_id: int, obj: CalObject, *, client_etag:
     if coll is None:
         raise Gone(obj.uid)
     refuse_read_only(coll)
+    private_events.refuse(obj)
     client = await _dav(db, obj.connector_id)
     async with client:
         if client_etag and obj.etag and client_etag != obj.etag:
@@ -327,7 +331,7 @@ async def delete(db: AsyncSession, user_id: int, obj: CalObject, *, client_etag:
                 raise Conflict(fresh.kind, await _out(db, fresh))
             obj = fresh
         for attempt in (0, 1):
-            _before_write(obj.uid, obj.ics, None, obj.connector_id)
+            _before_write(obj.uid, obj.ics, None, obj.connector_id, coll.id)
             try:
                 await client.delete(obj.href, if_match=obj.etag)
                 break

@@ -466,55 +466,125 @@ async def _bootstrap_locked(first_admin: bool = False) -> None:
 
 
 def oidc_groups(claims: dict) -> set[str]:
-    """The `groups` claim as a set of names."""
-    g = claims.get("groups")
-    if isinstance(g, str):
-        return {g} if g else set()
-    if isinstance(g, (list, tuple, set)):
-        return {x for x in g if isinstance(x, str) and x}
-    return set()
+    """The groups claim (MAILR_OIDC_GROUPS_CLAIM, core/idp.py) as a set of names."""
+    from mailr.core import idp
+
+    return set(idp.read_groups(claims) or [])
 
 
 async def user_for_oidc_claims(db: AsyncSession, claims: dict, invite_token: str | None = None) -> User:
-    """The mailr user for verified OIDC claims. One set of rules for the web and native flows:
+    """The mailr user for verified OIDC claims. One set of rules for the web and native flows
+    (core/idp.py has the group rules shared with LDAP and with Speakr):
 
     - an account already linked to this subject is used;
     - an unlinked account is linked by email only when the provider verified the address, and
-      an account linked to a *different* subject is never re-linked;
+      an account linked to a *different* subject is re-linked only while
+      MAILR_OIDC_RELINK_BY_EMAIL is on (a provider move, a person deleted and created again in the
+      directory); else an admin unlinks it first (Admin → Users);
     - a self-service sign-up account (email_verified false: nobody proved the address) is never
       linked by email, so whoever signed up first cannot share the real owner's account;
-    - accounts are created only with auto-create on and a verified email;
+    - with MAILR_OIDC_ALLOWED_GROUPS, every sign-in needs one of the groups;
+    - accounts are created only with auto-create on, a verified email and an allowed domain
+      (MAILR_OIDC_ALLOWED_DOMAINS);
     - an account that auto-create made is signed in only while the user is still in
       MAILR_OIDC_AUTO_CREATE_GROUP (removal from the group locks it out of single sign-on);
-    - with an admin group configured, the group decides the role both ways (removal demotes),
-      except that the bootstrap admin always stays admin (lock-out guard).
+    - with admin groups configured, the groups decide the role both ways (removal demotes),
+      except that the bootstrap admin and the last enabled admin stay admin (lock-out guard).
 
-    `groups` is read as a set of names: a list as its items, a single string as one name,
-    anything else as no groups (a string is never searched for a substring).
+    The groups claim is read by core/idp.read_groups: a list as its items, a single string as one
+    name, anything else as missing. Missing groups count as no groups when the account's groups
+    come from the provider or a group rule is set; Entra's "too many groups" shape refuses.
 
     `invite_token`: a household invite (core/invites.py) the sign-in started from. An open invite
     for the provider's verified address creates the account even with auto-create off; the
     account is then not marked auto-created, so the auto-create group never locks it out."""
+    from mailr.core import access, idp
+
     s = get_settings()
     sub = str(claims["sub"])
     email = (claims.get("email") or "").lower()
     name = claims.get("name") or claims.get("preferred_username") or ""
-    groups = oidc_groups(claims)
+    groups = idp.read_groups(claims)
     verified = claims.get("email_verified") is True or str(claims.get("email_verified")).lower() == "true"
 
     u = (await db.execute(select(User).where(User.oidc_sub == sub))).scalar_one_or_none()
-    created = False
+    link_to: User | None = None
+    relinked_from: str | None = None
     if u is None and email:
         existing = (await db.execute(select(User).where(func.lower(User.email) == email))).scalar_one_or_none()
         if existing is not None:
             if not verified:
                 raise ApiError(403, "auth.email_unverified_link")
-            if existing.oidc_sub and existing.oidc_sub != sub:
-                raise ApiError(403, "auth.linked_to_other_signin")
             if not existing.email_verified:
                 raise ApiError(403, "auth.signup_unverified")
-            existing.oidc_sub = sub
-            u = existing
+            if existing.role == "admin" or idp.is_bootstrap_admin(existing):
+                # An administrator's account is never taken over by whoever has its address at the
+                # provider: a join by email (and a relink) is refused.
+                log.warning("single sign-on refused: user %s is an administrator and is not joined to single "
+                            "sign-on by its email address", existing.id)
+                await idp.audit_refusal(existing.id, "auth.oidc.refused", {"reason": "admin_account"})
+                raise ApiError(403, "auth.admin_not_joined")
+            if existing.oidc_sub and existing.oidc_sub != sub:
+                if not s.oidc_relink_by_email:
+                    log.warning("single sign-on refused: user %s is linked to another identity of the provider; "
+                                "unlink it in Admin → Users, or set MAILR_OIDC_RELINK_BY_EMAIL=true for a move",
+                                existing.id)
+                    await idp.audit_refusal(existing.id, "auth.oidc.refused", {"reason": "linked_to_other_subject"})
+                    raise ApiError(403, "auth.linked_to_other_signin")
+                relinked_from = existing.oidc_sub
+            from mailr.core import ldap as ldapmod
+
+            if ldapmod.is_managed(existing):
+                log.warning("single sign-on refused: user %s signs in through the directory (LDAP); a link by "
+                            "email would be a second way in", existing.id)
+                await idp.audit_refusal(existing.id, "auth.oidc.refused", {"reason": "directory_account"})
+                raise ApiError(403, "auth.linked_to_other_signin")
+            link_to = existing
+    known = u or link_to
+    if groups is idp.MISSING and claims.get(idp.USERINFO_FAILED) and (
+            idp.rules_active() or (known is not None and access.group_source(known) == "idp")):
+        # The groups could not be read: never taken as "no groups".
+        raise ApiError(503, "auth.groups_unavailable")
+    if groups is idp.MISSING and idp.is_overage(claims):
+        log.warning("single sign-on refused for subject %s: %s", sub, idp.missing_reason(claims))
+        if known is not None:
+            await idp.audit_refusal(known.id, "auth.oidc.refused", {"reason": "groups_overage"})
+        raise ApiError(403, "auth.groups_overage")
+    allowed = idp.allowed_groups()
+    if allowed and not idp.any_in(groups or [], allowed):
+        why = idp.missing_reason(claims) if groups is idp.MISSING else (
+            f"none of the {len(groups or [])} groups is in MAILR_OIDC_ALLOWED_GROUPS")
+        log.warning("single sign-on refused for subject %s: %s", sub, why)
+        if known is not None:
+            await idp.audit_refusal(known.id, "auth.oidc.refused", {"reason": "group_not_allowed"})
+        raise ApiError(403, "auth.group_not_allowed")
+    if known is not None and known.disabled:
+        if not (u is not None and known.directory_disabled):
+            raise ApiError(403, "auth.account_disabled")
+        # Turned off by the provider check (core/oidc_check.py), and let in by the provider again
+        # (its allowed groups were checked above): back on.
+        from mailr.core import oidc_check
+
+        await oidc_check.turn_on_again(db, known)
+    auto_group = s.oidc_auto_create_group.strip() if s.oidc_auto_create else ""
+    if link_to is not None:
+        link_to.oidc_sub = sub
+        u = link_to
+        # Everything from before the join ends, as for a join to the directory: the holder of the
+        # account until now may not be the person of this identity. The password goes too: an
+        # account joined to single sign-on signs in through the provider (api/auth_routes.login).
+        from mailr.core import account_state
+
+        ended = await account_state.end_prior_access(db, u)
+        counts = {k: v for k, v in ended.items() if isinstance(v, int)}
+        if relinked_from:
+            log.warning("single sign-on: user %s was linked to a new identity by its verified address "
+                        "(MAILR_OIDC_RELINK_BY_EMAIL); its access from before ended", u.id)
+            await idp.audit_user(db, u.id, "auth.oidc.relinked", {"source": "relink_by_email", **counts})
+        else:
+            log.info("single sign-on: user %s was joined by its verified address; its access from before ended", u.id)
+            await idp.audit_user(db, u.id, "auth.oidc.linked", {"source": "email", **counts})
+    created = False
     if u is None and email and verified and invite_token:
         from mailr.core import invites
 
@@ -524,27 +594,39 @@ async def user_for_oidc_claims(db: AsyncSession, claims: dict, invite_token: str
     if u is None:
         if not s.oidc_auto_create or not email:
             raise ApiError(403, "auth.no_account")
-        if s.oidc_auto_create_group and s.oidc_auto_create_group not in groups:
+        if auto_group and not idp.any_in(groups or [], [auto_group]):
+            log.info("single sign-on: no account for subject %s, and it is outside MAILR_OIDC_AUTO_CREATE_GROUP", sub)
             raise ApiError(403, "auth.no_account")
         if not verified:
             raise ApiError(403, "auth.email_unverified")
+        if not idp.domain_allowed(email):
+            log.info("single sign-on: no account created for subject %s: its domain is not in "
+                     "MAILR_OIDC_ALLOWED_DOMAINS", sub)
+            raise ApiError(403, "auth.domain_not_allowed")
         u = await create_user(db, email, name, oidc_sub=sub)
         u.oidc_auto_created = True
         created = True
-    elif (u.oidc_auto_created and s.oidc_auto_create_group
-          and s.oidc_auto_create_group not in groups):
-        raise ApiError(403, "auth.no_account")
-    if s.oidc_admin_group:
-        is_bootstrap = bool(s.bootstrap_admin_email) and u.email.lower() == s.bootstrap_admin_email.lower()
-        u.role = "admin" if (s.oidc_admin_group in groups or is_bootstrap) else "user"
-    if u.disabled:
-        raise ApiError(403, "auth.account_disabled")
-    if "groups" in claims:
+    elif u.oidc_auto_created and auto_group and not idp.any_in(groups or [], [auto_group]):
+        # The account exists: say so, and why it cannot sign in (no "no account").
+        log.warning("single sign-on refused for user %s: it was created by auto-create and the person is no "
+                    "longer in MAILR_OIDC_AUTO_CREATE_GROUP", u.id)
+        await idp.audit_refusal(u.id, "auth.oidc.refused", {"reason": "auto_create_group"})
+        raise ApiError(403, "auth.group_not_allowed")
+    admins = idp.admin_groups()
+    if admins:
+        if groups is idp.MISSING:
+            log.warning("single sign-on admin mapping for user %s: %s; treated as outside the admin groups",
+                        u.id, idp.missing_reason(claims))
+        wanted = idp.any_in(groups or [], admins) or idp.is_bootstrap_admin(u)
+        await idp.set_admin_from_membership(db, u, wanted, source="oidc_groups", setting="MAILR_OIDC_ADMIN_GROUPS")
+    if groups is not idp.MISSING:
         # The provider is the source of truth for group membership (core/access.py): refreshed at
-        # every sign-in. No claim at all leaves the stored groups as they are.
-        from mailr.core.access import record_idp_groups
-
-        await record_idp_groups(db, u, claims.get("groups"), source="oidc")
+        # every sign-in.
+        await access.record_idp_groups(db, u, groups, source="oidc")
+    elif access.group_source(u) == "idp" or idp.rules_active():
+        # The claim is left out when a person is in no group (Keycloak): no groups.
+        log.warning("single sign-on of user %s: %s; recorded as no groups", u.id, idp.missing_reason(claims))
+        await access.record_idp_groups(db, u, [], source="oidc")
     if created:
         # A new account: the setup guide opens on the first visit, with the defaults an admin
         # prepared for this address or group (core/onboarding.py).

@@ -277,7 +277,11 @@ def _apk_url() -> str:
 @router.get("/auth/config")
 async def auth_config():
     s = get_settings()
-    return {"local_login": s.local_login, "oidc": bool(s.oidc_issuer and s.oidc_client_id),
+    from mailr.core import ldap
+
+    # ldap: the password form takes a directory login too, not only an email address.
+    return {"local_login": s.local_login or ldap.enabled(), "ldap": ldap.enabled(),
+            "oidc": bool(s.oidc_issuer and s.oidc_client_id),
             "oidc_name": _oidc_name(),
             # The setup guide's Get the app page (/get-app) links phones here.
             "android_apk_url": _apk_url()}
@@ -298,26 +302,50 @@ def _ip(request: Request) -> str:
     return request.client.host if request.client else ""
 
 
+def password_refused_for_sso(u: User | None) -> bool:
+    """A password does not sign in an account joined to single sign-on, unless it is an
+    administrator's (site/docs/admin/sign-in.md#passwords-and-single-sign-on)."""
+    return u is not None and bool(u.oidc_sub) and u.role != "admin"
+
+
 @router.post("/auth/login")
 async def login(body: LoginIn, request: Request, response: Response, db: AsyncSession = Depends(get_db)):
     """Password sign-in. Failed attempts are limited per IP across addresses, per IP and address, and per address from any IP. Every failure costs
     one Argon2 verification, whether or not the address has an account, so timing does not tell
     which addresses exist."""
-    from mailr.core import throttle
+    from mailr.core import ldap, throttle
 
-    if not get_settings().local_login:
+    local = get_settings().local_login
+    directory = ldap.enabled()
+    if not (local or directory):
         raise ApiError(403, "auth.local_login_disabled")
     ip = _ip(request)
-    email = body.email.strip().lower()
+    typed = body.email.strip()  # an email address, or with LDAP sign-in a directory login
+    email = typed.lower()
     u = (await db.execute(select(User).where(func.lower(User.email) == email))).scalar_one_or_none()
-    checked, counted = throttle.login_buckets(ip, email, await known_client(db, request, u, ip))
-    # The attempt counts before the password is checked, so parallel guesses cannot all pass the
-    # limits; a successful sign-in takes its count back.
+    known = await known_client(db, request, u, ip)
+    checked, counted = throttle.login_buckets(ip, email, known)
+    # The attempt counts before the password is checked (locally or by the directory), so parallel
+    # guesses cannot all pass the limits; a successful sign-in takes its count back.
     taken = await throttle.attempt(db, checked, counted)
-    usable = u is not None and not u.disabled and bool(u.password_hash)
+    # A directory-linked account has no local password while LDAP sign-in is on (core/ldap.py).
+    usable = local and u is not None and not u.disabled and bool(u.password_hash) and not ldap.is_managed(u)
     ok = await run_hashing(verify_password, body.password, u.password_hash if usable and u is not None else dummy_hash())
     if not (usable and ok and u is not None):
-        raise ApiError(401, "auth.wrong_credentials")
+        if not directory:
+            raise ApiError(401, "auth.wrong_credentials")
+        out = await ldap.sign_in(db, typed, body.password, known=known)
+        if out.code or out.user is None:
+            await db.rollback()
+            raise ApiError(out.status, out.code or "auth.wrong_credentials")
+        u = out.user
+        await db.commit()
+        taken = taken + out.taken
+    elif password_refused_for_sso(u):
+        # The password was right, but the account is joined to single sign-on: the provider's
+        # rules (groups, an account turned off there) must not be passed by. Administrators keep
+        # the password as a way in when the provider is down.
+        raise ApiError(403, "auth.use_single_sign_on")
     await throttle.forgive(db, taken)
     raw, s = await create_session(db, u, request.headers.get("user-agent", ""), ip,
                                   device=request.headers.get("x-mailr-device", "web"))
@@ -411,6 +439,38 @@ async def _to_provider(extra: dict[str, Any]) -> RedirectResponse:
     return resp
 
 
+@router.post("/auth/oidc/backchannel-logout")
+async def backchannel_logout(request: Request, db: AsyncSession = Depends(get_db)):
+    """OIDC Back-Channel Logout 1.0: the identity provider POSTs a logout token
+    (application/x-www-form-urlencoded, `logout_token`) when a person signs out there or an admin
+    ends their sessions. The sessions it names end (core/idp.backchannel_logout). 200 with no body
+    on success, 400 for a token that is not valid; never cached. Register
+    ${MAILR_BASE_URL}/api/v1/auth/oidc/backchannel-logout at the provider
+    (site/docs/admin/sign-in.md#when-access-ends)."""
+    from urllib.parse import parse_qs
+
+    from fastapi.responses import JSONResponse
+
+    from mailr.core import idp
+
+    headers = {"Cache-Control": "no-store"}
+    raw = await request.body()
+    token = ""
+    if len(raw) <= 20000:
+        token = (parse_qs(raw.decode("utf-8", errors="replace")).get("logout_token") or [""])[0]
+    try:
+        claims = await idp.verify_logout_token(token)
+    except idp.LogoutRejected as e:
+        logging.getLogger("mailr.auth").warning("back-channel logout refused: %s", e)
+        return JSONResponse({"error": "invalid_request"}, status_code=400, headers=headers)
+    if not await idp.burn_logout_token(db, claims):
+        logging.getLogger("mailr.auth").warning("back-channel logout refused: the token was used before")
+        return JSONResponse({"error": "invalid_request"}, status_code=400, headers=headers)
+    await idp.backchannel_logout(db, claims)
+    await db.commit()
+    return Response(status_code=200, headers=headers)
+
+
 @router.get("/auth/oidc/callback")
 async def oidc_callback(request: Request, code: str = "", state: str = "", error: str = "",
                         db: AsyncSession = Depends(get_db)):
@@ -477,12 +537,20 @@ async def _oidc_callback(request: Request, code: str, state: str, error: str, db
     except Exception as e:  # noqa: BLE001 - any malformed or foreign token is a refusal, never a 500
         log.info("OIDC ID token rejected: %s", type(e).__name__)
         raise ApiError(400, "auth.token_unverifiable") from None
-    if claims.get("iss") != d.get("issuer") or s.oidc_client_id not in (
-        claims["aud"] if isinstance(claims["aud"], list) else [claims["aud"]]
-    ):
+    aud = claims.get("aud")
+    auds = aud if isinstance(aud, list) else [aud]
+    if claims.get("iss") != d.get("issuer") or s.oidc_client_id not in auds:
+        raise ApiError(400, "auth.token_wrong_app")
+    # Several audiences: the token must have been issued to Mailr (OIDC Core 3.1.3.7, as the
+    # native flow checks, api/native_auth.py).
+    if len(auds) > 1 and claims.get("azp") != s.oidc_client_id:
         raise ApiError(400, "auth.token_wrong_app")
     if claims.get("nonce") != data["n"]:
         raise ApiError(400, "auth.nonce_mismatch")
+    from mailr.core import idp
+
+    # No groups claim in the ID token: the userinfo endpoint may have it (core/idp.py).
+    claims = await idp.with_userinfo_groups(d, dict(claims), tokens.get("access_token"))
     if data.get("connect") == "speakr" and isinstance(data.get("ticket"), dict):
         # Connecting Speakr (integrations/speakr/sso.py): no session is opened, and the access
         # token goes only to the exchange request.
@@ -496,9 +564,13 @@ async def _oidc_callback(request: Request, code: str, state: str, error: str, db
 
     # A sign-in that started on a household invite page may create the invited account.
     u = await user_for_oidc_claims(db, dict(claims), invite_token=token_from_next(data.get("next")))
+    from mailr.core import oidc_check
+
+    oidc_check.store_refresh(u, tokens)  # for the provider check, with offline access only
     await db.commit()
     raw, _ = await create_session(db, u, request.headers.get("user-agent", ""),
-                                  request.client.host if request.client else "")
+                                  request.client.host if request.client else "", oidc_sid=claims.get("sid"),
+                                  sso_at=datetime.now(UTC))
     resp = RedirectResponse(data.get("next") or "/", background=after_sign_in(u.id, dict(claims), tokens.get("access_token")))
     _cookie(resp, raw, u)
     resp.delete_cookie("mailr_oidc", path="/api/v1/auth/oidc")
@@ -576,7 +648,10 @@ async def me(request: Request, p: Principal = Depends(current), db: AsyncSession
         "setup": await _setup_info(db, p.user),
         # How the user signs in: Settings → You → Sign-in shows Change password only when a
         # password can be changed (POST /me/password refuses otherwise).
-        "sign_in": {"password": bool(p.user.password_hash) and get_settings().local_login},
+        # ldap: the password is the directory's, changed there.
+        "sign_in": {"password": bool(p.user.password_hash) and get_settings().local_login
+                    and not _ldap_managed(p.user) and not password_refused_for_sso(p.user),
+                    "ldap": _ldap_managed(p.user)},
         # Shown in the web's help menu and the phone's Settings, for bug reports.
         "version": server_version(),
     }
@@ -602,6 +677,12 @@ async def _access_info(db: AsyncSession, user: User) -> dict[str, Any]:
     from mailr.knowledge import profile
 
     return (await access.for_user(db, user, eps)).as_dict(eps, await profile.name_of(db, user.id))
+
+
+def _ldap_managed(user: User) -> bool:
+    from mailr.core import ldap
+
+    return ldap.is_managed(user)
 
 
 def _picture_info(uid: int) -> dict[str, Any]:
@@ -961,7 +1042,11 @@ async def change_password(body: PasswordIn, request: Request, p: Principal = Dep
         # switched on: do not let a session (or anything riding one) plant one.
         raise ApiError(403, "auth.password_signin_off")
     u = await get_existing(db, User, p.user_id)
-    if not u.password_hash:
+    from mailr.core import ldap
+
+    if ldap.is_managed(u):
+        raise ApiError(403, "auth.password_in_directory")
+    if not u.password_hash or password_refused_for_sso(u):
         raise ApiError(403, "auth.signs_in_with_sso")
     # A wrong current password counts in the sign-in limits for this address, as a failed
     # sign-in does: a session cannot be used to guess the password faster than the sign-in page.

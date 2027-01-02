@@ -110,6 +110,7 @@
       "window_two_years": "时间窗口必须为正数且不超过两年。",
       "phone_read_only": "“{{name}}”显示您手机上的忙碌时间，无法在此处更改。请在手机上更改该活动。",
       "shared_busy_read_only": "“{{name}}”仅以空闲/忙碌状态共享给您。只有其所有者可以更改其活动。",
+      "private_read_only": "这是私人活动。只有日历的所有者可以查看或更改其详细信息。",
       "phone_limit": "最多 {{max}} 个手机日历",
       "phone_needs_allow": "根据一条规则，手机日历更新需先询问；请在“设置 → 代理与 API → 权限”中为此令牌允许这些更新。",
       "rule_invalid": "“{{rule}}”不是有效的重复规则。",
@@ -137,6 +138,9 @@
       "api_key_again": "再次输入 API 密钥以探测不同的 URL。",
       "cannot_delete_self": "您不能删除自己。",
       "cannot_demote_self": "您不能降级或禁用自己的账户。",
+      "not_linked_sso": "此账户未关联单点登录。",
+      "cannot_unlink_self": "你不能解除自己账户的单点登录关联。",
+      "sso_link_by_signin": "账户只能通过登录关联单点登录。",
       "egress_from_env": "出口代理已在服务器环境中设置 (MAILR_IMAGE_PROXY_EGRESS)。",
       "list_models_failed": "无法列出模型：{{error}}",
       "local_only_needs_local": "仅限本地邮件需要本地端点。",
@@ -146,7 +150,8 @@
       "public_address_first": "请先输入公共地址。",
       "speakr_address": "The Speakr address must start with https:// (or http:// on a private network).",
       "speakr_needs_sso": "登录时自动连接需要此 Mailr 服务器启用单点登录。",
-      "endpoint_name_taken": "名为 {{name}} 的模型端点已存在"
+      "endpoint_name_taken": "名为 {{name}} 的模型端点已存在",
+      "password_in_directory": "此账户使用目录密码登录；请在目录中设置密码。"
     },
     "accounts": {
       "account_not_found": "未找到账户",
@@ -227,7 +232,16 @@
       "email_unverified_link": "您的登录服务提供方尚未验证此电子邮件地址。请让管理员关联该账户。",
       "linked_to_other_signin": "此 Mailr 账户已关联到其他登录方式。",
       "signup_unverified": "此 Mailr 账户通过注册创建，其地址从未经过验证。请让管理员关联该账户。",
-      "account_disabled": "此账户已停用。请联系管理员。"
+      "account_disabled": "此账户已停用。请联系管理员。",
+      "group_not_allowed": "你的登录提供方未将你列入可使用 Mailr 的任何组。请联系管理员。",
+      "groups_overage": "你所在的组太多，登录提供方未发送组列表。请联系管理员。",
+      "groups_unavailable": "无法从登录提供方读取你的组。请重试。",
+      "domain_not_allowed": "登录不会为此邮箱域名创建账户。请联系管理员。",
+      "directory_unavailable": "目录无法验证密码。请稍后重试。",
+      "directory_no_email": "你的目录条目没有电子邮件地址，而 Mailr 账户需要它。请联系管理员。",
+      "password_in_directory": "此账户使用目录密码登录。请在目录中更改密码。",
+      "admin_not_joined": "此邮箱地址属于管理员账户，管理员账户从不按邮箱关联。请使用该账户的密码登录。",
+      "use_single_sign_on": "此账户通过单点登录登录，而不是使用密码。"
     },
     "outbox": {
       "message_state": "邮件状态为 {{status}}",
@@ -245,6 +259,7 @@
       "not_link_column": "不是链接列",
       "tokens_use_tools": "API 令牌只能通过 {{name}} 的工具访问表格。",
       "view_only": "您可以查看此表格，但不能更改。",
+      "not_shared": "此表格已不再与您共享。",
       "owner_deletes": "只有所有者可以删除此表格。",
       "in_trash": "此表格在回收站中。请先恢复再更改。"
     },
@@ -329,6 +344,8 @@
       "item_too_long": "条目最多可有 {{max}} 个字符。",
       "view_only": "您可以查看此笔记，但不能更改。",
       "view_only_list": "您可以查看此列表，但不能更改。",
+      "not_shared": "此笔记已不再与您共享。",
+      "not_shared_list": "此列表已不再与您共享。",
       "owner_deletes": "只有所有者可以删除此笔记。",
       "owner_deletes_list": "只有所有者可以删除此列表。",
       "in_trash": "此笔记在回收站中。请先恢复再更改。",
@@ -707,7 +724,8 @@
       "db_dump": "数据库转储",
       "disk": "可用磁盘空间",
       "jobs_failed": "失败的任务",
-      "store_sync": "邮件存储索引"
+      "store_sync": "邮件存储索引",
+      "directory": "目录检查（LDAP）"
     },
     "ready": {
       "reachable": "可访问",
@@ -768,7 +786,15 @@
       "timed_out": "检查超时",
       "failed": "检查失败",
       "store_sync_ok": "没有邮件索引失败",
-      "store_sync_failed_other": "邮件存储中有 {{count}} 封邮件无法建立索引"
+      "store_sync_failed_other": "邮件存储中有 {{count}} 封邮件无法建立索引",
+      "directory_off": "已关闭（MAILR_LDAP_ENABLED=false）",
+      "directory_not_run": "尚未运行",
+      "directory_unavailable": "无法连接目录；没有更改任何账户",
+      "directory_none_found": "目录中未找到任何账户；没有更改任何账户",
+      "directory_all_off": "所有账户都会被停用；没有更改任何账户",
+      "directory_no_groups": "已设置组规则，但未读取到任何组；没有更改任何账户",
+      "directory_groups_kept_other": "已检查 {{count}} 个账户；未读取到组，已保留记录的组",
+      "directory_ok_other": "已检查 {{count}} 个账户"
     },
     "model": {
       "timeout": "服务器超时。",
@@ -978,6 +1004,7 @@
       "password_reset_tokens_other": "管理员已重置您的密码。您已在所有设备上退出登录，并且 {{count}} 个 API 令牌已失效。",
       "email_verified": "管理员已将您的电子邮件地址标记为已验证。",
       "email_unverified": "管理员已将您的电子邮件地址标记为未验证。",
+      "sso_unlinked": "管理员已解除你账户的单点登录关联。下次单点登录时会重新关联。",
       "account_local_only": "您的管理员已将 {{name}} 设为仅限本地。其邮件现在仅发送至本地模型。",
       "account_connected": "管理员已为您连接 {{address}}。您可以在“设置 → 邮件 → 账户”中断开连接。",
       "account_reconnected": "在您断开连接后，管理员已为您重新连接 {{address}}。您可以在“设置 → 邮件 → 账户”中断开连接。",
@@ -987,6 +1014,17 @@
       "policy_removed": "管理员已移除您的群组 {{group}} 的访问规则。",
       "groups": "您的管理员已将您的群组更改为 {{groups}}。功能访问权限取决于您的群组。",
       "groups_none": "您的管理员已将您从所有群组中移除。功能访问权限取决于您的群组。"
+    },
+    "idp": {
+      "role_added": "你现在是管理员：你在登录提供方的组中包含管理员组。",
+      "role_removed": "你的管理员角色已结束：你在登录提供方的组中不再包含管理员组。",
+      "ldap_linked": "你的账户已关联到你的目录条目：现在请使用目录密码登录。之前的会话、API 令牌和应用密码已失效。",
+      "directory_gone": "你的账户已停用：目录中已没有你的条目。",
+      "directory_not_allowed": "你的账户已停用：你的目录组中已没有可使用 Mailr 的组。",
+      "directory_enabled": "你的账户已重新启用：你的目录条目可以再次使用 Mailr。",
+      "provider_gone": "你的账户已停用：登录提供方不再允许你登录。",
+      "provider_not_allowed": "你的账户已停用：你在登录提供方的组中已没有可使用 Mailr 的组。",
+      "provider_on": "你的账户已重新启用：登录提供方再次允许你登录。"
     }
   },
   "approvals": {
@@ -2071,6 +2109,7 @@
       "untitled": "（无标题）",
       "when": "时间：{{when}}",
       "where": "地点：{{where}}",
+      "for_owner": "{{owner}}（由 {{sender}} 发送）",
       "was": "原时间：{{when}}"
     },
     "rsvp": {
@@ -2152,6 +2191,9 @@
   },
   "calendar_phone": {
     "busy": "忙碌"
+  },
+  "calendar_private": {
+    "title": "私人活动"
   },
   "forwarding": {
     "mail": {

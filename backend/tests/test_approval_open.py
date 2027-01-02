@@ -25,6 +25,11 @@ async def _open(pa):
         return await present.open_target(db, pa)
 
 
+async def _reply_to(pa):
+    async with sessionmaker()() as db:
+        return await present.reply_target(db, pa)
+
+
 async def _draft_of(user, subject):
     async with sessionmaker()() as db:
         m = (await db.execute(select(Message).where(Message.user_id == user.id, Message.draft.is_(True),
@@ -70,9 +75,17 @@ async def test_drafts_open_the_draft_before_and_after(client, user, raw):
     assert await _open(_pa(user, "mail.draft", new, {"draft_id": did, "conversation_id": dconv}, "executed")) == want
     # A result that names a draft is read only once the request ran.
     assert await _open(_pa(user, "mail.draft", new, {"draft_id": did}, "denied")) is None
-    # A new reply, not saved yet: the conversation it answers.
+    # A new reply, not saved yet: nothing to open (the card shows its text); the email it answers
+    # is its own link (reply_target), until the draft is saved.
     reply = {"op": "save", "payload": {"subject": "Re: Budget", "in_reply_to_message_id": parent}}
-    assert await _open(_pa(user, "mail.draft", reply)) == {"kind": "conversation", "id": conv}
+    assert await _open(_pa(user, "mail.draft", reply)) is None
+    assert await _reply_to(_pa(user, "mail.draft", reply)) == {"kind": "conversation", "id": conv, "subject": "Budget",
+                                                                "forward": False}
+    fwd = {"op": "save", "payload": {"subject": "Fwd: Budget", "forward_of_message_id": parent}}
+    assert (await _reply_to(_pa(user, "mail.draft", fwd)))["forward"] is True
+    assert await _reply_to(_pa(user, "mail.draft", reply, {"draft_id": did, "conversation_id": dconv}, "executed")) is None
+    assert await _reply_to(_pa(user, "mail.draft", {"op": "save", "draft_id": did, "payload": reply["payload"]})) is None
+    assert await _reply_to(_pa(user, "mail.draft", new)) is None
     # A brief rewrite is not a draft.
     assert await _open(_pa(user, "mail.draft", {"op": "brief", "run_id": 1})) is None
     # The draft is gone (sent): its conversation, while that is there.

@@ -282,7 +282,10 @@ async def test_access_level_function():
     assert access.level(owner, mine) == "owner" and access.level(member, mine) == "none"
     assert access.level(member, group) == "edit" and access.level(admin, group) == "none"
     assert access.can_delete(owner, mine) and not access.can_delete(member, mine)
-    assert not access.can_delete(member, group) and access.can_delete(admin, group)
+    # An admin deletes a group's note only from inside the group: outside it they cannot see it.
+    assert not access.can_delete(member, group) and not access.can_delete(admin, group)
+    admin.assigned_groups = ["Household"]
+    assert access.can_delete(admin, group)
 
 
 async def test_tokens_are_refused(client, user):

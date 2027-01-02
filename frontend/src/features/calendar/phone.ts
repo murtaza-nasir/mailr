@@ -30,3 +30,8 @@ export function phoneFreshness(c: Pick<Collection, 'phone'> | null | undefined, 
 export function busyTitle(): string {
   return t('calendar.phone.busy')
 }
+
+/** The title of someone else's private event (calendar/private_events.py), in the app's language. */
+export function privateTitle(): string {
+  return t('calendar.eventDetail.privateEvent')
+}

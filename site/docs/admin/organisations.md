@@ -4,7 +4,9 @@ Mailr can be run for a household as well as for a small business, a club or an o
 
 ## Sign-in and groups
 
-- Use your identity provider (Authentik, Keycloak, Pocket ID and others) for sign-in, with groups such as `staff` or `office`. See [Sign-in and OIDC](sign-in.md).
+- Use the organisation's identity provider (Authentik, Keycloak, Microsoft Entra ID, Pocket ID and others) for sign-in, with groups such as `staff` or `office`. See [Sign-in and OIDC](sign-in.md). Without such a provider, people can sign in with their directory password over [LDAP](ldap.md).
+- Limit sign-in to the people of the organisation with `MAILR_OIDC_ALLOWED_GROUPS`, and make the administrators a group at the provider with `MAILR_OIDC_ADMIN_GROUPS` ([Who may sign in](sign-in.md#who-may-sign-in)).
+- With Speakr on the same provider, use the same group names and the same administrator group in both apps ([Mailr and Speakr on one provider](sign-in.md#mailr-and-speakr-on-one-provider)).
 - Give each group an [access policy](access.md): which models, Ambrose, web search and API tokens are available to its members.
 - With [Prepare a new user](users.md#prepare-a-new-user), choose the look, inbox and notifications before someone's first sign-in, for one address or a whole group.
 

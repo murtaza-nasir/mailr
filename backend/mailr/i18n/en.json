@@ -110,6 +110,7 @@
       "window_two_years": "The window must be positive and at most two years.",
       "phone_read_only": "“{{name}}” shows busy times from your phone and can't be changed here. Change the event on the phone.",
       "shared_busy_read_only": "“{{name}}” is shared with you as free/busy only. Only its owner can change its events.",
+      "private_read_only": "This is a private event. Only the owner of the calendar can see or change its details.",
       "phone_limit": "At most {{max}} phone calendars",
       "phone_needs_allow": "Under a rule, phone calendar updates ask first; allow them for this token in Settings → Agents & API → Permissions.",
       "rule_invalid": "“{{rule}}” is not a valid repeat rule.",
@@ -137,6 +138,9 @@
       "api_key_again": "Enter the API key again to probe a different URL.",
       "cannot_delete_self": "You cannot delete yourself.",
       "cannot_demote_self": "You cannot demote or disable yourself.",
+      "not_linked_sso": "This account is not linked to single sign-on.",
+      "cannot_unlink_self": "You cannot unlink single sign-on from your own account.",
+      "sso_link_by_signin": "An account is linked to single sign-on only by signing in.",
       "egress_from_env": "The egress proxy is set in the server environment (MAILR_IMAGE_PROXY_EGRESS).",
       "list_models_failed": "Couldn't list models: {{error}}",
       "local_only_needs_local": "Local-only mail requires a local endpoint.",
@@ -146,7 +150,8 @@
       "public_address_first": "Enter the public address first.",
       "speakr_address": "The Speakr address must start with https:// (or http:// on a private network).",
       "speakr_needs_sso": "Connecting at sign-in requires single sign-on on this Mailr server.",
-      "endpoint_name_taken": "a model endpoint named {{name}} exists already"
+      "endpoint_name_taken": "a model endpoint named {{name}} exists already",
+      "password_in_directory": "This account signs in with the directory password; set the password in the directory."
     },
     "accounts": {
       "account_not_found": "Account not found",
@@ -216,7 +221,7 @@
       "sessions_user_only": "Only the user can list sessions.",
       "signin_expired": "Sign-in session expired, try again.",
       "signin_used": "This sign-in was already used; sign in again.",
-      "signs_in_with_sso": "This account uses single sign-on; an administrator can set a password.",
+      "signs_in_with_sso": "This account signs in with single sign-on, so it has no Mailr password.",
       "state_mismatch": "State mismatch",
       "token_unverifiable": "Couldn't verify the token from the identity provider.",
       "token_wrong_app": "Token not issued for this app",
@@ -227,7 +232,16 @@
       "email_unverified_link": "Your sign-in provider has not verified this email address. Ask an administrator to link the account.",
       "linked_to_other_signin": "This Mailr account is linked to a different sign-in.",
       "signup_unverified": "This Mailr account was created by sign-up and its address was never verified. Ask an administrator to link it.",
-      "account_disabled": "This account is turned off. Ask an administrator."
+      "account_disabled": "This account is turned off. Ask an administrator.",
+      "group_not_allowed": "Your sign-in provider does not list you in a group that may use Mailr. Ask an administrator.",
+      "groups_overage": "Your sign-in provider sent no group list because you are in too many groups. Ask an administrator.",
+      "groups_unavailable": "Your groups could not be read from the sign-in provider. Try again.",
+      "domain_not_allowed": "Sign-in does not create accounts for this email domain. Ask an administrator.",
+      "directory_unavailable": "The directory could not check the password. Try again later.",
+      "directory_no_email": "Your directory entry has no email address, which a Mailr account needs. Ask an administrator.",
+      "password_in_directory": "This account signs in with the directory password. Change it in the directory.",
+      "admin_not_joined": "This email address is an administrator's account, which is never joined by email. Sign in with its password.",
+      "use_single_sign_on": "This account signs in with single sign-on, not with a password."
     },
     "outbox": {
       "message_state": "Message is {{status}}",
@@ -245,6 +259,7 @@
       "not_link_column": "Not a link column",
       "tokens_use_tools": "API tokens can only reach tables through {{name}}'s tools.",
       "view_only": "You can view this table but not change it.",
+      "not_shared": "This table is no longer shared with you.",
       "owner_deletes": "Only the owner can delete this table.",
       "in_trash": "This table is in Trash. Restore it to change it."
     },
@@ -330,6 +345,8 @@
       "item_too_long": "An item can have up to {{max}} characters.",
       "view_only": "You can view this note but not change it.",
       "view_only_list": "You can view this list but not change it.",
+      "not_shared": "This note is no longer shared with you.",
+      "not_shared_list": "This list is no longer shared with you.",
       "owner_deletes": "Only the owner can delete this note.",
       "owner_deletes_list": "Only the owner can delete this list.",
       "in_trash": "This note is in Trash. Restore it to change it.",
@@ -717,7 +734,8 @@
       "db_dump": "Database dump",
       "disk": "Free disk space",
       "jobs_failed": "Failed jobs",
-      "store_sync": "Mail store indexing"
+      "store_sync": "Mail store indexing",
+      "directory": "Directory check (LDAP)"
     },
     "ready": {
       "reachable": "reachable",
@@ -800,7 +818,17 @@
       "failed": "check failed",
       "store_sync_ok": "no message failed to be indexed",
       "store_sync_failed_one": "{{count}} message in the mail store could not be indexed",
-      "store_sync_failed_other": "{{count}} messages in the mail store could not be indexed"
+      "store_sync_failed_other": "{{count}} messages in the mail store could not be indexed",
+      "directory_off": "off (MAILR_LDAP_ENABLED=false)",
+      "directory_not_run": "not run yet",
+      "directory_unavailable": "the directory could not be reached; no account was changed",
+      "directory_none_found": "no account was found in the directory; no account was changed",
+      "directory_all_off": "every account would have been turned off; no account was changed",
+      "directory_no_groups": "no groups were read while a group rule is set; no account was changed",
+      "directory_groups_kept_one": "{{count}} account checked; no groups were read, so the recorded groups were kept",
+      "directory_groups_kept_other": "{{count}} accounts checked; no groups were read, so the recorded groups were kept",
+      "directory_ok_one": "{{count}} account checked",
+      "directory_ok_other": "{{count}} accounts checked"
     },
     "model": {
       "timeout": "The server timed out.",
@@ -1017,6 +1045,7 @@
       "password_reset_tokens_other": "Your administrator reset your password. You were signed out everywhere, and {{count}} API tokens stopped working.",
       "email_verified": "Your administrator marked your email address as verified.",
       "email_unverified": "Your administrator marked your email address as not verified.",
+      "sso_unlinked": "Your administrator unlinked single sign-on from your account. The next single sign-on links it again.",
       "account_local_only": "Your administrator made {{name}} local-only. Its mail is now sent only to local models.",
       "account_connected": "Your administrator connected {{address}} for you. Disconnect it in Settings → Mail → Accounts.",
       "account_reconnected": "Your administrator reconnected {{address}} for you after you disconnected it. Disconnect it in Settings → Mail → Accounts.",
@@ -1026,6 +1055,17 @@
       "policy_removed": "Your administrator removed the access rules of your group {{group}}.",
       "groups": "Your administrator changed your groups to {{groups}}. Access to features depends on your groups.",
       "groups_none": "Your administrator removed you from all groups. Access to features depends on your groups."
+    },
+    "idp": {
+      "role_added": "You are an administrator now: your groups at the sign-in provider include an administrator group.",
+      "role_removed": "Your administrator role ended: your groups at the sign-in provider no longer include an administrator group.",
+      "ldap_linked": "Your account was joined to your directory entry: you sign in with the directory password now. Earlier sessions, API tokens and app passwords were ended.",
+      "directory_gone": "Your account was turned off: your entry is no longer in the directory.",
+      "directory_not_allowed": "Your account was turned off: your directory groups no longer include a group that may use Mailr.",
+      "directory_enabled": "Your account was turned on again: your directory entry may use Mailr again.",
+      "provider_gone": "Your account was turned off: the sign-in provider no longer lets you in.",
+      "provider_not_allowed": "Your account was turned off: your groups at the sign-in provider no longer include a group that may use Mailr.",
+      "provider_on": "Your account was turned on again: the sign-in provider lets you in again."
     }
   },
   "approvals": {
@@ -2185,6 +2225,7 @@
       "untitled": "(no title)",
       "when": "When: {{when}}",
       "where": "Where: {{where}}",
+      "for_owner": "{{owner}} (sent by {{sender}})",
       "was": "Was: {{when}}"
     },
     "rsvp": {
@@ -2268,6 +2309,9 @@
   },
   "calendar_phone": {
     "busy": "Busy"
+  },
+  "calendar_private": {
+    "title": "Private event"
   },
   "forwarding": {
     "mail": {

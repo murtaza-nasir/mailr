@@ -109,7 +109,7 @@ NO_FEATURE_MESSAGES = {
     "web_search": "Your administrator hasn't turned on web search for you.",
 }
 
-SOURCES = ("oidc", "saml", "scim")
+SOURCES = ("oidc", "ldap", "saml", "scim")
 
 # The built-in policy for every user in no group that has a policy of its own. A group name
 # no identity provider sends; the screens show it as EVERYONE_LABEL.
@@ -146,14 +146,69 @@ async def record_idp_groups(db: AsyncSession, user: User, groups: Any, *, source
                          .on_conflict_do_update(index_elements=[IdpGroupSeen.name],
                                                 set_={"last_seen_at": now, "source": source}))
     from mailr.calendar import groups as calendar_groups
+    from mailr.notes import sharing as notes_sharing
 
     await calendar_groups.groups_changed(db, before, effective_groups(user))
+    await notes_sharing.groups_changed(db, user, before)  # what they saw through a group they left
     return names
 
 
 def group_source(user: User) -> str:
-    """"idp" when the provider has reported groups for this account, else "assigned"."""
-    return "idp" if user.idp_groups is not None and user.idp_groups_at is not None else "assigned"
+    """"idp" when the provider has reported groups for this account, or when the account signs in
+    through a provider whose group rules are on (MAILR_OIDC_ALLOWED_GROUPS, admin or auto-create
+    group; core/idp.py) or through the directory: the provider then decides, and an admin cannot
+    widen the account by hand. Else "assigned"."""
+    if user.idp_groups is not None and user.idp_groups_at is not None:
+        return "idp"
+    from mailr.core import idp, ldap
+
+    if (getattr(user, "oidc_sub", None) and idp.rules_active()) or ldap.is_managed(user):
+        return "idp"
+    return "assigned"
+
+
+RULES_KEY = "idp_group_rules"  # instance_settings: whether the OIDC group rules were on at the last start
+
+
+async def follow_rule_change(db: AsyncSession) -> int:
+    """At a start: when the OIDC group rules (MAILR_OIDC_ALLOWED_GROUPS, the admin groups, the
+    auto-create group) were turned on or off since the last start, the accounts joined to single
+    sign-on that never had groups reported change source (`group_source`: their assigned groups
+    count, or none do). The hooks of a change of groups run for each (the group calendars, what
+    they saw through a group they left), as at a sign-in. Returns the accounts changed. Commits."""
+    import json
+
+    from sqlalchemy import select, text
+
+    from mailr.core import idp
+
+    now = bool(idp.rules_active())
+    was = (await db.execute(text("SELECT value FROM instance_settings WHERE key = :k"), {"k": RULES_KEY})).scalar()
+    await db.execute(text(
+        "INSERT INTO instance_settings (key, value, updated_at) VALUES (:k, CAST(:v AS jsonb), now()) "
+        "ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()"),
+        {"k": RULES_KEY, "v": json.dumps({"rules": now})})
+    if not isinstance(was, dict) or bool(was.get("rules")) == now:
+        await db.commit()
+        return 0
+    from mailr.calendar import groups as calendar_groups
+    from mailr.notes import sharing as notes_sharing
+
+    users = (await db.execute(select(User).where(User.oidc_sub.is_not(None), User.idp_groups_at.is_(None)))).scalars()
+    n = 0
+    for u in users:
+        # Before: the assigned groups while the rules were off, none while they were on.
+        before = [] if was.get("rules") else sorted(u.assigned_groups or [])
+        if before == effective_groups(u):
+            continue
+        await calendar_groups.groups_changed(db, before, effective_groups(u))
+        await notes_sharing.groups_changed(db, u, before)
+        n += 1
+    await db.commit()
+    if n:
+        log.info("the single sign-on group rules were turned %s: the groups of %d accounts follow",
+                 "on" if now else "off", n)
+    return n
 
 
 def effective_groups(user: User) -> list[str]:

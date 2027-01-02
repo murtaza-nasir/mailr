@@ -28,12 +28,15 @@ async def test_native_sign_in_never_relinks_an_account_linked_to_another_subject
 
 
 async def test_native_admin_group_demotes(app, issuer, monkeypatch):
+    from conftest import make_db_user
+
     from mailr.config import get_settings
     from mailr.db import sessionmaker
     from mailr.models import User
 
     monkeypatch.setattr(get_settings(), "oidc_admin_group", "admins")
     monkeypatch.setattr(get_settings(), "oidc_auto_create", True)
+    await make_db_user(role="admin")  # not the last admin: the last one keeps the role (core/idp.py)
     sub = f"s-{uuid.uuid4().hex[:8]}"
     email = f"g-{uuid.uuid4().hex[:8]}@example.com"
     async with await _c(app) as c:

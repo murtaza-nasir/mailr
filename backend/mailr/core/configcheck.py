@@ -166,11 +166,40 @@ def problems() -> list[Problem]:
     if s.oidc_client_id and not s.oidc_issuer:
         out.append(Problem(WARNING, "MAILR_OIDC_ISSUER",
                            "empty while MAILR_OIDC_CLIENT_ID is set. Single sign-on is off."))
-    if not s.local_login and not (s.oidc_issuer and s.oidc_client_id):
+    if not s.local_login and not (s.oidc_issuer and s.oidc_client_id) and not s.ldap_enabled:
         out.append(Problem(ERROR, "MAILR_LOCAL_LOGIN",
                            "is off and single sign-on is not set up, so nobody can sign in."))
     if s.oidc_auto_create_group and not s.oidc_auto_create:
         out.append(Problem(WARNING, "MAILR_OIDC_AUTO_CREATE_GROUP", "has no effect while MAILR_OIDC_AUTO_CREATE is off."))
+    if s.oidc_relink_by_email:
+        out.append(Problem(WARNING, "MAILR_OIDC_RELINK_BY_EMAIL",
+                           "is on: an account linked to one single sign-on identity is linked to another one with "
+                           "the same verified address. Turn it off once the move is done."))
+    if s.oidc_issuer and int(s.oidc_check_minutes or 0) > 0 and "offline_access" not in (s.oidc_scopes or "").split():
+        out.append(Problem(WARNING, "MAILR_OIDC_SCOPES",
+                           "has no offline_access, so the provider check (MAILR_OIDC_CHECK_MINUTES) finds nothing to "
+                           "check: an account turned off at the provider keeps its API tokens and app passwords "
+                           "until an administrator turns it off. See When access ends in the admin guide."))
+    if s.oidc_allowed_domains and not s.oidc_auto_create:
+        out.append(Problem(WARNING, "MAILR_OIDC_ALLOWED_DOMAINS", "has no effect while MAILR_OIDC_AUTO_CREATE is off."))
+    for field in ("oidc_allowed_groups", "oidc_admin_groups", "oidc_admin_group", "oidc_relink_by_email"):
+        if getattr(s, field) and not s.oidc_issuer:
+            out.append(Problem(WARNING, _env(field), "has no effect while single sign-on is not set up."))
+
+    # LDAP sign-in (core/ldap.py): a setting that stops it is an error while it is on; the
+    # settings that weaken it are warnings.
+    if s.ldap_enabled:
+        from mailr.core import ldap
+
+        for text in ldap.problems():
+            var = text.split(" ", 1)[0] if text.startswith("MAILR_") else "MAILR_LDAP_ENABLED"
+            out.append(Problem(ERROR, var, text.removeprefix(var).strip() or text))
+        for text in ldap.warnings():
+            out.append(Problem(WARNING, text.split("=", 1)[0], text.split(":", 1)[-1].strip()))
+        if s.ldap_auto_register and not s.ldap_allowed_groups:
+            out.append(Problem(WARNING, "MAILR_LDAP_AUTO_REGISTER",
+                               "is on without MAILR_LDAP_ALLOWED_GROUPS: every entry that MAILR_LDAP_USER_FILTER "
+                               "finds gets a Mailr account at its first sign-in."))
 
     # The mail store.
     if not _url_ok(s.stalwart_url):

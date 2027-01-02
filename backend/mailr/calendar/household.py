@@ -56,7 +56,7 @@ async def people(db: AsyncSession, me: User) -> list[User]:
                               .order_by(User.name, User.email))).scalars().all()
     out = []
     for u in users:
-        if shares(u) and mine & set(effective_groups(u)) and await builtin.shown_for(db, u.id):
+        if shares(u) and mine & set(effective_groups(u)) and await builtin.full_for(db, u.id):
             out.append(u)
     return out
 

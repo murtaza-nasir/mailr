@@ -124,7 +124,7 @@ class OnboardingViewModel(private val sessions: SessionStore, private val auth: 
                 val fallback = catching { auth.authConfig() }.getOrNull()
                 if (fallback != null) {
                     _state.update { it.copy(checking = false,
-                        config = NativeConfig(enabled = false, localLogin = fallback.localLogin)) }
+                        config = NativeConfig(enabled = false, localLogin = fallback.localLogin, ldap = fallback.ldap)) }
                 } else {
                     _state.update { it.copy(checking = false, error = AppText.get(R.string.session_server_unreachable, e.userMessage())) }
                 }

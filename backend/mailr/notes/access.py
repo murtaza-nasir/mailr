@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import HTTPException
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -69,7 +68,8 @@ def can_delete(user: User, note: Note) -> bool:
     """Trash, restore and purge: the owner; for a group note its creator or an admin."""
     if note.owner_user_id is not None:
         return note.owner_user_id == user.id
-    return (note.created_by == user.id and level(user, note) != "none") or is_admin(user)
+    # An admin outside the group cannot see it, so may not delete it either (404, as anyone).
+    return level(user, note) != "none" and (acl.maker_id(note) == user.id or is_admin(user))
 
 
 async def get(db: AsyncSession, user: User, pid: str, *, need: str = "view", trashed: bool = True,
@@ -82,10 +82,12 @@ async def get(db: AsyncSession, user: User, pid: str, *, need: str = "view", tra
         q = q.with_for_update()
     note = (await db.execute(q)).scalar_one_or_none()
     if note is None or (note.local_only and hidden_from(p)):
-        raise HTTPException(404, NOT_FOUND)
+        raise ApiError(404, "common.note_not_found")
     lv = level(user, note)
-    if lv == "none" and not (need == "delete" and can_delete(user, note)):
-        raise HTTPException(404, NOT_FOUND)
+    if lv == "none":
+        # Someone who may not see it (a share stopped, a group left): "This list is no longer shared
+        # with you". The pid is random, so the answer tells a stranger nothing.
+        raise ApiError(404, "notes.not_shared" + _list(note))
     if need == "delete":
         if not can_delete(user, note):
             raise ApiError(403, "notes.owner_deletes" + _list(note))
@@ -99,18 +101,7 @@ async def get(db: AsyncSession, user: User, pid: str, *, need: str = "view", tra
 async def history_since(db: AsyncSession, user: User, note: Note) -> Any:
     """For a view-only sharee, the time the note was shared with them: their history starts
     there, so text removed before the share stays private. None for everyone else."""
-    if level(user, note) != "view":
-        return None
-    from mailr.notes.models import NoteShare as S
-
-    gs = effective_groups(user)
-    rows = (await db.execute(select(S.principal_kind, S.created_at).where(
-        S.item_kind == "note", S.item_id == note.id, S.left_at.is_(None),
-        (S.principal_kind == "user") & (S.principal == str(user.id))
-        | ((S.principal_kind == "group") & S.principal.in_(gs or [""]))))).all()
-    own = [r.created_at for r in rows if r.principal_kind == "user"]
-    times = own or [r.created_at for r in rows]
-    return min(times) if times else None
+    return await acl.history_since(db, user, "note", note)
 
 
 def live_uid(note: Note) -> int:

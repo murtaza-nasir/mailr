@@ -43,6 +43,7 @@
       "anAgentIsWaitingFor": "Uma solicitação de agente aguarda aprovação.",
       "anAgentMessageIsWaiting": "Uma mensagem de um agente aguarda aprovação.",
       "anApprovedAgentActionFailed": "Uma ação de agente aprovada falhou. Veja o resultado em Aguardando → Histórico de aprovações.",
+      "noLongerSharedWithYou": "“{{name}}” não está mais compartilhado com você",
       "openOutbox": "Abrir Caixa de saída",
       "stoppedSharingWithYou": "{{string}} parou de compartilhar “{{string2}}” com você",
       "theOwner": "O proprietário",
@@ -299,7 +300,9 @@
       "securedBy": "· protegido por {{oidcName}}",
       "signInToGetTo": "Faça login para acessar seus e-mails, agenda e tarefas.",
       "welcomeBack": "Bem-vindo(a) de volta",
+      "emailOrUsername": "E-mail ou nome de usuário",
       "wrongEmailOrPassword": "E-mail ou senha incorretos.",
+      "wrongLoginOrPassword": "Nome de usuário ou senha incorretos.",
       "singleSignOn": "login único",
       "ssoErrors": {
         "failed": "O login único falhou. Tente novamente.",
@@ -312,6 +315,10 @@
         "signupUnverified": "Esta conta do Mailr foi criada por cadastro e o endereço nunca foi verificado. Peça a um administrador para vinculá-la.",
         "linkedElsewhere": "Esta conta do Mailr está vinculada a outro login.",
         "accountDisabled": "Esta conta está desativada. Fale com um administrador.",
+        "groupNotAllowed": "Seu provedor de login não inclui você em nenhum grupo que possa usar o Mailr. Fale com um administrador.",
+        "groupsOverage": "Seu provedor de login não enviou a lista de grupos porque você está em grupos demais. Fale com um administrador.",
+        "groupsUnavailable": "Não foi possível ler seus grupos no provedor de login. Tente novamente.",
+        "domainNotAllowed": "O login não cria contas para este domínio de e-mail. Fale com um administrador.",
         "notConfigured": "O login único não está configurado neste servidor."
       }
     }
@@ -431,6 +438,8 @@
       "noteToTheOrganizer": "Nota para o organizador",
       "optional": "Opcional",
       "organizer": "Organizador",
+      "privateEvent": "Evento particular",
+      "privateNote": "Um evento particular. Somente o proprietário da agenda vê os detalhes.",
       "recolour": "Alterar cor",
       "reminder": "Lembrete: {{detail}}",
       "remindersChanged": "Lembretes alterados",
@@ -4258,6 +4267,7 @@
         "deniedAlsoDeniedOtherRequests_other": "Recusado. Também recusou {{count}} outras solicitações.",
         "deny": "Recusar",
         "due": "Prazo {{when}}",
+        "forwardOf": "Encaminhamento de “{{subject}}”",
         "fromNowOnLetWithout": "A partir de agora, permita que {{actorName}} <b>{{verb}}</b>{{value}} sem perguntar. Você pode alterar isso em Configurações → Agentes e API → Permissões.{{value2}}",
         "hideDetails": "Ocultar detalhes",
         "inThisCalendar": "nesta agenda",
@@ -4270,6 +4280,7 @@
         "moveMailToTrash": "mover e-mails para a Lixeira",
         "moveNotesToTrashAnd": "mover notas para a Lixeira e limpar itens marcados",
         "remoteImages": "Imagens remotas",
+        "replyTo": "Resposta a “{{subject}}”",
         "reportSpam": "marcar como spam",
         "sendBusyTimesFromPhoneCalendars": "enviar horários ocupados das agendas do telefone",
         "sendEmail": "enviar e-mail",
@@ -6294,6 +6305,7 @@
       "resyncTitle": "Ressincronizar {{name}} do zero?",
       "resyncBody": "O Mailr verifica a caixa de correio inteira de novo. Os e-mails que ele já tem são ignorados, mas uma caixa grande pode levar horas.",
       "noPasswordHere": "Esta conta entra pelo provedor de identidade. A senha dela é alterada lá.",
+      "passwordInDirectory": "Esta conta entra com a senha do diretório. Ela é alterada no diretório.",
       "signOutEverywhereDesc": "Para um celular perdido ou uma senha que outra pessoa conhece: todos os outros dispositivos, tokens e senhas de aplicativo deixam de funcionar."
     },
     "addAccountWizard": {
@@ -6439,6 +6451,10 @@
       "reset": "Redefinir",
       "resetPassword": "Redefinir senha",
       "resetPasswordFor": "Redefinir senha para {{email}}",
+      "unlinkSso": "Desvincular login único",
+      "unlinkSsoTitle": "Desvincular o login único de {{who}}?",
+      "unlinkSsoBody": "A conta é desconectada em todos os lugares. Os e-mails, tokens de API e grupos permanecem. O próximo login único com o mesmo e-mail verificado vincula a conta novamente, por exemplo depois que a pessoa foi excluída e criada de novo no diretório.",
+      "ssoUnlinked": "Login único desvinculado de {{who}}",
       "role": "Função",
       "roleOf": "Função de {{email}}",
       "sameAsDefault": "Igual ao padrão",
@@ -6507,8 +6523,9 @@
       "makeAdminBody": "Os admins gerenciam todos os usuários, as políticas de acesso e as configurações do servidor.",
       "makeAdmin": "Tornar admin",
       "turnOffSignInTitle": "Desativar o login de {{who}}?",
-      "turnOffSignInBody": "A pessoa é desconectada em todos os dispositivos e os tokens de API dela são revogados. Os e-mails e agendas dela são mantidos, e o login pode ser ativado de novo.",
-      "turnOffSignIn": "Desativar login"
+      "turnOffSignInBody": "A pessoa é desconectada em todos os dispositivos. Os tokens de API e as senhas de app dela não funcionam enquanto o login estiver desativado e voltam a funcionar quando ele for ativado. Os e-mails e calendários dela são mantidos.",
+      "turnOffSignIn": "Desativar login",
+      "turnedOffAutomatically": "Desativada pelo diretório ou pelo provedor de login"
     },
     "agentsTab": {
       "accounts": "Contas",
@@ -8578,7 +8595,8 @@
         "failed": "Não foi possível conectar ao Speakr com login único. Cole um token de API.",
         "linkRequired": "Já existe uma conta no Speakr com o seu e-mail. Faça login no Speakr uma vez com login único para vinculá-la e tente novamente.",
         "registrationClosed": "Você ainda não tem uma conta no Speakr. Faça login no Speakr com login único uma vez e tente novamente.",
-        "refusedByPolicy": "As regras de cadastro desse servidor Speakr não permitem esta conta (o domínio do e-mail ou um e-mail não verificado). Peça ao administrador ou cole um token."
+        "refusedByPolicy": "As regras de cadastro desse servidor Speakr não permitem esta conta (o domínio do e-mail ou um e-mail não verificado). Peça ao administrador ou cole um token.",
+        "groupNotAllowed": "Você não está em um grupo que possa usar este servidor Speakr, ou em um grupo que possa usar o Mailr. Fale com o administrador."
       },
       "auto": {
         "notice": "O Speakr em {{url}} foi conectado no login. Para parar isso, remova a conta abaixo.",

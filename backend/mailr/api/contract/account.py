@@ -20,6 +20,7 @@ class MeUser(Out):
     last_login_at: IsoTime | None = absent()
     disabled: bool = absent()
     oidc: bool = absent()
+    ldap: bool = absent()  # signs in with the LDAP directory password (core/ldap.py)
     has_password: bool = absent()
     email_verified: bool = absent()
 
@@ -60,6 +61,8 @@ class SetupInfo(Out):
 class SignInInfo(Out):
     password: bool = Field(description="The user signs in with a password that Change password can change "
                                         "(they have one and password sign-in is on).")
+    ldap: bool = Field(False, description="The user signs in with the LDAP directory's password, changed in "
+                                          "the directory (MAILR_LDAP_ENABLED).")
 
 
 class Features(Out):

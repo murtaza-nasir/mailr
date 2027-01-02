@@ -56,6 +56,15 @@ describe('calendars people share', () => {
     expect(e?.readOnly).toBe(true)
   })
 
+  it('reads someone else\'s private event as "Private event", read-only', () => {
+    const url = 'https://mail.example/dav/cal/rosa/work/'
+    const col = { url, name: 'Work', read_only: false, shared: { kind: 'user' as const, owner: 'Rosa', level: 'edit' as const, access: 'edit' as const } }
+    const e = normalizeEvent({ uid: 'p1@mailr', summary: 'Privater Termin', start: '2026-10-30T17:00:00Z', end: '2026-10-30T18:00:00Z',
+      calendar: url, class: 'PRIVATE', private_busy: true }, { zone: 'UTC', collections: new Map([[url, col as never]]) })
+    expect(e?.summary).toBe('Private event')
+    expect(e?.readOnly).toBe(true)
+  })
+
   it("sums up the owner's shares", () => {
     expect(sharingLabel({ sharing: { people: 1, others: 0 } })).toBe('Shared with 1 person')
     expect(sharingLabel({ sharing: { people: 3, others: 1 } })).toBe('Shared with 3 people and a group')

@@ -312,6 +312,10 @@ async def refresh(conn_id: int) -> dict[str, Any]:
 
 @handler("calendar.webcal_refresh")
 async def refresh_job(payload: dict[str, Any], ctx) -> None:
+    from mailr.core import account_state
+
+    if await account_state.is_off(connector_id=int(payload["connector_id"])):
+        return  # not fetched while the account is turned off
     await refresh(int(payload["connector_id"]))
 
 

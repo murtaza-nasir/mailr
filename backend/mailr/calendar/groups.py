@@ -159,7 +159,8 @@ async def members(db: AsyncSession, group: str) -> list[User]:
 
     users = (await db.execute(select(User).where(User.disabled.is_(False), User.stalwart_account_id.is_not(None))
                               .order_by(User.id))).scalars().all()
-    return [u for u in users if group in effective_groups(u)]
+    wanted = group.lower()  # group names compare without regard to letter case (core/idp.py)
+    return [u for u in users if wanted in {g.lower() for g in effective_groups(u)}]
 
 
 async def known_groups(db: AsyncSession) -> list[str]:
@@ -354,8 +355,15 @@ async def reconcile() -> dict[str, int]:
         from mailr.core.access import effective_groups
 
         users = (await db.execute(select(User).where(User.stalwart_account_id.is_not(None)))).scalars().all()
-        want = {u.stalwart_account_id: ({rows[g].store_group_id for g in effective_groups(u)
-                                         if g in with_cals and g in rows and rows[g].store_group_id}
+        # Group names compare without regard to letter case (core/idp.py).
+        by_fold = {name.lower(): name for name in rows}
+        cal_fold = {name.lower() for name in with_cals}
+
+        def _stored(g: str) -> str | None:
+            name = by_fold.get(g.lower())
+            return name if name is not None and g.lower() in cal_fold and rows[name].store_group_id else None
+
+        want = {u.stalwart_account_id: ({rows[n].store_group_id for n in (_stored(g) for g in effective_groups(u)) if n}
                                         if not u.disabled else set()) for u in users}
         uid_of = {u.stalwart_account_id: u.id for u in users}
     changed_users: set[int] = set()
@@ -473,6 +481,9 @@ async def reconcile_job(payload: dict[str, Any], ctx) -> None:
     async with session_scope() as db:  # membership decides who has a mailr calendar, so phone access too
         if await db.get(InstanceSetting, phones.SETTING) is not None:
             await phones.request_reconcile(db)
+        # Members with no calendar of their own get the built-in connector for the group calendars
+        # (calendar/builtin.mode_for "groups").
+        await enqueue(db, "calendar.builtin_backfill", {}, dedupe_key="calendar.builtin_backfill")
     if res["failed"]:
         raise Retry(delay=300)
 
@@ -690,18 +701,23 @@ async def managed_homes(db: AsyncSession) -> set[str]:
     return {home_of(x) for cg in rows for x in (cg.store_group_login, cg.owner_login) if x}
 
 
-async def filter_listing(infos: list[dav.CollectionInfo]) -> list[dav.CollectionInfo]:
+async def filter_listing(infos: list[dav.CollectionInfo], *, groups_only: bool = False) -> list[dav.CollectionInfo]:
     """A built-in connector's listing without the collections of managed accounts that are not
-    registered group calendars (the group account's stock default, the owner's own calendar)."""
+    registered group calendars (the group account's stock default, the owner's own calendar).
+    `groups_only` (a member with no Mailr calendar of their own, calendar/builtin.mode_for): the
+    registered group calendars alone, without the member's own home."""
     async with session_scope() as db:
         homes = await managed_homes(db)
         if not homes:
-            return infos
+            return [] if groups_only else infos
         known = set((await db.execute(select(GroupCalendar.href).where(GroupCalendar.href.is_not(None)))).scalars())
     out = []
     for i in infos:
         p = path_of(i.href)
-        if any(p.startswith(h) for h in homes) and p not in known:
+        managed = any(p.startswith(h) for h in homes)
+        if managed and p not in known:
+            continue
+        if groups_only and not managed:
             continue
         out.append(i)
     return out

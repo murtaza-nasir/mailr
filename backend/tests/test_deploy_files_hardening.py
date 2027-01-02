@@ -35,6 +35,7 @@ def test_network_membership():
         "browser-gate": {"browser-net", "egress", "browser-out"},
         "cli": {"default", "egress"},
         "dav-gateway": {"default"},
+        "dav-filter": {"default"},
         "glitchtip": {"errors", "errors-db"},
         "glitchtip-postgres": {"errors-db"},
     }
@@ -47,7 +48,7 @@ def test_network_membership():
 
 
 def test_the_browser_shares_no_network_with_the_stores():
-    for store in ("postgres", "stalwart", "resolver", "dav-gateway"):
+    for store in ("postgres", "stalwart", "resolver", "dav-gateway", "dav-filter"):
         assert not _nets("browser") & _nets(store), store
     # The egress container likewise reaches neither store.
     for store in ("postgres", "stalwart", "resolver"):

@@ -405,10 +405,12 @@ async def note_history(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
         note = await resolve(ctx, args.get("note"), need="edit")
         return await _run(ctx, note, [{"op": "revision.restore", "args": {"rev": int(args["rev"])}}])
     note = await resolve(ctx, args.get("note"), trashed=True)
+    # A view-only sharee's history starts at the share, as in the app (notes/acl.history_since).
+    since = await access.history_since(ctx.db, ctx.p.user, note)
     if args.get("rev") is not None:
         r = (await ctx.db.execute(select(NoteRevision).where(NoteRevision.note_id == note.id,
                                                              NoteRevision.rev == int(args["rev"])))).scalar_one_or_none()
-        if r is None:
+        if r is None or (since is not None and r.at < since):
             raise ToolError("version not found")
         c = r.content or {}
         out = {"rev": r.rev, "at": core.iso(r.at), "by": _rev_by(r, ctx.p.user_id), "source": r.source,
@@ -421,8 +423,10 @@ async def note_history(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
                              **({"section": names.get(i.get("section_id"))} if i.get("section_id") else {})}
                             for i in c.get("items") or []]
         return ToolResult(out, sensitive=note.local_only)
-    rows = (await ctx.db.execute(select(NoteRevision).where(NoteRevision.note_id == note.id)
-                                 .order_by(NoteRevision.rev.desc()).limit(60))).scalars()
+    q = select(NoteRevision).where(NoteRevision.note_id == note.id)
+    if since is not None:
+        q = q.where(NoteRevision.at >= since)
+    rows = (await ctx.db.execute(q.order_by(NoteRevision.rev.desc()).limit(60))).scalars()
     return ToolResult({"note": note.pid, "items": [{"rev": r.rev, "at": core.iso(r.at), "by": _rev_by(r, ctx.p.user_id),
                                                     "source": r.source, "summary": r.summary} for r in rows]},
                       sensitive=note.local_only)

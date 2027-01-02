@@ -70,7 +70,7 @@ a new password can be entered or the account fixed.
 | **Speech to text** | **Phone first, then server**, or **Always server** (the Mailr server). |
 | **Audio processing** | An explanation of what applies on this phone. For ordinary chats, a hosted speech service may be used on the server; clips from a chat in which local-only items were read are sent to a local speech server only. |
 | **Start listening right away** | The microphone is on when you tap an Ask button. From the widgets and the Talk to Ambrose tile, Ambrose is always opened listening. |
-| **Send when I stop talking** | After a short pause, the words are sent to Ambrose without pressing Send. |
+| **Send when I stop talking** | After about three seconds of quiet, the words are sent to Ambrose without pressing Send. |
 
 ## Calendar & tasks
 

@@ -28,7 +28,8 @@ describe('ssoErrorText', () => {
   it('has a text for every code the callback can send', () => {
     for (const code of ['provider_refused', 'provider_not_accepted', 'signin_expired', 'state_mismatch', 'nonce_mismatch',
       'token_unverifiable', 'token_wrong_app', 'no_account', 'email_unverified', 'email_unverified_link',
-      'signup_unverified', 'linked_to_other_signin', 'account_disabled', 'oidc_not_configured']) {
+      'signup_unverified', 'linked_to_other_signin', 'account_disabled', 'oidc_not_configured', 'group_not_allowed',
+      'groups_overage', 'groups_unavailable', 'domain_not_allowed']) {
       const text = ssoErrorText('sso_failed', `auth.${code}`)
       expect(text, code).toBeTruthy()
       expect(text, code).not.toBe(texts.failed)

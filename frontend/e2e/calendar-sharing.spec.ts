@@ -9,6 +9,8 @@
 // The "Free/busy only" level (offered when the server lists it), a calendar shared that way (busy
 // blocks titled "Busy", a note instead of details), and access a group gives ("can edit (through
 // Family)") in the calendar list and the dialog.
+// Someone else's private event on a shared calendar (calendar/private_events.py): a read-only block
+// titled "Private event" with a note instead of details, at Edit too.
 // Actions covered: calendar.share, calendar.user_shared, calendar.share_notices, settings.calendar_sharing.
 import type { Page } from '@playwright/test'
 import { accessTest, connectCalendar, expect, signIn, test } from './fixtures'
@@ -254,6 +256,46 @@ test('a calendar shared as free/busy only shows busy blocks without details (cal
   await expect(detail.getByRole('heading', { name: 'Busy' })).toBeVisible()
   await expect(detail.getByTestId('shared-busy-note')).toHaveText('Rosa Diaz shares only the busy times of this calendar. Titles and details are not shared.')
   await expect(detail.getByText('Read-only calendar')).toBeVisible()
+  await expect(detail.getByRole('button', { name: /^Edit/ })).toHaveCount(0)
+  await expect(detail.getByRole('button', { name: /^Delete/ })).toHaveCount(0)
+  await expect(detail.getByText('No reminders')).toHaveCount(0)
+})
+
+test('the owner\'s private event on a calendar shared at Edit is a block without details (calendar.user_shared)', async ({ page, seeded }) => {
+  await page.setViewportSize({ width: 1400, height: 900 })
+  await connectCalendar(page.request, seeded)
+  await page.request.get('/api/v1/calendar/calendars', { params: { refresh: '1' } })
+  await mockCalendars(page, {}, { read_only: false, shared: { kind: 'user', owner: 'Rosa Diaz', owner_id: ROSA.id, level: 'edit', access: 'edit', can_share: false } })
+  const d = new Date()
+  d.setUTCHours(0, 0, 0, 0)
+  d.setUTCDate(d.getUTCDate() + 3)
+  const day = d.toISOString().slice(0, 10)
+  const block = {
+    id: 990302, uid: 'private-0123@mailr', occurrence: `${day}T12:00:00Z`, recurrence_id: null,
+    summary: 'Private event', location: '', description: '', start: `${day}T12:00:00Z`, end: `${day}T13:00:00Z`, all_day: false,
+    status: '', transparent: false, class: 'PRIVATE', color: null, calendar_color: '#8e24aa', categories: [], url: null, sequence: 0,
+    recurring: false, is_override: false, rrule: null, organizer: null, organizer_name: '', attendees: 0, attendee_list: [],
+    reminders: [], no_reminders: true, calendar: SHARED_URL, calendar_id: 990201, href: `${SHARED_URL}private-0123.ics`,
+    local_only: false, phone_busy: false, phone_details: false, shared_busy: false, private_busy: true,
+  }
+  await page.route('**/api/v1/calendar/agenda*', async (route) => {
+    const r = await route.fetch().catch(() => null)
+    if (!r) return
+    const body = (await r.json().catch(() => null)) as { events: unknown[] } | unknown[] | null
+    if (!body) return
+    const json = Array.isArray(body) ? [...body, block] : { ...body, events: [...body.events, block] }
+    await route.fulfill({ response: r, json }).catch(() => undefined)
+  })
+  await page.goto(`/calendar/day/${day}`)
+  const priv = page.locator('.cal-block', { hasText: 'Private event' })
+  await expect(priv).toHaveCount(1)
+  await expect(priv).toHaveClass(/\bro\b/)
+  await priv.click()
+  const detail = page.getByTestId('cal-detail')
+  await expect(detail.getByRole('heading', { name: 'Private event' })).toBeVisible()
+  await expect(detail.getByTestId('private-busy-note')).toHaveText('A private event. Only the owner of the calendar sees its details.')
+  // The calendar itself can be edited: only this event is closed.
+  await expect(detail.getByText('Read-only calendar')).toHaveCount(0)
   await expect(detail.getByRole('button', { name: /^Edit/ })).toHaveCount(0)
   await expect(detail.getByRole('button', { name: /^Delete/ })).toHaveCount(0)
   await expect(detail.getByText('No reminders')).toHaveCount(0)

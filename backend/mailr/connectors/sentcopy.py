@@ -251,6 +251,9 @@ async def save_one(connector_id: int, message_id: int) -> dict[str, Any] | None:
 
 @handler(JOB)
 async def provider_copy_job(payload: dict[str, Any], ctx) -> None:
+    from mailr.core import account_state
+
+    await account_state.wait_while_off(connector_id=int(payload["connector_id"]))  # held while the account is off
     copy = await save_one(int(payload["connector_id"]), int(payload["message_id"]))
     if copy is not None and not copy.get("existed"):
         log.info("saved sent message %s in %s of account %s", payload["message_id"], copy.get("folder"),
@@ -432,6 +435,9 @@ async def _job_payload(job_id: int, patch: dict[str, Any]) -> None:
 
 @handler(BACKFILL_JOB)
 async def backfill_job(payload: dict[str, Any], ctx) -> None:
+    from mailr.core import account_state
+
+    await account_state.wait_while_off(connector_id=int(payload["connector_id"]))  # held while the account is off
     job_id = ctx.job_id
 
     async def save(state: dict[str, Any]) -> None:

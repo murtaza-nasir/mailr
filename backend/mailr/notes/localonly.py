@@ -26,8 +26,13 @@ LOWER_ASKS = "hard rule: turning Local models only off lets hosted models read t
 
 
 def owner_id(obj: Any) -> int | None:
-    """The owner of a note or table: its owning user, or the creator of a group-owned item."""
-    return obj.owner_user_id if obj.owner_user_id is not None else getattr(obj, "created_by", None)
+    """The owner of a note or table: its owning user, or the creator of a group-owned item (none
+    once the creator was deleted, notes/acl.maker_id)."""
+    if obj.owner_user_id is not None:
+        return obj.owner_user_id
+    from mailr.notes.acl import maker_id
+
+    return maker_id(obj) if hasattr(obj, "created_by") else None
 
 
 def can_lower(user: User, obj: Any) -> bool:

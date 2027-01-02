@@ -13,7 +13,7 @@
 import contextlib
 import time
 import uuid
-from datetime import UTC, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -56,8 +56,11 @@ def test_expansion_of_a_costly_rule_is_bounded():
 
     from mailr.calendar import expand
 
+    # The SECONDLY rule starts inside the materialised window: a fixed date drifts out of it as
+    # the window moves, and the walk from DTSTART to the window start then grows with the calendar.
+    recent = (datetime.now(UTC) - timedelta(days=30)).strftime("%Y%m%dT090000Z")
     for rule, start in (("FREQ=HOURLY", "19000101T090000Z"), ("FREQ=HOURLY;UNTIL=20300101T000000Z", "19000101T090000Z"),
-                        ("FREQ=MINUTELY", "20200101T090000Z"), ("FREQ=SECONDLY", "20260101T090000Z")):
+                        ("FREQ=MINUTELY", "20200101T090000Z"), ("FREQ=SECONDLY", recent)):
         cal = Calendar.from_ical(_cal(f"BEGIN:VEVENT\r\nUID:x\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:{start}\r\n"
                                       f"DTEND:{start[:-5]}1500Z\r\nRRULE:{rule}\r\nEND:VEVENT\r\n"))
         assert expand.costly(cal), rule

@@ -228,6 +228,9 @@ async def _sync(connector_id: int, full: bool) -> SyncResult:
             return res
         is_builtin = conn.builtin
         user = await db.get(User, conn.user_id)
+        # "groups": the group calendars of the user's groups only, no calendar of their own
+        # (calendar/builtin.mode_for).
+        groups_only = is_builtin and await builtin.mode_for(db, user) == "groups"
         client = dav_client(conn, user)
         cstate = dict((conn.state or {}).get("caldav") or {})
         user_id = conn.user_id
@@ -249,12 +252,13 @@ async def _sync(connector_id: int, full: bool) -> SyncResult:
             if not infos:
                 home = await client.home()
                 infos = await client.collections(home)
-            if is_builtin and not cstate.get("builtin_ready") and await builtin.prepare(client, home, infos):
+            if (is_builtin and not groups_only and not cstate.get("builtin_ready")
+                    and await builtin.prepare(client, str(home), infos)):
                 infos = await client.collections(home)
             if is_builtin:  # only registered group calendars of the group accounts (calendar/groups.py)
                 from mailr.calendar import groups
 
-                infos = await groups.filter_listing(infos)
+                infos = await groups.filter_listing(infos, groups_only=groups_only)
         except dav.Unauthorized as e:
             res.error = str(e)
             await _set_connector(connector_id, status="error", status_detail="Sign-in failed. Check the password.",
@@ -271,7 +275,7 @@ async def _sync(connector_id: int, full: bool) -> SyncResult:
         share_state: dict[str, Any] = {}
         busy_now: dict[str, list[Any]] = {}  # free/busy-only calendars: href → busy periods
         kept: set[str] = set()  # free/busy-only calendars left as they are this time
-        if is_builtin:  # calendars people share with this user, and this user's own grants (calendar/sharing.py)
+        if is_builtin and not groups_only:  # calendars people share with this user, and their own grants (calendar/sharing.py)
             from mailr.calendar import sharing
 
             try:
@@ -607,9 +611,15 @@ async def _sync_collection(client: dav.DavClient, coll_id: int, info: dav.Collec
 
 @handler("calendar.sync")
 async def sync_job(payload: dict[str, Any], ctx) -> None:
+    from mailr.core import account_state
     from mailr.core.jobs import Retry
 
-    res = await sync_connector(int(payload["connector_id"]), full=bool(payload.get("full")))
+    cid = int(payload["connector_id"])
+    async with session_scope() as db:
+        c = await db.get(Connector, cid)
+        if c is not None and not c.builtin and await account_state.is_off(db, c.user_id):
+            return  # an outside calendar account of an account that is off is not synced
+    res = await sync_connector(cid, full=bool(payload.get("full")))
     if res.busy:
         raise Retry(delay=20)
 

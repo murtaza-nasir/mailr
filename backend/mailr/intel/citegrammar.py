@@ -31,10 +31,10 @@ _KIND = re.compile(r"^\s*([A-Za-z]+)\s*:\s*")
 # A note: its public id (letters and digits), and after "#" one of its items.
 _NOTE = re.compile(r"^([A-Za-z0-9]{2,40})(?:#([A-Za-z0-9-]{1,64}))?$")
 # One marker: `[[body]]` (no newline, at most 500 characters), or a legacy single-bracket form
-# (`[c:12]`, `[event:uid]`, `[task:uid]`) that is not the text of a Markdown link. The spaces
+# (`[c:12]`, `[event:uid]`, `[task:uid]`, `[note:id]`, `[table:id]`) that is not the text of a Markdown link. The spaces
 # before it are captured, so a marker that disappears takes them along.
 MARKER = re.compile(r"(?P<sp>[ \t]*)(?:\[\[(?P<body>(?:(?!\]\]|\[\[)[^\n]){0,500})\]\]"
-                    r"|\[(?P<legacy>c:\d{1,12}|(?:event|task):[^\]\s]{1,300})\](?!\())")
+                    r"|\[(?P<legacy>c:\d{1,12}|(?:event|task|note|table):[^\]\s]{1,300})\](?!\())")
 # A marker left open at the end of the text (`[[m:12 "quo`): never shown.
 OPEN = re.compile(r"[ \t]*\[\[\s*[A-Za-z]+\s*:[^\]\n]{0,500}$")
 # While streaming, anything that may still become a marker: `[`, `[[` and what follows them.

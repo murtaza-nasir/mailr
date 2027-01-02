@@ -24,6 +24,7 @@
     <string name="session_sign_in_with">Sign in with %1$s</string>
     <string name="session_sign_in_sso">Sign in with single sign-on</string>
     <string name="session_email">Email</string>
+    <string name="session_email_or_username">Email or username</string>
     <string name="session_password">Password</string>
     <string name="session_hide_password">Hide password</string>
     <string name="session_show_password">Show password</string>

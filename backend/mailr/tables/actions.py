@@ -1354,9 +1354,13 @@ async def linked_from(db: AsyncSession, user: User, target_key: str) -> list[dic
     return out
 
 
-async def deleted_rows(db: AsyncSession, user: User, t: DataTable, q: str | None = None) -> dict[str, Any]:
-    """The table's deleted rows, newest first, with who deleted them and when ("Deleted rows")."""
+async def deleted_rows(db: AsyncSession, user: User, t: DataTable, q: str | None = None, *,
+                       since: datetime | None = None) -> dict[str, Any]:
+    """The table's deleted rows, newest first, with who deleted them and when ("Deleted rows").
+    `since`: for a view-only sharee, only rows deleted after the share (notes/acl.history_since)."""
     rows = sorted(await core.rows_of(db, t, deleted=True), key=lambda r: r.deleted_at, reverse=True)
+    if since is not None:
+        rows = [r for r in rows if r.deleted_at is not None and r.deleted_at >= since]
     if q:
         rows = vw.search(rows, q)
     cols = core.cols_map(await core.columns_of(db, t))

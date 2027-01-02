@@ -35,7 +35,7 @@ KEY = "speakr_instance"
 # Reasons only the admin can fix: tried again after a week (or at once with the button). Every
 # other failure is tried again after an hour, including `registration_closed` (no Speakr account
 # yet), which the person fixes by signing in to Speakr once.
-LASTING = ("not_supported", "not_allowed", "refused_by_policy", "scopes")
+LASTING = ("not_supported", "not_allowed", "refused_by_policy", "scopes", "group_not_allowed")
 LASTING_SECONDS = 7 * 24 * 3600
 PASSING_SECONDS = 3600
 

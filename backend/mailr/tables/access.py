@@ -13,7 +13,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,7 +50,8 @@ def can_delete(user: User, t: DataTable) -> bool:
     """Trash, restore and purge: the owner; for a group table its creator or an admin."""
     if t.owner_user_id is not None:
         return t.owner_user_id == user.id
-    return (t.created_by == user.id and level(user, t) != "none") or is_admin(user)
+    # An admin outside the group cannot see it, so may not delete it either (404, as anyone).
+    return level(user, t) != "none" and (acl.maker_id(t) == user.id or is_admin(user))
 
 
 async def get(db: AsyncSession, user: User, pid: str, *, need: str = "view", trashed: bool = True,
@@ -63,10 +63,10 @@ async def get(db: AsyncSession, user: User, pid: str, *, need: str = "view", tra
         q = q.with_for_update()
     t = (await db.execute(q)).scalar_one_or_none()
     if t is None:
-        raise HTTPException(404, NOT_FOUND)
+        raise ApiError(404, "common.table_not_found")
     lv = level(user, t)
-    if lv == "none" and not (need == "delete" and can_delete(user, t)):
-        raise HTTPException(404, NOT_FOUND)
+    if lv == "none":
+        raise ApiError(404, "tables.not_shared")  # a share stopped, a group left (notes/access.get)
     if need == "delete":
         if not can_delete(user, t):
             raise ApiError(403, "tables.owner_deletes")
@@ -75,6 +75,12 @@ async def get(db: AsyncSession, user: User, pid: str, *, need: str = "view", tra
     if not trashed and t.deleted_at is not None:
         raise ApiError(409, "tables.in_trash")
     return t
+
+
+async def history_since(db: AsyncSession, user: User, t: DataTable) -> Any:
+    """For a view-only sharee, the time the table was shared with them: History, Deleted rows and
+    Deleted columns start there, as a note's versions do (notes/acl.history_since)."""
+    return await acl.history_since(db, user, "table", t)
 
 
 def live_uid(t: DataTable) -> int:

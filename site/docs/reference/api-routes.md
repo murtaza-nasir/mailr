@@ -25,6 +25,7 @@ Scope: a signed-in session.
 | `POST /api/v1/auth/handover` | A one-time hand-over token, for sign-in to another Mailr app on the same phone without a second sign-in. |
 | `POST /api/v1/auth/handover/redeem` | Exchange a hand-over token for a device session of the Notes app. |
 | `GET /api/v1/auth/oidc/callback` | The return address after sign-in at your OIDC provider. Register `${MAILR_BASE_URL}/api/v1/auth/oidc/callback` as the redirect URI. |
+| `POST /api/v1/auth/oidc/backchannel-logout` | OpenID Connect back-channel logout: the provider posts a logout token here, and the sessions it names end. Register `${MAILR_BASE_URL}/api/v1/auth/oidc/backchannel-logout` at the provider ([When access ends](../admin/sign-in.md#when-access-ends)). |
 | `GET /api/v1/auth/oidc/connect` | Sign in again at your OIDC provider to connect another app with single sign-on; `ticket` comes from `POST /api/v1/speakr/sso/start`. |
 | `GET /api/v1/app/releases` | The Android apps offered on this server, with version, size and SHA-256. No sign-in needed. |
 | `GET /api/v1/app/{app}.apk` | Download the APK of `mailr` or `notes`. No sign-in needed. |

@@ -37,6 +37,10 @@ under **Shared** in the calendar list, each with the line **Shared with the … 
   free time, and they are also treated as busy times in Ambrose's answers. You cannot change them. Busy times are
   shown from about two months back to a year ahead. The editors named by the administrator see
   the events in full.
+- An event set to **Private** is shown to every member as a busy time labelled **Private event**,
+  without its title or details, and nobody can change it, in Mailr or in a phone or desktop app.
+  This includes the person who made it: a group calendar has no owner. See
+  [Private events](calendar.md#private-events).
 - You can hide a group calendar with its box, like any calendar, and give it a custom colour. The
   colours of other members are not affected.
 - A group calendar cannot be renamed or deleted by members. Only the administrator can.
@@ -62,6 +66,10 @@ same groups, or nobody.
 
 ![The Share dialog with two people and three more to add](../assets/shots/cal-share-dialog.png)
 
+- An event you set to **Private** is shown to the people you share with only as a busy time
+  labelled **Private event**, at View and at Edit, in Mailr and in their phone and desktop apps.
+  They cannot open, change or delete it. You see it in full. See
+  [Private events](calendar.md#private-events).
 - To change what someone can do, choose another level next to their name.
 - To stop sharing with someone, select the cross next to their name. The calendar is removed from
   their list within a minute or two.
@@ -89,6 +97,9 @@ The calendar is listed under **Shared**, with the line **Shared by** and the own
   time is shown as **Busy**, without a title or details, and a tentative event is shown as a tentative busy
   time. The busy times count when you look for a free time. You cannot change them. They are also
   treated as busy times in Ambrose's answers. Busy times are shown from about two months back to a year ahead.
+- The owner's private events are shown as busy times labelled **Private event**, without a title
+  or details, also when you can edit the calendar, and on your phone and desktop apps too. They
+  cannot be opened, changed or deleted.
 - Someone can also give access to a group you are in, for example in the mail server's own
   settings. Your rights are then the widest of your grants. When a group grant is wider than your
   own level, this is shown on the line, for example **Shared by Rosa · can edit (through Family)**.
@@ -98,6 +109,25 @@ The calendar is listed under **Shared**, with the line **Shared by** and the own
   the same limits as your own calendars. You cannot change your own level.
 - Shared calendars are read by Ambrose like the user's own, and a calendar is never shared by Ambrose.
 <!-- covers: calendar.user_shared -->
+
+### Invitations on a calendar someone else owns
+
+When you can edit someone's calendar and add guests to an event there, the owner is the
+event's organizer, and you send the invitations for them, as in Exchange and Google
+Calendar.
+
+- The invitation is sent from your own address, through your own approvals and undo window, and a
+  copy is kept in your Sent folder. The mail begins with, for example, **Rosa Alvarez (sent by
+  Sam Lee) invited you to this event.** In the guests' calendar apps, the owner is the organizer
+  and you are named as the person who sent it.
+- The guests' answers are sent to the owner. They are added to the owner's calendar, and you see
+  them there too.
+- You and the owner can both change and cancel the event. Updates and cancellations that you send
+  name the owner as organizer and you as sender. Those the owner sends come from the owner alone.
+- Mail is never sent from the owner's account when you make a change.
+- On a group calendar there is no owner: the person who adds the guests is the organizer, as on
+  their own calendar.
+- Events on your own calendars are not affected: you are their organizer.
 
 ### Move your calendars into the Mailr calendar
 

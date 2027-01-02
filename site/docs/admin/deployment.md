@@ -16,6 +16,7 @@ Mailr is deployed with one Docker Compose file, `deploy/docker-compose.yml`. Eve
 | `browser` | browserless (headless Chrome) | `browser` | Optional browser for page reading with JavaScript. Its network has no route out. See [Web search](web-search.md#a-browser-in-mailrs-stack). | internal only |
 | `browser-gate` | Mailr (`mailr browser-gate`) | `browser` | The browser's only way out. Every connection of the browser is checked against Mailr's address rules here. | internal only |
 | `dav-gateway` | nginx | `phones` | Optional gateway for calendar and contacts apps on phones and computers.  See [Phones and desktop apps](calendars.md#phones-and-desktop-apps). | 8026 (`MAILR_DAV_PORT`) on `MAILR_DAV_BIND` (`127.0.0.1`) |
+| `dav-filter` | Mailr (`mailr dav-filter`) | `phones` | Calendar requests from the gateway pass through it to the mail store. Other people's private events reach a phone only as busy times. | internal only |
 | `glitchtip` | GlitchTip | `errors` | Optional error tracker for the app, the worker and the web app. See [Error reports](errors.md). | 8027 (`GLITCHTIP_PORT`) on `GLITCHTIP_BIND` (`127.0.0.1`) |
 | `glitchtip-postgres` | `postgres:17` (Alpine) | `errors` | GlitchTip's own database. | internal only |
 | `cli` | Mailr | `tools` | One-off maintenance commands while the stack is up: `docker compose run --rm cli mailr <command>`. Never started by `docker compose up`. | none |
@@ -63,12 +64,13 @@ Every other container is run the same way: every capability is dropped, `no-new-
 | `browser` | none | `/tmp`, its home folder | 3 GB, 1024 |
 | `browser-gate` | none | `/tmp` | 256 MB, 256 |
 | `dav-gateway` | none | `/tmp`, its generated configuration | 128 MB, 256 |
+| `dav-filter` | none | `/tmp` | 384 MB, 256 |
 | `glitchtip` | none | its uploads volume, `/tmp` | 1 GB, 256 |
 | `glitchtip-postgres` | as `postgres` | its volume, `/var/run/postgresql`, `/tmp` | 512 MB, 128 |
 
 The memory limits are well above the memory use of the services on a small server (see [Resources](#resources)). Postgres's limit includes its shared buffers, the memory of running queries and its shared memory; the browser's includes its 1 GB of shared memory. A container that reaches its memory limit is stopped by the kernel and started again by Docker, so the memory of the other services cannot be taken by one service that runs out of memory. Threads are counted in the process limits too, and with these limits, a runaway process cannot fill the host's process table. Each limit has a variable in `.env` ([Container limits](../reference/environment.md#container-limits)), for example `MAILR_PG_MEMORY=8g` with `MAILR_PG_SHARED_BUFFERS=2GB` on a larger host. Raise `MAILR_PG_PIDS` with `MAILR_PG_MAX_CONNECTIONS`, and `MAILR_APP_PIDS` and `MAILR_WORKER_PIDS` when many users connect many mail accounts (one thread for each open IMAP connection).
 
-Every service has a healthcheck, and `docker compose ps` shows its result. The app's is in its image; the worker's is `mailr worker-alive`; the resolver's is a query for a name from its own zone data; the DAV gateway's and the browser's are a connection to their ports; the VPN container's is gluetun's own check of the tunnel.
+Every service has a healthcheck, and `docker compose ps` shows its result. The app's is in its image; the worker's is `mailr worker-alive`; the resolver's is a query for a name from its own zone data; the DAV gateway's, the DAV filter's and the browser's are a connection to their ports; the VPN container's is gluetun's own check of the tunnel.
 
 ## Volumes
 

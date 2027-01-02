@@ -316,14 +316,23 @@ click **Share** (the people button in the toolbar), or choose **Share…** in a 
 
 Change a level in the menu next to a person. Click **×** to stop sharing with them; the note is removed
 from their notes at once. Someone at **Edit and share** manages the other people as you do, but
-cannot change your own access.
+cannot change your own access. People at **View** or **Edit** see who else has the note by name,
+without their addresses.
 
 The administrator sets whether sharing is allowed with anyone, only with people in the same groups, or with nobody. A narrower setting is noted in the dialog.
 
 **Groups.** You can share with a group you are in: everyone in it gets the level you pick. Use **Move
 to group** in the dialog to hand the note to one of your groups. Everyone in the group can then edit it.
-Only you, as the person who made it, or an administrator can delete it or **Move out of the group**.
-Someone who leaves the group loses access to the note; the note itself is kept.
+Only you, as the person who made it, or an administrator in the group can delete it or **Move out of
+the group**. An administrator outside the group cannot see the note, so cannot delete it either.
+Someone who leaves the group loses access to the note; the note itself is kept. When the person who
+made a group's note is deleted, the note stays with the group and everyone in it can still edit it;
+from then on only an administrator in the group can delete it or move it out.
+
+**When access ends.** A note someone can no longer see (a share stopped, a group they left, a change
+of their groups by an administrator or at sign-in) is closed in their open notes with "This note is no
+longer shared with you", and its notice is removed. The notice of a new share is also removed when
+the account is disabled.
 
 **Receiving a share.** When someone shares a note with you, you see a short notice in the left column
 ("Dana shared “Groceries” with you") until you dismiss it, and the note is listed under **Shared

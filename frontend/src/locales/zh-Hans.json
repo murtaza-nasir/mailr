@@ -42,6 +42,7 @@
       "anAgentIsWaitingFor": "有一个代理请求等待批准。",
       "anAgentMessageIsWaiting": "有一条代理消息等待批准。",
       "anApprovedAgentActionFailed": "已批准的代理操作失败。可在“待处理 → 审批历史”中查看结果。",
+      "noLongerSharedWithYou": "“{{name}}”已不再与您共享",
       "openOutbox": "打开发件箱",
       "stoppedSharingWithYou": "{{string}} 已停止与您共享“{{string2}}”",
       "theOwner": "所有者",
@@ -266,7 +267,9 @@
       "securedBy": "· 由 {{oidcName}} 提供安全保障",
       "signInToGetTo": "登录以访问您的邮件、日历和任务。",
       "welcomeBack": "欢迎回来",
+      "emailOrUsername": "电子邮件或用户名",
       "wrongEmailOrPassword": "电子邮件或密码错误。",
+      "wrongLoginOrPassword": "用户名或密码错误。",
       "singleSignOn": "单点登录",
       "ssoErrors": {
         "failed": "单点登录失败。请重试。",
@@ -279,6 +282,10 @@
         "signupUnverified": "此 Mailr 账户通过注册创建，其地址从未经过验证。请让管理员关联该账户。",
         "linkedElsewhere": "此 Mailr 账户已关联到其他登录方式。",
         "accountDisabled": "此账户已停用。请联系管理员。",
+        "groupNotAllowed": "你的登录提供方未将你列入可使用 Mailr 的任何组。请联系管理员。",
+        "groupsOverage": "你所在的组太多，登录提供方未发送组列表。请联系管理员。",
+        "groupsUnavailable": "无法从登录提供方读取你的组。请重试。",
+        "domainNotAllowed": "登录不会为此邮箱域名创建账户。请联系管理员。",
         "notConfigured": "此服务器未设置单点登录。"
       }
     }
@@ -395,6 +402,8 @@
       "noteToTheOrganizer": "给组织者的备注",
       "optional": "可选",
       "organizer": "组织者",
+      "privateEvent": "私人活动",
+      "privateNote": "这是私人活动。只有日历的所有者能看到详细信息。",
       "recolour": "重新着色",
       "reminder": "提醒：{{detail}}",
       "remindersChanged": "提醒已更改",
@@ -4060,6 +4069,7 @@
         "deniedAlsoDeniedOtherRequests_other": "已拒绝。同时拒绝了 {{count}} 个其他请求。",
         "deny": "拒绝",
         "due": "截止 {{when}}",
+        "forwardOf": "转发“{{subject}}”",
         "fromNowOnLetWithout": "从现在起，允许 {{actorName}} <b>{{verb}}</b>{{value}} 而无需询问。您可以在“设置 → 代理与 API → 权限”中更改此设置。{{value2}}",
         "hideDetails": "隐藏详情",
         "inThisCalendar": "在此日历中",
@@ -4072,6 +4082,7 @@
         "moveMailToTrash": "将邮件移至回收站",
         "moveNotesToTrashAnd": "将笔记移至回收站并清除已勾选项目",
         "remoteImages": "远程图片",
+        "replyTo": "回复“{{subject}}”",
         "reportSpam": "举报垃圾邮件",
         "sendBusyTimesFromPhoneCalendars": "从手机日历发送忙碌时间",
         "sendEmail": "发送邮件",
@@ -5984,6 +5995,7 @@
       "resyncTitle": "从头重新同步 {{name}}？",
       "resyncBody": "Mailr 会重新扫描整个邮箱。已有的邮件会被跳过，但大型邮箱可能需要数小时。",
       "noPasswordHere": "此账户通过身份提供商登录，密码需在那里更改。",
+      "passwordInDirectory": "此账户使用目录密码登录。密码在目录中更改。",
       "signOutEverywhereDesc": "适用于手机丢失或密码被他人知道的情况：其他所有设备、令牌和应用密码都将失效。"
     },
     "addAccountWizard": {
@@ -6127,6 +6139,10 @@
       "reset": "重置",
       "resetPassword": "重置密码",
       "resetPasswordFor": "重置 {{email}} 的密码",
+      "unlinkSso": "解除单点登录关联",
+      "unlinkSsoTitle": "解除 {{who}} 的单点登录关联？",
+      "unlinkSsoBody": "该账户会在所有设备上退出登录。邮件、API 令牌和组保持不变。下次使用相同已验证邮箱地址进行单点登录时会重新关联该账户，例如此人在目录中被删除并重新创建之后。",
+      "ssoUnlinked": "已解除 {{who}} 的单点登录关联",
       "role": "角色",
       "roleOf": "{{email}} 的角色",
       "sameAsDefault": "与默认值相同",
@@ -6195,8 +6211,9 @@
       "makeAdminBody": "管理员可管理所有用户、访问策略和服务器设置。",
       "makeAdmin": "设为管理员",
       "turnOffSignInTitle": "关闭 {{who}} 的登录权限？",
-      "turnOffSignInBody": "对方将在所有设备上退出登录，其 API 令牌将被撤销。其邮件和日历会保留，之后可以重新开启登录。",
-      "turnOffSignIn": "关闭登录"
+      "turnOffSignInBody": "此人会在所有设备上退出登录。登录关闭期间，其 API 令牌和应用密码无法使用，重新开启后恢复可用。其邮件和日历会保留。",
+      "turnOffSignIn": "关闭登录",
+      "turnedOffAutomatically": "已被目录或登录提供方停用"
     },
     "agentsTab": {
       "accounts": "账户",
@@ -8205,7 +8222,8 @@
         "failed": "无法通过单点登录连接 Speakr。请改为粘贴 API 令牌。",
         "linkRequired": "已存在使用您邮箱的 Speakr 账户。请先通过单点登录登录一次 Speakr 以进行关联，然后重试。",
         "registrationClosed": "您还没有 Speakr 账户。请先使用单点登录登录一次 Speakr，然后重试。",
-        "refusedByPolicy": "该 Speakr 服务器的注册规则不允许此账户（邮箱域名不符，或邮箱未验证）。请联系其管理员，或粘贴令牌。"
+        "refusedByPolicy": "该 Speakr 服务器的注册规则不允许此账户（邮箱域名不符，或邮箱未验证）。请联系其管理员，或粘贴令牌。",
+        "groupNotAllowed": "你不在可使用此 Speakr 服务器的组中，或不在可使用 Mailr 的组中。请联系管理员。"
       },
       "auto": {
         "notice": "位于 {{url}} 的 Speakr 已在登录时连接。若要停止，请移除下方账户。",

@@ -19392,6 +19392,11 @@
    "state": "model",
    "text": "Электронная почта"
   },
+  "android:session-core:session_email_or_username": {
+   "sha": "7825111dc8b5696d",
+   "state": "manual",
+   "text": "Почта или имя пользователя"
+  },
   "android:session-core:session_error_generic": {
    "sha": "873ea205890ce6f0",
    "state": "model",
@@ -19757,6 +19762,11 @@
    "state": "model",
    "text": "Администратор снял с вас роль администратора."
   },
+  "server:activity.admin.sso_unlinked": {
+   "sha": "c51b7b8adda49c6d",
+   "state": "manual",
+   "text": "Администратор отвязал единый вход от вашей учётной записи. Следующий вход через единый вход снова её свяжет."
+  },
   "server:activity.calendar.cancelled": {
    "sha": "4be115332a203033",
    "state": "model",
@@ -19781,6 +19791,51 @@
    "sha": "3ebdabb4bfd04535",
    "state": "model",
    "text": "Перемещено мероприятие: {{what}}"
+  },
+  "server:activity.idp.directory_enabled": {
+   "sha": "0883cd58c79d5e90",
+   "state": "manual",
+   "text": "Ваша учётная запись снова включена: вашей записи в каталоге снова разрешён Mailr."
+  },
+  "server:activity.idp.directory_gone": {
+   "sha": "1fcf4781b940f2c1",
+   "state": "manual",
+   "text": "Ваша учётная запись отключена: вашей записи больше нет в каталоге."
+  },
+  "server:activity.idp.directory_not_allowed": {
+   "sha": "c678ae13e97d14bd",
+   "state": "manual",
+   "text": "Ваша учётная запись отключена: среди ваших групп в каталоге больше нет группы, которой разрешён Mailr."
+  },
+  "server:activity.idp.ldap_linked": {
+   "sha": "eb332b6214e7f4e8",
+   "state": "manual",
+   "text": "Ваша учётная запись связана с записью каталога: теперь вы входите с паролем из каталога. Прежние сеансы, API-токены и пароли приложений отозваны."
+  },
+  "server:activity.idp.provider_gone": {
+   "sha": "038a6a78d0665167",
+   "state": "manual",
+   "text": "Ваша учётная запись отключена: провайдер входа больше не пускает вас."
+  },
+  "server:activity.idp.provider_not_allowed": {
+   "sha": "3306db2e2e42e0ad",
+   "state": "manual",
+   "text": "Ваша учётная запись отключена: среди ваших групп у провайдера входа больше нет группы, которой разрешён Mailr."
+  },
+  "server:activity.idp.provider_on": {
+   "sha": "c28466c73c099f4a",
+   "state": "manual",
+   "text": "Ваша учётная запись снова включена: провайдер входа снова пускает вас."
+  },
+  "server:activity.idp.role_added": {
+   "sha": "cf482a317c3a8cd7",
+   "state": "manual",
+   "text": "Теперь вы администратор: ваши группы у поставщика входа включают группу администраторов."
+  },
+  "server:activity.idp.role_removed": {
+   "sha": "1e2597de0642e915",
+   "state": "manual",
+   "text": "Ваша роль администратора снята: ваши группы у поставщика входа больше не включают группу администраторов."
   },
   "server:activity.mail.add_labels": {
    "sha": "4ca32513cb6e6368",
@@ -24642,6 +24697,11 @@
    "state": "model",
    "text": "Занято"
   },
+  "server:calendar_private.title": {
+   "sha": "c16d0e840292d93f",
+   "state": "manual",
+   "text": "Личное мероприятие"
+  },
   "server:calendar_write.forbidden": {
    "sha": "e7a7028994bd3a30",
    "state": "manual",
@@ -24927,6 +24987,11 @@
    "state": "manual",
    "text": "Вы не можете понизить роль или отключить себя."
   },
+  "server:errors.admin.cannot_unlink_self": {
+   "sha": "cdfdd99c1d6098fb",
+   "state": "manual",
+   "text": "Нельзя отвязать единый вход от своей учётной записи."
+  },
   "server:errors.admin.egress_from_env": {
    "sha": "2215f72add3ce816",
    "state": "model",
@@ -24962,6 +25027,16 @@
    "state": "model",
    "text": "Это публичный адрес, поэтому его нельзя пометить как локальный. Используйте адрес в вашей сети или на этом компьютере, или пометьте его как размещенный."
   },
+  "server:errors.admin.not_linked_sso": {
+   "sha": "8a788569ed57992a",
+   "state": "manual",
+   "text": "Эта учётная запись не связана с единым входом."
+  },
+  "server:errors.admin.password_in_directory": {
+   "sha": "4073293183faf2c8",
+   "state": "manual",
+   "text": "Эта учётная запись входит с паролем из каталога; задайте пароль в каталоге."
+  },
   "server:errors.admin.password_not_by_token": {
    "sha": "8af9c9768b611d59",
    "state": "manual",
@@ -24981,6 +25056,11 @@
    "sha": "85776e8bba064c81",
    "state": "model",
    "text": "Подключение при входе требует настройки единого входа на этом сервере Mailr."
+  },
+  "server:errors.admin.sso_link_by_signin": {
+   "sha": "7cf8eb1662bc4324",
+   "state": "manual",
+   "text": "Учётная запись связывается с единым входом только при входе."
   },
   "server:errors.admin.user_not_found": {
    "sha": "279f9515f26fb753",
@@ -25127,6 +25207,11 @@
    "state": "manual",
    "text": "Этот аккаунт отключен. Обратитесь к администратору."
   },
+  "server:errors.auth.admin_not_joined": {
+   "sha": "97fab5a8bd69835d",
+   "state": "manual",
+   "text": "Этот адрес принадлежит учётной записи администратора, а она никогда не связывается по адресу почты. Войдите с её паролем."
+  },
   "server:errors.auth.admin_only": {
    "sha": "c6e174dc4347c87a",
    "state": "manual",
@@ -25137,6 +25222,21 @@
    "state": "manual",
    "text": "Текущий пароль неверен."
   },
+  "server:errors.auth.directory_no_email": {
+   "sha": "93790ac4e55a6a21",
+   "state": "manual",
+   "text": "В вашей записи каталога нет адреса электронной почты, а он нужен для учётной записи Mailr. Обратитесь к администратору."
+  },
+  "server:errors.auth.directory_unavailable": {
+   "sha": "0c20d7b472459790",
+   "state": "manual",
+   "text": "Каталогу не удалось проверить пароль. Повторите попытку позже."
+  },
+  "server:errors.auth.domain_not_allowed": {
+   "sha": "83d192828309d140",
+   "state": "manual",
+   "text": "Для этого почтового домена вход не создаёт учётные записи. Обратитесь к администратору."
+  },
   "server:errors.auth.email_unverified": {
    "sha": "82a2dca9f45f7ac6",
    "state": "manual",
@@ -25146,6 +25246,21 @@
    "sha": "79c6e0378f6e367a",
    "state": "manual",
    "text": "Ваш поставщик входа не подтвердил этот адрес электронной почты. Попросите администратора связать аккаунт."
+  },
+  "server:errors.auth.group_not_allowed": {
+   "sha": "355f732b94d4ece1",
+   "state": "manual",
+   "text": "Ваш поставщик входа не включает вас ни в одну группу, которой разрешён Mailr. Обратитесь к администратору."
+  },
+  "server:errors.auth.groups_overage": {
+   "sha": "1823ac89beca935f",
+   "state": "manual",
+   "text": "Ваш поставщик входа не отправил список групп, потому что вы состоите в слишком многих группах. Обратитесь к администратору."
+  },
+  "server:errors.auth.groups_unavailable": {
+   "sha": "10de6a50f64b11b1",
+   "state": "manual",
+   "text": "Не удалось получить ваши группы у поставщика входа. Попробуйте ещё раз."
   },
   "server:errors.auth.handover_app_only": {
    "sha": "daff651133aba412",
@@ -25257,6 +25372,11 @@
    "state": "manual",
    "text": "OIDC не настроен."
   },
+  "server:errors.auth.password_in_directory": {
+   "sha": "571f636f9645cb57",
+   "state": "manual",
+   "text": "Эта учётная запись входит с паролем из каталога. Меняйте его в каталоге."
+  },
   "server:errors.auth.password_signin_off": {
    "sha": "20f551a3d77514ab",
    "state": "manual",
@@ -25313,7 +25433,7 @@
    "text": "Этот вход уже использован; войдите снова."
   },
   "server:errors.auth.signs_in_with_sso": {
-   "sha": "615c2ccbab3a1fa0",
+   "sha": "2ca8cbd1df1c100e",
    "state": "manual",
    "text": "Этот аккаунт использует единый вход; пароль может установить администратор."
   },
@@ -25346,6 +25466,11 @@
    "sha": "bd4918cd5af6cc2d",
    "state": "manual",
    "text": "Неизвестный идентификатор сеанса"
+  },
+  "server:errors.auth.use_single_sign_on": {
+   "sha": "958665d54f256852",
+   "state": "manual",
+   "text": "Этот аккаунт входит через единый вход, а не по паролю."
   },
   "server:errors.auth.wrong_credentials": {
    "sha": "3e14929dce78d4a1",
@@ -25581,6 +25706,11 @@
    "sha": "11758b47c47bb66e",
    "state": "model",
    "text": "«{{name}}» показывает занятые слоты из вашего телефона и не может быть изменён здесь. Измените мероприятие на телефоне."
+  },
+  "server:errors.calendar.private_read_only": {
+   "sha": "44e823034df79143",
+   "state": "manual",
+   "text": "Это личное мероприятие. Просматривать и изменять его подробности может только владелец календаря."
   },
   "server:errors.calendar.proposal_no_time": {
    "sha": "e676db44bfdbda04",
@@ -26927,6 +27057,11 @@
    "state": "manual",
    "text": "Это не столбец связи"
   },
+  "server:errors.tables.not_shared": {
+   "sha": "6a94a138d2bc0103",
+   "state": "manual",
+   "text": "У вас больше нет доступа к этой таблице."
+  },
   "server:errors.tables.row_not_found": {
    "sha": "e7d95d01481bfdcc",
    "state": "manual",
@@ -27167,6 +27302,11 @@
    "state": "model",
    "text": "Резервная копия базы данных"
   },
+  "server:health.check.directory": {
+   "sha": "d62f293258022f8c",
+   "state": "manual",
+   "text": "Проверка каталога (LDAP)"
+  },
   "server:health.check.disk": {
    "sha": "4cfea758444e3d6a",
    "state": "model",
@@ -27381,6 +27521,56 @@
    "sha": "9e85d9ba150b3f28",
    "state": "model",
    "text": "база данных недоступна"
+  },
+  "server:health.ready.directory_all_off": {
+   "sha": "afa9ee5a21ce8ddd",
+   "state": "manual",
+   "text": "были бы отключены все учётные записи; ни одна учётная запись не изменена"
+  },
+  "server:health.ready.directory_groups_kept": {
+   "sha": "3e3daf56a591c08c",
+   "state": "manual",
+   "text": {
+    "one": "Проверена {{count}} учётная запись; группы не прочитаны, сохранённые группы оставлены",
+    "few": "Проверено {{count}} учётные записи; группы не прочитаны, сохранённые группы оставлены",
+    "many": "Проверено {{count}} учётных записей; группы не прочитаны, сохранённые группы оставлены",
+    "other": "Проверено {{count}} учётной записи; группы не прочитаны, сохранённые группы оставлены"
+   }
+  },
+  "server:health.ready.directory_no_groups": {
+   "sha": "84d33df67f129e98",
+   "state": "manual",
+   "text": "группы не прочитаны, хотя задано правило групп; ни одна учётная запись не изменена"
+  },
+  "server:health.ready.directory_none_found": {
+   "sha": "07e0f72d6442857e",
+   "state": "manual",
+   "text": "в каталоге не найдено ни одной учётной записи; ни одна учётная запись не изменена"
+  },
+  "server:health.ready.directory_not_run": {
+   "sha": "91abc82998c2c2f3",
+   "state": "manual",
+   "text": "ещё не выполнялась"
+  },
+  "server:health.ready.directory_off": {
+   "sha": "659b6602868185bf",
+   "state": "manual",
+   "text": "отключена (MAILR_LDAP_ENABLED=false)"
+  },
+  "server:health.ready.directory_ok": {
+   "sha": "6bcc96a3cd7f7137",
+   "state": "manual",
+   "text": {
+    "one": "Проверена {{count}} учётная запись",
+    "few": "Проверено {{count}} учётные записи",
+    "many": "Проверено {{count}} учётных записей",
+    "other": "Проверено {{count}} учётной записи"
+   }
+  },
+  "server:health.ready.directory_unavailable": {
+   "sha": "8402156ccde605ef",
+   "state": "manual",
+   "text": "каталог недоступен; ни одна учётная запись не изменена"
   },
   "server:health.ready.disk_full": {
    "sha": "d56f90efe02c3333",
@@ -27936,6 +28126,11 @@
    "sha": "191a0d12d5cc6a81",
    "state": "manual",
    "text": "{{organizer}} изменил одно из повторяющихся мероприятий."
+  },
+  "server:mail.itip.for_owner": {
+   "sha": "b0c8e5396d0651db",
+   "state": "manual",
+   "text": "{{owner}} (отправлено: {{sender}})"
   },
   "server:mail.itip.subject.cancel": {
    "sha": "884f84b7f18d88c8",
@@ -28581,6 +28776,11 @@
    "sha": "caa0ae318bceb693",
    "state": "manual",
    "text": "Подтверждённое действие агента не выполнено. Результат можно посмотреть в Ожидают → История подтверждений."
+  },
+  "web:api.events.noLongerSharedWithYou": {
+   "sha": "d345732e2f1c022e",
+   "state": "manual",
+   "text": "У вас больше нет доступа к «{{name}}»"
   },
   "web:api.events.openOutbox": {
    "sha": "94bd176a77204115",
@@ -29697,6 +29897,11 @@
    "state": "model",
    "text": "Продолжить с {{oidcName}}"
   },
+  "web:auth.loginPage.emailOrUsername": {
+   "sha": "7825111dc8b5696d",
+   "state": "manual",
+   "text": "Почта или имя пользователя"
+  },
   "web:auth.loginPage.orUseAPassword": {
    "sha": "1c04250c424685b4",
    "state": "model",
@@ -29722,6 +29927,11 @@
    "state": "manual",
    "text": "Этот аккаунт отключен. Обратитесь к администратору."
   },
+  "web:auth.loginPage.ssoErrors.domainNotAllowed": {
+   "sha": "83d192828309d140",
+   "state": "manual",
+   "text": "Для этого почтового домена вход не создаёт учётные записи. Обратитесь к администратору."
+  },
   "web:auth.loginPage.ssoErrors.emailUnverified": {
    "sha": "4c101595cb405366",
    "state": "manual",
@@ -29736,6 +29946,21 @@
    "sha": "8830bc831d73ad35",
    "state": "manual",
    "text": "Не удалось выполнить единый вход. Попробуйте еще раз."
+  },
+  "web:auth.loginPage.ssoErrors.groupNotAllowed": {
+   "sha": "355f732b94d4ece1",
+   "state": "manual",
+   "text": "Ваш поставщик входа не включает вас ни в одну группу, которой разрешён Mailr. Обратитесь к администратору."
+  },
+  "web:auth.loginPage.ssoErrors.groupsOverage": {
+   "sha": "1823ac89beca935f",
+   "state": "manual",
+   "text": "Ваш поставщик входа не отправил список групп, потому что вы состоите в слишком многих группах. Обратитесь к администратору."
+  },
+  "web:auth.loginPage.ssoErrors.groupsUnavailable": {
+   "sha": "10de6a50f64b11b1",
+   "state": "manual",
+   "text": "Не удалось получить ваши группы у поставщика входа. Попробуйте ещё раз."
   },
   "web:auth.loginPage.ssoErrors.linkedElsewhere": {
    "sha": "887b404f99c86e66",
@@ -29781,6 +30006,11 @@
    "sha": "6053eaac0ac7bb7f",
    "state": "model",
    "text": "Неверный адрес электронной почты или пароль."
+  },
+  "web:auth.loginPage.wrongLoginOrPassword": {
+   "sha": "65c88b6ca4e9bad6",
+   "state": "manual",
+   "text": "Неверное имя пользователя или пароль."
   },
   "web:calendar.actions.andMore": {
    "sha": "e9d182e23730372c",
@@ -30341,6 +30571,16 @@
    "sha": "f9d7bf021a1a875b",
    "state": "model",
    "text": "Организатор"
+  },
+  "web:calendar.eventDetail.privateEvent": {
+   "sha": "c16d0e840292d93f",
+   "state": "manual",
+   "text": "Личное мероприятие"
+  },
+  "web:calendar.eventDetail.privateNote": {
+   "sha": "7c82e4272cada251",
+   "state": "manual",
+   "text": "Личное мероприятие. Подробности видит только владелец календаря."
   },
   "web:calendar.eventDetail.recolour": {
    "sha": "fea7ae00ccc1896d",
@@ -47403,6 +47643,11 @@
    "state": "model",
    "text": "Срок: {{when}}"
   },
+  "web:rail.assistant.approvalCard.forwardOf": {
+   "sha": "5f0385e3e0d5f2c0",
+   "state": "manual",
+   "text": "Пересылка «{{subject}}»"
+  },
   "web:rail.assistant.approvalCard.fromNowOnLetWithout": {
    "sha": "9d605962c174a81c",
    "state": "manual",
@@ -47467,6 +47712,11 @@
    "sha": "192bff08d2d4dd50",
    "state": "model",
    "text": "Внешние изображения"
+  },
+  "web:rail.assistant.approvalCard.replyTo": {
+   "sha": "9f2fea525dbb011e",
+   "state": "manual",
+   "text": "Ответ на «{{subject}}»"
   },
   "web:rail.assistant.approvalCard.reportSpam": {
    "sha": "5ffc6d1787870f28",
@@ -51334,6 +51584,11 @@
     "other": "Пароль изменён. {{count}} API-токенов отозваны; создайте новые для ваших агентов."
    }
   },
+  "web:settings.accountsTab.passwordInDirectory": {
+   "sha": "7e397c67e59d4c66",
+   "state": "manual",
+   "text": "Эта учётная запись входит с паролем из каталога. Он меняется в каталоге."
+  },
   "web:settings.accountsTab.passwordNotChanged": {
    "sha": "214b8208df9998e3",
    "state": "model",
@@ -52540,6 +52795,11 @@
    "state": "model",
    "text": "Распознавание речи"
   },
+  "web:settings.adminTab.ssoUnlinked": {
+   "sha": "595eb4966664f421",
+   "state": "manual",
+   "text": "Единый вход отвязан от {{who}}"
+  },
   "web:settings.adminTab.tasksMappedToThisEndpoint": {
    "sha": "203683dd2a733786",
    "state": "model",
@@ -52576,9 +52836,9 @@
    "text": "Отключить вход"
   },
   "web:settings.adminTab.turnOffSignInBody": {
-   "sha": "7736737887e87564",
+   "sha": "c9dd654b3accb9a4",
    "state": "manual",
-   "text": "На всех устройствах будет выполнен выход, а токены API будут отозваны. Почта и календари сохранятся, и вход можно снова включить."
+   "text": "Пользователь выходит из системы на всех устройствах. Его API-токены и пароли приложений не работают, пока вход отключён, и снова работают после его включения. Почта и календари сохраняются."
   },
   "web:settings.adminTab.turnOffSignInTitle": {
    "sha": "7946e75e1ca881b3",
@@ -52589,6 +52849,26 @@
    "sha": "72bb6b14cc788266",
    "state": "model",
    "text": "Включите «Участники получают календарь Mailr» в политике группы в <link>Администрирование → Политики доступа</link>. Администраторы всегда получают календарь. Люди, покинувшие эти группы, сохраняют свой календарь, который скрыт до их возвращения."
+  },
+  "web:settings.adminTab.turnedOffAutomatically": {
+   "sha": "2734e3cde53b9062",
+   "state": "manual",
+   "text": "Отключена каталогом или провайдером входа"
+  },
+  "web:settings.adminTab.unlinkSso": {
+   "sha": "48c4a531988795e2",
+   "state": "manual",
+   "text": "Отвязать единый вход"
+  },
+  "web:settings.adminTab.unlinkSsoBody": {
+   "sha": "9a876965b840795f",
+   "state": "manual",
+   "text": "Учётная запись выходит из системы на всех устройствах. Почта, токены API и группы сохраняются. Следующий вход через единый вход с тем же подтверждённым адресом снова свяжет учётную запись, например после того как человека удалили и снова создали в каталоге."
+  },
+  "web:settings.adminTab.unlinkSsoTitle": {
+   "sha": "25f1d0e3821cb90e",
+   "state": "manual",
+   "text": "Отвязать единый вход от {{who}}?"
   },
   "web:settings.adminTab.usedFor": {
    "sha": "42d36fd1b9eca986",
@@ -63184,6 +63464,11 @@
    "state": "manual",
    "text": "Не удалось подключиться к Speakr с помощью единого входа. Вставьте API-токен вместо этого."
   },
+  "web:settings.speakrSection.sso.groupNotAllowed": {
+   "sha": "f5300677b14be704",
+   "state": "manual",
+   "text": "Вы не состоите в группе, которой разрешён этот сервер Speakr, или в группе, которой разрешён Mailr. Обратитесь к администратору."
+  },
   "web:settings.speakrSection.sso.help": {
    "sha": "1715bb58a73f9e42",
    "state": "model",
@@ -70503,6 +70788,16 @@
    "sha": "1679252d048f48c7",
    "state": "manual",
    "text": "Эта заметка — не список. Сначала преобразуйте её в список."
+  },
+  "server:errors.notes.not_shared": {
+   "sha": "c48fd4e530874bd5",
+   "state": "manual",
+   "text": "У вас больше нет доступа к этой заметке."
+  },
+  "server:errors.notes.not_shared_list": {
+   "sha": "9ce75bfd89fbfc61",
+   "state": "manual",
+   "text": "У вас больше нет доступа к этому списку."
   },
   "server:errors.notes.trash_first": {
    "sha": "fbd5869e258a7b83",

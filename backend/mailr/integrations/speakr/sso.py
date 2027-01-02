@@ -47,7 +47,8 @@ SETTINGS_PATH = "/settings/mail/accounts"
 # Results named in ?speakr_sso= (the web app shows a sentence for each).
 RESULTS = ("connected", "renewed", "renewed_old_kept", "not_supported", "refused", "not_allowed",
            "limit", "scopes", "rate_limited", "unreachable", "wrong_account", "already_connected",
-           "expired", "failed", "link_required", "registration_closed", "refused_by_policy")
+           "expired", "failed", "link_required", "registration_closed", "refused_by_policy",
+           "group_not_allowed")
 
 # `token_origin` in the connector's config: the token was made by the exchange ("sso" with the
 # button, "auto" at sign-in), so mailr may revoke it when the account is removed. A pasted token
@@ -134,8 +135,19 @@ async def _finish(db: AsyncSession, data: dict[str, Any], claims: dict[str, Any]
     if user is None or not user.oidc_sub or claims.get("sub") != user.oidc_sub:
         # Someone else signed in at the provider: their token never reaches Speakr.
         return "wrong_account"
+    if user.disabled:
+        # The account was turned off since the round trip began: nothing reaches Speakr.
+        log.warning("connecting Speakr refused for user %s: the account is turned off", user.id)
+        return "failed"
     if not isinstance(access_token, str) or not access_token:
         return "failed"
+    from mailr.core import idp
+
+    allowed = idp.allowed_groups()
+    if allowed and not idp.any_in(idp.read_groups(claims) or [], allowed):
+        # The same rule as a sign-in (MAILR_OIDC_ALLOWED_GROUPS): the token never reaches Speakr.
+        log.warning("connecting Speakr refused for user %s: outside MAILR_OIDC_ALLOWED_GROUPS", user.id)
+        return "group_not_allowed"
     url = str(data.get("url") or "")
     conn: Connector | None = None
     if data.get("cid") is not None:
@@ -263,6 +275,8 @@ def _result_for(status: int, body: dict[str, Any]) -> str:
         return "registration_closed"
     if status == 409 and code == "sso_link_required":
         return "link_required"
+    if status == 403 and code == "sso_group_not_allowed":
+        return "group_not_allowed"  # Speakr's SSO_ALLOWED_GROUPS leaves the person out
     if status == 403 and code in ("sso_domain_not_allowed", "sso_email_not_verified", "sso_email_missing"):
         return "refused_by_policy"
     if status == 502 and code == "sso_userinfo_failed":

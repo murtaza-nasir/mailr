@@ -57,6 +57,7 @@ export function UsersSection() {
   const [inviting, setInviting] = useState(false)
   const [resetting, setResetting] = useState<AdminUser | null>(null)
   const [deleting, setDeleting] = useState<AdminUser | null>(null)
+  const [unlinking, setUnlinking] = useState<AdminUser | null>(null)
   const [viewing, setViewing] = useState<AdminUser | null>(null)
   const [accounts, setAccounts] = useState<AdminUser | null>(null)
   const managedOn = !!useManagedSetting().data?.enabled
@@ -167,6 +168,9 @@ export function UsersSection() {
                 <td data-label={tr('settings.adminTab.localOnlyAgents')} data-testid={`user-local-tokens-${u.id}`}><LocalOnlyTokens tokens={u.local_only_tokens ?? []} /></td>
                 <td data-label={tr('settings.adminTab.enabled')}>
                   <Switch checked={!u.disabled} disabled={u.id === me?.user.id} onChange={(v) => void patch(u, { disabled: !v })} label={tr('settings.adminTab.canSignIn', { email: u.email })} />
+                  {u.disabled && u.directory_disabled && (
+                    <div className="muted" style={{ fontSize: 12 }} data-testid={`user-directory-off-${u.id}`}>{tr('settings.adminTab.turnedOffAutomatically')}</div>
+                  )}
                 </td>
                 <td className="users-actions">
                   <button type="button" className="btn text sm" onClick={() => setViewing(u)}>
@@ -177,9 +181,16 @@ export function UsersSection() {
                       {tr('settings.adminTab.mailAccounts')}
                     </button>
                   )}
-                  <button type="button" className="btn text sm" onClick={() => setResetting(u)}>
-                    {tr('settings.adminTab.resetPassword')}
-                  </button>
+                  {u.oidc && u.id !== me?.user.id && (
+                    <button type="button" className="btn text sm" onClick={() => setUnlinking(u)}>
+                      {tr('settings.adminTab.unlinkSso')}
+                    </button>
+                  )}
+                  {!u.ldap && (
+                    <button type="button" className="btn text sm" onClick={() => setResetting(u)}>
+                      {tr('settings.adminTab.resetPassword')}
+                    </button>
+                  )}
                   <button type="button" className="btn text sm" disabled={u.id === me?.user.id} onClick={() => setDeleting(u)}>
                     {tr('common.delete2')}
                   </button>
@@ -205,6 +216,24 @@ export function UsersSection() {
           const c = confirming!
           setConfirming(null)
           void patchNow(c.u, c.body)
+        }}
+      />
+      <ConfirmDialog
+        open={!!unlinking}
+        title={tr('settings.adminTab.unlinkSsoTitle', { who: unlinking?.name || unlinking?.email })}
+        body={tr('settings.adminTab.unlinkSsoBody')}
+        confirmLabel={tr('settings.adminTab.unlinkSso')}
+        onClose={() => setUnlinking(null)}
+        onConfirm={() => {
+          const u = unlinking!
+          setUnlinking(null)
+          api
+            .post(`/admin/users/${u.id}/unlink-sso`, {})
+            .then(() => {
+              done()
+              toast({ message: tr('settings.adminTab.ssoUnlinked', { who: u.name || u.email }) })
+            })
+            .catch((e) => toastError(e))
         }}
       />
       <ConfirmDialog

@@ -218,8 +218,9 @@ async def test_recovery_removes_other_devices_push_targets(app, client, user, st
 
 
 async def test_admin_reset_patch_and_disable_remove_push_targets(app, admin_client, user, store):
-    """An admin's reset (POST or PATCH with a password) and disabling the account remove every push
-    target; PATCH with a password signs out the mail apps as POST does. A disabled user gets no push."""
+    """An admin's reset (POST or PATCH with a password) removes every push target; PATCH with a
+    password signs out the mail apps as POST does. Turning the account off keeps a target without
+    a session (it gets nothing while the account is off) and ends the ones of its sessions."""
     from mailr.core import push
 
     async with _second_session(app, user) as c:
@@ -242,9 +243,24 @@ async def test_admin_reset_patch_and_disable_remove_push_targets(app, admin_clie
         assert await push.fan_out(db, user.id, "approval", "Approval", "Send email", {}) == 0
         u.disabled = False
         await db.commit()
+    import uuid
+    from datetime import UTC, datetime, timedelta
+
+    from mailr.models import PushTarget, Session
+
+    async with sessionmaker()() as db:
+        sid = uuid.uuid4().hex
+        db.add(Session(id=sid, user_id=user.id, csrf="x", expires_at=datetime.now(UTC) + timedelta(days=1)))
+        await db.flush()
+        db.add(PushTarget(user_id=user.id, kind="ntfy", endpoint="http://ntfy.invalid/phone", events=[],
+                          session_id=sid))
+        await db.commit()
+    kept = await _legacy_target(user.id)
     r = await admin_client.patch(f"/api/v1/admin/users/{user.id}", json={"disabled": True})
     assert r.status_code == 200, r.text
-    assert await _targets(user.id) == set()
+    assert kept in await _targets(user.id)
+    async with sessionmaker()() as db:  # the session's target ended with the session
+        assert not (await db.execute(select(PushTarget).where(PushTarget.session_id == sid))).first()
 
 
 async def test_a_live_stream_ends_when_its_session_does(app, user):

@@ -248,7 +248,7 @@ class AskCaptureTest {
         engine.start(null, ev)
         repeat(5) { clock += 100; advanceTimeBy(101) }
         rec.amp = 100
-        repeat(25) { clock += 100; advanceTimeBy(101) }
+        repeat(35) { clock += 100; advanceTimeBy(101) }
         runCurrent()
         assertEquals("transcribing", ev.log[1])
         assertEquals("failed:Clips can be up to 120 seconds.", ev.log.last())

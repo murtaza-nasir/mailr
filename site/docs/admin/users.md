@@ -10,11 +10,23 @@ Open **Settings → Admin → Users**. The list shows each user's role, last sig
 
 - **Add user**: enter the sign-in email, a name, and an initial password. Leave the password empty for an account with single sign-on only. Choose **User** or **Admin**.
 - **Role**: switch a user between User and Admin.
-- **Enabled**: turn sign-in off for a user without deleting anything. The IMAP apps and calendar app passwords of a disabled user can no longer be used either, and can be used again when you enable the user. A disabled user is also signed out, their API tokens are revoked and their push notification targets are removed; no notifications are sent to them.
+- **Enabled**: turn sign-in off for a user without deleting anything. See [Turning an account off](#turning-an-account-off). An account turned off by the [directory check](ldap.md#the-directory-check) or the [provider check](sign-in.md#the-provider-check) is marked **Turned off by the directory or the sign-in provider**.
+- **Unlink single sign-on** (accounts joined to single sign-on): the account forgets its identity at the provider and is signed out everywhere. Its API tokens, push notification targets, IMAP password and calendar app passwords end too. Mail, data and groups stay, and the next single sign-on with the same verified address joins the account again. This is for a person who was deleted and created again at the provider ([A person created again at the provider](sign-in.md#a-person-created-again-at-the-provider)).
 - **Reset password**: set a new password (at least 10 characters). The user's sessions are ended, their API tokens are revoked, their IMAP password is replaced by one that is not shown to anyone, and their calendar apps' app passwords are deleted. They make new ones for their mail and calendar apps.
 - **Delete**: remove the user, their mail store, accounts and tokens. Type the user's email to confirm. This cannot be undone.
 
 An administrator cannot demote, disable or delete their own account.
+
+### Turning an account off
+
+An account can be turned off by an administrator, by the [directory check](ldap.md#the-directory-check) or by the [provider check](sign-in.md#the-provider-check). Nothing is deleted, and everything works again when the account is turned on.
+
+- **Sign-in**: the person is signed out on every device. Push notification targets of those sessions end with them; the Android app registers again at the next sign-in, and web push is turned on again in the browser.
+- **Tokens**: API tokens and app tokens are refused while the account is off. They are not revoked, so agents and scripts work again when the account is turned on. Other push notification targets stay, and nothing is sent to them.
+- **Mail store**: the IMAP password and every app password of the account are paused, the ones made in Mailr and the ones made in another app. An app password made elsewhere with an expiry date of its own cannot be paused and is deleted. Mail sent to the account is still delivered.
+- **Work that waits**: scheduled sends and the check that a message was sent, approved actions, assistant reviews, changes to be written back to a mail provider, and copies of sent mail for a provider wait. They run when the account is turned on, so a scheduled message can go out late.
+- **Work that is skipped**: filter forwards, away replies, reminders (marked as done), the sync of mail accounts, outside calendars and calendar subscriptions, contact accounts and Speakr. They are not caught up later; mail accounts and calendars sync again when the account is on.
+- **Shares** of the account's calendars, notes and tasks are inert.
 
 Admins also see the BIMI check under **Settings → You → Profile → Picture**, for sending domains that are not shared mailbox providers such as gmail.com. Other users see only the picture steps for their own addresses. See [Publish your picture](../user-guide/appearance.md#publish-your-picture).
 

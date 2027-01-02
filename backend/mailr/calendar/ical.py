@@ -370,6 +370,8 @@ def component_fields(comp: Any, cal: Any, fallback: tzinfo) -> dict[str, Any]:
     if rid is not None:
         rv, _, _ = value(rid, cal, fallback)
         f["recurrence_id"] = canonical_occurrence(rv)
+    if text_of(comp, "x-mailr-private").strip().upper() == "TRUE":
+        f["class_"] = "X-HIDDEN"  # a private event shown as a block (calendar/private_events.py)
     org = comp.get("organizer")
     if org is not None:
         f["organizer"] = addr(org)[:320] or None

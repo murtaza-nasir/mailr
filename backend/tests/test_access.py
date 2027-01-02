@@ -141,7 +141,7 @@ async def test_groups_refreshed_at_every_sign_in(app):
         assert {g, "staff"} <= seen
     async with sessionmaker()() as db:
         got = await user_for_oidc_claims(db, {k: v for k, v in claims.items() if k != "groups"})
-        assert got.idp_groups == ["staff"]  # no claim at all: the stored groups stay
+        assert got.idp_groups == []  # no claim at all (Keycloak, a person in no group): no groups
 
 
 # ---------------------------------------------------------------- enforcement in llm.resolve

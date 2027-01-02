@@ -18606,6 +18606,11 @@
    "state": "model",
    "text": "电子邮件"
   },
+  "android:session-core:session_email_or_username": {
+   "sha": "7825111dc8b5696d",
+   "state": "manual",
+   "text": "电子邮件或用户名"
+  },
   "android:session-core:session_error_generic": {
    "sha": "873ea205890ce6f0",
    "state": "model",
@@ -18968,6 +18973,11 @@
    "state": "model",
    "text": "管理员已移除您的管理员角色。"
   },
+  "server:activity.admin.sso_unlinked": {
+   "sha": "c51b7b8adda49c6d",
+   "state": "manual",
+   "text": "管理员已解除你账户的单点登录关联。下次单点登录时会重新关联。"
+  },
   "server:activity.calendar.cancelled": {
    "sha": "4be115332a203033",
    "state": "model",
@@ -18992,6 +19002,51 @@
    "sha": "3ebdabb4bfd04535",
    "state": "model",
    "text": "已移动活动 {{what}}"
+  },
+  "server:activity.idp.directory_enabled": {
+   "sha": "0883cd58c79d5e90",
+   "state": "manual",
+   "text": "你的账户已重新启用：你的目录条目可以再次使用 Mailr。"
+  },
+  "server:activity.idp.directory_gone": {
+   "sha": "1fcf4781b940f2c1",
+   "state": "manual",
+   "text": "你的账户已停用：目录中已没有你的条目。"
+  },
+  "server:activity.idp.directory_not_allowed": {
+   "sha": "c678ae13e97d14bd",
+   "state": "manual",
+   "text": "你的账户已停用：你的目录组中已没有可使用 Mailr 的组。"
+  },
+  "server:activity.idp.ldap_linked": {
+   "sha": "eb332b6214e7f4e8",
+   "state": "manual",
+   "text": "你的账户已关联到你的目录条目：现在请使用目录密码登录。之前的会话、API 令牌和应用密码已失效。"
+  },
+  "server:activity.idp.provider_gone": {
+   "sha": "038a6a78d0665167",
+   "state": "manual",
+   "text": "你的账户已停用：登录提供方不再允许你登录。"
+  },
+  "server:activity.idp.provider_not_allowed": {
+   "sha": "3306db2e2e42e0ad",
+   "state": "manual",
+   "text": "你的账户已停用：你在登录提供方的组中已没有可使用 Mailr 的组。"
+  },
+  "server:activity.idp.provider_on": {
+   "sha": "c28466c73c099f4a",
+   "state": "manual",
+   "text": "你的账户已重新启用：登录提供方再次允许你登录。"
+  },
+  "server:activity.idp.role_added": {
+   "sha": "cf482a317c3a8cd7",
+   "state": "manual",
+   "text": "你现在是管理员：你在登录提供方的组中包含管理员组。"
+  },
+  "server:activity.idp.role_removed": {
+   "sha": "1e2597de0642e915",
+   "state": "manual",
+   "text": "你的管理员角色已结束：你在登录提供方的组中不再包含管理员组。"
   },
   "server:activity.mail.add_labels": {
    "sha": "4ca32513cb6e6368",
@@ -23598,6 +23653,11 @@
    "state": "model",
    "text": "忙碌"
   },
+  "server:calendar_private.title": {
+   "sha": "c16d0e840292d93f",
+   "state": "manual",
+   "text": "私人活动"
+  },
   "server:calendar_write.forbidden": {
    "sha": "e7a7028994bd3a30",
    "state": "manual",
@@ -23880,6 +23940,11 @@
    "state": "manual",
    "text": "您不能降级或禁用自己的账户。"
   },
+  "server:errors.admin.cannot_unlink_self": {
+   "sha": "cdfdd99c1d6098fb",
+   "state": "manual",
+   "text": "你不能解除自己账户的单点登录关联。"
+  },
   "server:errors.admin.egress_from_env": {
    "sha": "2215f72add3ce816",
    "state": "model",
@@ -23915,6 +23980,16 @@
    "state": "model",
    "text": "这是一个公共地址，因此不能标记为本地。请使用您网络或本机上的地址，或将其标记为托管。"
   },
+  "server:errors.admin.not_linked_sso": {
+   "sha": "8a788569ed57992a",
+   "state": "manual",
+   "text": "此账户未关联单点登录。"
+  },
+  "server:errors.admin.password_in_directory": {
+   "sha": "4073293183faf2c8",
+   "state": "manual",
+   "text": "此账户使用目录密码登录；请在目录中设置密码。"
+  },
   "server:errors.admin.password_not_by_token": {
    "sha": "8af9c9768b611d59",
    "state": "manual",
@@ -23935,6 +24010,11 @@
    "sha": "85776e8bba064c81",
    "state": "model",
    "text": "登录时自动连接需要此 Mailr 服务器启用单点登录。"
+  },
+  "server:errors.admin.sso_link_by_signin": {
+   "sha": "7cf8eb1662bc4324",
+   "state": "manual",
+   "text": "账户只能通过登录关联单点登录。"
   },
   "server:errors.admin.user_not_found": {
    "sha": "279f9515f26fb753",
@@ -24078,6 +24158,11 @@
    "state": "manual",
    "text": "此账户已停用。请联系管理员。"
   },
+  "server:errors.auth.admin_not_joined": {
+   "sha": "97fab5a8bd69835d",
+   "state": "manual",
+   "text": "此邮箱地址属于管理员账户，管理员账户从不按邮箱关联。请使用该账户的密码登录。"
+  },
   "server:errors.auth.admin_only": {
    "sha": "c6e174dc4347c87a",
    "state": "manual",
@@ -24088,6 +24173,21 @@
    "state": "manual",
    "text": "当前密码错误。"
   },
+  "server:errors.auth.directory_no_email": {
+   "sha": "93790ac4e55a6a21",
+   "state": "manual",
+   "text": "你的目录条目没有电子邮件地址，而 Mailr 账户需要它。请联系管理员。"
+  },
+  "server:errors.auth.directory_unavailable": {
+   "sha": "0c20d7b472459790",
+   "state": "manual",
+   "text": "目录无法验证密码。请稍后重试。"
+  },
+  "server:errors.auth.domain_not_allowed": {
+   "sha": "83d192828309d140",
+   "state": "manual",
+   "text": "登录不会为此邮箱域名创建账户。请联系管理员。"
+  },
   "server:errors.auth.email_unverified": {
    "sha": "82a2dca9f45f7ac6",
    "state": "manual",
@@ -24097,6 +24197,21 @@
    "sha": "79c6e0378f6e367a",
    "state": "manual",
    "text": "您的登录服务提供方尚未验证此电子邮件地址。请让管理员关联该账户。"
+  },
+  "server:errors.auth.group_not_allowed": {
+   "sha": "355f732b94d4ece1",
+   "state": "manual",
+   "text": "你的登录提供方未将你列入可使用 Mailr 的任何组。请联系管理员。"
+  },
+  "server:errors.auth.groups_overage": {
+   "sha": "1823ac89beca935f",
+   "state": "manual",
+   "text": "你所在的组太多，登录提供方未发送组列表。请联系管理员。"
+  },
+  "server:errors.auth.groups_unavailable": {
+   "sha": "10de6a50f64b11b1",
+   "state": "manual",
+   "text": "无法从登录提供方读取你的组。请重试。"
   },
   "server:errors.auth.handover_app_only": {
    "sha": "daff651133aba412",
@@ -24208,6 +24323,11 @@
    "state": "manual",
    "text": "未配置 OIDC。"
   },
+  "server:errors.auth.password_in_directory": {
+   "sha": "571f636f9645cb57",
+   "state": "manual",
+   "text": "此账户使用目录密码登录。请在目录中更改密码。"
+  },
   "server:errors.auth.password_signin_off": {
    "sha": "20f551a3d77514ab",
    "state": "manual",
@@ -24264,7 +24384,7 @@
    "text": "此登录已被使用，请重新登录。"
   },
   "server:errors.auth.signs_in_with_sso": {
-   "sha": "615c2ccbab3a1fa0",
+   "sha": "2ca8cbd1df1c100e",
    "state": "manual",
    "text": "此账户使用单点登录；管理员可以设置密码。"
   },
@@ -24297,6 +24417,11 @@
    "sha": "bd4918cd5af6cc2d",
    "state": "manual",
    "text": "未知的会话 ID"
+  },
+  "server:errors.auth.use_single_sign_on": {
+   "sha": "958665d54f256852",
+   "state": "manual",
+   "text": "此账户通过单点登录登录，而不是使用密码。"
   },
   "server:errors.auth.wrong_credentials": {
    "sha": "3e14929dce78d4a1",
@@ -24532,6 +24657,11 @@
    "sha": "11758b47c47bb66e",
    "state": "model",
    "text": "“{{name}}”显示您手机上的忙碌时间，无法在此处更改。请在手机上更改该活动。"
+  },
+  "server:errors.calendar.private_read_only": {
+   "sha": "44e823034df79143",
+   "state": "manual",
+   "text": "这是私人活动。只有日历的所有者可以查看或更改其详细信息。"
   },
   "server:errors.calendar.proposal_no_time": {
    "sha": "e676db44bfdbda04",
@@ -25875,6 +26005,11 @@
    "state": "manual",
    "text": "不是链接列"
   },
+  "server:errors.tables.not_shared": {
+   "sha": "6a94a138d2bc0103",
+   "state": "manual",
+   "text": "此表格已不再与您共享。"
+  },
   "server:errors.tables.row_not_found": {
    "sha": "e7d95d01481bfdcc",
    "state": "manual",
@@ -26100,6 +26235,11 @@
    "state": "model",
    "text": "数据库转储"
   },
+  "server:health.check.directory": {
+   "sha": "d62f293258022f8c",
+   "state": "manual",
+   "text": "目录检查（LDAP）"
+  },
   "server:health.check.disk": {
    "sha": "4cfea758444e3d6a",
    "state": "model",
@@ -26290,6 +26430,50 @@
    "sha": "9e85d9ba150b3f28",
    "state": "model",
    "text": "数据库无法访问"
+  },
+  "server:health.ready.directory_all_off": {
+   "sha": "afa9ee5a21ce8ddd",
+   "state": "manual",
+   "text": "所有账户都会被停用；没有更改任何账户"
+  },
+  "server:health.ready.directory_groups_kept": {
+   "sha": "3e3daf56a591c08c",
+   "state": "manual",
+   "text": {
+    "other": "已检查 {{count}} 个账户；未读取到组，已保留记录的组"
+   }
+  },
+  "server:health.ready.directory_no_groups": {
+   "sha": "84d33df67f129e98",
+   "state": "manual",
+   "text": "已设置组规则，但未读取到任何组；没有更改任何账户"
+  },
+  "server:health.ready.directory_none_found": {
+   "sha": "07e0f72d6442857e",
+   "state": "manual",
+   "text": "目录中未找到任何账户；没有更改任何账户"
+  },
+  "server:health.ready.directory_not_run": {
+   "sha": "91abc82998c2c2f3",
+   "state": "manual",
+   "text": "尚未运行"
+  },
+  "server:health.ready.directory_off": {
+   "sha": "659b6602868185bf",
+   "state": "manual",
+   "text": "已关闭（MAILR_LDAP_ENABLED=false）"
+  },
+  "server:health.ready.directory_ok": {
+   "sha": "6bcc96a3cd7f7137",
+   "state": "manual",
+   "text": {
+    "other": "已检查 {{count}} 个账户"
+   }
+  },
+  "server:health.ready.directory_unavailable": {
+   "sha": "8402156ccde605ef",
+   "state": "manual",
+   "text": "无法连接目录；没有更改任何账户"
   },
   "server:health.ready.disk_full": {
    "sha": "d56f90efe02c3333",
@@ -26797,6 +26981,11 @@
    "sha": "191a0d12d5cc6a81",
    "state": "manual",
    "text": "{{organizer}} 更改了此活动的一次实例。"
+  },
+  "server:mail.itip.for_owner": {
+   "sha": "b0c8e5396d0651db",
+   "state": "manual",
+   "text": "{{owner}}（由 {{sender}} 发送）"
   },
   "server:mail.itip.subject.cancel": {
    "sha": "884f84b7f18d88c8",
@@ -27430,6 +27619,11 @@
    "sha": "caa0ae318bceb693",
    "state": "manual",
    "text": "已批准的代理操作失败。可在“待处理 → 审批历史”中查看结果。"
+  },
+  "web:api.events.noLongerSharedWithYou": {
+   "sha": "d345732e2f1c022e",
+   "state": "manual",
+   "text": "“{{name}}”已不再与您共享"
   },
   "web:api.events.openOutbox": {
    "sha": "94bd176a77204115",
@@ -28447,6 +28641,11 @@
    "state": "model",
    "text": "使用 {{oidcName}} 继续"
   },
+  "web:auth.loginPage.emailOrUsername": {
+   "sha": "7825111dc8b5696d",
+   "state": "manual",
+   "text": "电子邮件或用户名"
+  },
   "web:auth.loginPage.orUseAPassword": {
    "sha": "1c04250c424685b4",
    "state": "model",
@@ -28472,6 +28671,11 @@
    "state": "manual",
    "text": "此账户已停用。请联系管理员。"
   },
+  "web:auth.loginPage.ssoErrors.domainNotAllowed": {
+   "sha": "83d192828309d140",
+   "state": "manual",
+   "text": "登录不会为此邮箱域名创建账户。请联系管理员。"
+  },
   "web:auth.loginPage.ssoErrors.emailUnverified": {
    "sha": "4c101595cb405366",
    "state": "manual",
@@ -28486,6 +28690,21 @@
    "sha": "8830bc831d73ad35",
    "state": "manual",
    "text": "单点登录失败。请重试。"
+  },
+  "web:auth.loginPage.ssoErrors.groupNotAllowed": {
+   "sha": "355f732b94d4ece1",
+   "state": "manual",
+   "text": "你的登录提供方未将你列入可使用 Mailr 的任何组。请联系管理员。"
+  },
+  "web:auth.loginPage.ssoErrors.groupsOverage": {
+   "sha": "1823ac89beca935f",
+   "state": "manual",
+   "text": "你所在的组太多，登录提供方未发送组列表。请联系管理员。"
+  },
+  "web:auth.loginPage.ssoErrors.groupsUnavailable": {
+   "sha": "10de6a50f64b11b1",
+   "state": "manual",
+   "text": "无法从登录提供方读取你的组。请重试。"
   },
   "web:auth.loginPage.ssoErrors.linkedElsewhere": {
    "sha": "887b404f99c86e66",
@@ -28531,6 +28750,11 @@
    "sha": "6053eaac0ac7bb7f",
    "state": "model",
    "text": "电子邮件或密码错误。"
+  },
+  "web:auth.loginPage.wrongLoginOrPassword": {
+   "sha": "65c88b6ca4e9bad6",
+   "state": "manual",
+   "text": "用户名或密码错误。"
   },
   "web:calendar.actions.andMore": {
    "sha": "e9d182e23730372c",
@@ -29082,6 +29306,16 @@
    "sha": "f9d7bf021a1a875b",
    "state": "model",
    "text": "组织者"
+  },
+  "web:calendar.eventDetail.privateEvent": {
+   "sha": "c16d0e840292d93f",
+   "state": "manual",
+   "text": "私人活动"
+  },
+  "web:calendar.eventDetail.privateNote": {
+   "sha": "7c82e4272cada251",
+   "state": "manual",
+   "text": "这是私人活动。只有日历的所有者能看到详细信息。"
   },
   "web:calendar.eventDetail.recolour": {
    "sha": "fea7ae00ccc1896d",
@@ -45609,6 +45843,11 @@
    "state": "model",
    "text": "截止 {{when}}"
   },
+  "web:rail.assistant.approvalCard.forwardOf": {
+   "sha": "5f0385e3e0d5f2c0",
+   "state": "manual",
+   "text": "转发“{{subject}}”"
+  },
   "web:rail.assistant.approvalCard.fromNowOnLetWithout": {
    "sha": "9d605962c174a81c",
    "state": "manual",
@@ -45673,6 +45912,11 @@
    "sha": "192bff08d2d4dd50",
    "state": "model",
    "text": "远程图片"
+  },
+  "web:rail.assistant.approvalCard.replyTo": {
+   "sha": "9f2fea525dbb011e",
+   "state": "manual",
+   "text": "回复“{{subject}}”"
   },
   "web:rail.assistant.approvalCard.reportSpam": {
    "sha": "5ffc6d1787870f28",
@@ -49437,6 +49681,11 @@
     "other": "密码已更改。已撤销 {{count}} 个 API 令牌；请为您的代理创建新的令牌。"
    }
   },
+  "web:settings.accountsTab.passwordInDirectory": {
+   "sha": "7e397c67e59d4c66",
+   "state": "manual",
+   "text": "此账户使用目录密码登录。密码在目录中更改。"
+  },
   "web:settings.accountsTab.passwordNotChanged": {
    "sha": "214b8208df9998e3",
    "state": "model",
@@ -50634,6 +50883,11 @@
    "state": "model",
    "text": "语音转文字"
   },
+  "web:settings.adminTab.ssoUnlinked": {
+   "sha": "595eb4966664f421",
+   "state": "manual",
+   "text": "已解除 {{who}} 的单点登录关联"
+  },
   "web:settings.adminTab.tasksMappedToThisEndpoint": {
    "sha": "203683dd2a733786",
    "state": "model",
@@ -50670,9 +50924,9 @@
    "text": "关闭登录"
   },
   "web:settings.adminTab.turnOffSignInBody": {
-   "sha": "7736737887e87564",
+   "sha": "c9dd654b3accb9a4",
    "state": "manual",
-   "text": "对方将在所有设备上退出登录，其 API 令牌将被撤销。其邮件和日历会保留，之后可以重新开启登录。"
+   "text": "此人会在所有设备上退出登录。登录关闭期间，其 API 令牌和应用密码无法使用，重新开启后恢复可用。其邮件和日历会保留。"
   },
   "web:settings.adminTab.turnOffSignInTitle": {
    "sha": "7946e75e1ca881b3",
@@ -50683,6 +50937,26 @@
    "sha": "72bb6b14cc788266",
    "state": "model",
    "text": "在 <link>管理 → 访问策略</link> 中的组策略里开启“成员获取 Mailr 日历”。管理员始终会获得一个。离开这些组的人员将保留其日历，直到他们返回时才会显示。"
+  },
+  "web:settings.adminTab.turnedOffAutomatically": {
+   "sha": "2734e3cde53b9062",
+   "state": "manual",
+   "text": "已被目录或登录提供方停用"
+  },
+  "web:settings.adminTab.unlinkSso": {
+   "sha": "48c4a531988795e2",
+   "state": "manual",
+   "text": "解除单点登录关联"
+  },
+  "web:settings.adminTab.unlinkSsoBody": {
+   "sha": "9a876965b840795f",
+   "state": "manual",
+   "text": "该账户会在所有设备上退出登录。邮件、API 令牌和组保持不变。下次使用相同已验证邮箱地址进行单点登录时会重新关联该账户，例如此人在目录中被删除并重新创建之后。"
+  },
+  "web:settings.adminTab.unlinkSsoTitle": {
+   "sha": "25f1d0e3821cb90e",
+   "state": "manual",
+   "text": "解除 {{who}} 的单点登录关联？"
   },
   "web:settings.adminTab.usedFor": {
    "sha": "42d36fd1b9eca986",
@@ -61089,6 +61363,11 @@
    "state": "manual",
    "text": "无法通过单点登录连接 Speakr。请改为粘贴 API 令牌。"
   },
+  "web:settings.speakrSection.sso.groupNotAllowed": {
+   "sha": "f5300677b14be704",
+   "state": "manual",
+   "text": "你不在可使用此 Speakr 服务器的组中，或不在可使用 Mailr 的组中。请联系管理员。"
+  },
   "web:settings.speakrSection.sso.help": {
    "sha": "1715bb58a73f9e42",
    "state": "model",
@@ -68264,6 +68543,16 @@
    "sha": "1679252d048f48c7",
    "state": "manual",
    "text": "此笔记不是列表。请先将其转换为列表。"
+  },
+  "server:errors.notes.not_shared": {
+   "sha": "c48fd4e530874bd5",
+   "state": "manual",
+   "text": "此笔记已不再与您共享。"
+  },
+  "server:errors.notes.not_shared_list": {
+   "sha": "9ce75bfd89fbfc61",
+   "state": "manual",
+   "text": "此列表已不再与您共享。"
   },
   "server:errors.notes.trash_first": {
    "sha": "fbd5869e258a7b83",

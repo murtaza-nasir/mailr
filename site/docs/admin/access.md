@@ -9,14 +9,20 @@ filters, labels, the spam filter and the learned label models are available to e
 
 ## Group membership from the identity provider
 
-With single sign-on (OIDC), the `groups` claim of the ID token is read at every sign-in, on
-the web and in the Android app. Add `groups` to the scopes (`MAILR_OIDC_SCOPES=openid email profile
-groups`) and make sure that the groups are included in the ID token at your provider. Groups in the ID
-token are available in Pocket ID, Authentik, Keycloak and most other providers.
+With single sign-on (OIDC), the groups claim is read at every sign-in, on the web and in the phone
+apps. Add `groups` to the scopes (`MAILR_OIDC_SCOPES=openid email profile groups`) and make sure that
+the provider sends the claim, in the ID token or at its userinfo endpoint. With [LDAP sign-in](ldap.md),
+the groups are the directory entry's `memberOf` values, read at every LDAP sign-in and by the
+directory check.
 
-- The claim is read as a set of group names. A single name counts as one group.
+- The claim is read as a set of group names. A single name counts as one group. `MAILR_OIDC_GROUPS_CLAIM`
+  names another claim, such as `realm_access.roles` ([Groups from the provider](sign-in.md#groups-from-the-provider)).
 - When someone joins or leaves a group at the provider, the change is picked up at their next sign-in.
-- When the ID token has no `groups` claim at all, the stored groups are kept as they are.
+- A missing claim is membership in no group, once the account's groups come from the provider.
+  Keycloak leaves the claim out for a person in no group. Before the provider has sent groups for an
+  account, and with no group setting in use, the account keeps its assigned groups.
+- Policy names match the provider's group names without regard to letter case: a policy `Staff` is
+  the policy of the group `staff`.
 - Every group name seen so far is listed under **Settings → Admin → Access policies → Groups seen**, with the
   number of users in it and whether it has a policy.
 
@@ -29,8 +35,10 @@ the OIDC claim, and policies would not be changed.
 For an account with password sign-in only, an administrator assigns its groups
 under **Settings → Admin → Users**: choose **access** in the user's row, type the groups (separated by commas) under
 **Assigned groups**, then choose **Save groups**. Assigned groups count only while
-no groups have ever been received from the provider for the account. For an account with sign-in through the
-provider, the groups are taken from the provider and cannot be changed by hand in the app.
+no groups have ever been received from the provider for the account. The groups of an account that
+the provider or the directory manages cannot be changed by hand in the app: an account for which
+the provider has sent groups, an account joined to single sign-on while `MAILR_OIDC_ALLOWED_GROUPS`,
+an admin group or `MAILR_OIDC_AUTO_CREATE_GROUP` is set, and an account joined to the directory.
 
 ## Policy contents
 

@@ -42,6 +42,86 @@ def _prepare_process() -> None:
         sys.exit(str(e))
 
 
+def _ldap_entry(cfg: dict, login: str):
+    """The service bind and the entry of `login` (`mailr ldap-check`), or the exit code."""
+    from mailr.core import ldap
+
+    try:
+        with ldap.Directory(cfg) as d:
+            print(f"ok      service bind as {cfg['bind_dn']} ({ldap.transport(cfg)})")
+            if not login:
+                return 0
+            try:
+                entry = d.find_user(login)
+            except ldap.Ambiguous:
+                print("error   MAILR_LDAP_USER_FILTER matches more than one entry for this login")
+                return 1
+            if entry is None:
+                print(f"error   no entry under {cfg['user_base']} matches this login")
+                return 1
+            return d.with_groups(entry)
+    except ldap.Unavailable as e:
+        print(f"error   {e}")
+        return 1
+
+
+def ldap_check(login: str) -> int:
+    """`mailr ldap-check [login]`: the settings, the service bind and the search of one login, as
+    the sign-in would run them (core/ldap.py). Prints the entry's DN, id, email, name and groups
+    and what a sign-in would do with them; never a password. Exit 1 when sign-in would not work."""
+    from mailr.core import ldap
+
+    cfg = ldap.config()
+    if not cfg["enabled"]:
+        print("MAILR_LDAP_ENABLED is not true: LDAP sign-in is off (the checks below run anyway)")
+    bad = ldap.problems(cfg)
+    for line in bad:
+        print(f"error   {line}")
+    for line in ldap.warnings(cfg):
+        print(f"warning {line}")
+    if bad:
+        return 1
+    found = _ldap_entry(cfg, login)
+    if isinstance(found, int):
+        return found
+    assert found is not None
+    entry = found
+    print(f"entry   {entry.dn}")
+    print(f"id      {entry.ldap_id or '(none: ' + cfg['id_attribute'] + ' has no usable value)'}")
+    print(f"email   {entry.email or '(none)'}")
+    print(f"name    {entry.name or '(none)'}")
+    print(f"groups  {', '.join(ldap.names_of(entry)) or '(none)'}")
+    print(f"allowed {'yes' if ldap.is_allowed(cfg, entry) else 'no: outside MAILR_LDAP_ALLOWED_GROUPS'}")
+    if cfg["admin_groups"]:
+        print(f"admin   {'yes' if ldap.in_groups(entry.groups, cfg['admin_groups']) else 'no'}")
+
+    async def account() -> str:
+        from sqlalchemy import func, select
+
+        from mailr.db import session_scope
+        from mailr.models import User
+
+        async with session_scope() as db:
+            u = (await db.execute(select(User).where(User.ldap_id == entry.ldap_id))).scalar_one_or_none()
+            if u is not None:
+                return f"user {u.id} ({u.email}), joined to this entry"
+            if entry.email:
+                u = (await db.execute(select(User).where(func.lower(User.email) == entry.email))).scalar_one_or_none()
+                if u is not None:
+                    why = ldap.link_refusal(cfg, u)
+                    return (f"user {u.id} ({u.email}), not joined: {why}" if why
+                            else f"user {u.id} ({u.email}), joined at the first sign-in (its access from before ends)")
+            if not cfg["auto_register"]:
+                return "none, and MAILR_LDAP_AUTO_REGISTER is off: the sign-in is refused"
+            return "none yet: created at the first sign-in" if entry.email else "none, and no email to create one"
+
+    try:
+        print(f"account {_run(account())}")
+    except Exception as e:  # noqa: BLE001  no database: the directory part is still shown
+        print(f"account (the database could not be read: {type(e).__name__})")
+    return 0 if entry.ldap_id and ldap.is_allowed(cfg, entry) else 1
+
+
 def _check_config(offline: bool) -> int:
     from mailr.core import configcheck
 
@@ -96,6 +176,10 @@ async def _set_password(email: str, password: str) -> None:
         u = (await db.execute(select(User).where(func.lower(User.email) == email.lower()))).scalar_one_or_none()
         if u is None:
             sys.exit(f"no user {email}")
+        from mailr.core import ldap
+
+        if ldap.is_managed(u):
+            sys.exit(f"{email} signs in with the directory password (MAILR_LDAP_ENABLED); change it there")
         u.password_hash = hash_password(password)
         from sqlalchemy import delete
 
@@ -1016,6 +1100,9 @@ def main() -> None:
     cu.add_argument("--no-password", action="store_true", help="OIDC-only account")
     sp = sub.add_parser("set-password")
     sp.add_argument("email")
+    lc = sub.add_parser("ldap-check", help="check the LDAP sign-in settings against the directory: the service "
+                                           "bind, and with a login the entry Mailr would use (no password asked)")
+    lc.add_argument("login", nargs="?", default="")
     tk = sub.add_parser("create-token", help="mint an API token (prints it once)")
     tk.add_argument("email")
     tk.add_argument("--name", default="cli")
@@ -1274,6 +1361,8 @@ def main() -> None:
         gate_run()
     elif a.cmd == "check-config":
         sys.exit(_check_config(a.offline))
+    elif a.cmd == "ldap-check":
+        sys.exit(ldap_check(a.login))
     elif a.cmd == "migrate":
         from mailr.core.users import _migrate
 

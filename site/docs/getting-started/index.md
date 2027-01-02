@@ -39,6 +39,7 @@ flowchart TB
     G[browser-gate] --- BR[browser: reads web pages]
     A -. optional .-> G
     DG[dav-gateway: calendar apps] -.-> S
+    DG -.-> DF[dav-filter: private events] -.-> S
     V[egress: VPN exit for images]
   end
   P --> A
@@ -69,6 +70,7 @@ Optional services are started only with their Compose profile (`COMPOSE_PROFILES
 | `egress` | `vpn` | A VPN exit for image fetches and, optionally, for the page-reading browser. See [Image proxy and VPN egress](../admin/image-proxy.md). |
 | `browser`, `browser-gate` | `browser` | A headless browser on the server for reading web pages, and the gate that is its only route out. See [Web search](../admin/web-search.md). |
 | `dav-gateway` | `phones` | Access for phone and desktop calendar apps to the built-in calendars. See [Built-in calendars](../admin/calendars.md). |
+| `dav-filter` | `phones` | Calendar requests of those apps, on their way to the mail store: other people's private events are shown there as busy times only. |
 | `cli` | `tools` | One-off maintenance commands while the stack runs: `docker compose run --rm cli mailr <command>`. See [Command line](../reference/cli.md). |
 
 ## System requirements

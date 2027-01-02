@@ -2890,6 +2890,18 @@
             "title": "Shared Busy",
             "description": "A busy time of a calendar shared with me as free/busy only: read-only, its times and nothing else."
           },
+          "private_busy": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Private Busy",
+            "description": "Someone else's private event on a calendar shared with me or a group calendar: read-only, its times and nothing else."
+          },
           "my_status": {
             "anyOf": [
               {
@@ -3722,6 +3734,10 @@
           "oidc": {
             "type": "boolean",
             "title": "Oidc"
+          },
+          "ldap": {
+            "type": "boolean",
+            "title": "Ldap"
           },
           "has_password": {
             "type": "boolean",
@@ -5184,6 +5200,12 @@
             "type": "boolean",
             "title": "Password",
             "description": "The user signs in with a password that Change password can change (they have one and password sign-in is on)."
+          },
+          "ldap": {
+            "type": "boolean",
+            "title": "Ldap",
+            "description": "The user signs in with the LDAP directory's password, changed in the directory (MAILR_LDAP_ENABLED).",
+            "default": false
           }
         },
         "type": "object",

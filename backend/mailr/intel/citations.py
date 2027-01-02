@@ -14,7 +14,7 @@ Models cite with markers:
     [[table:<id>#<row_id>]]          one row of a table
     [[note:<id>]]                    a note or checklist (agent/note_tools.py)
     [[note:<id>#<item_id>]]          one item of a checklist
-(legacy `[c:3065]`, `[event:…]` and `[task:…]` are accepted too). The grammar is tolerant
+(legacy `[c:3065]`, `[event:…]`, `[task:…]`, `[note:…]` and `[table:…]` are accepted too). The grammar is tolerant
 (citegrammar.py): a title after an event or task, spaces and capitals are accepted, and a
 marker that cannot be read becomes its quoted text, never raw `[[…]]`. `resolve` checks each one against the caller's
 visibility, verifies quotes against the message text (never trusting the model), numbers
@@ -413,8 +413,8 @@ class Streamer:
     it closes, and text that may still become a marker (`[`, `[[…`) is held back until it is
     decided. The resolver keeps the numbers for the final text."""
 
-    _LEGACY_START = re.compile(r"\[(?:c(?::\d{0,12})?|e(?:v(?:e(?:n(?:t(?::[^\]\s]{0,300})?)?)?)?)?"
-                               r"|t(?:a(?:s(?:k(?::[^\]\s]{0,300})?)?)?)?)$")
+    _LEGACY_START = re.compile(r"\[(?:c(?::\d{0,12})?|(?:event|task|note|table)(?::[^\]\s]{0,300})?"
+                               r"|e|ev|eve|even|t|ta|tas|tab|tabl|n|no|not)$")
 
     @classmethod
     def _may_become_marker(cls, tail: str) -> bool:

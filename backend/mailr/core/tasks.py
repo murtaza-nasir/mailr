@@ -138,6 +138,12 @@ async def rules_forward(payload: dict[str, Any], ctx) -> None:
         m = await db.get(Message, payload["message_id"])
         if m is None or m.local_only or m.deleted:
             return
+        from mailr.core import account_state
+
+        if await account_state.is_off(db, m.user_id):
+            # Mail that arrives while the account is turned off is not forwarded, then or later.
+            log.info("not forwarding message %s: the account is turned off", m.id)
+            return
         # Checked again here: the message may have moved to Spam or Trash, or its sender been
         # blocked, since it arrived. Spam is never relayed from the user's domain.
         binned = (await db.execute(select(Label.id).where(
@@ -596,6 +602,48 @@ async def _model_capabilities_due() -> None:
         await db.commit()
 
 
+@handler("ldap.sync")
+async def ldap_sync(payload: dict[str, Any], ctx) -> None:
+    """The directory check (core/ldap.sync), every MAILR_LDAP_SYNC_MINUTES."""
+    from mailr.core import ldap
+
+    async with session_scope() as db:
+        await ldap.sync(db)
+
+
+@handler("oidc.check")
+async def oidc_check(payload: dict[str, Any], ctx) -> None:
+    """The provider check (core/oidc_check.py), every MAILR_OIDC_CHECK_MINUTES."""
+    from mailr.core import oidc_check as check
+
+    async with session_scope() as db:
+        await check.check(db)
+
+
+async def _oidc_check_due() -> None:
+    minutes = int(get_settings().oidc_check_minutes or 0)
+    if minutes <= 0 or not get_settings().oidc_issuer:
+        return
+    if not await claim("oidc_check", timedelta(minutes=minutes)):
+        return
+    async with session_scope() as db:
+        await enqueue(db, "oidc.check", {}, dedupe_key="oidc.check")
+        await db.commit()
+
+
+async def _directory_check_due() -> None:
+    from mailr.core import ldap
+
+    minutes = int(get_settings().ldap_sync_minutes or 0)
+    if minutes <= 0 or not ldap.enabled():
+        return
+    if not await claim("directory_check", timedelta(minutes=minutes)):
+        return
+    async with session_scope() as db:
+        await enqueue(db, "ldap.sync", {}, dedupe_key="ldap.sync")
+        await db.commit()
+
+
 PERIODIC = [
     (timedelta(minutes=1), _wake_overdue_snoozes),
     (timedelta(minutes=1), _due_follow_ups),
@@ -624,6 +672,8 @@ PERIODIC = [
     (timedelta(hours=24), _tables_nightly),
     (timedelta(minutes=15), _db_dump_due),
     (timedelta(hours=24), _model_capabilities_due),
+    (timedelta(minutes=1), _directory_check_due),
+    (timedelta(minutes=1), _oidc_check_due),
 ]
 
 

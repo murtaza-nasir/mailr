@@ -135,7 +135,7 @@ async def _tool_range(ctx: ToolCtx, args: dict[str, Any], default_days: int = 8)
       _obj({**_WHEN_ARGS, "text": {"type": "string"},
             "calendar": {"type": "string", "description": "a calendar's name or id; default all"}}))
 async def search_events(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
-    from mailr.calendar.routes import _my_addresses, _with_my_status
+    from mailr.calendar.routes import with_my_status
 
     cal = await _cal()
     if not await cal.has_any_calendar(ctx.db, ctx.p.user_id, p=ctx.p):
@@ -153,7 +153,7 @@ async def search_events(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
             events = await cal.agenda(ctx.db, ctx.p.user_id, start, end, calendars=cals, p=ctx.p)
     except Exception as e:  # noqa: BLE001
         raise ToolError(f"calendar unavailable: {e}"[:200]) from None
-    events = _with_my_status(events, await _my_addresses(ctx.db, ctx.p))
+    events = await with_my_status(ctx.db, ctx.p, events)
     events, hidden, sens = await _split_local(ctx, events)
     from mailr.agent import when
     from mailr.calendar import tz as tzmod
@@ -188,7 +188,7 @@ async def list_calendar(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
       "description, guests, reminders and recurrence.",
       _obj({"uid": {"type": "string"}}))
 async def get_event(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
-    from mailr.calendar.routes import _my_addresses, _with_my_status
+    from mailr.calendar.routes import with_my_status
 
     cal = await _require_calendar(ctx, read=True)
     uid, _ = await _event_ref(ctx, args)
@@ -198,7 +198,7 @@ async def get_event(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
         raise ToolError(f"calendar unavailable: {e}"[:200]) from None
     if not got:
         raise ToolError("event not found")
-    ev = _with_my_status([got[0]], await _my_addresses(ctx.db, ctx.p))[0]
+    ev = (await with_my_status(ctx.db, ctx.p, [got[0]]))[0]
     kept, hidden, sens = await _split_local(ctx, [ev])
     if hidden:
         raise ToolError("this event is in a calendar that is hidden from this model (a local-only account)")

@@ -92,6 +92,15 @@ async def main() -> None:
             await db.commit()
     except Exception as e:  # noqa: BLE001  a convenience; the daily run tries again
         log.warning("could not queue the model capability check: %s", type(e).__name__)
+    # The single sign-on group rules turned on or off since the last start (core/access.py).
+    try:
+        from mailr.core import access
+        from mailr.db import session_scope
+
+        async with session_scope() as db:
+            await access.follow_rule_change(db)
+    except Exception as e:  # noqa: BLE001  the next start tries again
+        log.warning("could not follow a change of the group rules: %s", type(e).__name__)
     # Seven lanes: everything else, writes to the users' mail servers (MAILR_UPSTREAM_CONCURRENCY
     # at a time, one per mail account), CalDAV sync two at a time, image proxy fetches two at a
     # time, scheduled upkeep two at a time, bulk reviews one at a time, and the triage of imported

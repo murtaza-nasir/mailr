@@ -30,7 +30,8 @@ export interface SharePerson {
   kind: 'user'
   id: number
   name: string
-  email: string
+  /** Only for someone who can share (`can_share`): the others see names only. */
+  email?: string
   level: ShareLevel
   disabled: boolean
   you: boolean
@@ -54,8 +55,8 @@ export interface ShareState {
   own: boolean
   can_share: boolean
   policy: 'anyone' | 'groups' | 'nobody'
-  owner: { kind: 'user'; id: number; name: string; email: string } | { kind: 'group'; name: string }
-  created_by: { id: number; name: string; email: string } | null
+  owner: { kind: 'user'; id: number; name: string; email?: string } | { kind: 'group'; name: string }
+  created_by: { id: number; name: string; email?: string } | null
   people: SharePerson[]
   groups: ShareGroup[]
   my_groups: string[]

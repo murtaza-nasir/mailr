@@ -148,12 +148,12 @@ async def test_policy_governs_new_shares_and_changes(people, policy):
     t = await new_table(owner)
     await policy("groups")
     await share(owner, "note", n["id"], str(mate.uid), "view")
-    # Outside the owner's groups and not on the note: unknown without the address ...
+    # Outside the owner's groups and not on the note: unknown without the address, and with the
+    # right address too (a guess tells nothing about who is on the server).
     r = await owner.put(f"{API}/notes/{n['id']}/shares/{other.uid}", json={"level": "view"})
     assert r.status_code == 404 and "Ola" not in r.text
-    # ... and refused by the policy with it.
-    r = await owner.put(f"{API}/notes/{n['id']}/shares/{other.uid}", json={"level": "view", "email": other.email})
-    assert r.status_code == 403 and "cannot share with Ola" in r.json()["detail"]
+    r2 = await owner.put(f"{API}/notes/{n['id']}/shares/{other.uid}", json={"level": "view", "email": other.email})
+    assert (r2.status_code, r2.json()) == (r.status_code, r.json()) and "Ola" not in r2.text
     d = (await owner.get(f"{API}/notes/{n['id']}/shares")).json()
     assert all(c["id"] != other.uid for c in d["candidates"]) and any(c["id"] == mate.uid for c in d["candidates"]) is False
     await policy("anyone")
@@ -258,7 +258,7 @@ async def test_group_owned_items(people, policy, kind):
     maker = await people("Mo", (g,))
     member = await people("Meg", (g,))
     outsider = await people("Oz")
-    admin = await people("Ada", admin=True)
+    admin = await people("Ada", (g,), admin=True)  # an admin in the group (outside it: a 404 as anyone)
     if kind == "note":
         r = await maker.post(f"{API}/notes", json={"kind": "checklist", "title": "House", "group": g})
     else:
@@ -284,7 +284,8 @@ async def test_group_owned_items(people, policy, kind):
         await db.commit()
     assert (await member.get(f"{API}/{kind}s/{pid}")).status_code == 404
     assert (await maker.get(f"{API}/{kind}s/{pid}")).status_code == 200
-    # An admin deletes it and restores it; the creator moves it out (it becomes the creator's).
+    # An admin in the group deletes it and restores it; the creator moves it out (it becomes the
+    # creator's).
     assert (await admin.delete(f"{API}/{kind}s/{pid}")).status_code == 200
     assert (await admin.post(f"{API}/{kind}s/{pid}/restore")).status_code == 200
     r = await maker.post(f"{API}/{kind}s/{pid}/move-to-group", json={"group": None})

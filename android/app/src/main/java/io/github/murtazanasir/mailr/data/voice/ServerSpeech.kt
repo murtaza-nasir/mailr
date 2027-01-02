@@ -57,7 +57,7 @@ class MediaClipRecorder(private val context: Context) : ClipRecorder {
 /**
  * Dictation through mailr to the user's own speech server (VoiceSource.SERVER).
  *
- * The clip is recorded on the phone until Stop, or, in hands-free mode, until about two seconds of
+ * The clip is recorded on the phone until Stop, or, in hands-free mode, until about three seconds of
  * quiet after speech. It then goes to POST /assistant/transcribe and the text comes back as the
  * final result. The clip file is deleted when the request ends, whatever the outcome. Clips stop
  * by themselves at [maxMs].
@@ -174,7 +174,7 @@ class ServerSpeechEngine(
 
     companion object {
         const val SPEECH = 2_000
-        const val QUIET_MS = 2_000L
+        const val QUIET_MS = 3_000L
         const val NOTHING_MS = 8_000L
     }
 }

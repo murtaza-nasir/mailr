@@ -199,6 +199,9 @@ class NativeIn(BaseModel):
     invite: str | None = Field(None, max_length=100)
     # The random seed of the request's nonce (check_binding). Apps before the check send none.
     nonce_seed: str | None = Field(None, min_length=16, max_length=200)
+    # The access token of the same sign-in, optional: used once, for the provider's userinfo
+    # endpoint when the ID token has no groups claim (core/idp.with_userinfo_groups). Never stored.
+    access_token: str | None = Field(None, min_length=8, max_length=16000)
 
 
 def _oidc_name() -> str:
@@ -217,6 +220,8 @@ def _push_server():
 async def native_config(app: str = Query("", max_length=20)):
     """The native sign-in settings. `app=notes` (the Notes app) answers its own redirect URI;
     the client id, issuer and scopes are the same for both apps."""
+    from mailr.core import ldap
+
     s = get_settings()
     clients = native_client_ids()
     return {
@@ -227,7 +232,9 @@ async def native_config(app: str = Query("", max_length=20)):
         "client_id": clients[0] if clients else "",
         "redirect_uri": s.oidc_native_notes_redirect if app == "notes" else s.oidc_native_redirect,
         "scopes": s.oidc_scopes.split(),
-        "local_login": s.local_login,
+        "local_login": s.local_login or ldap.enabled(),
+        # With LDAP sign-in the password form takes a directory login, not only an email address.
+        "ldap": ldap.enabled(),
         # The instance's ntfy server, so the phone's push setup needs no typing.
         "push_server": _push_server(),
     }
@@ -248,19 +255,23 @@ async def native_sign_in(body: NativeIn, request: Request, db: AsyncSession = De
         raise
     await throttle.forgive(db, taken)
     await _burn(db, body.id_token)
+    from mailr.core import idp
+
+    claims = await idp.with_userinfo_groups(await _discovery(), claims, body.access_token)
     u = await user_for_claims(db, claims, body.invite)
     await db.commit()
     raw, sess = await create_session(
         db, u, user_agent=(request.headers.get("user-agent", "") + f" [{body.device_name}]")[:400],
-        ip=request.client.host if request.client else "", device="android",
+        ip=request.client.host if request.client else "", device="android", oidc_sid=claims.get("sid"),
+        sso_at=datetime.now(UTC), sso_native=True,
     )
     from mailr.api.auth_routes import picture_refresh
 
-    # The provider's picture, after the response (core/account_picture.py). The app hands over
-    # only the ID token, so a picture that needs the access token is not fetched here.
+    # The provider's picture, after the response (core/account_picture.py), with the access token
+    # when the app sent one.
     return JSONResponse({"session_token": raw, "csrf": sess.csrf, "user": user_out(u),
                          "expires_at": sess.expires_at.isoformat()},
-                        background=picture_refresh(u.id, claims))
+                        background=picture_refresh(u.id, claims, body.access_token))
 
 
 @router.post("/auth/native/logout")

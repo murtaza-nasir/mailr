@@ -18,7 +18,7 @@ import { actorLabel, requesterKey, sessionLabelFor, type PendingApproval } from 
 // The card's texts (rail/assistant/present/serverText) load with the list, not with the bell.
 import { cardToRef as toRef } from '../rail/assistant/cardRef'
 import { groupPhrase, headingOf, kindOf, segments } from './cardHead'
-import { decideAll, postDecision, type DecidedCard } from './decide'
+import { decideAll, followOutcome, postDecision, type DecidedCard } from './decide'
 import { t } from '../../i18n'
 
 interface Props {
@@ -78,8 +78,12 @@ function Group({ items, card, onStatus, onDecided }: {
   const granter = items.find((p) => p.grants !== false)
   const alsoN = granter?.also_covers?.session ?? 0
   const sessionLabel = granter ? sessionLabelFor(granter) : ''
+  // Each approved card is then followed until its action has run, as a single card is.
   const done = (cards: DecidedCard[] | null) => {
-    for (const c of cards ?? []) onStatus(c.id, c.status, c)
+    for (const c of cards ?? []) {
+      onStatus(c.id, c.status, c)
+      void followOutcome(c.id, c.status, onStatus).catch(() => undefined)
+    }
     onDecided()
   }
   const all = async (decision: 'approve' | 'deny') => {
@@ -97,6 +101,7 @@ function Group({ items, card, onStatus, onDecided }: {
     try {
       const r = await postDecision(granter.id, 'approve', 'session', sessionLabel, qc)
       onStatus(granter.id, r.status, r)
+      void followOutcome(granter.id, r.status, onStatus).catch(() => undefined)
       onDecided()
     } catch (e) {
       toastError(e, t('approvals.approvalsSection.couldNotAllowThem'))

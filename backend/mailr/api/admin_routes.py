@@ -64,7 +64,9 @@ async def users(q: str = "", offset: Annotated[int, Query(ge=0)] = 0, limit: Ann
     from mailr.core.onboarding import summary as setup_summary
 
     local_tokens = await _local_only_tokens(db, rows)
-    return {"items": [{**user_out(u), "messages": counts.get(u.id, 0), "groups": effective_groups(u),
+    # directory_disabled: turned off by the directory check (core/ldap.sync), not by an administrator.
+    return {"items": [{**user_out(u), "directory_disabled": bool(u.disabled and u.directory_disabled),
+                       "messages": counts.get(u.id, 0), "groups": effective_groups(u),
                        "groups_source": group_source(u), "setup": setup_summary(u),
                        "local_only_tokens": local_tokens.get(u.id, [])} for u in rows], "total": total}
 
@@ -116,6 +118,9 @@ class UserPatch(BaseModel):
     password: str | None = None
     # Mark a sign-up account's address as verified (single sign-on may then link to it by email).
     email_verified: bool | None = None
+    # false: unlink single sign-on (the same as POST /users/{uid}/unlink-sso). true is refused:
+    # only a sign-in links an account.
+    oidc: bool | None = None
 
 
 @router.patch("/users/{uid}")
@@ -125,28 +130,25 @@ async def patch_user(uid: int, body: UserPatch, p: Principal = Depends(admin), d
         raise ApiError(404, "admin.user_not_found")
     if uid == p.user_id and (body.role == "user" or body.disabled):
         raise ApiError(400, "admin.cannot_demote_self")
+    if body.oidc is True:
+        raise ApiError(400, "admin.sso_link_by_signin")
+    if body.oidc is False and u.oidc_sub:
+        await _unlink_sso(db, p, u)
     renamed = body.name is not None and body.name != u.name
-    was_disabled = bool(u.disabled)
     before_role, before_verified = u.role, bool(u.email_verified)
     if body.name is not None:
         u.name = body.name
     if body.role is not None:
         u.role = body.role
-    if body.disabled is not None:
-        if body.disabled != u.disabled:  # group calendars follow (calendar/groups.py)
-            from mailr.calendar import groups as calendar_groups
+    from mailr.core import account_state
 
-            await calendar_groups.request_reconcile(db)
-        u.disabled = body.disabled
-        if body.disabled:
-            await db.execute(text("DELETE FROM sessions WHERE user_id=:u"), {"u": uid})
-            await db.execute(text("UPDATE api_tokens SET revoked=true WHERE user_id=:u"), {"u": uid})
-            await drop_push_targets(db, uid)
+    toggled = body.disabled is not None and await account_state.set_disabled(db, u, body.disabled)
+    if body.disabled is not None:
+        u.directory_disabled = False  # an administrator's choice; the directory check leaves it
     if body.password:
         await _reset_password(db, p, u, body.password)
     if body.email_verified is not None:
         u.email_verified = body.email_verified
-    toggled = body.disabled is not None and body.disabled != was_disabled
     # What the person can read in their own activity.
     if renamed:
         await notice(db, p, uid, "name", i18n.msg("activity.admin.name", name=u.name))
@@ -159,28 +161,47 @@ async def patch_user(uid: int, body: UserPatch, p: Principal = Depends(admin), d
     if body.email_verified is not None and body.email_verified != before_verified:
         await notice(db, p, uid, "email_verified", i18n.msg("activity.admin.email_verified")
                      if body.email_verified else i18n.msg("activity.admin.email_unverified"))
-    if toggled:
-        # A disabled user cannot sign in to the store either: the IMAP password stops working and
-        # the phone app passwords pause (calendar/phones.py), so calendars shared with them are
-        # inert on DAV too. Enabling undoes both.
-        from mailr.calendar import phones
-        from mailr.core.users import lock_store_signin, unlock_store_signin
-
-        try:
-            await (lock_store_signin(db, u) if u.disabled else unlock_store_signin(db, u))
-        except Exception as e:  # noqa: BLE001  the next start repeats it (users.store_signin_follow)
-            logging.getLogger("mailr.admin").warning("could not change the store sign-in of user %s: %s", uid, e)
-        await phones.request_reconcile(db)
     await db.commit()
     if toggled:
-        from mailr.calendar import phones
-
-        await phones.user_changed(u)
+        await account_state.after_commit(u)
     if renamed:
         from mailr.calendar import builtin
 
         await builtin.user_renamed(u)  # the store account's description (shown to calendar sharees)
     return user_out(u)
+
+
+async def _unlink_sso(db: AsyncSession, p: Principal, u: User) -> int:
+    """Unlink single sign-on: the account forgets its provider subject, so the next single sign-on
+    with its verified address links it again (a person deleted and created again in the
+    directory, a new provider). Every session of the account ends, and its API tokens, push
+    targets, IMAP password and calendar app passwords stop working for good: the next person to
+    link it may not be the one who held it (core/account_state.end_prior_access). The password,
+    data and groups stay (the groups until the next sign-in). The caller commits. Returns the
+    sessions ended."""
+    if u.id == p.user_id:
+        raise ApiError(400, "admin.cannot_unlink_self")
+    u.oidc_sub = None
+    from mailr.core import account_state
+
+    ended = await account_state.end_prior_access(db, u, keep_password=True)
+    await audit(db, p, "admin.user_sso_unlinked", str(u.id),
+                {k: v for k, v in ended.items() if isinstance(v, int)}, always=True)
+    await notice(db, p, u.id, "sso_unlinked", i18n.msg("activity.admin.sso_unlinked"))
+    return int(ended.get("sessions_ended") or 0)
+
+
+@router.post("/users/{uid}/unlink-sso")
+async def unlink_sso(uid: int, p: Principal = Depends(admin), db: AsyncSession = Depends(get_db)):
+    """Settings → Admin → Users → Unlink single sign-on."""
+    u = await db.get(User, uid)
+    if not u:
+        raise ApiError(404, "admin.user_not_found")
+    if not u.oidc_sub:
+        raise ApiError(409, "admin.not_linked_sso")
+    ended = await _unlink_sso(db, p, u)
+    await db.commit()
+    return {**user_out(u), "ended_sessions": ended}
 
 
 class PasswordIn(BaseModel):
@@ -203,6 +224,10 @@ async def _reset_password(db: AsyncSession, p: Principal, u: User, password: str
     password). The caller commits."""
     if p.is_token:
         raise ApiError(403, "admin.password_not_by_token")
+    from mailr.core import ldap
+
+    if ldap.is_managed(u):
+        raise ApiError(409, "admin.password_in_directory")
     if len(password) < 10:
         raise ApiError(400, "auth.password_too_short", min=10)
     uid = u.id
@@ -248,6 +273,19 @@ async def remove_user(uid: int, confirm: str = "", p: Principal = Depends(admin)
     from mailr.notes import sharing as note_sharing
 
     await note_sharing.user_removed(db, u)  # their note and table shares (notes/sharing.py)
+    # Tokens Mailr made in Speakr over single sign-on are revoked there (best effort), as when the
+    # person removes the connection (api/connector_routes.py).
+    from mailr.integrations.speakr import sso as speakr_sso
+    from mailr.integrations.speakr import store as speakr_store
+    from mailr.models import Connector
+
+    for c in (await db.execute(select(Connector).where(Connector.user_id == uid,
+                                                       Connector.kind == speakr_store.KIND))).scalars():
+        try:
+            await speakr_sso.revoke_on_remove(db, c)
+        except Exception as e:  # noqa: BLE001  the person is removed all the same
+            logging.getLogger("mailr.admin").warning("could not revoke the Speakr token of user %s: %s", uid,
+                                                     type(e).__name__)
     from sqlalchemy import text as _text
 
     await db.execute(_text("DELETE FROM model_usage WHERE user_id = :u"), {"u": uid})  # no foreign key

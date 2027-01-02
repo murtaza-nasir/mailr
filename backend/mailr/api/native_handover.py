@@ -114,14 +114,21 @@ async def redeem(body: RedeemIn, request: Request, db: AsyncSession = Depends(ge
         await refuse("auth.handover_other_app")
     minted_by = await db.get(Session, str(info.get("minted_by", "")))
     u = await db.get(User, uid)
-    if minted_by is None or minted_by.user_id != uid or minted_by.expires_at < datetime.now(UTC) or u is None or u.disabled:
+    from mailr.core.auth import sso_expired
+
+    if (minted_by is None or minted_by.user_id != uid or minted_by.expires_at < datetime.now(UTC)
+            or sso_expired(minted_by) or u is None or u.disabled):
         await _record(db, uid, "auth.handover.redeem", info, ok=False, why="session ended")
         await db.commit()
         await refuse("auth.handover_signed_out")
+    assert minted_by is not None  # (refused above)
     # As a native sign-in: the app names itself ("Notes on Pixel 9"), and the sessions list shows it.
     raw, sess = await create_session(
         db, u, user_agent=(request.headers.get("user-agent", "") + f" [{body.device_name}]")[:400],
-        ip=ip, device="android")
+        ip=ip, device="android",
+        # The single sign-on that opened the web session: the provider's back-channel logout of
+        # that sign-in ends this session too (core/idp.backchannel_logout).
+        oidc_sid=minted_by.oidc_sid, sso_at=minted_by.sso_at, sso_native=True)
     await _record(db, uid, "auth.handover.redeem", info, ok=True, session=sess.id)
     await db.commit()
     await throttle.forgive(db, taken)

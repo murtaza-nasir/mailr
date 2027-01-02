@@ -387,13 +387,16 @@ def _session_summary(who: str, items: list[Any]) -> str:
     return _h("session", who=who, actions=_join(parts)) if parts else who
 
 
-async def table_history(db: AsyncSession, t: DataTable, *, before_seq: int | None = None, limit: int = 50
-                        ) -> dict[str, Any]:
+async def table_history(db: AsyncSession, t: DataTable, *, before_seq: int | None = None, limit: int = 50,
+                        since: datetime | None = None) -> dict[str, Any]:
     """ACT table.history: the changes in sessions, newest first ("Today 14:02 · Dana edited 12
-    rows"). A session is one batch, or one author's run of changes with no gap over 2 minutes."""
+    rows"). A session is one batch, or one author's run of changes with no gap over 2 minutes.
+    `since`: a view-only sharee's history starts at the share (notes/acl.history_since)."""
     lim = 2000
     rq = select(TableRowChange).where(TableRowChange.table_id == t.id)
     sq = select(TableSchemaChange).where(TableSchemaChange.table_id == t.id)
+    if since is not None:
+        rq, sq = rq.where(TableRowChange.at >= since), sq.where(TableSchemaChange.at >= since)
     if before_seq is not None:
         rq, sq = rq.where(TableRowChange.seq < before_seq), sq.where(TableSchemaChange.seq < before_seq)
     items = list((await db.execute(rq.order_by(TableRowChange.seq.desc()).limit(lim))).scalars()) + \
@@ -436,19 +439,23 @@ async def table_history(db: AsyncSession, t: DataTable, *, before_seq: int | Non
             "oldest": core.iso(items[-1].at) if items else None}
 
 
-async def row_history(db: AsyncSession, t: DataTable, row_id: str, *, col: str | None = None) -> dict[str, Any]:
-    """ACT row.history: one row's changes, newest first, and each cell's earlier values."""
+async def row_history(db: AsyncSession, t: DataTable, row_id: str, *, col: str | None = None,
+                      since: datetime | None = None) -> dict[str, Any]:
+    """ACT row.history: one row's changes, newest first, and each cell's earlier values.
+    `since`: a view-only sharee's history starts at the share (notes/acl.history_since); a row
+    deleted before it is not found."""
     rid = core.valid_uuid(row_id)
     if rid is None:
         raise ApiError(404, "tables.row_not_found")
     r = await db.get(TableRow, rid)
-    if r is None or r.table_id != t.id:
+    if r is None or r.table_id != t.id or (since is not None and r.deleted_at is not None and r.deleted_at < since):
         raise ApiError(404, "tables.row_not_found")
-    changes = list((await db.execute(select(TableRowChange).where(
-        TableRowChange.table_id == t.id, TableRowChange.row_id == rid).order_by(TableRowChange.seq))).scalars())
-    retypes = [c for c in (await db.execute(select(TableSchemaChange).where(
-        TableSchemaChange.table_id == t.id, TableSchemaChange.op == "retype"))).scalars()
-        if rid in ((c.values or {}).get("after") or {})]
+    rq = select(TableRowChange).where(TableRowChange.table_id == t.id, TableRowChange.row_id == rid)
+    sq = select(TableSchemaChange).where(TableSchemaChange.table_id == t.id, TableSchemaChange.op == "retype")
+    if since is not None:
+        rq, sq = rq.where(TableRowChange.at >= since), sq.where(TableSchemaChange.at >= since)
+    changes = list((await db.execute(rq.order_by(TableRowChange.seq))).scalars())
+    retypes = [c for c in (await db.execute(sq)).scalars() if rid in ((c.values or {}).get("after") or {})]
     cols = await _col_defs(db, t)
     names = await _assistant_names(db, changes + retypes)
     values: dict[str, list[dict[str, Any]]] = {}

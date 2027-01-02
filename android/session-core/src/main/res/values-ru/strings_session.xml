@@ -22,6 +22,7 @@
     <string name="session_sign_in_with">Войти через %1$s</string>
     <string name="session_sign_in_sso">Войти через единый вход</string>
     <string name="session_email">Электронная почта</string>
+    <string name="session_email_or_username">Почта или имя пользователя</string>
     <string name="session_password">Пароль</string>
     <string name="session_hide_password">Скрыть пароль</string>
     <string name="session_show_password">Показать пароль</string>

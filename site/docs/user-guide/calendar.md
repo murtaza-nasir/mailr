@@ -189,6 +189,16 @@ accidental close, the draft is restored when the editor is opened again.
 
 ![The full event editor](../assets/shots/cal-editor.png)
 
+### Private events
+
+An event set to **Private** on a calendar that is shared, or on a group calendar, is shown to the other people only as a busy time labelled **Private event**. Its title,
+place, description, guests, attachments and reminders are not shown to them, in Mailr, in search or
+in Ambrose's answers, whether they can view or edit the calendar. They cannot open, change, move or
+delete it. The owner of the calendar sees and changes the event as usual. A group calendar has no
+owner: there, every member sees a private event as **Private event**, including the person who made
+it. The same holds in phone and desktop apps connected with an app password
+([Calendars shared with you and group calendars](phone-calendar.md#calendars-shared-with-you-and-group-calendars)).
+
 ### Location from contacts
 
 When you type in the location field, the postal addresses on file are suggested: the guests'

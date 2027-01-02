@@ -72,6 +72,8 @@ class Event(Out):
                                                  "and place (the calendar is set to send details).")
     shared_busy: bool | None = absent(description="A busy time of a calendar shared with me as free/busy only: "
                                               "read-only, its times and nothing else.")
+    private_busy: bool | None = absent(description="Someone else's private event on a calendar shared with me or a "
+                                              "group calendar: read-only, its times and nothing else.")
     my_status: str | None = absent(description="My answer as a guest (ACCEPTED, NEEDS-ACTION…), else null.")
     is_organizer: bool | None = None
     conversation_id: int | None = absent(description="The email the event came from, when it has one.")

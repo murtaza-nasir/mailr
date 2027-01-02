@@ -550,7 +550,7 @@ async def move_row(table_id: str, row_id: str, body: MoveIn, p: Principal = Depe
 async def row_changes(table_id: str, row_id: str, col: str | None = None, p: Principal = Depends(tables_user),
                       db: AsyncSession = Depends(get_db)):
     t = await access.get(db, p.user, table_id)
-    return await history.row_history(db, t, row_id, col=col)
+    return await history.row_history(db, t, row_id, col=col, since=await access.history_since(db, p.user, t))
 
 
 class RowRestoreIn(BaseModel):
@@ -571,7 +571,7 @@ async def restore_row_version(table_id: str, row_id: str, body: RowRestoreIn, p:
 async def deleted_rows(table_id: str, q: str | None = None, p: Principal = Depends(tables_user),
                        db: AsyncSession = Depends(get_db)):
     t = await access.get(db, p.user, table_id)
-    return await actions.deleted_rows(db, p.user, t, q)
+    return await actions.deleted_rows(db, p.user, t, q, since=await access.history_since(db, p.user, t))
 
 
 # ---------------------------------------------------------------- columns
@@ -633,7 +633,9 @@ async def restore_column(table_id: str, col_id: str, p: Principal = Depends(tabl
 @router.get("/tables/{table_id}/deleted-columns")
 async def deleted_columns(table_id: str, p: Principal = Depends(tables_user), db: AsyncSession = Depends(get_db)):
     t = await access.get(db, p.user, table_id)
-    cols = [c for c in await core.columns_of(db, t, deleted=True) if c.deleted_at is not None]
+    since = await access.history_since(db, p.user, t)  # a view-only sharee: columns deleted after the share
+    cols = [c for c in await core.columns_of(db, t, deleted=True)
+            if c.deleted_at is not None and (since is None or c.deleted_at >= since)]
     rows = await core.rows_of(db, t)
     out = []
     for c in sorted(cols, key=lambda c: c.deleted_at, reverse=True):
@@ -754,7 +756,7 @@ async def export_xlsx(table_id: str, scope: str = Query("all", pattern="^(view|a
 async def changes(table_id: str, before: int | None = None, p: Principal = Depends(tables_user),
                   db: AsyncSession = Depends(get_db)):
     t = await access.get(db, p.user, table_id)
-    return await history.table_history(db, t, before_seq=before)
+    return await history.table_history(db, t, before_seq=before, since=await access.history_since(db, p.user, t))
 
 
 class RestorePointIn(BaseModel):

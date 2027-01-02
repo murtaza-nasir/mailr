@@ -80,9 +80,18 @@ test('approval.approve_many: Approve all on a group of two tasks from one token 
   // Up to three: open, each card listed under the header.
   await expect(group.getByRole('button', { name: 'Hide the requests' })).toHaveAttribute('aria-expanded', 'true')
   await expect(group.locator('.approval')).toHaveCount(2)
+  // Each approved card is then followed while its action runs, as a single card is, so none is
+  // left at "Approved · in progress" until the bell closes. (No worker runs the actions here.)
+  const followed = new Set<string>()
+  page.on('request', (r) => {
+    const m = r.method() === 'GET' && /\/api\/v1\/approvals\/(\d+)$/.exec(new URL(r.url()).pathname)
+    if (m) followed.add(m[1])
+  })
+  const cardIds = await group.locator('.approval').evaluateAll((els) => els.map((e) => e.getAttribute('data-approval-id')))
   await group.getByRole('button', { name: 'Approve all', exact: true }).click()
   await expect(page.locator('.toast').filter({ hasText: 'Approved 2 requests.' })).toBeVisible()
   for (const id of ids) expect(await status(page.request, id)).not.toBe('pending')
+  await expect.poll(() => cardIds.every((id) => id && followed.has(id))).toBe(true)
   // The seeded requests (one per chat) still wait.
   await expect(page.getByTestId('waiting-bell')).toHaveAccessibleName(/2 approvals/)
 })

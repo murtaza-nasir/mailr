@@ -9,6 +9,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -212,28 +215,47 @@ class Dictation(private val engine: SpeechEngine) {
 /**
  * The phone's on-device recognizer (Android 12+). The phone's default speech service is never
  * used: it may send audio to its maker. Must be used on the main thread.
+ *
+ * A dictation stays open across pauses (ContinuousSession): on Android 13+ as one segmented
+ * session, and where the recognizer still ends at a pause, by listening again.
  */
 class OnDeviceSpeechEngine(private val context: Context, private val handsFree: Boolean) : SpeechEngine {
     private var recognizer: SpeechRecognizer? = null
+    private var session: ContinuousSession? = null
+    private val main = Handler(Looper.getMainLooper())
 
     override fun start(language: String?, events: SpeechEngine.Events) {
+        session?.cancel()
         recognizer?.destroy()
         if (Build.VERSION.SDK_INT < 31) { events.error(Dictation.ERROR_CLIENT); return }
         val r = catching { SpeechRecognizer.createOnDeviceSpeechRecognizer(context) }.getOrNull()
             ?: run { events.error(Dictation.ERROR_CLIENT); return }
         recognizer = r
+        val intent = intent(language)
+        val s = ContinuousSession(object : ContinuousSession.Platform {
+            override fun restart() { main.post { if (recognizer === r) catching { r.startListening(intent) } } }
+            override fun stop() { catching { r.stopListening() } }
+            override fun schedule(delayMs: Long, block: () -> Unit): () -> Unit {
+                val task = Runnable(block)
+                main.postDelayed(task, delayMs)
+                return { main.removeCallbacks(task) }
+            }
+        }, events, handsFree, SystemClock::elapsedRealtime)
+        session = s
         r.setRecognitionListener(object : RecognitionListener {
             override fun onReadyForSpeech(params: Bundle?) = events.ready()
-            override fun onBeginningOfSpeech() {}
+            override fun onBeginningOfSpeech() = s.speechBegan()
             override fun onRmsChanged(rmsdB: Float) = events.level(rmsdB)
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() {}
-            override fun onError(error: Int) = events.error(error)
-            override fun onResults(results: Bundle?) = events.final(best(results))
-            override fun onPartialResults(partialResults: Bundle?) = events.partial(best(partialResults))
+            override fun onError(error: Int) = s.error(error)
+            override fun onResults(results: Bundle?) = s.utteranceEnded(best(results))
+            override fun onPartialResults(partialResults: Bundle?) = s.partial(best(partialResults))
+            override fun onSegmentResults(segmentResults: Bundle) = s.segment(best(segmentResults))
+            override fun onEndOfSegmentedSession() = s.sessionEnded()
             override fun onEvent(eventType: Int, params: Bundle?) {}
         })
-        r.startListening(intent(language))
+        r.startListening(intent)
     }
 
     private fun best(b: Bundle?): String = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
@@ -245,15 +267,28 @@ class OnDeviceSpeechEngine(private val context: Context, private val handsFree: 
         .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
         .apply {
             language?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
-            // Hands-free: a pause of about two seconds ends the instruction.
-            if (handsFree) putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 2_000L)
+            // Hands-free: a pause of about three seconds ends the instruction.
+            if (handsFree) putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, ContinuousSession.QUIET_MS)
+            if (Build.VERSION.SDK_INT >= 33) {
+                // One session across pauses: until that quiet (hands-free), else until Stop or the longest dictation.
+                putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION,
+                    if (handsFree) RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS
+                    else RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS)
+                if (!handsFree) putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, ContinuousSession.MAX_MS)
+            }
         }
 
-    override fun stop() { recognizer?.stopListening() }
+    override fun stop() { session?.stop() ?: recognizer?.stopListening() }
 
-    override fun cancel() { recognizer?.cancel() }
+    override fun cancel() {
+        session?.cancel()
+        session = null
+        recognizer?.cancel()
+    }
 
     override fun destroy() {
+        session?.cancel()
+        session = null
         recognizer?.destroy()
         recognizer = null
     }

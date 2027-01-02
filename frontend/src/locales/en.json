@@ -43,6 +43,7 @@
       "anAgentIsWaitingFor": "An agent request is waiting for approval.",
       "anAgentMessageIsWaiting": "An agent's message is waiting for approval.",
       "anApprovedAgentActionFailed": "An approved agent action failed. Its outcome is in Waiting → Approval history.",
+      "noLongerSharedWithYou": "“{{name}}” is no longer shared with you",
       "openOutbox": "Open Outbox",
       "stoppedSharingWithYou": "{{string}} stopped sharing “{{string2}}” with you",
       "theOwner": "The owner",
@@ -299,7 +300,9 @@
       "securedBy": "· secured by {{oidcName}}",
       "signInToGetTo": "Sign in to your mail, calendar and tasks.",
       "welcomeBack": "Welcome back",
+      "emailOrUsername": "Email or username",
       "wrongEmailOrPassword": "Wrong email or password.",
+      "wrongLoginOrPassword": "Wrong username or password.",
       "singleSignOn": "single sign-on",
       "ssoErrors": {
         "failed": "Single sign-on failed. Try again.",
@@ -312,6 +315,10 @@
         "signupUnverified": "This Mailr account was created by sign-up and its address was never verified. Ask an administrator to link it.",
         "linkedElsewhere": "This Mailr account is linked to a different sign-in.",
         "accountDisabled": "This account is turned off. Ask an administrator.",
+        "groupNotAllowed": "Your sign-in provider does not list you in a group that may use Mailr. Ask an administrator.",
+        "groupsOverage": "Your sign-in provider sent no group list because you are in too many groups. Ask an administrator.",
+        "groupsUnavailable": "Your groups could not be read from the sign-in provider. Try again.",
+        "domainNotAllowed": "Sign-in does not create accounts for this email domain. Ask an administrator.",
         "notConfigured": "Single sign-on is not set up on this server."
       }
     }
@@ -431,6 +438,8 @@
       "noteToTheOrganizer": "Note to the organiser",
       "optional": "Optional",
       "organizer": "Organiser",
+      "privateEvent": "Private event",
+      "privateNote": "A private event. Only the owner of the calendar sees its details.",
       "recolour": "Recolour",
       "reminder": "Reminder: {{detail}}",
       "remindersChanged": "Reminders changed",
@@ -4258,6 +4267,7 @@
         "deniedAlsoDeniedOtherRequests_other": "Denied. Also denied {{count}} other requests.",
         "deny": "Deny",
         "due": "Due {{when}}",
+        "forwardOf": "Forward of “{{subject}}”",
         "fromNowOnLetWithout": "From now on, let {{actorName}} <b>{{verb}}</b>{{value}} without asking. You can change this in Settings → Agents & API → Permissions.{{value2}}",
         "hideDetails": "Hide details",
         "inThisCalendar": "in this calendar",
@@ -4270,6 +4280,7 @@
         "moveMailToTrash": "move mail to Trash",
         "moveNotesToTrashAnd": "move notes to Trash and clear checked items",
         "remoteImages": "Remote images",
+        "replyTo": "Reply to “{{subject}}”",
         "reportSpam": "report spam",
         "sendBusyTimesFromPhoneCalendars": "send busy times from phone calendars",
         "sendEmail": "send email",
@@ -6288,6 +6299,7 @@
       "resyncTitle": "Resync {{name}} from scratch?",
       "resyncBody": "Mailr scans the whole mailbox again. Mail it already has is skipped, but a large mailbox can take hours.",
       "noPasswordHere": "This account signs in through the identity provider. Its password is changed there.",
+      "passwordInDirectory": "This account signs in with the directory password. It is changed in the directory.",
       "signOutEverywhereDesc": "For a lost phone or a password someone else knows: every other device, token and app password stops working."
     },
     "addAccountWizard": {
@@ -6433,6 +6445,10 @@
       "reset": "Reset",
       "resetPassword": "Reset password",
       "resetPasswordFor": "Reset password for {{email}}",
+      "unlinkSso": "Unlink single sign-on",
+      "unlinkSsoTitle": "Unlink single sign-on from {{who}}?",
+      "unlinkSsoBody": "The account is signed out everywhere. Its mail, API tokens and groups stay. The next single sign-on with the same verified email address links the account again, for example after the person was deleted and created again in the directory.",
+      "ssoUnlinked": "Single sign-on unlinked from {{who}}",
       "role": "Role",
       "roleOf": "Role of {{email}}",
       "sameAsDefault": "Same as default",
@@ -6501,8 +6517,9 @@
       "makeAdminBody": "Admins manage every user, the access policies and the server settings.",
       "makeAdmin": "Make admin",
       "turnOffSignInTitle": "Turn off sign-in for {{who}}?",
-      "turnOffSignInBody": "They are signed out on every device and their API tokens are revoked. Their mail and calendars are kept, and sign-in can be turned on again.",
-      "turnOffSignIn": "Turn off sign-in"
+      "turnOffSignInBody": "They are signed out on every device. Their API tokens and app passwords do not work while sign-in is off, and work again when it is turned on. Their mail and calendars are kept.",
+      "turnOffSignIn": "Turn off sign-in",
+      "turnedOffAutomatically": "Turned off by the directory or the sign-in provider"
     },
     "agentsTab": {
       "accounts": "Accounts",
@@ -8572,7 +8589,8 @@
         "failed": "Speakr couldn't be connected with single sign-on. Paste an API token instead.",
         "linkRequired": "A Speakr account with your email already exists. Sign in to Speakr once with single sign-on to link it, then try again.",
         "registrationClosed": "You have no Speakr account yet. Sign in to Speakr with single sign-on once, then try again.",
-        "refusedByPolicy": "The sign-up rules of that Speakr server do not allow this account (its email domain, or an email that is not verified). Ask its administrator, or paste a token."
+        "refusedByPolicy": "The sign-up rules of that Speakr server do not allow this account (its email domain, or an email that is not verified). Ask its administrator, or paste a token.",
+        "groupNotAllowed": "You are not in a group that may use this Speakr server, or not in a group that may use Mailr. Ask the administrator."
       },
       "auto": {
         "notice": "Speakr at {{url}} was connected at sign-in. To stop this, remove the account below.",

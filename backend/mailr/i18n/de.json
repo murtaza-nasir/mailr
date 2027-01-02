@@ -110,6 +110,7 @@
       "window_two_years": "Der Zeitraum muss positiv und maximal zwei Jahre betragen.",
       "phone_read_only": "„{{name}}“ zeigt Belegungszeiten von deinem Telefon an und kann hier nicht geändert werden. Ändere den Termin auf dem Telefon.",
       "shared_busy_read_only": "„{{name}}“ ist mit dir nur mit der Verfügbarkeit geteilt. Nur der Besitzer kann die Termine ändern.",
+      "private_read_only": "Das ist ein privater Termin. Nur der Besitzer des Kalenders kann seine Details sehen oder ändern.",
       "phone_limit": "Höchstens {{max}} Telefonkalender",
       "phone_needs_allow": "Laut einer Regel erfordern Aktualisierungen von Telefonkalendern eine Rückfrage; erlaube sie für dieses Token unter Einstellungen → Agenten & API → Berechtigungen.",
       "rule_invalid": "„{{rule}}“ ist keine gültige Wiederholungsregel.",
@@ -137,6 +138,9 @@
       "api_key_again": "Gib den API-Schlüssel erneut ein, um eine andere URL zu testen.",
       "cannot_delete_self": "Du kannst dich nicht selbst löschen.",
       "cannot_demote_self": "Du kannst dich nicht selbst herabstufen oder deaktivieren.",
+      "not_linked_sso": "Dieses Konto ist nicht mit Single Sign-On verknüpft.",
+      "cannot_unlink_self": "Du kannst Single Sign-On nicht von deinem eigenen Konto trennen.",
+      "sso_link_by_signin": "Ein Konto wird nur durch eine Anmeldung mit Single Sign-On verknüpft.",
       "egress_from_env": "Der Egress-Proxy ist in der Server-Umgebung festgelegt (MAILR_IMAGE_PROXY_EGRESS).",
       "list_models_failed": "Modelle konnten nicht aufgelistet werden: {{error}}",
       "local_only_needs_local": "Nur lokale Modelle erfordern einen lokalen Endpunkt.",
@@ -146,7 +150,8 @@
       "public_address_first": "Gib zuerst die öffentliche Adresse ein.",
       "speakr_address": "Die Speakr-Adresse muss mit https:// beginnen (oder http:// in einem privaten Netzwerk).",
       "speakr_needs_sso": "Das Verbinden bei der Anmeldung erfordert Single Sign-On auf diesem Mailr-Server.",
-      "endpoint_name_taken": "ein Modell-Endpunkt namens {{name}} existiert bereits"
+      "endpoint_name_taken": "ein Modell-Endpunkt namens {{name}} existiert bereits",
+      "password_in_directory": "Dieses Konto meldet sich mit dem Verzeichnispasswort an; setze das Passwort im Verzeichnis."
     },
     "accounts": {
       "account_not_found": "Konto nicht gefunden",
@@ -227,7 +232,16 @@
       "email_unverified_link": "Dein Anmeldeanbieter hat diese E-Mail-Adresse nicht bestätigt. Bitte einen Administrator, das Konto zu verknüpfen.",
       "linked_to_other_signin": "Dieses Mailr-Konto ist mit einer anderen Anmeldung verknüpft.",
       "signup_unverified": "Dieses Mailr-Konto wurde per Registrierung erstellt, und seine Adresse wurde nie bestätigt. Bitte einen Administrator, es zu verknüpfen.",
-      "account_disabled": "Dieses Konto ist deaktiviert. Wende dich an einen Administrator."
+      "account_disabled": "Dieses Konto ist deaktiviert. Wende dich an einen Administrator.",
+      "group_not_allowed": "Dein Anmeldedienst führt dich in keiner Gruppe, die Mailr nutzen darf. Frage einen Administrator.",
+      "groups_overage": "Dein Anmeldedienst hat keine Gruppenliste gesendet, weil du in zu vielen Gruppen bist. Frage einen Administrator.",
+      "groups_unavailable": "Deine Gruppen konnten nicht vom Anmeldedienst gelesen werden. Versuche es erneut.",
+      "domain_not_allowed": "Für diese E-Mail-Domain legt die Anmeldung keine Konten an. Frage einen Administrator.",
+      "directory_unavailable": "Das Verzeichnis konnte das Passwort nicht prüfen. Versuche es später erneut.",
+      "directory_no_email": "Dein Verzeichniseintrag hat keine E-Mail-Adresse, die ein Mailr-Konto braucht. Frage einen Administrator.",
+      "password_in_directory": "Dieses Konto meldet sich mit dem Verzeichnispasswort an. Ändere es im Verzeichnis.",
+      "admin_not_joined": "Diese E-Mail-Adresse gehört zu einem Administratorkonto, das nie per E-Mail verknüpft wird. Melde dich mit seinem Passwort an.",
+      "use_single_sign_on": "Dieses Konto meldet sich per Single Sign-On an, nicht mit einem Passwort."
     },
     "outbox": {
       "message_state": "Nachricht ist {{status}}",
@@ -245,6 +259,7 @@
       "not_link_column": "Keine Link-Spalte",
       "tokens_use_tools": "API-Tokens können nur über die Tools von {{name}} auf Tabellen zugreifen.",
       "view_only": "Sie können diese Tabelle ansehen, aber nicht ändern.",
+      "not_shared": "Diese Tabelle wird nicht mehr mit Ihnen geteilt.",
       "owner_deletes": "Nur der Besitzer kann diese Tabelle löschen.",
       "in_trash": "Diese Tabelle ist im Papierkorb. Stellen Sie sie wieder her, um sie zu ändern."
     },
@@ -330,6 +345,8 @@
       "item_too_long": "Ein Eintrag kann bis zu {{max}} Zeichen haben.",
       "view_only": "Sie können diese Notiz ansehen, aber nicht ändern.",
       "view_only_list": "Sie können diese Liste ansehen, aber nicht ändern.",
+      "not_shared": "Diese Notiz wird nicht mehr mit Ihnen geteilt.",
+      "not_shared_list": "Diese Liste wird nicht mehr mit Ihnen geteilt.",
       "owner_deletes": "Nur der Besitzer kann diese Notiz löschen.",
       "owner_deletes_list": "Nur der Besitzer kann diese Liste löschen.",
       "in_trash": "Diese Notiz ist im Papierkorb. Stellen Sie sie wieder her, um sie zu ändern.",
@@ -717,7 +734,8 @@
       "db_dump": "Datenbanksicherung",
       "disk": "Freier Speicherplatz",
       "jobs_failed": "Fehlgeschlagene Aufgaben",
-      "store_sync": "Indexierung des Mailspeichers"
+      "store_sync": "Indexierung des Mailspeichers",
+      "directory": "Verzeichnisprüfung (LDAP)"
     },
     "ready": {
       "reachable": "erreichbar",
@@ -800,7 +818,17 @@
       "failed": "Prüfung fehlgeschlagen",
       "store_sync_ok": "keine Nachricht ist bei der Indexierung gescheitert",
       "store_sync_failed_one": "{{count}} Nachricht im Mailspeicher konnte nicht indexiert werden",
-      "store_sync_failed_other": "{{count}} Nachrichten im Mailspeicher konnten nicht indexiert werden"
+      "store_sync_failed_other": "{{count}} Nachrichten im Mailspeicher konnten nicht indexiert werden",
+      "directory_off": "aus (MAILR_LDAP_ENABLED=false)",
+      "directory_not_run": "noch nicht gelaufen",
+      "directory_unavailable": "das Verzeichnis war nicht erreichbar; kein Konto wurde geändert",
+      "directory_none_found": "kein Konto wurde im Verzeichnis gefunden; kein Konto wurde geändert",
+      "directory_all_off": "jedes Konto wäre ausgeschaltet worden; kein Konto wurde geändert",
+      "directory_no_groups": "es wurden keine Gruppen gelesen, obwohl eine Gruppenregel gesetzt ist; kein Konto wurde geändert",
+      "directory_groups_kept_one": "{{count}} Konto geprüft; es wurden keine Gruppen gelesen, die gespeicherten Gruppen bleiben",
+      "directory_groups_kept_other": "{{count}} Konten geprüft; es wurden keine Gruppen gelesen, die gespeicherten Gruppen bleiben",
+      "directory_ok_one": "{{count}} Konto geprüft",
+      "directory_ok_other": "{{count}} Konten geprüft"
     },
     "model": {
       "timeout": "Zeitüberschreitung des Servers.",
@@ -1017,6 +1045,7 @@
       "password_reset_tokens_other": "Dein Administrator hat dein Passwort zurückgesetzt. Du wurdest überall abgemeldet, und {{count}} API-Token funktionieren nicht mehr.",
       "email_verified": "Dein Administrator hat deine E-Mail-Adresse als bestätigt markiert.",
       "email_unverified": "Dein Administrator hat deine E-Mail-Adresse als nicht bestätigt markiert.",
+      "sso_unlinked": "Dein Administrator hat Single Sign-On von deinem Konto getrennt. Die nächste Anmeldung mit Single Sign-On verknüpft es wieder.",
       "account_local_only": "Dein Administrator hat {{name}} auf nur lokale Modelle beschränkt. Deine E-Mails werden jetzt nur an lokale Modelle gesendet.",
       "account_connected": "Dein Administrator hat {{address}} für dich verbunden. Du kannst die Verbindung unter Einstellungen → E-Mail → Konten trennen.",
       "account_reconnected": "Dein Administrator hat {{address}} für dich erneut verbunden, nachdem du die Verbindung getrennt hattest. Du kannst die Verbindung unter Einstellungen → E-Mail → Konten trennen.",
@@ -1026,6 +1055,17 @@
       "policy_removed": "Dein Administrator hat die Zugriffsregeln deiner Gruppe {{group}} entfernt.",
       "groups": "Dein Administrator hat deine Gruppen in {{groups}} geändert. Der Zugriff auf Funktionen hängt von deinen Gruppen ab.",
       "groups_none": "Dein Administrator hat dich aus allen Gruppen entfernt. Der Zugriff auf Funktionen hängt von deinen Gruppen ab."
+    },
+    "idp": {
+      "role_added": "Du bist jetzt Administrator: Deine Gruppen beim Anmeldedienst enthalten eine Administratorgruppe.",
+      "role_removed": "Deine Administratorrolle ist beendet: Deine Gruppen beim Anmeldedienst enthalten keine Administratorgruppe mehr.",
+      "ldap_linked": "Dein Konto wurde mit deinem Verzeichniseintrag verbunden: Du meldest dich jetzt mit dem Verzeichnispasswort an. Frühere Sitzungen, API-Tokens und App-Passwörter wurden beendet.",
+      "directory_gone": "Dein Konto wurde ausgeschaltet: Dein Eintrag ist nicht mehr im Verzeichnis.",
+      "directory_not_allowed": "Dein Konto wurde ausgeschaltet: Deine Verzeichnisgruppen enthalten keine Gruppe mehr, die Mailr nutzen darf.",
+      "directory_enabled": "Dein Konto wurde wieder eingeschaltet: Dein Verzeichniseintrag darf Mailr wieder nutzen.",
+      "provider_gone": "Dein Konto wurde ausgeschaltet: Der Anmeldeanbieter lässt dich nicht mehr herein.",
+      "provider_not_allowed": "Dein Konto wurde ausgeschaltet: Deine Gruppen beim Anmeldeanbieter enthalten keine Gruppe mehr, die Mailr nutzen darf.",
+      "provider_on": "Dein Konto wurde wieder eingeschaltet: Der Anmeldeanbieter lässt dich wieder herein."
     }
   },
   "approvals": {
@@ -2191,6 +2231,7 @@
       "untitled": "(ohne Titel)",
       "when": "Wann: {{when}}",
       "where": "Wo: {{where}}",
+      "for_owner": "{{owner}} (gesendet von {{sender}})",
       "was": "Vorher: {{when}}"
     },
     "rsvp": {
@@ -2274,6 +2315,9 @@
   },
   "calendar_phone": {
     "busy": "Beschäftigt"
+  },
+  "calendar_private": {
+    "title": "Privater Termin"
   },
   "forwarding": {
     "mail": {

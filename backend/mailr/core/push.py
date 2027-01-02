@@ -8,6 +8,9 @@ follows the account). "reminder" is opt-in: only targets that list it get
 it, so an Android phone (UnifiedPush, which fires its own reminders) is never notified twice.
 Web Push targets (core/webpush.py) list it when they are created; ntfy targets may.
 
+An account that is turned off (core/account_state.py) gets no push of any kind: every sender
+here checks `User.disabled`. Its targets are not deleted for that.
+
 Payloads are minimal. Content from a `local_only` account never leaves in a notification:
 the text is just "New message", and every other event goes through `fan_out`, which replaces
 title and body with fixed text when the caller says the content is private or the data names a
@@ -467,6 +470,9 @@ async def push_approval_decided(payload: dict[str, Any], ctx) -> None:
     if user_id is None or not ids:
         return
     async with session_scope() as db:
+        user = await db.get(User, user_id)
+        if user is None or user.disabled:
+            return  # an account that is off gets no push (its targets are kept for when it is on)
         targets = (await db.execute(select(PushTarget).where(PushTarget.user_id == user_id))).scalars().all()
         data = {"type": "approval.decided", "outcome": str(payload.get("outcome") or ""),
                 "ids": [publicid.encode("approval", i) for i in ids]}

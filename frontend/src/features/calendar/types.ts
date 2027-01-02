@@ -66,6 +66,8 @@ export interface ApiEvent {
   phone_details?: boolean
   /** A busy time of a calendar shared with this user as free/busy only (calendar/shared_busy.py): read-only, times only. */
   shared_busy?: boolean
+  /** Someone else's private event on a shared or group calendar (calendar/private_events.py): read-only, times only. */
+  private_busy?: boolean
 }
 
 /** An event as the views use it: times parsed, colour and identity resolved. */

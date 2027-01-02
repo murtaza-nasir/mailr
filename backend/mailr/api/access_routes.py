@@ -272,7 +272,9 @@ class GroupsIn(BaseModel):
 @router.put("/users/{uid}/groups")
 async def assign_groups(uid: int, body: GroupsIn, p: Principal = Depends(admin), db: AsyncSession = Depends(get_db)):
     """Assign policy groups to an account the identity provider does not manage (password-only).
-    A provider-managed account takes its groups from the provider at each sign-in (409)."""
+    A provider-managed account takes its groups from the provider at each sign-in (409): one the
+    provider reported groups for, one linked to single sign-on while a group rule is on, and one
+    linked to the directory (core/access.group_source)."""
     u = await db.get(User, uid)
     if u is None:
         raise ApiError(404, "admin.user_not_found")
@@ -281,8 +283,10 @@ async def assign_groups(uid: int, body: GroupsIn, p: Principal = Depends(admin),
     before = access.effective_groups(u)
     u.assigned_groups = access.normalise_groups(body.groups)
     from mailr.calendar import groups as calendar_groups
+    from mailr.notes import sharing as notes_sharing
 
     await calendar_groups.groups_changed(db, before, access.effective_groups(u))
+    await notes_sharing.groups_changed(db, u, before)  # what they saw through a group they left
     await audit(db, p, "admin.user_groups", str(uid), {"groups": u.assigned_groups}, always=True)
     after = access.effective_groups(u)
     if sorted(before) != sorted(after):

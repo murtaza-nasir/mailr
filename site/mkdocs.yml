@@ -207,6 +207,7 @@ nav:
       - Backups: admin/backups.md
     - Users and sign-in:
       - Sign-in and OIDC: admin/sign-in.md
+      - LDAP sign-in: admin/ldap.md
       - Users: admin/users.md
       - Organisations and small businesses: admin/organisations.md
       - Access policies: admin/access.md

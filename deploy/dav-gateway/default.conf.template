@@ -5,13 +5,16 @@
 # Stalwart's HTTP port stays unreachable: JMAP (mail), the management API, OAuth, the web admin.
 # Your reverse proxy forwards the whole phone host (dav.example.com) to this gateway.
 #
-# Filled in from the environment when the container starts (docker compose sets both):
+# Filled in from the environment when the container starts (docker compose sets all three):
 #   MAILR_DAV_UPSTREAM        Stalwart's HTTP listener, stalwart:8080
+#   MAILR_DAV_CAL_UPSTREAM    mailr's DAV filter, dav-filter:8030. Calendar requests (/dav/cal/) go
+#                             through it: someone else's private events reach a phone only as busy
+#                             blocks (backend/mailr/calendar/dav_filter.py).
 #   MAILR_DAV_TRUSTED_PROXY   the address of YOUR reverse proxy as this gateway sees it (one
 #                             address or CIDR). Only that proxy's X-Forwarded-For is believed.
 #
-# The same file works without the gateway container, in an nginx that reaches Stalwart directly:
-# replace the two ${...} values by hand.
+# The same file works without the gateway container, in an nginx that reaches Stalwart and the
+# filter directly: replace the three ${...} values by hand.
 
 # The methods calendar and contacts apps use. ACL is not among them: sharing stays in mailr, which
 # writes the people-first ACL. POST and PATCH are not either.
@@ -64,6 +67,28 @@ server {
     # is off). WebDAV file storage is not offered.
     location ~ ^/dav/itip/[^/]+/outbox { return 403; }
     location ^~ /dav/file/ { return 403; }
+
+    # Calendars: through the DAV filter, which passes the request on to Stalwart. The same
+    # settings as /dav/ below; the filter sends X-Forwarded-For on unchanged.
+    location ~ ^/dav/cal(/|$) {
+        if ($mailr_dav_method_ok = 0) {
+            return 405;
+        }
+        proxy_pass http://${MAILR_DAV_CAL_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header Cookie "";
+        proxy_hide_header WWW-Authenticate;
+        add_header WWW-Authenticate $mailr_dav_challenge always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy "default-src 'none'; sandbox" always;
+        proxy_read_timeout 120s;
+    }
 
     location /dav/ {
         if ($mailr_dav_method_ok = 0) {

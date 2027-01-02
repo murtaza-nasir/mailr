@@ -10,7 +10,7 @@ import { takeDraftEdit } from './editSeq'
 import type { RememberItem } from './MemoryReview'
 import { abortLater } from './abortLater'
 import type { CardHead } from '../../approvals/cardHead'
-import type { ApprovalOpen } from '../../approvals/openTarget'
+import type { ApprovalOpen, ApprovalReplyTo } from '../../approvals/openTarget'
 import { msgText } from './present/serverText'
 import { CHATS_KEY, withTitle, type ChatSummary } from './chatList'
 import { cardToRef } from './cardRef'
@@ -57,6 +57,8 @@ export interface ApprovalRef {
   head?: CardHead | null
   /** The item the card is about, which its heading opens (agent/present.py open_target). */
   open?: ApprovalOpen | null
+  /** The email a new reply or forward answers, before its draft is saved (agent/present.py reply_target). */
+  reply_to?: ApprovalReplyTo | null
 }
 
 export { cardToRef }
@@ -75,6 +77,8 @@ export interface ApprovalCardData {
   grants?: boolean | null
   head?: CardHead | null
   open?: ApprovalOpen | null
+  /** The email a new reply or forward answers, before its draft is saved (agent/present.py reply_target). */
+  reply_to?: ApprovalReplyTo | null
   /** What the approved action answered once it ran (a send: outbox_id, send_at). */
   result?: Record<string, unknown> | null
 }
@@ -258,7 +262,7 @@ export function withApproval(list: Turn[], id: number, status: string, card?: Ap
           ...t,
           approvals: t.approvals.map((a) =>
             a.id === id
-              ? { ...a, status, ...(card ? { display: card.display ?? a.display, outcome: card.outcome ?? null, open: card.open !== undefined ? card.open : a.open } : status !== a.outcome?.state ? { outcome: null } : {}) }
+              ? { ...a, status, ...(card ? { display: card.display ?? a.display, outcome: card.outcome ?? null, open: card.open !== undefined ? card.open : a.open, reply_to: card.reply_to !== undefined ? card.reply_to : a.reply_to } : status !== a.outcome?.state ? { outcome: null } : {}) }
               : a,
           ),
           // The step that asked says what happened to the request ("approved", "denied").

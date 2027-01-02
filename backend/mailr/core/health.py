@@ -13,7 +13,7 @@ Checks:
   scheduled for later are not overdue): JOBS_OVERDUE_MINUTES, or lane_overdue_minutes() for the
   lanes whose jobs wait their turn for long by design (the maintenance lane takes every user's
   daily exports at once, two at a time).
-- sync: enabled mail connectors in store or mirror mode are not in error and synced within
+- sync: enabled mail connectors in store or mirror mode (of users who are on) are not in error and synced within
   SYNC_STALE (or twice their poll interval, if longer). A first sync in progress counts as fine,
   and so does an error while the last good sync is under SYNC_ERROR_GRACE (plus the poll
   interval) old: the connector is retrying a provider's short outage.
@@ -52,6 +52,10 @@ Checks:
 - jobs_failed: no job failed for good in the last hour (info only: a warning, never a failure).
 - store_sync: no message in the mail store has failed to be indexed INDEX_ATTEMPTS times
   (core/storesync.py; info only: a warning, never a failure).
+- directory: with LDAP sign-in on, the last directory check (core/ldap.sync) changed what it
+  found, and was not stopped by one of its guards (the directory unreachable, no entry found,
+  every account turned off, no groups read). Info only: a warning, never a failure; "off" while
+  LDAP sign-in is off.
 
 Liveness (`GET /api/v1/health/live`, the app container's Docker healthcheck): only the db and
 store checks (`live`). Readiness is for monitors: a backup target that is not mounted or one
@@ -96,10 +100,10 @@ from mailr.db import session_scope
 log = logging.getLogger("mailr.health")
 
 CHECKS = ("db", "store", "worker", "sync", "export", "backup_target", "calendar_export", "notes_export", "db_dump",
-          "disk", "push", "egress", "proxy", "jobs_failed", "store_sync")
+          "disk", "push", "egress", "proxy", "jobs_failed", "store_sync", "directory")
 BACKUP_CHECKS = ("export", "backup_target", "calendar_export", "notes_export", "db_dump")
 LIVE_CHECKS = ("db", "store")
-ALWAYS_OPTIONAL = {"push", "egress", "proxy", "jobs_failed", "store_sync"}
+ALWAYS_OPTIONAL = {"push", "egress", "proxy", "jobs_failed", "store_sync", "directory"}
 # Plain names for Admin → Diagnostics (api/admin_routes.diagnostics), in English; the catalogue has
 # them as health.check.<name> (label()). A check without one shows under its own name, so a check
 # added here appears there with nothing else to change.
@@ -119,6 +123,7 @@ LABELS = {
     "disk": "Free disk space",
     "jobs_failed": "Failed jobs",
     "store_sync": "Mail store indexing",
+    "directory": "Directory check (LDAP)",
 }
 
 CACHE_SECONDS = 20
@@ -291,7 +296,9 @@ async def check_sync() -> Result:
         rows = (await db.execute(text(
             "SELECT status, extract(epoch FROM now() - last_sync_at) AS age, "
             "config->>'poll_minutes' AS poll FROM connectors "
-            "WHERE enabled AND kind = ANY(:kinds) AND mode IN ('store', 'mirror')"),
+            # The accounts of a user who is turned off pause (connectors/runner.supervise).
+            "WHERE enabled AND kind = ANY(:kinds) AND mode IN ('store', 'mirror') "
+            "AND user_id IN (SELECT id FROM users WHERE NOT disabled)"),
             {"kinds": list(MAIL_KINDS)})).all()
     return evaluate_sync([{"status": r.status, "age": None if r.age is None else float(r.age),
                            "poll_minutes": int(r.poll) if (r.poll or "").isdigit() else 0} for r in rows])
@@ -578,6 +585,32 @@ async def check_store_sync() -> Result:
     return True, M("health.ready.store_sync_ok")
 
 
+async def check_directory() -> Result:
+    """The last directory check (core/ldap.sync, its result in instance_settings): a warning when
+    it changed nothing because the directory could not be asked or one of its guards stopped it."""
+    from mailr.core import ldap
+
+    if not ldap.flag_on():
+        return True, M("health.ready.directory_off"), OFF
+    async with session_scope() as db:
+        st = (await db.execute(text("SELECT value FROM instance_settings WHERE key = :k"),
+                               {"k": ldap.STATUS_KEY})).scalar()
+    if not isinstance(st, dict):
+        return True, M("health.ready.directory_not_run")
+    why = st.get("skipped")
+    if why == ldap.SKIP_UNAVAILABLE:
+        return False, M("health.ready.directory_unavailable"), True
+    if why == ldap.SKIP_NONE_FOUND:
+        return False, M("health.ready.directory_none_found"), True
+    if why == ldap.SKIP_ALL_OFF:
+        return False, M("health.ready.directory_all_off"), True
+    if why == ldap.SKIP_NO_GROUPS:
+        return False, M("health.ready.directory_no_groups"), True
+    if st.get("groups") == "kept":
+        return True, M("health.ready.directory_groups_kept", count=int(st.get("accounts") or 0)), True
+    return True, M("health.ready.directory_ok", count=int(st.get("accounts") or 0))
+
+
 CHECK_FUNCS: dict[str, Callable[[], Awaitable[Result]]] = {
     "db": check_db,
     "store": check_store,
@@ -594,6 +627,7 @@ CHECK_FUNCS: dict[str, Callable[[], Awaitable[Result]]] = {
     "disk": check_disk,
     "jobs_failed": check_jobs_failed,
     "store_sync": check_store_sync,
+    "directory": check_directory,
 }
 
 

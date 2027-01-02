@@ -4,6 +4,83 @@ The changes in each Mailr release are listed here, newest first. A release is ta
 on GitHub, and its image is published as `ghcr.io/murtaza-nasir/mailr:<version>`. The Android app
 of a release has the same version number; the separate Notes app has its own.
 
+## 0.40.73
+
+- **Approve all:** each approved card now shows its outcome ("Approved · added the task") instead of
+  staying at "Approved · in progress" until the Waiting panel is closed.
+- **For administrators who relied on the default:** `MAILR_LDAP_LINK_BY_EMAIL` is off by default
+  now, so an existing Mailr account is no longer joined to a directory entry with the same email
+  address. Set `MAILR_LDAP_LINK_BY_EMAIL=true` to keep the old behaviour, only if nobody can set
+  their own address in the directory. An administrator's account is never joined by email, by LDAP
+  or single sign-on.
+- **Password sign-in with single sign-on:** an account joined to single sign-on signs in through the
+  provider. Only administrators can still sign in with a Mailr password. Accounts that are already
+  joined are refused at their next password sign-in; their people use the single sign-on button.
+- Single sign-on sessions in the browser end after 12 hours (`MAILR_OIDC_MAX_SESSION_HOURS`), and the
+  person signs in through the provider again. The limit applies to browser sessions only.
+- A new provider check (`MAILR_OIDC_CHECK_MINUTES`, hourly) turns off an account that was deleted or
+  turned off at the identity provider, or that left the allowed groups, and keeps groups and the
+  administrator role in step between sign-ins. It needs `offline_access` in `MAILR_OIDC_SCOPES`; see
+  **When access ends** in the admin guide for the provider settings.
+- A turned-off account keeps its API tokens and push notification targets: they stop working while
+  the account is off and work again when it is turned on. App passwords made in other apps are
+  paused too. Scheduled sends, approved actions and changes for mail providers wait until the
+  account is on again; forwards, away replies, reminders and outside calendar and Speakr syncs are
+  skipped.
+- The directory check changes nothing when every account would be turned off, or when no groups can
+  be read while a group rule is set, and shows the reason under **Admin → Diagnostics**. It also
+  follows `MAILR_LDAP_USER_FILTER` and, in Active Directory, disabled and expired accounts.
+- **Admin → Users** marks accounts turned off by the directory or the sign-in provider.
+- Joining an account to single sign-on by email, relinking it, and **Unlink single sign-on** end the
+  account's earlier sessions, API tokens and app passwords.
+- With `MAILR_LDAP_GROUP_BASE` set, only groups under it count; a warning is shown at start for an
+  administrator group given without its DN. Group names match without regard to letter case in
+  note, calendar and group calendar sharing.
+- Every form of a directory login shares one limit of failed sign-ins.
+- Each back-channel logout token is accepted once, and single sign-on refuses an ID token issued to
+  another app.
+- Speakr is not connected for a turned-off account, and deleting a user revokes their Speakr
+  connection.
+- Changing the group rules (`MAILR_OIDC_ALLOWED_GROUPS` and related settings) updates group
+  calendars and group shares at the next start.
+
+## 0.40.72
+
+- Sign-in with an LDAP directory (Active Directory, OpenLDAP, lldap and others): the directory
+  password, allowed and admin groups, nested groups in Active Directory, accounts linked by the
+  directory's stable ID, passwords managed by the directory, and `mailr ldap-check` to test the
+  settings. See **LDAP sign-in** in the admin guide.
+- Single sign-on groups: the claim name can be set (also a path such as `realm_access.roles`),
+  groups are read from the provider's userinfo endpoint when the ID token has none, a person who
+  leaves every group has no groups at the next sign-in, and new settings allow sign-in only to
+  listed groups or email domains. Several admin groups can be listed, and the last administrator
+  is never demoted.
+- Access ends at the provider: Mailr accepts back-channel logout, so a sign-out or a removed
+  session at the identity provider ends the Mailr session. With LDAP, a directory check every hour
+  refreshes groups and disables accounts that have left the directory or the allowed groups.
+- Admins can unlink single sign-on from an account, and a temporary setting links accounts again by
+  verified email after a move to another provider.
+- Speakr: a Speakr refusal for group membership is shown as such, and the admin guide lists the
+  Speakr settings for Mailr and Speakr on one identity provider.
+- Events marked Private on a shared or group calendar show as "Private event" busy blocks to
+  everyone but the owner, on the web, on Android and in phone and desktop calendar apps, and cannot
+  be changed by them.
+- When someone with edit rights adds guests to an event on another person's calendar, the owner is
+  the organizer and the editor is named as sending on their behalf; replies reach the owner.
+- Sharing: the history of a table shared at View starts at the share; people without the right to
+  share see names instead of addresses; notices and open notes, lists and tables update when a
+  share ends or someone leaves a group; an admin outside a group can no longer delete its lists.
+- Group members see their group's calendars also when their own Mailr calendar is turned off.
+- Approval cards: a waiting reply's heading no longer opens the email it answers; a **Reply to**
+  line opens that email instead.
+- Android: dictation keeps listening through pauses until **Stop**; hands-free dictation ends after
+  about three seconds of quiet.
+
+## 0.40.71
+
+- After an approved change to a note or table, Ambrose's reply links to it as a numbered source
+  instead of showing a raw note reference.
+
 ## 0.40.70
 
 - Mail lists, tables and the calendar load faster: their pages need fewer database queries.

@@ -16,7 +16,11 @@ Admin page site/docs/admin/calendars.md.
 - **Pausing.** A paused password has `expiresAt` in the past (PAUSED); Stalwart then refuses it at
   once (401, verified on 0.16.23). mailr pauses every password of a user while phone access is off,
   while the user is disabled, and while the user has no mailr calendar (built-in calendars off, or
-  the group policy leaves them out). It lifts the pause when all three hold again. The job
+  the group policy leaves them out). It lifts the pause when all three hold again. While the
+  user is disabled, the store account's other app passwords (made outside mailr) stop working
+  too (`_foreign_changes`): one without an expiry is paused the same way and resumed when the
+  user is on again; one with an expiry of its own is deleted, since a pause would lose that
+  expiry. The job
   `calendar.phone_reconcile` applies this to everyone; it runs at every start and after each
   change of the switch, the built-in calendar settings or a user's state.
 - **Scheduling stays off.** Stalwart does not send invitations (core/store_groupware.py). An event
@@ -179,7 +183,7 @@ async def why_not(db: AsyncSession, user: User) -> str | None:
         return "Phone access is off on this server. Ask your administrator to turn it on."
     if user.disabled or not user.stalwart_account_id:
         return "Your account cannot use phone access."
-    if not await builtin.shown_for(db, user.id):
+    if not await builtin.full_for(db, user.id):
         return "Your account has no Mailr calendar, so there is nothing for a phone to show."
     if not await public_url(db):
         return "The server's public address for phones is not set. Ask your administrator."
@@ -259,16 +263,55 @@ def _pause_patch(items: list[dict[str, Any]], paused: bool) -> dict[str, dict[st
     return {x["id"]: {"expiresAt": PAUSED if paused else None} for x in items if _paused(x) != paused}
 
 
-async def set_paused(account_id: str, paused: bool) -> int:
-    """Pause (or resume) every mailr app password of one store account. Returns how many changed."""
-    patch = _pause_patch(await _raw(account_id), paused)
-    if not patch:
+def _foreign_changes(items: list[dict[str, Any]], disabled: bool) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """The app passwords made outside mailr, for a user turned off or on: (updates, deletions).
+    Off: one without an expiry is paused (PAUSED); one whose own expiry is still ahead is
+    deleted. On: one paused with exactly PAUSED is resumed; the others are left as they are."""
+    update: dict[str, dict[str, Any]] = {}
+    destroy: list[str] = []
+    for x in items:
+        if _ours(x) or not x.get("id"):
+            continue
+        exp = x.get("expiresAt")
+        if disabled:
+            if exp is None:
+                update[x["id"]] = {"expiresAt": PAUSED}
+            elif exp != PAUSED and str(exp) > _now_iso():
+                destroy.append(x["id"])
+        elif exp == PAUSED:
+            update[x["id"]] = {"expiresAt": None}
+    return update, destroy
+
+
+def _now_iso() -> str:
+    from datetime import UTC, datetime
+
+    return datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+async def set_paused(account_id: str, paused: bool, *, disabled: bool | None = None) -> int:
+    """Pause (or resume) every mailr app password of one store account. With `disabled`, the
+    passwords made elsewhere follow the user's state too (`_foreign_changes`). Returns how many
+    changed."""
+    r = await _mgmt("x:AppPassword/get", {"accountId": account_id})
+    items = [x for x in r.get("list") or [] if x.get("id")]
+    patch = _pause_patch([x for x in items if _ours(x)], paused)
+    destroy: list[str] = []
+    if disabled is not None:
+        more, destroy = _foreign_changes(items, disabled)
+        patch.update(more)
+    if not patch and not destroy:
         return 0
-    r = await _mgmt("x:AppPassword/set", {"accountId": account_id, "update": patch})
-    bad = set(patch) - set(r.get("updated") or {})
+    args: dict[str, Any] = {"accountId": account_id}
+    if patch:
+        args["update"] = patch
+    if destroy:
+        args["destroy"] = destroy
+    r = await _mgmt("x:AppPassword/set", args)
+    bad = (set(patch) - set(r.get("updated") or {})) | (set(destroy) - set(r.get("destroyed") or []))
     if bad:
-        raise RuntimeError(f"could not change app passwords {sorted(bad)}: {r.get('notUpdated')}")
-    return len(patch)
+        raise RuntimeError(f"could not change app passwords {sorted(bad)}: {r.get('notUpdated') or r.get('notDestroyed')}")
+    return len(patch) + len(destroy)
 
 
 async def revoke_all(account_id: str) -> int:
@@ -296,6 +339,7 @@ async def reconcile() -> dict[str, int]:
         users = (await db.execute(select(User).where(User.stalwart_account_id.is_not(None)).order_by(User.id))
                  ).scalars().all()
         want = {u.stalwart_account_id: (await why_not(db, u)) is None for u in users}
+        off = {u.stalwart_account_id: bool(u.disabled) for u in users}
     ids = list(want)
     cli = _client()
     for i in range(0, len(ids), BATCH):
@@ -311,16 +355,24 @@ async def reconcile() -> dict[str, int]:
         for name, args, acct in got:
             if name == "error":
                 continue  # an account without app passwords support (a group): nothing of ours
-            items = [x for x in args.get("list") or [] if _ours(x)]
-            patch = _pause_patch(items, not want[acct])
-            if patch:
-                updates.append(["x:AppPassword/set", {"accountId": acct, "update": patch}, acct])
-                out["resumed" if want[acct] else "paused"] += len(patch)
+            every = [x for x in args.get("list") or [] if x.get("id")]
+            patch = _pause_patch([x for x in every if _ours(x)], not want[acct])
+            out["resumed" if want[acct] else "paused"] += len(patch)
+            more, destroy = _foreign_changes(every, off[acct])
+            out["paused" if off[acct] else "resumed"] += len(more) + len(destroy)
+            patch.update(more)
+            if patch or destroy:
+                change: dict[str, Any] = {"accountId": acct}
+                if patch:
+                    change["update"] = patch
+                if destroy:
+                    change["destroy"] = destroy
+                updates.append(["x:AppPassword/set", change, acct])
         if updates:
             try:
                 res = await cli.call(updates, using=["urn:ietf:params:jmap:core", "urn:stalwart:jmap"])
                 for _name, args, acct in res:
-                    if args.get("notUpdated"):
+                    if args.get("notUpdated") or args.get("notDestroyed"):
                         out["failed"] += 1
                         log.warning("could not pause or resume app passwords of %s: %s", acct, args.get("notUpdated"))
             except Exception as e:  # noqa: BLE001
@@ -350,8 +402,9 @@ async def user_changed(user: User) -> None:
     async with session_scope() as db:
         fresh = await db.get(User, user.id)
         allowed = fresh is not None and (await why_not(db, fresh)) is None
+        disabled = fresh is None or bool(fresh.disabled)
     try:
-        await set_paused(user.stalwart_account_id, not allowed)
+        await set_paused(user.stalwart_account_id, not allowed, disabled=disabled)
     except Exception as e:  # noqa: BLE001  the reconcile job repeats it
         log.warning("could not pause or resume the app passwords of user %s: %s", user.id, e)
 

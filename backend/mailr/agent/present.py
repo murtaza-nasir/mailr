@@ -1359,6 +1359,7 @@ async def approval_card(db: AsyncSession, pa, *, covers: bool = False) -> dict[s
     out["outcome"] = outcome(pa.action, pa.status, pa.payload, pa.result, pv["display"])
     out["head"] = card_head(pa, pv)
     out["open"] = await open_target(db, pa)
+    out["reply_to"] = await reply_target(db, pa)
     if covers and pa.status == "pending":
         out["also_covers"] = await would_cover(db, pa)
     return out
@@ -1489,6 +1490,33 @@ async def open_target(db: AsyncSession, pa) -> dict[str, Any] | None:
         return None
 
 
+async def reply_target(db: AsyncSession, pa) -> dict[str, Any] | None:
+    """The email a new reply or forward answers, while the draft is not saved yet (the card's
+    "Reply to “…”" line): {"kind": "conversation", "id", "subject", "forward"}. Never raises."""
+    try:
+        pl = pa.payload or {}
+        if pa.action != "mail.draft" or pl.get("op") != "save" or pl.get("draft_id"):
+            return None
+        if pa.status == "executed" and isinstance(pa.result, dict) and pa.result.get("draft_id"):
+            return None
+        got = pl.get("payload")
+        inner: dict[str, Any] = got if isinstance(got, dict) else {}
+        forward = not inner.get("in_reply_to_message_id") and bool(inner.get("forward_of_message_id"))
+        parent = inner.get("in_reply_to_message_id") or inner.get("forward_of_message_id")
+        target = await _conv_open(db, pa.user_id, await _conv_of_messages(db, pa.user_id, [parent]))
+        if target is None:
+            return None
+        from mailr.models import Conversation
+
+        conv = await db.get(Conversation, int(target["id"]))
+        return {**target, "subject": (conv.subject or "") if conv else "", "forward": forward}
+    except Exception:
+        import logging
+
+        logging.getLogger("mailr.agent").warning("approval reply target failed for %s", pa.action, exc_info=True)
+        return None
+
+
 async def _open_target(db: AsyncSession, uid: int, action: str, pl: dict[str, Any],
                        res: dict[str, Any]) -> dict[str, Any] | None:
     """`res`: the result of an executed request ({} before it ran). A new draft, task or event has
@@ -1499,11 +1527,9 @@ async def _open_target(db: AsyncSession, uid: int, action: str, pl: dict[str, An
         did = _pos(res.get("draft_id")) or _pos(pl.get("draft_id"))
         if did:
             return await _draft_open(db, uid, did, res.get("conversation_id"))
-        # A new reply or forward, not saved yet: the conversation it answers.
-        inner = pl.get("payload")
-        inner = inner if isinstance(inner, dict) else {}
-        parent = inner.get("in_reply_to_message_id") or inner.get("forward_of_message_id")
-        return await _conv_open(db, uid, await _conv_of_messages(db, uid, [parent]))
+        # A new reply or forward, not saved yet: nothing to open (the card shows its text); the
+        # email it answers is a separate link (reply_target).
+        return None
     if action == "mail.send":
         return await _send_open(db, uid, pl.get("outbox_id"))
     if action in _MAIL_ONE and pl.get("action") and pl.get("op") not in ("cleanup", "review"):

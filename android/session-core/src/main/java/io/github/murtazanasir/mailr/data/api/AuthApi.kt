@@ -19,11 +19,15 @@ class AuthApi(val client: ApiClient, private val app: String? = null) {
 
     /** [invite]: a household invite the app was set up from; with it single sign-on may make the invited account. */
     /** [nonceSeed]: the seed of the request's server-bound nonce (data/auth/NonceBinding.kt). */
-    suspend fun nativeSignIn(idToken: String, device: String, invite: String? = null, nonceSeed: String? = null) = client.send(
+    /** [accessToken]: the same sign-in's access token, for the provider's userinfo endpoint when the
+     *  ID token has no groups claim (backend core/idp.with_userinfo_groups); the server never keeps it. */
+    suspend fun nativeSignIn(idToken: String, device: String, invite: String? = null, nonceSeed: String? = null,
+                             accessToken: String? = null) = client.send(
         "POST", "auth/oidc/native", SessionResponse.serializer(),
         MailrJson.encodeToString(buildJsonObject {
             put("id_token", idToken); put("device_name", device); invite?.let { put("invite", it) }
             nonceSeed?.let { put("nonce_seed", it) }
+            accessToken?.takeIf { it.isNotBlank() }?.let { put("access_token", it) }
         }),
         idempotencyKey = null,
     )

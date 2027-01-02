@@ -12,10 +12,17 @@ def iso(d) -> str | None:
     return d.isoformat() if d else None
 
 
+def _ldap_managed(u: User) -> bool:
+    """Signs in with the directory password (core/ldap.py): no local password to set."""
+    from mailr.core import ldap
+
+    return ldap.is_managed(u)
+
+
 def user_out(u: User) -> dict[str, Any]:
     return {"id": u.id, "email": u.email, "name": u.name, "role": u.role,
             "created_at": iso(u.created_at), "last_login_at": iso(u.last_login_at),
-            "disabled": u.disabled, "oidc": bool(u.oidc_sub), "has_password": bool(u.password_hash),
+            "disabled": u.disabled, "oidc": bool(u.oidc_sub), "ldap": _ldap_managed(u), "has_password": bool(u.password_hash),
             "email_verified": bool(getattr(u, "email_verified", True))}
 
 

@@ -10,7 +10,7 @@ import { api, ApiError, buildUrl } from '../../api/client'
 import { qk } from '../../api/hooks'
 import { canonicalOccurrence, addDaysISO, isISODate, parseISO, toISODate, utcIsoformat } from '../../lib/dates'
 import { fallbackColour, normalizeColour } from './colour'
-import { busyTitle } from './phone'
+import { busyTitle, privateTitle } from './phone'
 import type {
   Account, AgendaResponse, ApiEvent, ApiTask, CalEvent, Collection, ConflictBody, EventWrite, Scope, ShareLevel,
   ShareNotice, ShareState, SyncStatus,
@@ -132,7 +132,9 @@ export function normalizeEvent(e: ApiEvent, ctx: Ctx): CalEvent | null {
     // block with details keeps the title the phone sent. So does a busy time of a calendar shared
     // as free/busy only.
     ...((e.phone_busy && !e.phone_details) || e.shared_busy ? { summary: busyTitle() } : {}),
-    readOnly: !!col?.read_only || !!e.phone_busy || !!e.shared_busy,
+    // Someone else's private event reads "Private event" in the app's language.
+    ...(e.private_busy ? { summary: privateTitle() } : {}),
+    readOnly: !!col?.read_only || !!e.phone_busy || !!e.shared_busy || !!e.private_busy,
   }
 }
 

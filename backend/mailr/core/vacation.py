@@ -202,8 +202,10 @@ async def vacation_reply(payload: dict[str, Any], ctx) -> None:
         if m is None or m.deleted:
             return
         user = await db.get(User, m.user_id)
-        v = active(user) if user else None
-        if user is None or v is None:
+        if user is None or user.disabled:
+            return  # no away reply from an account that is turned off (core/account_state.py)
+        v = active(user)
+        if v is None:
             return
         sender = (m.from_email or "").lower()
         raw = None

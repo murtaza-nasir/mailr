@@ -18868,6 +18868,11 @@
    "state": "model",
    "text": "E-mail"
   },
+  "android:session-core:session_email_or_username": {
+   "sha": "7825111dc8b5696d",
+   "state": "manual",
+   "text": "E-mail ou nome de usuário"
+  },
   "android:session-core:session_error_generic": {
    "sha": "873ea205890ce6f0",
    "state": "model",
@@ -19231,6 +19236,11 @@
    "state": "model",
    "text": "Seu administrador removeu seu cargo de administrador."
   },
+  "server:activity.admin.sso_unlinked": {
+   "sha": "c51b7b8adda49c6d",
+   "state": "manual",
+   "text": "Seu administrador desvinculou o login único da sua conta. O próximo login único a vincula novamente."
+  },
   "server:activity.calendar.cancelled": {
    "sha": "4be115332a203033",
    "state": "model",
@@ -19255,6 +19265,51 @@
    "sha": "3ebdabb4bfd04535",
    "state": "model",
    "text": "Evento {{what}} movido"
+  },
+  "server:activity.idp.directory_enabled": {
+   "sha": "0883cd58c79d5e90",
+   "state": "manual",
+   "text": "Sua conta foi reativada: sua entrada no diretório pode usar o Mailr novamente."
+  },
+  "server:activity.idp.directory_gone": {
+   "sha": "1fcf4781b940f2c1",
+   "state": "manual",
+   "text": "Sua conta foi desativada: sua entrada não está mais no diretório."
+  },
+  "server:activity.idp.directory_not_allowed": {
+   "sha": "c678ae13e97d14bd",
+   "state": "manual",
+   "text": "Sua conta foi desativada: seus grupos no diretório não incluem mais um grupo que possa usar o Mailr."
+  },
+  "server:activity.idp.ldap_linked": {
+   "sha": "eb332b6214e7f4e8",
+   "state": "manual",
+   "text": "Sua conta foi vinculada à sua entrada no diretório: agora você entra com a senha do diretório. Sessões, tokens de API e senhas de aplicativo anteriores foram encerrados."
+  },
+  "server:activity.idp.provider_gone": {
+   "sha": "038a6a78d0665167",
+   "state": "manual",
+   "text": "Sua conta foi desativada: o provedor de login não permite mais sua entrada."
+  },
+  "server:activity.idp.provider_not_allowed": {
+   "sha": "3306db2e2e42e0ad",
+   "state": "manual",
+   "text": "Sua conta foi desativada: seus grupos no provedor de login não incluem mais um grupo que pode usar o Mailr."
+  },
+  "server:activity.idp.provider_on": {
+   "sha": "c28466c73c099f4a",
+   "state": "manual",
+   "text": "Sua conta foi reativada: o provedor de login permite sua entrada novamente."
+  },
+  "server:activity.idp.role_added": {
+   "sha": "cf482a317c3a8cd7",
+   "state": "manual",
+   "text": "Agora você é administrador: seus grupos no provedor de login incluem um grupo de administradores."
+  },
+  "server:activity.idp.role_removed": {
+   "sha": "1e2597de0642e915",
+   "state": "manual",
+   "text": "Seu papel de administrador terminou: seus grupos no provedor de login não incluem mais um grupo de administradores."
   },
   "server:activity.mail.add_labels": {
    "sha": "4ca32513cb6e6368",
@@ -23946,6 +24001,11 @@
    "state": "model",
    "text": "Ocupado"
   },
+  "server:calendar_private.title": {
+   "sha": "c16d0e840292d93f",
+   "state": "manual",
+   "text": "Evento particular"
+  },
   "server:calendar_write.forbidden": {
    "sha": "e7a7028994bd3a30",
    "state": "manual",
@@ -24229,6 +24289,11 @@
    "state": "manual",
    "text": "Você não pode rebaixar ou desativar a si mesmo."
   },
+  "server:errors.admin.cannot_unlink_self": {
+   "sha": "cdfdd99c1d6098fb",
+   "state": "manual",
+   "text": "Você não pode desvincular o login único da sua própria conta."
+  },
   "server:errors.admin.egress_from_env": {
    "sha": "2215f72add3ce816",
    "state": "model",
@@ -24264,6 +24329,16 @@
    "state": "model",
    "text": "Este é um endereço público, por isso não pode ser marcado como local. Use um endereço da sua rede ou desta máquina, ou marque-o como hospedado."
   },
+  "server:errors.admin.not_linked_sso": {
+   "sha": "8a788569ed57992a",
+   "state": "manual",
+   "text": "Esta conta não está vinculada ao login único."
+  },
+  "server:errors.admin.password_in_directory": {
+   "sha": "4073293183faf2c8",
+   "state": "manual",
+   "text": "Esta conta entra com a senha do diretório; defina a senha no diretório."
+  },
   "server:errors.admin.password_not_by_token": {
    "sha": "8af9c9768b611d59",
    "state": "manual",
@@ -24283,6 +24358,11 @@
    "sha": "85776e8bba064c81",
    "state": "model",
    "text": "Conectar no login requer login único neste servidor Mailr."
+  },
+  "server:errors.admin.sso_link_by_signin": {
+   "sha": "7cf8eb1662bc4324",
+   "state": "manual",
+   "text": "Uma conta só é vinculada ao login único ao entrar."
   },
   "server:errors.admin.user_not_found": {
    "sha": "279f9515f26fb753",
@@ -24427,6 +24507,11 @@
    "state": "manual",
    "text": "Esta conta está desativada. Fale com um administrador."
   },
+  "server:errors.auth.admin_not_joined": {
+   "sha": "97fab5a8bd69835d",
+   "state": "manual",
+   "text": "Este endereço de e-mail é de uma conta de administrador, que nunca é vinculada por e-mail. Entre com a senha dela."
+  },
   "server:errors.auth.admin_only": {
    "sha": "c6e174dc4347c87a",
    "state": "manual",
@@ -24437,6 +24522,21 @@
    "state": "manual",
    "text": "A senha atual está incorreta."
   },
+  "server:errors.auth.directory_no_email": {
+   "sha": "93790ac4e55a6a21",
+   "state": "manual",
+   "text": "Sua entrada no diretório não tem endereço de e-mail, que uma conta do Mailr exige. Fale com um administrador."
+  },
+  "server:errors.auth.directory_unavailable": {
+   "sha": "0c20d7b472459790",
+   "state": "manual",
+   "text": "O diretório não conseguiu verificar a senha. Tente novamente mais tarde."
+  },
+  "server:errors.auth.domain_not_allowed": {
+   "sha": "83d192828309d140",
+   "state": "manual",
+   "text": "O login não cria contas para este domínio de e-mail. Fale com um administrador."
+  },
   "server:errors.auth.email_unverified": {
    "sha": "82a2dca9f45f7ac6",
    "state": "manual",
@@ -24446,6 +24546,21 @@
    "sha": "79c6e0378f6e367a",
    "state": "manual",
    "text": "Seu provedor de login não verificou este endereço de e-mail. Peça a um administrador para vincular a conta."
+  },
+  "server:errors.auth.group_not_allowed": {
+   "sha": "355f732b94d4ece1",
+   "state": "manual",
+   "text": "Seu provedor de login não inclui você em nenhum grupo que possa usar o Mailr. Fale com um administrador."
+  },
+  "server:errors.auth.groups_overage": {
+   "sha": "1823ac89beca935f",
+   "state": "manual",
+   "text": "Seu provedor de login não enviou a lista de grupos porque você está em grupos demais. Fale com um administrador."
+  },
+  "server:errors.auth.groups_unavailable": {
+   "sha": "10de6a50f64b11b1",
+   "state": "manual",
+   "text": "Não foi possível ler seus grupos no provedor de login. Tente novamente."
   },
   "server:errors.auth.handover_app_only": {
    "sha": "daff651133aba412",
@@ -24557,6 +24672,11 @@
    "state": "manual",
    "text": "OIDC não configurado."
   },
+  "server:errors.auth.password_in_directory": {
+   "sha": "571f636f9645cb57",
+   "state": "manual",
+   "text": "Esta conta entra com a senha do diretório. Altere-a no diretório."
+  },
   "server:errors.auth.password_signin_off": {
    "sha": "20f551a3d77514ab",
    "state": "manual",
@@ -24613,7 +24733,7 @@
    "text": "Este login já foi usado; faça login novamente."
   },
   "server:errors.auth.signs_in_with_sso": {
-   "sha": "615c2ccbab3a1fa0",
+   "sha": "2ca8cbd1df1c100e",
    "state": "manual",
    "text": "Esta conta usa login único; um administrador pode definir uma senha."
   },
@@ -24646,6 +24766,11 @@
    "sha": "bd4918cd5af6cc2d",
    "state": "manual",
    "text": "ID de sessão desconhecido"
+  },
+  "server:errors.auth.use_single_sign_on": {
+   "sha": "958665d54f256852",
+   "state": "manual",
+   "text": "Esta conta entra com login único, não com senha."
   },
   "server:errors.auth.wrong_credentials": {
    "sha": "3e14929dce78d4a1",
@@ -24881,6 +25006,11 @@
    "sha": "11758b47c47bb66e",
    "state": "model",
    "text": "“{{name}}” mostra horários ocupados do seu celular e não pode ser alterada aqui. Altere o evento no celular."
+  },
+  "server:errors.calendar.private_read_only": {
+   "sha": "44e823034df79143",
+   "state": "manual",
+   "text": "Este é um evento particular. Somente o proprietário da agenda pode ver ou alterar os detalhes."
   },
   "server:errors.calendar.proposal_no_time": {
    "sha": "e676db44bfdbda04",
@@ -26225,6 +26355,11 @@
    "state": "manual",
    "text": "Não é uma coluna de link"
   },
+  "server:errors.tables.not_shared": {
+   "sha": "6a94a138d2bc0103",
+   "state": "manual",
+   "text": "Esta tabela não está mais compartilhada com você."
+  },
   "server:errors.tables.row_not_found": {
    "sha": "e7d95d01481bfdcc",
    "state": "manual",
@@ -26455,6 +26590,11 @@
    "state": "model",
    "text": "Despejo do banco de dados"
   },
+  "server:health.check.directory": {
+   "sha": "d62f293258022f8c",
+   "state": "manual",
+   "text": "Verificação do diretório (LDAP)"
+  },
   "server:health.check.disk": {
    "sha": "4cfea758444e3d6a",
    "state": "model",
@@ -26653,6 +26793,52 @@
    "sha": "9e85d9ba150b3f28",
    "state": "model",
    "text": "banco de dados inacessível"
+  },
+  "server:health.ready.directory_all_off": {
+   "sha": "afa9ee5a21ce8ddd",
+   "state": "manual",
+   "text": "todas as contas teriam sido desativadas; nenhuma conta foi alterada"
+  },
+  "server:health.ready.directory_groups_kept": {
+   "sha": "3e3daf56a591c08c",
+   "state": "manual",
+   "text": {
+    "one": "{{count}} conta verificada; nenhum grupo foi lido, então os grupos registrados foram mantidos",
+    "other": "{{count}} contas verificadas; nenhum grupo foi lido, então os grupos registrados foram mantidos"
+   }
+  },
+  "server:health.ready.directory_no_groups": {
+   "sha": "84d33df67f129e98",
+   "state": "manual",
+   "text": "nenhum grupo foi lido, embora haja uma regra de grupos; nenhuma conta foi alterada"
+  },
+  "server:health.ready.directory_none_found": {
+   "sha": "07e0f72d6442857e",
+   "state": "manual",
+   "text": "nenhuma conta foi encontrada no diretório; nenhuma conta foi alterada"
+  },
+  "server:health.ready.directory_not_run": {
+   "sha": "91abc82998c2c2f3",
+   "state": "manual",
+   "text": "ainda não foi executada"
+  },
+  "server:health.ready.directory_off": {
+   "sha": "659b6602868185bf",
+   "state": "manual",
+   "text": "desativada (MAILR_LDAP_ENABLED=false)"
+  },
+  "server:health.ready.directory_ok": {
+   "sha": "6bcc96a3cd7f7137",
+   "state": "manual",
+   "text": {
+    "one": "{{count}} conta verificada",
+    "other": "{{count}} contas verificadas"
+   }
+  },
+  "server:health.ready.directory_unavailable": {
+   "sha": "8402156ccde605ef",
+   "state": "manual",
+   "text": "não foi possível acessar o diretório; nenhuma conta foi alterada"
   },
   "server:health.ready.disk_full": {
    "sha": "d56f90efe02c3333",
@@ -27176,6 +27362,11 @@
    "sha": "191a0d12d5cc6a81",
    "state": "manual",
    "text": "{{organizer}} alterou uma ocorrência deste evento."
+  },
+  "server:mail.itip.for_owner": {
+   "sha": "b0c8e5396d0651db",
+   "state": "manual",
+   "text": "{{owner}} (enviado por {{sender}})"
   },
   "server:mail.itip.subject.cancel": {
    "sha": "884f84b7f18d88c8",
@@ -27813,6 +28004,11 @@
    "sha": "caa0ae318bceb693",
    "state": "manual",
    "text": "Uma ação de agente aprovada falhou. Veja o resultado em Aguardando → Histórico de aprovações."
+  },
+  "web:api.events.noLongerSharedWithYou": {
+   "sha": "d345732e2f1c022e",
+   "state": "manual",
+   "text": "“{{name}}” não está mais compartilhado com você"
   },
   "web:api.events.openOutbox": {
    "sha": "94bd176a77204115",
@@ -28863,6 +29059,11 @@
    "state": "model",
    "text": "Continuar com {{oidcName}}"
   },
+  "web:auth.loginPage.emailOrUsername": {
+   "sha": "7825111dc8b5696d",
+   "state": "manual",
+   "text": "E-mail ou nome de usuário"
+  },
   "web:auth.loginPage.orUseAPassword": {
    "sha": "1c04250c424685b4",
    "state": "model",
@@ -28888,6 +29089,11 @@
    "state": "manual",
    "text": "Esta conta está desativada. Fale com um administrador."
   },
+  "web:auth.loginPage.ssoErrors.domainNotAllowed": {
+   "sha": "83d192828309d140",
+   "state": "manual",
+   "text": "O login não cria contas para este domínio de e-mail. Fale com um administrador."
+  },
   "web:auth.loginPage.ssoErrors.emailUnverified": {
    "sha": "4c101595cb405366",
    "state": "manual",
@@ -28902,6 +29108,21 @@
    "sha": "8830bc831d73ad35",
    "state": "manual",
    "text": "O login único falhou. Tente novamente."
+  },
+  "web:auth.loginPage.ssoErrors.groupNotAllowed": {
+   "sha": "355f732b94d4ece1",
+   "state": "manual",
+   "text": "Seu provedor de login não inclui você em nenhum grupo que possa usar o Mailr. Fale com um administrador."
+  },
+  "web:auth.loginPage.ssoErrors.groupsOverage": {
+   "sha": "1823ac89beca935f",
+   "state": "manual",
+   "text": "Seu provedor de login não enviou a lista de grupos porque você está em grupos demais. Fale com um administrador."
+  },
+  "web:auth.loginPage.ssoErrors.groupsUnavailable": {
+   "sha": "10de6a50f64b11b1",
+   "state": "manual",
+   "text": "Não foi possível ler seus grupos no provedor de login. Tente novamente."
   },
   "web:auth.loginPage.ssoErrors.linkedElsewhere": {
    "sha": "887b404f99c86e66",
@@ -28947,6 +29168,11 @@
    "sha": "6053eaac0ac7bb7f",
    "state": "model",
    "text": "E-mail ou senha incorretos."
+  },
+  "web:auth.loginPage.wrongLoginOrPassword": {
+   "sha": "65c88b6ca4e9bad6",
+   "state": "manual",
+   "text": "Nome de usuário ou senha incorretos."
   },
   "web:calendar.actions.andMore": {
    "sha": "e9d182e23730372c",
@@ -29501,6 +29727,16 @@
    "sha": "f9d7bf021a1a875b",
    "state": "model",
    "text": "Organizador"
+  },
+  "web:calendar.eventDetail.privateEvent": {
+   "sha": "c16d0e840292d93f",
+   "state": "manual",
+   "text": "Evento particular"
+  },
+  "web:calendar.eventDetail.privateNote": {
+   "sha": "7c82e4272cada251",
+   "state": "manual",
+   "text": "Um evento particular. Somente o proprietário da agenda vê os detalhes."
   },
   "web:calendar.eventDetail.recolour": {
    "sha": "fea7ae00ccc1896d",
@@ -46242,6 +46478,11 @@
    "state": "model",
    "text": "Prazo {{when}}"
   },
+  "web:rail.assistant.approvalCard.forwardOf": {
+   "sha": "5f0385e3e0d5f2c0",
+   "state": "manual",
+   "text": "Encaminhamento de “{{subject}}”"
+  },
   "web:rail.assistant.approvalCard.fromNowOnLetWithout": {
    "sha": "9d605962c174a81c",
    "state": "manual",
@@ -46306,6 +46547,11 @@
    "sha": "192bff08d2d4dd50",
    "state": "model",
    "text": "Imagens remotas"
+  },
+  "web:rail.assistant.approvalCard.replyTo": {
+   "sha": "9f2fea525dbb011e",
+   "state": "manual",
+   "text": "Resposta a “{{subject}}”"
   },
   "web:rail.assistant.approvalCard.reportSpam": {
    "sha": "5ffc6d1787870f28",
@@ -50110,6 +50356,11 @@
     "other": "Senha alterada. {{count}} tokens de API foram revogados; crie novos para seus agentes."
    }
   },
+  "web:settings.accountsTab.passwordInDirectory": {
+   "sha": "7e397c67e59d4c66",
+   "state": "manual",
+   "text": "Esta conta entra com a senha do diretório. Ela é alterada no diretório."
+  },
   "web:settings.accountsTab.passwordNotChanged": {
    "sha": "214b8208df9998e3",
    "state": "model",
@@ -51310,6 +51561,11 @@
    "state": "model",
    "text": "Fala para texto"
   },
+  "web:settings.adminTab.ssoUnlinked": {
+   "sha": "595eb4966664f421",
+   "state": "manual",
+   "text": "Login único desvinculado de {{who}}"
+  },
   "web:settings.adminTab.tasksMappedToThisEndpoint": {
    "sha": "203683dd2a733786",
    "state": "model",
@@ -51346,9 +51602,9 @@
    "text": "Desativar login"
   },
   "web:settings.adminTab.turnOffSignInBody": {
-   "sha": "7736737887e87564",
+   "sha": "c9dd654b3accb9a4",
    "state": "manual",
-   "text": "A pessoa é desconectada em todos os dispositivos e os tokens de API dela são revogados. Os e-mails e agendas dela são mantidos, e o login pode ser ativado de novo."
+   "text": "A pessoa é desconectada em todos os dispositivos. Os tokens de API e as senhas de app dela não funcionam enquanto o login estiver desativado e voltam a funcionar quando ele for ativado. Os e-mails e calendários dela são mantidos."
   },
   "web:settings.adminTab.turnOffSignInTitle": {
    "sha": "7946e75e1ca881b3",
@@ -51359,6 +51615,26 @@
    "sha": "72bb6b14cc788266",
    "state": "model",
    "text": "Ative “Membros recebem uma agenda Mailr” na política de um grupo em <link>Admin → Políticas de acesso</link>. Administradores sempre recebem uma. Pessoas que saem desses grupos mantêm sua agenda, oculta até que retornem."
+  },
+  "web:settings.adminTab.turnedOffAutomatically": {
+   "sha": "2734e3cde53b9062",
+   "state": "manual",
+   "text": "Desativada pelo diretório ou pelo provedor de login"
+  },
+  "web:settings.adminTab.unlinkSso": {
+   "sha": "48c4a531988795e2",
+   "state": "manual",
+   "text": "Desvincular login único"
+  },
+  "web:settings.adminTab.unlinkSsoBody": {
+   "sha": "9a876965b840795f",
+   "state": "manual",
+   "text": "A conta é desconectada em todos os lugares. Os e-mails, tokens de API e grupos permanecem. O próximo login único com o mesmo e-mail verificado vincula a conta novamente, por exemplo depois que a pessoa foi excluída e criada de novo no diretório."
+  },
+  "web:settings.adminTab.unlinkSsoTitle": {
+   "sha": "25f1d0e3821cb90e",
+   "state": "manual",
+   "text": "Desvincular o login único de {{who}}?"
   },
   "web:settings.adminTab.usedFor": {
    "sha": "42d36fd1b9eca986",
@@ -61827,6 +62103,11 @@
    "state": "manual",
    "text": "Não foi possível conectar ao Speakr com login único. Cole um token de API."
   },
+  "web:settings.speakrSection.sso.groupNotAllowed": {
+   "sha": "f5300677b14be704",
+   "state": "manual",
+   "text": "Você não está em um grupo que possa usar este servidor Speakr, ou em um grupo que possa usar o Mailr. Fale com o administrador."
+  },
   "web:settings.speakrSection.sso.help": {
    "sha": "1715bb58a73f9e42",
    "state": "model",
@@ -69050,6 +69331,16 @@
    "sha": "1679252d048f48c7",
    "state": "manual",
    "text": "Esta nota não é uma lista. Converta-a em lista primeiro."
+  },
+  "server:errors.notes.not_shared": {
+   "sha": "c48fd4e530874bd5",
+   "state": "manual",
+   "text": "Esta nota não está mais compartilhada com você."
+  },
+  "server:errors.notes.not_shared_list": {
+   "sha": "9ce75bfd89fbfc61",
+   "state": "manual",
+   "text": "Esta lista não está mais compartilhada com você."
   },
   "server:errors.notes.trash_first": {
    "sha": "fbd5869e258a7b83",

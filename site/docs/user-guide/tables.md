@@ -160,6 +160,10 @@ Under ⋮:
   The restore is one step in the history and is reverted with one undo. It can also be started from a
   session or a change in History.
 
+A person with view access sees only what happened since the table was shared with them: **History**,
+**Deleted rows**, the deleted columns and a row's history start at the share. A value that was changed
+or deleted before the share is not shown to them.
+
 ![The history of a table, grouped by session](../assets/shots/tables-history.png)
 
 ## CSV and Excel import and export
@@ -237,8 +241,8 @@ table" is shown on the table.
 Tables are shared as notes are ([Share a note](notes.md#share-a-note)). On the table screen, click
 the people button in the header, or choose **Share…** in a table card's ⋮ menu. **Edit** covers
 rows, columns and views. Someone at **View** sees "View only · shared by Dana"; they can still sort and
-filter for themselves. Only the owner, or for a group's table its maker or an administrator,
-can delete the table. Use **Remove from my notes** in the ⋮ menu to take a table someone shared with you
+filter for themselves. Only the owner, or for a group's table its maker or an administrator in the
+group, can delete the table. Use **Remove from my notes** in the ⋮ menu to take a table someone shared with you
 out of your notes, with **Undo**. The row form shows who added and who last changed a row, and "Dana is
 editing" while another person writes.
 

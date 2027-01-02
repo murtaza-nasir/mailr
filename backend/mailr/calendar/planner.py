@@ -780,6 +780,9 @@ async def fire(payload: dict[str, Any], ctx) -> None:
                 and r.source != "snooze":
             return  # the snooze row fires at its own time
         user = await db.get(User, r.user_id)
+        if user is None or user.disabled:
+            r.fired_at = now  # an account that is turned off gets no reminder, then or later
+            return
         cfg = settings_of(user)
         if not await _still_relevant(db, r, cfg, now):
             r.fired_at = now
@@ -891,7 +894,10 @@ async def repeat(payload: dict[str, Any], ctx) -> None:
             due = now
         if now - due > GRACE:
             return  # the server was down: a late repeat is not sent
-        cfg = settings_of(await db.get(User, r.user_id))
+        user = await db.get(User, r.user_id)
+        if user is None or user.disabled:
+            return
+        cfg = settings_of(user)
         n = int(payload.get("n") or 1)
         if not cfg["repeat"]["enabled"] or n > cfg["repeat"]["max"]:
             return

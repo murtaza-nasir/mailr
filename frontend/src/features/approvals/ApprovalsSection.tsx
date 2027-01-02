@@ -47,7 +47,7 @@ export function ApprovalsSection({ target, onLeave }: { target: ApprovalFocus | 
       setDecided((d) => {
         const cur = d[id] ?? base
         // The card changes in place to its outcome ("Approved · moved 6 messages to Trash").
-        return cur ? { ...d, [id]: { ...cur, status, ...(card ? { display: card.display ?? cur.display, outcome: card.outcome ?? null, open: card.open !== undefined ? card.open : cur.open } : {}) } } : d
+        return cur ? { ...d, [id]: { ...cur, status, ...(card ? { display: card.display ?? cur.display, outcome: card.outcome ?? null, open: card.open !== undefined ? card.open : cur.open, reply_to: card.reply_to !== undefined ? card.reply_to : cur.reply_to } : {}) } } : d
       })
     },
     [q.data, one.data],

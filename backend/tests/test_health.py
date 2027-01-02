@@ -351,7 +351,7 @@ async def test_sync_counts_connectors_in_error_without_names(app, user, monkeypa
         assert user.email not in r.text and user.email.split("@")[0] not in r.text
         assert "auth failed" not in r.text
         for c in r.json()["checks"].values():
-            assert set(c) - {"warn"} == {"ok", "detail", "required"} and len(c["detail"]) < 80
+            assert set(c) - {"warn", "off"} == {"ok", "detail", "required"} and len(c["detail"]) < 80
     finally:
         async with session_scope() as db:
             await db.execute(text("DELETE FROM connectors WHERE id = ANY(:i)"), {"i": ids})

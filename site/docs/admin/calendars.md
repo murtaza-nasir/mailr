@@ -59,6 +59,12 @@ Each group calendar is assigned to one group. Every member sees it in Calendar u
 group's name. Groups are taken from the identity provider, or are assigned under
 **Settings → Admin → Users** to accounts without a provider (see [Access](access.md)).
 
+This holds also when Mailr calendars are given to **Members of chosen groups** and a member's policy
+gives no Mailr calendar of their own. Such a member sees the group calendars of their groups and
+nothing else in the Mailr calendar: no calendar or task list of their own, no calendars other
+people share with them, and no phone access to the server's calendars. With a policy that gives a
+Mailr calendar, the same member gets all of it.
+
 ![Sharing between users and group calendars in the Calendars section of the Admin settings](../assets/shots/admin-group-calendars.png)
 
 To add one, open **Settings → Admin → Calendars & sharing**, choose a group under **Group calendars** and
@@ -175,7 +181,15 @@ until they are stopped by the owner or by someone with **Edit and share**.
 - A calendar can be shared with at most 50 people.
 - API tokens and Ambrose cannot share calendars, notes or tables. Users share them while signed in.
 - Notes and tables can also be shared with a group the user is in, and moved into a group. When you
-  delete a user, their note and table shares are removed too.
+  delete a user, their note and table shares are removed too. A group's note or table made by a
+  deleted user stays with the group; an administrator in the group can delete it or move it out.
+- A person outside the policy, an account without a calendar and an id nobody has all get the same
+  answer, "That person is not on this server": sharing by id or by a guessed address shows nobody
+  who else is on the server. Address lookups in the notes Share dialog count toward the same limit
+  as the people search (30 in 10 minutes).
+- When you change a user's groups (or the provider reports other groups at sign-in), the notes,
+  lists and tables they saw only through a group they left close in their open sessions, and the
+  notices of those shares are removed.
 
 The setting is the instance setting `calendars.sharing` (`anyone`, `groups` or `nobody`).
 It is in the answer of `GET /admin/calendars`, and `"sharing"` can be sent to `PUT /admin/calendars` next to
@@ -328,7 +342,10 @@ paused password is blocked at once and is accepted again, unchanged, when all th
 met again.
 
 When you disable a user, their mail server password is also replaced until you enable them again, so their
-IMAP apps can no longer be used either. When you delete a user, their app passwords are removed first.
+IMAP apps can no longer be used either. App passwords of the account that were made in another app
+(not under **Devices & apps**) are paused too, and accepted again when the user is enabled. Such a
+password with an expiry date of its own cannot be paused without losing that date, so it is deleted.
+When you delete a user, their app passwords are removed first.
 
 <!-- covers: settings.phone_access -->
 
@@ -351,8 +368,9 @@ The calendar paths must be at the root of the host (`/dav/…`, `/.well-known/ca
 
 Calendar requests to the bundled mail server are sent to its internal HTTP port, the same port as
 its mail API and its admin interface. That port is never published. The DAV gateway is a
-small nginx container through which only the paths required by calendar and contacts apps are published. Add the `phones`
-profile in `.env` and start it:
+small nginx container through which only the paths required by calendar and contacts apps are published. Calendar
+requests are passed through the DAV filter on their way, a small Mailr container (see [Private
+events on phones](#private-events-on-phones)). Add the `phones` profile in `.env` and start both:
 
 ```sh
 # .env
@@ -363,7 +381,7 @@ MAILR_DAV_TRUSTED_PROXY=10.253.54.1   # your reverse proxy's address, as the gat
 ```
 
 ```sh
-docker compose up -d dav-gateway
+docker compose up -d dav-filter dav-gateway
 ```
 
 Request handling at the gateway:
@@ -371,7 +389,8 @@ Request handling at the gateway:
 | Request | Answer |
 |---|---|
 | `/.well-known/caldav`, `/.well-known/carddav` | redirect to `/dav/cal/` and `/dav/card/` |
-| `/dav/…` with the methods calendar apps use (`PROPFIND`, `REPORT`, `GET`, `PUT`, `DELETE`, `MKCALENDAR`, …) | passed to the mail server |
+| `/dav/cal/…` with the methods calendar apps use (`PROPFIND`, `REPORT`, `GET`, `PUT`, `DELETE`, `MKCALENDAR`, …) | passed to the mail server through the DAV filter |
+| other `/dav/…` paths (contacts, principals) with those methods | passed to the mail server |
 | the `ACL` method, `POST` and other methods | 405 |
 | the schedule outbox `/dav/itip/<user>/outbox/` and file storage `/dav/file/` | 403 |
 | every other path (`/jmap`, `/api`, `/auth`, `/admin`, `/.well-known/oauth-*`, …) | 404 |
@@ -486,10 +505,34 @@ which contains free/busy data only, so it is left out of calendar apps, and whil
 no address books are created by the mail server on its own (each user's **Contacts** book is supplied
 from Mailr).
 
+### Private events on phones
+
+Private events on shared and group calendars are shown only as **Private event** to everyone but
+the calendar's owner ([Private events](../user-guide/calendar.md#private-events)), on their devices
+as in Mailr. On the mail server itself, a private event can be read in full by everyone who can
+read the calendar. Every calendar request (`/dav/cal/`) is therefore sent from the gateway through
+the DAV filter (`dav-filter`, started with the same `phones` profile) and from there to the mail
+server:
+
+- In what a device reads (calendar listings, single events, sync, expanded series), each private
+  event on someone else's calendar is replaced by a busy time with its times, repeat rule and
+  status, titled **Private event** in the reader's language. A private series is replaced with all
+  its occurrences. On a group calendar, this applies to every member.
+- Private events are left out of the results of a search of someone else's calendar by title,
+  place, description or reminders. When part of an event's data is asked for, all of it is sent,
+  so that private events can be recognised.
+- Someone else's private event cannot be changed, moved, copied or deleted from a device (403),
+  and someone else's whole calendar cannot be deleted or moved from one.
+- The owner's own calendars are passed to the owner's devices unchanged.
+
+The ETag (version mark) of a busy time is the event's own, so the busy time is fetched again when
+the owner changes the event. After a reader changes their language, the title of a busy time
+already on their device is updated at the event's next change.
+
 ### Turn phone access off
 
 Untick **Let phones and desktop apps connect**. Every app password is paused at once. Then stop
-the gateway (`docker compose stop dav-gateway`, and remove `phones` from `COMPOSE_PROFILES`) and
+the gateway and the filter (`docker compose stop dav-gateway dav-filter`, and remove `phones` from `COMPOSE_PROFILES`) and
 remove the proxy host. Users' passwords can be used again if you turn phone access back on.
 
 The settings are the instance settings `calendars.phone_access` and `calendars.phone_url`.

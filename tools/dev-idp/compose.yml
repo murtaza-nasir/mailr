@@ -1,0 +1,60 @@
+# A test directory and identity provider for development (tools/dev-idp/README.md).
+# lldap holds the users and groups (LDAP on 127.0.0.1:3890, web on 127.0.0.1:17170).
+# Keycloak reads them from lldap and signs people in with OIDC (127.0.0.1:8180).
+# Only for tests on this machine: every port is bound to the loopback address.
+name: mailr-dev-idp
+
+services:
+  lldap:
+    image: lldap/lldap:v0.6.4-alpine
+    environment:
+      LLDAP_JWT_SECRET: ${LLDAP_JWT_SECRET:?run tools/dev-idp/setup}
+      LLDAP_KEY_SEED: ${LLDAP_KEY_SEED:?run tools/dev-idp/setup}
+      LLDAP_LDAP_USER_PASS: ${LLDAP_ADMIN_PASSWORD:?run tools/dev-idp/setup}
+      LLDAP_LDAP_BASE_DN: dc=example,dc=test
+    ports:
+      - "127.0.0.1:3890:3890"
+      - "127.0.0.1:17170:17170"
+    volumes:
+      - lldap-data:/data
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run tools/dev-idp/setup}
+      KC_HTTP_PORT: "8080"
+      # One issuer for browsers and for containers on this network: the front channel is
+      # always 127.0.0.1:8180, the back channel follows the address the request came in on.
+      KC_HOSTNAME: http://127.0.0.1:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+    # Back-channel logout tokens go to the host (setup: BACKCHANNEL).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8180:8080"
+    depends_on:
+      - lldap
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+
+  # A throwaway Speakr that signs in through the same Keycloak (`setup speakr`).
+  speakr:
+    image: learnedmachine/speakr:latest
+    profiles: [speakr]
+    env_file:
+      - ${DEV_IDP_STATE:?run tools/dev-idp/setup}/speakr-container.env
+    ports:
+      - "127.0.0.1:8899:8899"
+    depends_on:
+      - keycloak
+    volumes:
+      - speakr-uploads:/data/uploads
+      - speakr-instance:/data/instance
+
+volumes:
+  speakr-uploads:
+  speakr-instance:
+  lldap-data:
+  keycloak-data:

@@ -38,7 +38,9 @@ export function LoginPage() {
       if (isServerPage(next)) window.location.replace(next)
       else nav(next.startsWith('/') && !next.startsWith('//') ? next : '/mail/inbox', { replace: true })
     } catch (e) {
-      setError((e as { status?: number }).status === 401 ? t('auth.loginPage.wrongEmailOrPassword') : (e as Error).message)
+      setError((e as { status?: number }).status === 401
+        ? (cfg.data?.ldap ? t('auth.loginPage.wrongLoginOrPassword') : t('auth.loginPage.wrongEmailOrPassword'))
+        : (e as Error).message)
     } finally {
       setBusy(false)
     }
@@ -89,8 +91,9 @@ export function LoginPage() {
                 }}
               >
                 <div className="field">
-                  <label htmlFor="login-email">{t('common.email')}</label>
-                  <input id="login-email" className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus={!sso} />
+                  {/* With LDAP sign-in, a directory username is a login too. */}
+                  <label htmlFor="login-email">{cfg.data?.ldap ? t('auth.loginPage.emailOrUsername') : t('common.email')}</label>
+                  <input id="login-email" className="input" type={cfg.data?.ldap ? 'text' : 'email'} autoCapitalize="none" spellCheck={false} autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus={!sso} />
                 </div>
                 <div className="field">
                   <label htmlFor="login-password">{t('common.password')}</label>

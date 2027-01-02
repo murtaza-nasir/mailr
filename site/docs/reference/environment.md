@@ -38,9 +38,14 @@ They are explained by topic on the [Configuration](../admin/configuration.md) pa
 | `MAILR_OIDC_CLIENT_SECRET` | empty | The OIDC client secret (optional for public clients with PKCE). |
 | `MAILR_OIDC_SCOPES` | `openid email profile` | The OIDC scopes requested at sign-in. |
 | `MAILR_OIDC_NAME` | empty | The provider's name on the sign-in buttons of the web and the phone apps, for example `Pocket ID` (**Continue with Pocket ID**). Empty: the buttons read **single sign-on**. |
-| `MAILR_OIDC_ADMIN_GROUP` | empty | Members of this OIDC group are Mailr administrators. |
+| `MAILR_OIDC_ADMIN_GROUP` | empty | Members of this OIDC group are Mailr administrators. A comma-separated list is accepted; counts together with `MAILR_OIDC_ADMIN_GROUPS`. |
+| `MAILR_OIDC_ADMIN_GROUPS` | empty | Comma-separated groups whose members are administrators. The role follows the groups at each single sign-on and never leaves the last enabled administrator. See [Administrators from groups](../admin/sign-in.md#administrators-from-groups). |
+| `MAILR_OIDC_GROUPS_CLAIM` | `groups` | The claim with the person's groups: a claim name (also a namespaced one), else a path with dots such as `realm_access.roles`. |
+| `MAILR_OIDC_ALLOWED_GROUPS` | empty | Comma-separated groups; with a list, every single sign-on (web, phone apps, invites, connecting Speakr) needs one of them. See [Who may sign in](../admin/sign-in.md#who-may-sign-in). |
 | `MAILR_OIDC_AUTO_CREATE` | `false` | Create a Mailr account on a person's first OIDC sign-in. |
-| `MAILR_OIDC_AUTO_CREATE_GROUP` | empty | With auto-create on, only members of this OIDC group are given an account. An account made this way can be used to sign in only while its user stays in the group. |
+| `MAILR_OIDC_AUTO_CREATE_GROUP` | empty | With auto-create on, only members of this OIDC group are given an account. An account made this way can be used to sign in only while its user stays in the group. `MAILR_OIDC_ALLOWED_GROUPS` covers this for every account. |
+| `MAILR_OIDC_ALLOWED_DOMAINS` | empty | Comma-separated email domains for which auto-create makes accounts. Empty: any domain. |
+| `MAILR_OIDC_RELINK_BY_EMAIL` | `false` | Join an account that is joined to another single sign-on identity to the new one by its verified address. For a move to another provider; turn it off afterwards. See [A person created again at the provider](../admin/sign-in.md#a-person-created-again-at-the-provider). |
 | `MAILR_OIDC_PICTURE_HOSTS` | empty | Hosts besides the issuer's own that the sign-in picture may be fetched from (comma-separated, public hosts only). See [Sign-in](../admin/sign-in.md#profile-pictures-from-the-provider). |
 | `MAILR_TOKEN_MODEL_CALLS_PER_MINUTE` | `20` | Requests with a model call one API token may make per minute. |
 | `MAILR_TOKEN_MODEL_CALLS_PER_HOUR` | `300` | Requests with a model call one API token may make per hour. |
@@ -49,6 +54,15 @@ They are explained by topic on the [Configuration](../admin/configuration.md) pa
 | `MAILR_OIDC_NATIVE_NOTES_REDIRECT` | `io.github.murtazanasir.mailr.notes:/oauth2redirect` | The Notes app's OIDC redirect URI. Add it to the same OIDC client as the Mailr app's. |
 | `MAILR_OIDC_NATIVE_ORIGINS` | empty | Other addresses of this server the phone apps may sign in through, comma separated (for example a local network address). The app's sign-in is bound to the address used for it; `MAILR_BASE_URL` is always included. See [Sign-in](../admin/sign-in.md#the-sign-in-is-bound-to-your-server). |
 | `MAILR_OIDC_NATIVE_UNBOUND` | `false` | Allow sign-in from older app versions without the server-bound sign-in. Off: they are asked to update. Turn it on only while phones are updated. |
+| `MAILR_LDAP_ENABLED` | `false` | Check passwords against an LDAP directory or Active Directory, on the web and in the phone apps. See [LDAP sign-in](../admin/ldap.md), which lists every `MAILR_LDAP_*` variable. |
+| `MAILR_LDAP_URL` | empty | The directory server: `ldaps://host[:port]`, or `ldap://host[:port]` with `MAILR_LDAP_START_TLS=true`. |
+| `MAILR_LDAP_BIND_DN` | empty | The service account that searches the directory. |
+| `MAILR_LDAP_BIND_PASSWORD` | empty | The service account's password. |
+| `MAILR_LDAP_USER_BASE` | empty | The subtree with the people. |
+| `MAILR_LDAP_ALLOWED_GROUPS` | empty | Groups (DN or name, separated by semicolons) whose members may sign in with the directory password. |
+| `MAILR_LDAP_ADMIN_GROUPS` | empty | Groups (DN or name, separated by semicolons) whose members are administrators. |
+| `MAILR_LDAP_AUTO_REGISTER` | `false` | Create a Mailr account at a person's first directory sign-in. |
+| `MAILR_LDAP_SYNC_MINUTES` | `60` | Minutes between directory checks; an account whose entry is gone or outside the allowed groups is turned off. `0`: never. |
 
 ## Web and network
 
@@ -268,6 +282,8 @@ after a change. The defaults are explained in [Deployment](../admin/deployment.m
 | `MAILR_BROWSER_GATE_PIDS` | `256` | The thread limit of the browser gate. |
 | `MAILR_DAV_MEMORY` | `128m` | The memory limit of the DAV gateway (the `phones` profile). |
 | `MAILR_DAV_PIDS` | `256` | The process limit of the DAV gateway: one nginx worker is started per CPU. |
+| `MAILR_DAV_FILTER_MEMORY` | `384m` | The memory limit of the DAV filter, through which the gateway sends calendar requests (the `phones` profile). |
+| `MAILR_DAV_FILTER_PIDS` | `256` | The thread limit of the DAV filter. |
 | `GLITCHTIP_MEMORY` | `1g` | The memory limit of GlitchTip (the `errors` profile). |
 | `GLITCHTIP_PIDS` | `256` | The process and thread limit of GlitchTip. |
 | `GLITCHTIP_POSTGRES_MEMORY` | `512m` | The memory limit of GlitchTip's database. |

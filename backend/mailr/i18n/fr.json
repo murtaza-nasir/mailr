@@ -110,6 +110,7 @@
       "window_two_years": "La période doit être positive et d'une durée maximale de deux ans.",
       "phone_read_only": "« {{name}} » affiche les créneaux occupés de votre téléphone et ne peut pas être modifié ici. Modifiez l'événement sur le téléphone.",
       "shared_busy_read_only": "« {{name}} » est partagé avec vous en mode disponibilité uniquement. Seul son propriétaire peut modifier ses événements.",
+      "private_read_only": "C'est un événement privé. Seul le propriétaire de l'agenda peut voir ou modifier ses détails.",
       "phone_limit": "Au maximum {{max}} agendas du téléphone",
       "phone_needs_allow": "Selon une règle, les mises à jour des agendas du téléphone demandent d'abord ; autorisez-les pour ce jeton dans Paramètres → Agents et API → Autorisations.",
       "rule_invalid": "« {{rule}} » n'est pas une règle de répétition valide.",
@@ -137,6 +138,9 @@
       "api_key_again": "Saisissez à nouveau la clé d'API pour tester une autre URL.",
       "cannot_delete_self": "Vous ne pouvez pas vous supprimer vous-même.",
       "cannot_demote_self": "Vous ne pouvez pas vous rétrograder ni vous désactiver vous-même.",
+      "not_linked_sso": "Ce compte n'est pas associé à l'authentification unique.",
+      "cannot_unlink_self": "Vous ne pouvez pas dissocier l'authentification unique de votre propre compte.",
+      "sso_link_by_signin": "Un compte n'est associé à l'authentification unique que par une connexion.",
       "egress_from_env": "Le proxy de sortie est défini dans l'environnement du serveur (MAILR_IMAGE_PROXY_EGRESS).",
       "list_models_failed": "Impossible de lister les modèles : {{error}}",
       "local_only_needs_local": "Les e-mails locaux uniquement nécessitent un point de terminaison local.",
@@ -146,7 +150,8 @@
       "public_address_first": "Saisissez d'abord l'adresse publique.",
       "speakr_address": "L'adresse de Speakr doit commencer par https:// (ou http:// sur un réseau privé).",
       "speakr_needs_sso": "La connexion lors de la connexion nécessite l'authentification unique sur ce serveur Mailr.",
-      "endpoint_name_taken": "un point de terminaison de modèle nommé {{name}} existe déjà"
+      "endpoint_name_taken": "un point de terminaison de modèle nommé {{name}} existe déjà",
+      "password_in_directory": "Ce compte se connecte avec le mot de passe de l'annuaire ; définissez le mot de passe dans l'annuaire."
     },
     "accounts": {
       "account_not_found": "Compte introuvable",
@@ -227,7 +232,16 @@
       "email_unverified_link": "Votre fournisseur de connexion n'a pas vérifié cette adresse e-mail. Demandez à un administrateur d'associer le compte.",
       "linked_to_other_signin": "Ce compte Mailr est associé à une autre connexion.",
       "signup_unverified": "Ce compte Mailr a été créé par inscription et son adresse n'a jamais été vérifiée. Demandez à un administrateur de l'associer.",
-      "account_disabled": "Ce compte est désactivé. Contactez un administrateur."
+      "account_disabled": "Ce compte est désactivé. Contactez un administrateur.",
+      "group_not_allowed": "Votre fournisseur de connexion ne vous place dans aucun groupe autorisé à utiliser Mailr. Contactez un administrateur.",
+      "groups_overage": "Votre fournisseur de connexion n'a envoyé aucune liste de groupes, car vous êtes dans trop de groupes. Contactez un administrateur.",
+      "groups_unavailable": "Vos groupes n'ont pas pu être lus auprès du fournisseur de connexion. Réessayez.",
+      "domain_not_allowed": "La connexion ne crée pas de compte pour ce domaine d'e-mail. Contactez un administrateur.",
+      "directory_unavailable": "L'annuaire n'a pas pu vérifier le mot de passe. Réessayez plus tard.",
+      "directory_no_email": "Votre entrée d'annuaire n'a pas d'adresse e-mail, nécessaire à un compte Mailr. Contactez un administrateur.",
+      "password_in_directory": "Ce compte se connecte avec le mot de passe de l'annuaire. Modifiez-le dans l'annuaire.",
+      "admin_not_joined": "Cette adresse e-mail est celle d'un compte administrateur, qui n'est jamais associé par e-mail. Connectez-vous avec son mot de passe.",
+      "use_single_sign_on": "Ce compte se connecte par authentification unique, pas avec un mot de passe."
     },
     "outbox": {
       "message_state": "Le message est {{status}}",
@@ -245,6 +259,7 @@
       "not_link_column": "N'est pas une colonne de lien",
       "tokens_use_tools": "Les jetons d'API ne peuvent accéder aux tableaux que via les outils de {{name}}.",
       "view_only": "Vous pouvez consulter ce tableau, mais pas le modifier.",
+      "not_shared": "Ce tableau n’est plus partagé avec vous.",
       "owner_deletes": "Seul le propriétaire peut supprimer ce tableau.",
       "in_trash": "Ce tableau est dans la Corbeille. Restaurez-le pour le modifier."
     },
@@ -330,6 +345,8 @@
       "item_too_long": "Un élément peut contenir jusqu'à {{max}} caractères.",
       "view_only": "Vous pouvez consulter cette note, mais pas la modifier.",
       "view_only_list": "Vous pouvez consulter cette liste, mais pas la modifier.",
+      "not_shared": "Cette note n’est plus partagée avec vous.",
+      "not_shared_list": "Cette liste n’est plus partagée avec vous.",
       "owner_deletes": "Seul le propriétaire peut supprimer cette note.",
       "owner_deletes_list": "Seul le propriétaire peut supprimer cette liste.",
       "in_trash": "Cette note est dans la Corbeille. Restaurez-la pour la modifier.",
@@ -717,7 +734,8 @@
       "db_dump": "Export BDD",
       "disk": "Espace disque libre",
       "jobs_failed": "Tâches échouées",
-      "store_sync": "Indexation du magasin de courrier"
+      "store_sync": "Indexation du magasin de courrier",
+      "directory": "Vérification de l'annuaire (LDAP)"
     },
     "ready": {
       "reachable": "accessible",
@@ -800,7 +818,17 @@
       "failed": "échec de la vérification",
       "store_sync_ok": "aucun message n'a échoué à l'indexation",
       "store_sync_failed_one": "{{count}} message du magasin de courrier n'a pas pu être indexé",
-      "store_sync_failed_other": "{{count}} messages du magasin de courrier n'ont pas pu être indexés"
+      "store_sync_failed_other": "{{count}} messages du magasin de courrier n'ont pas pu être indexés",
+      "directory_off": "désactivée (MAILR_LDAP_ENABLED=false)",
+      "directory_not_run": "pas encore exécutée",
+      "directory_unavailable": "l'annuaire était injoignable ; aucun compte n'a été modifié",
+      "directory_none_found": "aucun compte n'a été trouvé dans l'annuaire ; aucun compte n'a été modifié",
+      "directory_all_off": "tous les comptes auraient été désactivés ; aucun compte n'a été modifié",
+      "directory_no_groups": "aucun groupe n'a été lu alors qu'une règle de groupes est définie ; aucun compte n'a été modifié",
+      "directory_groups_kept_one": "{{count}} compte vérifié ; aucun groupe n'a été lu, les groupes enregistrés sont conservés",
+      "directory_groups_kept_other": "{{count}} comptes vérifiés ; aucun groupe n'a été lu, les groupes enregistrés sont conservés",
+      "directory_ok_one": "{{count}} compte vérifié",
+      "directory_ok_other": "{{count}} comptes vérifiés"
     },
     "model": {
       "timeout": "Le serveur a expiré.",
@@ -1017,6 +1045,7 @@
       "password_reset_tokens_other": "Votre administrateur a réinitialisé votre mot de passe. Vous avez été déconnecté de tous les appareils et {{count}} jetons API ont cessé de fonctionner.",
       "email_verified": "Votre administrateur a marqué votre adresse e-mail comme vérifiée.",
       "email_unverified": "Votre administrateur a marqué votre adresse e-mail comme non vérifiée.",
+      "sso_unlinked": "Votre administrateur a dissocié l'authentification unique de votre compte. La prochaine connexion unique l'associe de nouveau.",
       "account_local_only": "Votre administrateur a défini {{name}} en mode local uniquement. Ses e-mails sont désormais envoyés uniquement aux modèles locaux.",
       "account_connected": "Votre administrateur a connecté {{address}} pour vous. Déconnectez-le dans Paramètres → E-mail → Comptes.",
       "account_reconnected": "Votre administrateur a reconnecté {{address}} pour vous après que vous l'avez déconnecté. Déconnectez-le dans Paramètres → E-mail → Comptes.",
@@ -1026,6 +1055,17 @@
       "policy_removed": "Votre administrateur a supprimé les règles d'accès de votre groupe {{group}}.",
       "groups": "Votre administrateur a modifié vos groupes pour {{groups}}. L'accès aux fonctionnalités dépend de vos groupes.",
       "groups_none": "Votre administrateur vous a retiré de tous les groupes. L'accès aux fonctionnalités dépend de vos groupes."
+    },
+    "idp": {
+      "role_added": "Vous êtes maintenant administrateur : vos groupes chez le fournisseur de connexion comprennent un groupe d'administrateurs.",
+      "role_removed": "Votre rôle d'administrateur a pris fin : vos groupes chez le fournisseur de connexion ne comprennent plus de groupe d'administrateurs.",
+      "ldap_linked": "Votre compte a été rattaché à votre entrée d'annuaire : vous vous connectez désormais avec le mot de passe de l'annuaire. Les sessions, jetons d'API et mots de passe d'application précédents ont été révoqués.",
+      "directory_gone": "Votre compte a été désactivé : votre entrée n'est plus dans l'annuaire.",
+      "directory_not_allowed": "Votre compte a été désactivé : vos groupes de l'annuaire ne comprennent plus de groupe autorisé à utiliser Mailr.",
+      "directory_enabled": "Votre compte a été réactivé : votre entrée d'annuaire peut de nouveau utiliser Mailr.",
+      "provider_gone": "Votre compte a été désactivé : le fournisseur de connexion ne vous laisse plus entrer.",
+      "provider_not_allowed": "Votre compte a été désactivé : vos groupes chez le fournisseur de connexion ne comprennent plus de groupe autorisé à utiliser Mailr.",
+      "provider_on": "Votre compte a été réactivé : le fournisseur de connexion vous laisse de nouveau entrer."
     }
   },
   "approvals": {
@@ -2191,6 +2231,7 @@
       "untitled": "(sans titre)",
       "when": "Quand : {{when}}",
       "where": "Où : {{where}}",
+      "for_owner": "{{owner}} (envoyé par {{sender}})",
       "was": "Avant : {{when}}"
     },
     "rsvp": {
@@ -2274,6 +2315,9 @@
   },
   "calendar_phone": {
     "busy": "Occupé"
+  },
+  "calendar_private": {
+    "title": "Événement privé"
   },
   "forwarding": {
     "mail": {

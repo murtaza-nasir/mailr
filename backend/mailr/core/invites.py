@@ -217,7 +217,10 @@ def may_set_password(user: User | None) -> bool:
         return False
     if user is None:
         return True
-    return not user.oidc_sub and user.last_login_at is None and not user.disabled
+    from mailr.core import ldap
+
+    return (not user.oidc_sub and not ldap.is_managed(user) and user.last_login_at is None
+            and not user.disabled)
 
 
 def token_from_next(next_: str | None) -> str | None:

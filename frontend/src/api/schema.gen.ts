@@ -258,6 +258,8 @@ export interface Event {
   phone_details?: boolean | null
   /** A busy time of a calendar shared with me as free/busy only: read-only, its times and nothing else. */
   shared_busy?: boolean | null
+  /** Someone else's private event on a calendar shared with me or a group calendar: read-only, its times and nothing else. */
+  private_busy?: boolean | null
   /** My answer as a guest (ACCEPTED, NEEDS-ACTION…), else null. */
   my_status?: string | null
   is_organizer?: boolean | null
@@ -422,6 +424,7 @@ export interface MeUser {
   last_login_at?: string | null
   disabled?: boolean
   oidc?: boolean
+  ldap?: boolean
   has_password?: boolean
   email_verified?: boolean
 }
@@ -682,6 +685,8 @@ export interface SidebarCounts {
 export interface SignInInfo {
   /** The user signs in with a password that Change password can change (they have one and password sign-in is on). */
   password: boolean
+  /** The user signs in with the LDAP directory's password, changed in the directory (MAILR_LDAP_ENABLED). */
+  ldap?: boolean
 }
 
 /** A triage signal on the newest message (Reply needed, Waiting, Due). */

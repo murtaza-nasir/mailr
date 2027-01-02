@@ -60,11 +60,23 @@ class User(Base):
     role: Mapped[str] = mapped_column(String(20), default=Role.user.value)
     password_hash: Mapped[str | None] = mapped_column(String(200))
     oidc_sub: Mapped[str | None] = mapped_column(String(255), unique=True)
+    # The stable id of the account's LDAP directory entry (MAILR_LDAP_ID_ATTRIBUTE, core/ldap.py).
+    # While LDAP sign-in is on, the account's password is the directory's: it has no local one.
+    ldap_id: Mapped[str | None] = mapped_column(String(255), unique=True)
+    # True while the account is off because the directory check found its entry gone or outside
+    # MAILR_LDAP_ALLOWED_GROUPS (core/ldap.sync), or the provider check found the person gone or
+    # outside MAILR_OIDC_ALLOWED_GROUPS (core/oidc_check.py): only such an account is turned on
+    # again by them (or by a sign-in that the directory or the provider lets in).
+    directory_disabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # Stalwart principal for this user; the secret is encrypted with the user's data key.
     stalwart_login: Mapped[str] = mapped_column(String(320), default="")
     # JMAP accountId of the user's Stalwart account (the service account acts on it).
     stalwart_account_id: Mapped[str | None] = mapped_column(String(64))
     stalwart_secret_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    # The provider's refresh token (offline access), encrypted with the user's key, for the
+    # provider check (core/oidc_check.py), and the time of its last answer.
+    oidc_refresh_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    oidc_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Per-user data key, wrapped by the instance key.
     data_key_wrapped: Mapped[bytes | None] = mapped_column(LargeBinary)
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
@@ -111,6 +123,16 @@ class Session(Base):
     created_at: Mapped[datetime] = _now()
     last_seen_at: Mapped[datetime] = _now()
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The `sid` of the single sign-on that opened the session: the provider's back-channel logout
+    # names it (core/idp.backchannel_logout). NULL for other sign-ins.
+    oidc_sid: Mapped[str | None] = mapped_column(String(255), index=True)
+    # When the provider last signed the person in for this session (single sign-on, or a
+    # hand-over from such a session). After MAILR_OIDC_MAX_SESSION_HOURS a web session ends
+    # (core/auth.sso_expired). NULL for other sign-ins.
+    sso_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Set by the server for a session it opened for a phone app (api/native_auth, the hand-over;
+    # never from a client-chosen label such as `device`): the session age does not apply to it.
+    sso_native: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class Connector(Base):

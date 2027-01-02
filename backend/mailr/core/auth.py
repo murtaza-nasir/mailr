@@ -139,8 +139,14 @@ class Principal:
 
 
 async def create_session(
-    db: AsyncSession, user: User, user_agent: str = "", ip: str = "", device: str = "web"
+    db: AsyncSession, user: User, user_agent: str = "", ip: str = "", device: str = "web",
+    oidc_sid: str | None = None, sso_at: datetime | None = None, sso_native: bool = False,
 ) -> tuple[str, Session]:
+    """A new session. `oidc_sid`: the `sid` claim of the single sign-on that opened it, for the
+    provider's back-channel logout (core/idp.backchannel_logout). `sso_at`: when the provider
+    signed the person in (a single sign-on, or the session a hand-over came from): a web session
+    ends MAILR_OIDC_MAX_SESSION_HOURS after it (`sso_expired`). `sso_native`: a session the server
+    opened for a phone app, to which that limit does not apply."""
     raw = random_token(32)
     s = Session(
         id=sha256_hex(raw),
@@ -150,6 +156,8 @@ async def create_session(
         ip=ip[:64],
         device=(device or "web").strip()[:40] or "web",  # a label the client chose (X-Mailr-Device)
         expires_at=datetime.now(UTC) + timedelta(days=get_settings().session_days),
+        oidc_sid=(str(oidc_sid)[:255] if isinstance(oidc_sid, str) and oidc_sid else None),
+        sso_at=sso_at, sso_native=bool(sso_native),
     )
     db.add(s)
     user.last_login_at = datetime.now(UTC)
@@ -157,9 +165,24 @@ async def create_session(
     return raw, s
 
 
+def sso_expired(s: Session, now: datetime | None = None) -> bool:
+    """A web session opened through single sign-on that is older than MAILR_OIDC_MAX_SESSION_HOURS:
+    the person signs in through the provider again, which applies its groups and rules again. A
+    phone app's session (`sso_native`) keeps its normal length: back-channel logout and the
+    provider check end it."""
+    hours = int(get_settings().oidc_max_session_hours or 0)
+    if getattr(s, "sso_native", False):
+        return False
+    return bool(s.sso_at and hours > 0 and (now or datetime.now(UTC)) - s.sso_at > timedelta(hours=hours))
+
+
 async def _session_principal(db: AsyncSession, raw: str) -> Principal | None:
     s = await db.get(Session, sha256_hex(raw))
     if not s or s.expires_at < datetime.now(UTC):
+        return None
+    if sso_expired(s):
+        await db.delete(s)  # its push targets go with it, as at a sign-out
+        await db.commit()
         return None
     user = await db.get(User, s.user_id)
     if not user or user.disabled:

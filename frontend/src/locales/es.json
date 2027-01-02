@@ -43,6 +43,7 @@
       "anAgentIsWaitingFor": "Una solicitud de agente espera aprobación.",
       "anAgentMessageIsWaiting": "Un mensaje de un agente espera aprobación.",
       "anApprovedAgentActionFailed": "Ha fallado una acción de agente aprobada. El resultado está en Pendiente → Historial de aprobaciones.",
+      "noLongerSharedWithYou": "“{{name}}” ya no se comparte contigo",
       "openOutbox": "Abrir Bandeja de salida",
       "stoppedSharingWithYou": "{{string}} ha dejado de compartir “{{string2}}” contigo",
       "theOwner": "El propietario",
@@ -299,7 +300,9 @@
       "securedBy": "· protegido por {{oidcName}}",
       "signInToGetTo": "Inicia sesión en tu correo, calendario y tareas.",
       "welcomeBack": "Bienvenido de nuevo",
+      "emailOrUsername": "Correo o nombre de usuario",
       "wrongEmailOrPassword": "Correo electrónico o contraseña incorrectos.",
+      "wrongLoginOrPassword": "Nombre de usuario o contraseña incorrectos.",
       "singleSignOn": "inicio de sesión único",
       "ssoErrors": {
         "failed": "El inicio de sesión único ha fallado. Inténtalo de nuevo.",
@@ -312,6 +315,10 @@
         "signupUnverified": "Esta cuenta de Mailr se creó mediante registro y su dirección nunca se verificó. Pide a un administrador que la vincule.",
         "linkedElsewhere": "Esta cuenta de Mailr está vinculada a otro inicio de sesión.",
         "accountDisabled": "Esta cuenta está desactivada. Consulta a un administrador.",
+        "groupNotAllowed": "Tu proveedor de inicio de sesión no te incluye en ningún grupo que pueda usar Mailr. Pregunta a un administrador.",
+        "groupsOverage": "Tu proveedor de inicio de sesión no envió la lista de grupos porque perteneces a demasiados grupos. Pregunta a un administrador.",
+        "groupsUnavailable": "No se pudieron leer tus grupos del proveedor de inicio de sesión. Inténtalo de nuevo.",
+        "domainNotAllowed": "El inicio de sesión no crea cuentas para este dominio de correo. Pregunta a un administrador.",
         "notConfigured": "El inicio de sesión único no está configurado en este servidor."
       }
     }
@@ -431,6 +438,8 @@
       "noteToTheOrganizer": "Nota para el organizador",
       "optional": "Opcional",
       "organizer": "Organizador",
+      "privateEvent": "Evento privado",
+      "privateNote": "Un evento privado. Solo el propietario del calendario ve sus detalles.",
       "recolour": "Cambiar color",
       "reminder": "Recordatorio: {{detail}}",
       "remindersChanged": "Recordatorios cambiados",
@@ -4258,6 +4267,7 @@
         "deniedAlsoDeniedOtherRequests_other": "Denegado. También se denegaron {{count}} otras solicitudes.",
         "deny": "Denegar",
         "due": "Vence {{when}}",
+        "forwardOf": "Reenvío de «{{subject}}»",
         "fromNowOnLetWithout": "De ahora en adelante, permite que {{actorName}} <b>{{verb}}</b>{{value}} sin preguntar. Puedes cambiar esto en Ajustes → Agentes y API → Permisos.{{value2}}",
         "hideDetails": "Ocultar detalles",
         "inThisCalendar": "en este calendario",
@@ -4270,6 +4280,7 @@
         "moveMailToTrash": "mover correo a la Papelera",
         "moveNotesToTrashAnd": "mover notas a la Papelera y borrar elementos marcados",
         "remoteImages": "Imágenes remotas",
+        "replyTo": "Respuesta a «{{subject}}»",
         "reportSpam": "marcar como spam",
         "sendBusyTimesFromPhoneCalendars": "enviar horarios ocupados desde los calendarios del teléfono",
         "sendEmail": "enviar correo",
@@ -6294,6 +6305,7 @@
       "resyncTitle": "¿Volver a sincronizar {{name}} desde cero?",
       "resyncBody": "Mailr vuelve a revisar todo el buzón. El correo que ya tiene se omite, pero un buzón grande puede tardar horas.",
       "noPasswordHere": "Esta cuenta inicia sesión a través del proveedor de identidad. La contraseña se cambia allí.",
+      "passwordInDirectory": "Esta cuenta inicia sesión con la contraseña del directorio. Se cambia en el directorio.",
       "signOutEverywhereDesc": "Si pierdes el teléfono o alguien más conoce tu contraseña: todos los demás dispositivos, tokens y contraseñas de aplicación dejan de funcionar."
     },
     "addAccountWizard": {
@@ -6439,6 +6451,10 @@
       "reset": "Restablecer",
       "resetPassword": "Restablecer contraseña",
       "resetPasswordFor": "Restablecer contraseña para {{email}}",
+      "unlinkSso": "Desvincular inicio de sesión único",
+      "unlinkSsoTitle": "¿Desvincular el inicio de sesión único de {{who}}?",
+      "unlinkSsoBody": "La cuenta se cierra en todas partes. Su correo, sus tokens de API y sus grupos se conservan. El próximo inicio de sesión único con la misma dirección de correo verificada vuelve a vincular la cuenta, por ejemplo después de que la persona se eliminó y se volvió a crear en el directorio.",
+      "ssoUnlinked": "Inicio de sesión único desvinculado de {{who}}",
       "role": "Rol",
       "roleOf": "Rol de {{email}}",
       "sameAsDefault": "Igual que el predeterminado",
@@ -6507,8 +6523,9 @@
       "makeAdminBody": "Los administradores gestionan todos los usuarios, las políticas de acceso y los ajustes del servidor.",
       "makeAdmin": "Hacer administrador",
       "turnOffSignInTitle": "¿Desactivar el inicio de sesión de {{who}}?",
-      "turnOffSignInBody": "Se cierra su sesión en todos los dispositivos y se revocan sus tokens de API. Su correo y sus calendarios se conservan, y el inicio de sesión se puede volver a activar.",
-      "turnOffSignIn": "Desactivar inicio de sesión"
+      "turnOffSignInBody": "Se cierra su sesión en todos los dispositivos. Sus tokens de API y contraseñas de aplicación no funcionan mientras el inicio de sesión esté desactivado y vuelven a funcionar cuando se active. Su correo y sus calendarios se conservan.",
+      "turnOffSignIn": "Desactivar inicio de sesión",
+      "turnedOffAutomatically": "Desactivada por el directorio o el proveedor de inicio de sesión"
     },
     "agentsTab": {
       "accounts": "Cuentas",
@@ -8578,7 +8595,8 @@
         "failed": "No se pudo conectar con Speakr mediante inicio de sesión único. Pega un token de API en su lugar.",
         "linkRequired": "Ya existe una cuenta de Speakr con tu correo electrónico. Inicia sesión en Speakr una vez con inicio de sesión único para vincularla y vuelve a intentarlo.",
         "registrationClosed": "Aún no tienes una cuenta de Speakr. Inicia sesión en Speakr con inicio de sesión único una vez y vuelve a intentarlo.",
-        "refusedByPolicy": "Las reglas de registro de ese servidor de Speakr no permiten esta cuenta (su dominio de correo electrónico o un correo electrónico no verificado). Pídeselo a su administrador o pega un token."
+        "refusedByPolicy": "Las reglas de registro de ese servidor de Speakr no permiten esta cuenta (su dominio de correo electrónico o un correo electrónico no verificado). Pídeselo a su administrador o pega un token.",
+        "groupNotAllowed": "No estás en un grupo que pueda usar este servidor de Speakr, o en un grupo que pueda usar Mailr. Pregunta al administrador."
       },
       "auto": {
         "notice": "Speakr en {{url}} se conectó al iniciar sesión. Para detener esto, elimina la cuenta a continuación.",

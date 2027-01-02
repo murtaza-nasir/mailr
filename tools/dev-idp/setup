@@ -1,0 +1,400 @@
+#!/usr/bin/env python3
+"""A test directory (lldap) and OIDC provider (Keycloak) for sign-in and group tests.
+
+    tools/dev-idp/setup up                  start both, seed users, groups and clients (safe to repeat)
+    tools/dev-idp/setup groups-claim MODE   MODE idtoken (default) or userinfo: where Keycloak puts `groups`
+    tools/dev-idp/setup speakr              also start a throwaway Speakr (127.0.0.1:8899) on the same provider
+    tools/dev-idp/setup status              containers, users and their groups (no secrets)
+    tools/dev-idp/setup stop                stop the containers, keep the data
+    tools/dev-idp/setup reset               remove the containers and their data
+
+Keycloak reads its users and groups from lldap (user federation, read only), so a person's groups
+are the same over LDAP and OIDC, as in a company directory with single sign-on on top.
+
+Generated test secrets and the test users' passwords are written to ~/.cache/mailr-dev-idp/
+(mode 600), never printed: secrets.env (containers), users.json (logins), mailr.env (MAILR_OIDC_*
+lines for a Mailr under test) and speakr.env (SSO_* lines for a Speakr under test).
+Everything listens on 127.0.0.1 only. Python standard library only.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import secrets
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+COMPOSE = HERE / "compose.yml"
+STATE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "mailr-dev-idp"
+LLDAP = "http://127.0.0.1:17170"
+KC = "http://127.0.0.1:8180"
+REALM = "mailr-dev"
+BASE_DN = "dc=example,dc=test"
+DOMAIN = "example.com"  # Speakr refuses reserved domains such as .test
+
+# login: (display name, groups). Passwords are generated once and kept in users.json.
+USERS = {
+    "ada": ("Ada Admin", ["staff", "mailr-admins", "speakr-users"]),
+    "ben": ("Ben Staff", ["staff", "speakr-users"]),
+    "cleo": ("Cleo Family", ["family"]),
+    "dev": ("Dev Nogroup", []),
+    "eve": ("Eve Staff", ["staff"]),
+    "fay": ("Fay Both", ["family", "staff", "speakr-users"]),
+}
+GROUPS = sorted({g for _, gs in USERS.values() for g in gs} | {"front-desk"})
+CLIENTS = {
+    # client id: (confidential, redirect URIs)
+    "mailr-web": (True, ["*"]),
+    "mailr-native": (False, ["io.github.murtazanasir.mailr:/oauth2redirect",
+                             "io.github.murtazanasir.mailr.notes:/oauth2redirect"]),
+    "speakr": (True, ["*"]),
+}
+# Back-channel logout (OIDC Back-Channel Logout 1.0): Keycloak POSTs a logout token to this address
+# when a person signs out at Keycloak or an admin ends their sessions. Keycloak runs in a
+# container; host.docker.internal is the host's address on docker0 (extra_hosts: host-gateway in
+# compose.yml). A server that listens only on 127.0.0.1, like `tools/agent-env serve`, is out of
+# its reach: backend/tests/test_identity_backchannel.py listens on the docker0 address, on
+# BACKCHANNEL_PORT, while it runs, and hands the token to Mailr.
+BACKCHANNEL_PORT = 18099
+BACKCHANNEL = {"mailr-web": f"http://host.docker.internal:{BACKCHANNEL_PORT}/api/v1/auth/oidc/backchannel-logout"}
+
+
+def say(msg: str) -> None:
+    print(f"dev-idp: {msg}", file=sys.stderr)
+
+
+def secret_file() -> dict[str, str]:
+    STATE.mkdir(parents=True, exist_ok=True)
+    os.chmod(STATE, 0o700)
+    f = STATE / "secrets.env"
+    if not f.exists():
+        vals = {k: secrets.token_urlsafe(24) for k in
+                ("LLDAP_JWT_SECRET", "LLDAP_KEY_SEED", "LLDAP_ADMIN_PASSWORD", "KEYCLOAK_ADMIN_PASSWORD")}
+        f.write_text("".join(f"{k}={v}\n" for k, v in vals.items()))
+        os.chmod(f, 0o600)
+    return dict(line.split("=", 1) for line in f.read_text().split() if "=" in line)
+
+
+def users_file() -> dict[str, str]:
+    f = STATE / "users.json"
+    data = json.loads(f.read_text()) if f.exists() else {}
+    for login in USERS:
+        data.setdefault(login, secrets.token_urlsafe(12))
+    data.setdefault("kim", secrets.token_urlsafe(12))
+    data.setdefault("speakr-admin", secrets.token_urlsafe(12))  # Speakr's local admin account  # a Keycloak-only user, email not verified
+    f.write_text(json.dumps(data, indent=1))
+    os.chmod(f, 0o600)
+    return data
+
+
+def compose(*args: str, env: dict[str, str]) -> None:
+    subprocess.run(["docker", "compose", "-f", str(COMPOSE), *args], check=True,
+                   env={**os.environ, "DEV_IDP_STATE": str(STATE), **env})
+
+
+def speakr_env(sec: dict[str, str], pw: dict[str, str]) -> None:
+    """Speakr with SSO through Keycloak and LDAP against lldap: the reference behaviour.
+
+    Groups: speakr-users may sign in, mailr-admins are administrators (over SSO and LDAP alike).
+    Mailr's web client may call the API with its access token and exchange it for a Speakr token.
+    No transcription service: recordings are not processed.
+    """
+    sso = dict(line.split("=", 1) for line in (STATE / "speakr.env").read_text().splitlines() if "=" in line)
+    vals = {
+        "ADMIN_USERNAME": "admin", "ADMIN_EMAIL": f"speakr-admin@{DOMAIN}",
+        "ADMIN_PASSWORD": pw["speakr-admin"],
+        "ENABLE_SSO": "true", "SSO_PROVIDER_NAME": "Keycloak (dev)",
+        "SSO_CLIENT_ID": "speakr", "SSO_CLIENT_SECRET": sso["SSO_CLIENT_SECRET"],
+        "SSO_DISCOVERY_URL": f"http://keycloak:8080/realms/{REALM}/.well-known/openid-configuration",
+        "SSO_EXPECTED_ISSUER": f"{KC}/realms/{REALM}",
+        "SSO_REDIRECT_URI": "http://127.0.0.1:8899/auth/sso/callback",
+        "SSO_SCOPES": "openid email profile groups", "SSO_AUTO_REGISTER": "true",
+        "SSO_ALLOWED_GROUPS": "speakr-users,mailr-admins", "SSO_ADMIN_GROUPS": "mailr-admins",
+        "SSO_API_TOKENS_ENABLED": "true", "SSO_API_ALLOWED_CLIENTS": "mailr-web",
+        "SSO_API_EXCHANGE_CLIENTS": "mailr-web",
+        "LDAP_ENABLED": "true", "LDAP_URL": "ldap://lldap:3890", "LDAP_ALLOW_PLAINTEXT": "true",
+        "LDAP_BIND_DN": f"uid=admin,ou=people,{BASE_DN}", "LDAP_BIND_PASSWORD": sec["LLDAP_ADMIN_PASSWORD"],
+        "LDAP_USER_BASE": f"ou=people,{BASE_DN}", "LDAP_ID_ATTRIBUTE": "entryUUID",
+        "LDAP_NAME_ATTRIBUTE": "cn", "LDAP_USERNAME_ATTRIBUTE": "uid", "LDAP_GROUP_ATTRIBUTE": "memberOf",
+        "LDAP_ALLOWED_GROUPS": "speakr-users;mailr-admins", "LDAP_ADMIN_GROUPS": "mailr-admins",
+        "TRANSCRIPTION_BASE_URL": "http://127.0.0.1:9/v1", "TRANSCRIPTION_API_KEY": "none",
+        "TRANSCRIPTION_MODEL": "none", "TEXT_MODEL_BASE_URL": "http://127.0.0.1:9/v1",
+        "TEXT_MODEL_API_KEY": "none", "TEXT_MODEL_NAME": "none",
+    }
+    f = STATE / "speakr-container.env"
+    f.write_text("".join(f"{k}={v}\n" for k, v in vals.items()))
+    os.chmod(f, 0o600)
+
+
+def http(method: str, url: str, body=None, token: str | None = None, form: bool = False):
+    data, headers = None, {}
+    if body is not None:
+        if form:
+            data = urllib.parse.urlencode(body).encode()
+            headers["Content-Type"] = "application/x-www-form-urlencoded"
+        else:
+            data = json.dumps(body).encode()
+            headers["Content-Type"] = "application/json"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    req = urllib.request.Request(url, data=data, method=method, headers=headers)
+    with urllib.request.urlopen(req, timeout=30) as r:
+        raw = r.read()
+        loc = r.headers.get("Location")
+    if raw:
+        return json.loads(raw)
+    return {"location": loc}
+
+
+def wait(url: str, what: str, seconds: int = 180) -> None:
+    end = time.time() + seconds
+    while time.time() < end:
+        try:
+            urllib.request.urlopen(url, timeout=5)
+            return
+        except (urllib.error.URLError, ConnectionError, OSError):
+            time.sleep(2)
+    sys.exit(f"dev-idp: {what} did not start within {seconds} s")
+
+
+# lldap ------------------------------------------------------------------------------------
+
+def lldap_token(sec: dict[str, str]) -> str:
+    return http("POST", f"{LLDAP}/auth/simple/login",
+                {"username": "admin", "password": sec["LLDAP_ADMIN_PASSWORD"]})["token"]
+
+
+def gql(tok: str, query: str, variables: dict | None = None) -> dict:
+    out = http("POST", f"{LLDAP}/api/graphql", {"query": query, "variables": variables or {}}, tok)
+    if out.get("errors"):
+        raise RuntimeError(out["errors"][0].get("message"))
+    return out["data"]
+
+
+def seed_lldap(sec: dict[str, str], pw: dict[str, str]) -> None:
+    tok = lldap_token(sec)
+    have_users = {u["id"] for u in gql(tok, "{users{id}}")["users"]}
+    groups = {g["displayName"]: g["id"] for g in gql(tok, "{groups{id displayName}}")["groups"]}
+    for g in GROUPS:
+        if g not in groups:
+            groups[g] = gql(tok, "mutation($n:String!){createGroup(name:$n){id}}", {"n": g})["createGroup"]["id"]
+    for login, (name, gs) in USERS.items():
+        first, last = name.split(" ", 1)
+        if login not in have_users:
+            gql(tok, "mutation($u:CreateUserInput!){createUser(user:$u){id}}",
+                {"u": {"id": login, "email": f"{login}@{DOMAIN}", "displayName": name,
+                       "firstName": first, "lastName": last}})
+        # Never let a failure print this command line: it has passwords in it.
+        out = subprocess.run(["docker", "compose", "-f", str(COMPOSE), "exec", "-T", "lldap",
+                              "/app/lldap_set_password", "--base-url", "http://localhost:17170",
+                              "--admin-username", "admin", "--admin-password", sec["LLDAP_ADMIN_PASSWORD"],
+                              "--username", login, "--password", pw[login]],
+                             capture_output=True, text=True,
+                             env={**os.environ, "DEV_IDP_STATE": str(STATE), **sec})
+        if out.returncode:
+            sys.exit(f"dev-idp: setting the password of {login} failed: "
+                     f"{(out.stderr or out.stdout).strip().splitlines()[-1:]}")
+        for g in gs:
+            try:
+                gql(tok, "mutation($u:String!,$g:Int!){addUserToGroup(userId:$u,groupId:$g){ok}}",
+                    {"u": login, "g": groups[g]})
+            except RuntimeError as e:
+                if "already" not in str(e).lower() and "unique" not in str(e).lower():
+                    raise
+    say(f"lldap: {len(USERS)} users, {len(GROUPS)} groups")
+
+
+# Keycloak ---------------------------------------------------------------------------------
+
+def kc_token(sec: dict[str, str]) -> str:
+    return http("POST", f"{KC}/realms/master/protocol/openid-connect/token",
+                {"grant_type": "password", "client_id": "admin-cli", "username": "admin",
+                 "password": sec["KEYCLOAK_ADMIN_PASSWORD"]}, form=True)["access_token"]
+
+
+def kc(tok: str, method: str, path: str, body=None):
+    return http(method, f"{KC}/admin/realms{path}", body, tok)
+
+
+def kc_link(tok: str, path: str) -> None:
+    """A PUT that links a scope: Keycloak answers 409 when the link exists (a repeated `up`)."""
+    try:
+        kc(tok, "PUT", path)
+    except urllib.error.HTTPError as e:
+        if e.code != 409:
+            raise
+
+
+def groups_mapper(id_token: bool) -> dict:
+    return {"name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
+            "config": {"claim.name": "groups", "full.path": "false", "id.token.claim": str(id_token).lower(),
+                       "access.token.claim": "true", "userinfo.token.claim": "true",
+                       "introspection.token.claim": "true"}}
+
+
+def seed_keycloak(sec: dict[str, str], pw: dict[str, str]) -> None:
+    tok = kc_token(sec)
+    realms = {r["realm"] for r in kc(tok, "GET", "")}
+    if REALM not in realms:
+        kc(tok, "POST", "", {"realm": REALM, "enabled": True, "sslRequired": "none",
+                             "registrationAllowed": False, "loginWithEmailAllowed": True})
+    r = f"/{REALM}"
+    realm_id = kc(tok, "GET", r)["id"]
+
+    # The groups scope, a default scope of every client in the realm.
+    scopes = {s["name"]: s for s in kc(tok, "GET", f"{r}/client-scopes")}
+    if "groups" not in scopes:
+        kc(tok, "POST", f"{r}/client-scopes", {"name": "groups", "protocol": "openid-connect",
+                                               "attributes": {"include.in.token.scope": "true"},
+                                               "protocolMappers": [groups_mapper(True)]})
+        scopes = {s["name"]: s for s in kc(tok, "GET", f"{r}/client-scopes")}
+    gid = scopes["groups"]["id"]
+    kc_link(tok, f"{r}/default-default-client-scopes/{gid}")
+
+    # Clients.
+    have = {c["clientId"]: c for c in kc(tok, "GET", f"{r}/clients")}
+    client_secrets = {}
+    for cid, (confidential, redirects) in CLIENTS.items():
+        body = {"clientId": cid, "enabled": True, "protocol": "openid-connect",
+                "publicClient": not confidential, "standardFlowEnabled": True,
+                "directAccessGrantsEnabled": False, "redirectUris": redirects, "webOrigins": ["+"],
+                "attributes": {"pkce.code.challenge.method": "S256",
+                               "post.logout.redirect.uris": "*"}}
+        if cid not in have:
+            kc(tok, "POST", f"{r}/clients", body)
+            have = {c["clientId"]: c for c in kc(tok, "GET", f"{r}/clients")}
+        uuid = have[cid]["id"]
+        kc_link(tok, f"{r}/clients/{uuid}/default-client-scopes/{gid}")
+        if cid in BACKCHANNEL:
+            rep = kc(tok, "GET", f"{r}/clients/{uuid}")
+            rep["frontchannelLogout"] = False
+            rep["attributes"] = {**(rep.get("attributes") or {}), "backchannel.logout.url": BACKCHANNEL[cid],
+                                 "backchannel.logout.session.required": "true",
+                                 "backchannel.logout.revoke.offline.tokens": "false"}
+            kc(tok, "PUT", f"{r}/clients/{uuid}", rep)
+        if confidential:
+            client_secrets[cid] = kc(tok, "GET", f"{r}/clients/{uuid}/client-secret")["value"]
+
+    # User federation from lldap, read only, with the groups mapper.
+    comps = kc(tok, "GET", f"{r}/components?type=org.keycloak.storage.UserStorageProvider")
+    fed = next((c for c in comps if c["name"] == "lldap"), None)
+    if fed is None:
+        cfg = {"enabled": ["true"], "vendor": ["other"], "connectionUrl": ["ldap://lldap:3890"],
+               "bindDn": [f"uid=admin,ou=people,{BASE_DN}"], "bindCredential": [sec["LLDAP_ADMIN_PASSWORD"]],
+               "usersDn": [f"ou=people,{BASE_DN}"], "usernameLDAPAttribute": ["uid"],
+               "rdnLDAPAttribute": ["uid"], "uuidLDAPAttribute": ["entryUUID"],
+               "userObjectClasses": ["person"], "editMode": ["READ_ONLY"], "searchScope": ["1"],
+               "authType": ["simple"], "trustEmail": ["true"], "importEnabled": ["true"],
+               "syncRegistrations": ["false"], "pagination": ["false"], "fullSyncPeriod": ["-1"],
+               "changedSyncPeriod": ["-1"], "cachePolicy": ["NO_CACHE"]}
+        kc(tok, "POST", f"{r}/components", {"name": "lldap", "providerId": "ldap", "parentId": realm_id,
+                                            "providerType": "org.keycloak.storage.UserStorageProvider",
+                                            "config": cfg})
+        comps = kc(tok, "GET", f"{r}/components?type=org.keycloak.storage.UserStorageProvider")
+        fed = next(c for c in comps if c["name"] == "lldap")
+    mappers = kc(tok, "GET", f"{r}/components?parent={fed['id']}")
+    # Keycloak's "first name" mapper reads cn for a vendor "other", so given_name was the whole
+    # display name ("Ada Admin Admin" as name). lldap keeps the first name in givenName.
+    first = next((m for m in mappers if m["name"] == "first name"), None)
+    if first is not None and first["config"].get("ldap.attribute") != ["givenName"]:
+        first["config"]["ldap.attribute"] = ["givenName"]
+        kc(tok, "PUT", f"{r}/components/{first['id']}", first)
+    gm = next((m for m in mappers if m["name"] == "groups"), None)
+    if gm is None:
+        kc(tok, "POST", f"{r}/components", {
+            "name": "groups", "providerId": "group-ldap-mapper", "parentId": fed["id"],
+            "providerType": "org.keycloak.storage.ldap.mappers.LDAPStorageMapper",
+            "config": {"groups.dn": [f"ou=groups,{BASE_DN}"], "group.name.ldap.attribute": ["cn"],
+                       "group.object.classes": ["groupOfUniqueNames"], "membership.ldap.attribute": ["member"],
+                       "membership.attribute.type": ["DN"], "membership.user.ldap.attribute": ["uid"],
+                       "mode": ["READ_ONLY"], "user.roles.retrieve.strategy": ["LOAD_GROUPS_BY_MEMBER_ATTRIBUTE"],
+                       "preserve.group.inheritance": ["false"], "ignore.missing.groups": ["false"],
+                       "drop.non.existing.groups.during.sync": ["false"], "groups.path": ["/"],
+                       "memberof.ldap.attribute": ["memberOf"]}})
+        gm = next(m for m in kc(tok, "GET", f"{r}/components?parent={fed['id']}") if m["name"] == "groups")
+    kc(tok, "POST", f"{r}/user-storage/{fed['id']}/sync?action=triggerFullSync")
+    kc(tok, "POST", f"{r}/user-storage/{fed['id']}/mappers/{gm['id']}/sync?direction=fedToKeycloak")
+
+    # kim: a Keycloak-only account whose address is not verified (for the link-refusal cases).
+    if not kc(tok, "GET", f"{r}/users?username=kim&exact=true"):
+        kc(tok, "POST", f"{r}/users", {"username": "kim", "enabled": True, "email": f"kim@{DOMAIN}",
+                                       "emailVerified": False, "firstName": "Kim", "lastName": "Unverified",
+                                       "credentials": [{"type": "password", "value": pw["kim"],
+                                                        "temporary": False}]})
+
+    issuer = f"{KC}/realms/{REALM}"
+    (STATE / "mailr.env").write_text(
+        f"MAILR_OIDC_ISSUER={issuer}\nMAILR_OIDC_CLIENT_ID=mailr-web\n"
+        f"MAILR_OIDC_CLIENT_SECRET={client_secrets['mailr-web']}\nMAILR_OIDC_NAME=Keycloak (dev)\n"
+        "MAILR_OIDC_SCOPES=openid email profile groups\nMAILR_OIDC_NATIVE_CLIENT_ID=mailr-native\n")
+    (STATE / "speakr.env").write_text(
+        f"SSO_DISCOVERY_URL={issuer}/.well-known/openid-configuration\nSSO_CLIENT_ID=speakr\n"
+        f"SSO_CLIENT_SECRET={client_secrets['speakr']}\nSSO_PROVIDER_NAME=Keycloak (dev)\n"
+        "SSO_SCOPES=openid email profile groups\n")
+    for f in ("mailr.env", "speakr.env"):
+        os.chmod(STATE / f, 0o600)
+    say(f"keycloak: realm {REALM}, issuer {issuer}, clients {', '.join(CLIENTS)}")
+
+
+def set_groups_claim(sec: dict[str, str], mode: str) -> None:
+    if mode not in ("idtoken", "userinfo"):
+        sys.exit("dev-idp: groups-claim idtoken|userinfo")
+    tok = kc_token(sec)
+    r = f"/{REALM}"
+    scope = next(s for s in kc(tok, "GET", f"{r}/client-scopes") if s["name"] == "groups")
+    m = next(m for m in kc(tok, "GET", f"{r}/client-scopes/{scope['id']}/protocol-mappers/models")
+             if m["name"] == "groups")
+    m["config"]["id.token.claim"] = "true" if mode == "idtoken" else "false"
+    kc(tok, "PUT", f"{r}/client-scopes/{scope['id']}/protocol-mappers/models/{m['id']}", m)
+    say(f"groups claim: {'ID token, access token and userinfo' if mode == 'idtoken' else 'access token and userinfo only'}")
+
+
+def status(sec: dict[str, str]) -> None:
+    subprocess.run(["docker", "compose", "-f", str(COMPOSE), "--profile", "speakr", "ps",
+                    "--format", "{{.Service}} {{.State}}"], env={**os.environ, "DEV_IDP_STATE": str(STATE), **sec})
+    try:
+        tok = lldap_token(sec)
+        for u in gql(tok, "{users{id email groups{displayName}}}")["users"]:
+            print(f"  {u['id']:6} {u['email']:22} {', '.join(g['displayName'] for g in u['groups'])}")
+    except Exception as e:  # noqa: BLE001
+        say(f"lldap not reachable: {e}")
+    print(f"  secrets and logins: {STATE}/ (users.json, mailr.env, speakr.env)")
+
+
+def main() -> None:
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "up"
+    sec = secret_file()
+    if cmd == "up":
+        pw = users_file()
+        compose("up", "-d", env=sec)
+        wait(f"{LLDAP}/health", "lldap")
+        seed_lldap(sec, pw)
+        wait(f"{KC}/realms/master", "keycloak", 300)
+        seed_keycloak(sec, pw)
+    elif cmd == "speakr":
+        pw = users_file()
+        speakr_env(sec, pw)
+        compose("--profile", "speakr", "up", "-d", "speakr", env=sec)
+        wait("http://127.0.0.1:8899/", "speakr", 300)
+        say("speakr: http://127.0.0.1:8899 (SSO and LDAP; admin login in users.json as speakr-admin)")
+    elif cmd == "groups-claim":
+        set_groups_claim(sec, sys.argv[2] if len(sys.argv) > 2 else "")
+    elif cmd == "status":
+        status(sec)
+    elif cmd == "stop":
+        compose("--profile", "speakr", "stop", env=sec)
+    elif cmd == "reset":
+        compose("--profile", "speakr", "down", "-v", env=sec)
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

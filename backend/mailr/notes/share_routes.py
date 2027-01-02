@@ -50,8 +50,11 @@ async def _done(db: AsyncSession, p: Principal, action: str, target: str, inputs
 # ACT note.share_notices @api
 @router.get("/notes/share-notices")
 async def share_notices(p: Principal = Depends(session_user), db: AsyncSession = Depends(get_db)):
-    """Notes and tables people shared with the caller since the last dismissal."""
-    return {"notices": await sharing.notices(db, p.user_id)}
+    """Notes and tables people shared with the caller since the last dismissal (only those the
+    caller still sees; the others' notices are dropped here)."""
+    out = await sharing.notices(db, p.user_id)
+    await db.commit()
+    return {"notices": out}
 
 
 @router.delete("/notes/share-notices")

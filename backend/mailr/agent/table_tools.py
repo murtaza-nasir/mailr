@@ -490,8 +490,12 @@ async def table_history(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
     action = args.get("action") or "table"
     need = "view" if action in ("table", "row", "deleted_rows") else "edit"
     t = await find_table(ctx, args.get("table"), need=need)
+    # A view-only sharee's history starts at the share, as in the app (notes/acl.history_since).
+    from mailr.tables import access as taccess
+
+    since = await taccess.history_since(ctx.db, ctx.p.user, t)
     if action == "table":
-        h = await history.table_history(ctx.db, t, limit=20)
+        h = await history.table_history(ctx.db, t, limit=20, since=since)
         sessions = [{"start": s["start"], "who": s["who"], "summary": _u(s["summary"]), "count": s["count"],
                      "from_seq": s["from_seq"], "to_seq": s["to_seq"],
                      "changes": _u([{"seq": c["seq"], "at": c["at"], "summary": c["summary"], "row_id": c.get("row")}
@@ -501,7 +505,7 @@ async def table_history(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
         rid = args.get("row_id") or next(iter(_screen_rows(ctx, t)), None)
         if not rid:
             raise ToolError("'row_id' is required")
-        h = await history.row_history(ctx.db, t, rid)
+        h = await history.row_history(ctx.db, t, rid, since=since)
         cols = core.cols_map(await core.columns_of(ctx.db, t, deleted=True))
         vals = {(cols[k].name if k in cols else k): [{"text": v["text"], "at": v["at"], "who": v["who"], "seq": v["seq"]}
                                                      for v in vs[:10]] for k, vs in h["values"].items()}
@@ -510,7 +514,7 @@ async def table_history(ctx: ToolCtx, args: dict[str, Any]) -> ToolResult:
                                           for c in h["changes"][:30]]), "earlier_values": _u(vals)},
                           sensitive=bool(t.local_only))
     if action == "deleted_rows":
-        d = await actions.deleted_rows(ctx.db, ctx.p.user, t)
+        d = await actions.deleted_rows(ctx.db, ctx.p.user, t, since=since)
         return ToolResult({"id": t.pid, "total": d["total"],
                            "rows": _u([{"row_id": r["id"], "title": r["title"], "deleted_at": r["deleted_at"],
                                         "deleted_by": (r["deleted_by"] or {}).get("name")} for r in d["rows"][:100]])},

@@ -18,7 +18,7 @@ from sqlalchemy import and_, delete, func, insert, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import defer
 
-from mailr.calendar import expand, ical, phonecal, shared_busy, sync_errors
+from mailr.calendar import expand, ical, phonecal, private_events, shared_busy, sync_errors
 from mailr.calendar import tz as tzmod
 from mailr.calendar.describe import calendar_name
 from mailr.config import get_settings
@@ -88,6 +88,40 @@ async def my_addresses(db: AsyncSession, user_id: int) -> set[str]:
     user = await db.get(User, user_id)
     rows = (await db.execute(select(Identity.email).where(Identity.user_id == user_id))).scalars()
     return {e.lower() for e in rows if e} | ({user.email.lower()} if user is not None else set())
+
+
+async def acting_owner_id(db: AsyncSession, coll: CalCollection) -> int | None:
+    """The owner of a calendar another person shares with the user at Edit (or Share), on the
+    user's built-in account; None for the user's own calendars, group calendars, read-only shares
+    and other accounts. On such a calendar the owner organizes the events with guests and the user
+    acts for them (calendar/organizer.py, "Acting for the owner")."""
+    from mailr.calendar import groups
+
+    if coll is None or coll.read_only:
+        return None
+    conn = await db.get(Connector, coll.connector_id)
+    if conn is None or not conn.builtin or conn.kind != "caldav":
+        return None
+    entry = ((((conn.state or {}).get("caldav") or {}).get("shared_in") or {}).get(groups.path_of(coll.href))
+             or {})
+    if entry.get("group_calendar_id") or not entry.get("owner_id"):
+        return None
+    if (entry.get("level") or "view") not in ("edit", "share"):
+        return None
+    oid = int(entry["owner_id"])
+    return None if oid == coll.user_id else oid
+
+
+async def organizing_addresses(db: AsyncSession, coll: CalCollection, me: set[str]) -> set[str]:
+    """The addresses that make the user an event's organizer in `coll`: their own, plus the owner's
+    on a calendar shared with them at Edit (`acting_owner_id`)."""
+    oid = await acting_owner_id(db, coll)
+    if oid is None:
+        return me
+    cache = db.info.setdefault("mailr_owner_addresses", {})
+    if oid not in cache:
+        cache[oid] = await my_addresses(db, oid)
+    return me | cache[oid]
 
 
 async def collections_of(db: AsyncSession, connector_ids: list[int], *, include_deleted: bool = False
@@ -173,11 +207,13 @@ MIRROR_FIELDS = ("kind", "uid", "summary", "description", "location", "status", 
               "attendee_count", "sequence", "dtstamp", "last_modified", "created", "alarms", "no_reminder")
 
 
-def _apply_fields(obj: CalObject, f: dict[str, Any], me: set[str]) -> None:
+def _apply_fields(obj: CalObject, f: dict[str, Any], me: set[str], organizing: set[str] | None = None) -> None:
+    """`organizing`: the addresses that make the user the organizer (organizing_addresses), when
+    more than `me`."""
     for k in MIRROR_FIELDS:
         if k in f:
             setattr(obj, k, f[k])
-    obj.is_organizer = bool(obj.organizer) and obj.organizer.lower() in me
+    obj.is_organizer = bool(obj.organizer) and obj.organizer.lower() in (organizing or me)
     mine = next((a for a in obj.attendees or [] if a["email"].lower() in me), None)
     obj.my_partstat = mine["partstat"] if mine else None
     obj.tags_text = " ".join(obj.categories or [])
@@ -235,13 +271,19 @@ async def upsert_object(db: AsyncSession, coll: CalCollection, href: str, etag: 
             return None
     if parsed.kind not in ("event", "task"):
         return None
+    if parsed.kind == "event" and private_events.has_private(parsed.cal) and await private_events.foreign(db, coll):
+        # Someone else's private event: only a block reaches this user (calendar/private_events.py).
+        label = private_events.label_for(await db.get(User, coll.user_id))
+        if private_events.redact_calendar(parsed.cal, label):
+            ics = ical.serialize(parsed.cal)
+            parsed = ical.parse_resource(ics, user_tz)
     now = datetime.now(UTC)
     obj = existing
     if obj is None:
         obj = CalObject(user_id=coll.user_id, connector_id=coll.connector_id, collection_id=coll.id, href=href,
                         kind=parsed.kind)
         db.add(obj)
-    _apply_fields(obj, parsed.fields, me)
+    _apply_fields(obj, parsed.fields, me, await organizing_addresses(db, coll, me))
     obj.etag, obj.ics, obj.deleted_at, obj.fetched_at, obj.updated_at = etag, ics, None, now, now
     obj.rev = _next_rev()
     _mark_written(db)
@@ -300,6 +342,7 @@ async def upsert_many(db: AsyncSession, coll: CalCollection, items: list[tuple[s
     todo = [(h, e, ics) for h, e, ics in items
             if not (h in known and known[h][2] is None and e and known[h][1] == e)]
     lo, hi = expand.expansion_window(False)
+    organizing = await organizing_addresses(db, coll, me)
     written: list[int] = []
     plan_ctx = None
     for k in range(0, len(todo), UPSERT_CHUNK):
@@ -315,7 +358,7 @@ async def upsert_many(db: AsyncSession, coll: CalCollection, items: list[tuple[s
             # written here equals one upsert_object writes, new or not.
             obj = CalObject(user_id=coll.user_id, connector_id=coll.connector_id, collection_id=coll.id,
                             href=href, kind=parsed.kind)
-            _apply_fields(obj, parsed.fields, me)
+            _apply_fields(obj, parsed.fields, me, organizing)
             obj.etag, obj.ics, obj.deleted_at, obj.fetched_at, obj.updated_at = etag, ics, None, now, now
             obj.rev = rev
             expand.set_range(obj, [], lo, hi, False, parsed.fields)
@@ -541,7 +584,7 @@ def event_out(obj: CalObject, coll: CalCollection | None, user_tz: tzinfo, *, lo
         "description": desc if full_description else desc[:LIST_DESCRIPTION_MAX],
         "start": start, "end": end, "all_day": obj.all_day, "tz": _zone_out(obj, user_tz), "end_tz": tzmod.iana(obj.end_tzid),
         "status": obj.status or "", "transparent": (obj.transp or "").upper() == "TRANSPARENT",
-        "class": obj.class_ or "", "color": obj.color, "calendar_color": coll.color if coll else None,
+        "class": "PRIVATE" if private_events.hidden(obj) else obj.class_ or "", "color": obj.color, "calendar_color": coll.color if coll else None,
         "categories": list(obj.categories or []), "url": obj.url, "sequence": obj.sequence or 0, "etag": obj.etag,
         "recurring": obj.recurring, "is_override": False, "rrule": obj.rrule,
         "organizer": obj.organizer, "organizer_name": obj.organizer_name or "",
@@ -559,6 +602,9 @@ def event_out(obj: CalObject, coll: CalCollection | None, user_tz: tzinfo, *, lo
         # A busy time of a calendar shared with this user as free/busy only (calendar/shared_busy.py):
         # read-only, times only.
         "shared_busy": bool(coll is not None and coll.read_only and shared_busy.is_block(obj.uid)),
+        # Someone else's private event (calendar/private_events.py): a block with its times only,
+        # which this user cannot change.
+        "private_busy": private_events.hidden(obj),
     }
 
 
@@ -610,7 +656,8 @@ def instance_out(obj: CalObject, coll: CalCollection | None, user_tz: tzinfo, *,
                 e[k] = ov[k]
         e["description"] = (ov.get("description") or "")[:LIST_DESCRIPTION_MAX]
         e["transparent"] = (ov.get("transp") or "").upper() == "TRANSPARENT"
-        e["class"] = ov.get("class_") or ""
+        e["private_busy"] = ov.get("class_") == private_events.HIDDEN
+        e["class"] = "PRIVATE" if e["private_busy"] else ov.get("class_") or ""
         e["categories"] = ov.get("categories") or []
         e["sequence"] = ov.get("sequence") or 0
         e["attendee_list"] = ov.get("attendees") or []

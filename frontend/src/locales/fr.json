@@ -43,6 +43,7 @@
       "anAgentIsWaitingFor": "Une demande d'agent attend une approbation.",
       "anAgentMessageIsWaiting": "Un message d'agent attend une approbation.",
       "anApprovedAgentActionFailed": "Une action d’agent approuvée a échoué. Son résultat est dans À traiter → Historique des approbations.",
+      "noLongerSharedWithYou": "« {{name}} » n’est plus partagé avec vous",
       "openOutbox": "Ouvrir la Boîte d'envoi",
       "stoppedSharingWithYou": "{{string}} a cessé de partager « {{string2}} » avec vous",
       "theOwner": "Le propriétaire",
@@ -299,7 +300,9 @@
       "securedBy": "· sécurisé par {{oidcName}}",
       "signInToGetTo": "Connectez-vous à votre messagerie, votre agenda et vos tâches.",
       "welcomeBack": "Bon retour",
+      "emailOrUsername": "E-mail ou nom d'utilisateur",
       "wrongEmailOrPassword": "E-mail ou mot de passe incorrect.",
+      "wrongLoginOrPassword": "Nom d'utilisateur ou mot de passe incorrect.",
       "singleSignOn": "authentification unique",
       "ssoErrors": {
         "failed": "L'authentification unique a échoué. Réessayez.",
@@ -312,6 +315,10 @@
         "signupUnverified": "Ce compte Mailr a été créé par inscription et son adresse n'a jamais été vérifiée. Demandez à un administrateur de l'associer.",
         "linkedElsewhere": "Ce compte Mailr est associé à une autre connexion.",
         "accountDisabled": "Ce compte est désactivé. Contactez un administrateur.",
+        "groupNotAllowed": "Votre fournisseur de connexion ne vous place dans aucun groupe autorisé à utiliser Mailr. Contactez un administrateur.",
+        "groupsOverage": "Votre fournisseur de connexion n'a envoyé aucune liste de groupes, car vous êtes dans trop de groupes. Contactez un administrateur.",
+        "groupsUnavailable": "Vos groupes n'ont pas pu être lus auprès du fournisseur de connexion. Réessayez.",
+        "domainNotAllowed": "La connexion ne crée pas de compte pour ce domaine d'e-mail. Contactez un administrateur.",
         "notConfigured": "L'authentification unique n'est pas configurée sur ce serveur."
       }
     }
@@ -431,6 +438,8 @@
       "noteToTheOrganizer": "Note à l'organisateur",
       "optional": "Facultatif",
       "organizer": "Organisateur",
+      "privateEvent": "Événement privé",
+      "privateNote": "Un événement privé. Seul le propriétaire de l'agenda en voit les détails.",
       "recolour": "Recolorer",
       "reminder": "Rappel : {{detail}}",
       "remindersChanged": "Rappels modifiés",
@@ -4258,6 +4267,7 @@
         "deniedAlsoDeniedOtherRequests_other": "Refusé. {{count}} autres demandes également refusées.",
         "deny": "Refuser",
         "due": "Échéance : {{when}}",
+        "forwardOf": "Transfert de « {{subject}} »",
         "fromNowOnLetWithout": "Désormais, autoriser {{actorName}} à <b>{{verb}}</b>{{value}} sans demander. Vous pouvez modifier ce choix dans Paramètres → Agents et API → Autorisations.{{value2}}",
         "hideDetails": "Masquer les détails",
         "inThisCalendar": "dans cet agenda",
@@ -4270,6 +4280,7 @@
         "moveMailToTrash": "déplacer les e-mails vers la Corbeille",
         "moveNotesToTrashAnd": "déplacer les notes vers la Corbeille et effacer les éléments cochés",
         "remoteImages": "Images distantes",
+        "replyTo": "Réponse à « {{subject}} »",
         "reportSpam": "signaler comme spam",
         "sendBusyTimesFromPhoneCalendars": "envoyer les créneaux occupés des agendas du téléphone",
         "sendEmail": "envoyer un e-mail",
@@ -6294,6 +6305,7 @@
       "resyncTitle": "Resynchroniser {{name}} depuis le début ?",
       "resyncBody": "Mailr parcourt à nouveau toute la boîte. Les e-mails déjà présents sont ignorés, mais une grande boîte peut prendre des heures.",
       "noPasswordHere": "Ce compte se connecte via le fournisseur d'identité. Son mot de passe se change là-bas.",
+      "passwordInDirectory": "Ce compte se connecte avec le mot de passe de l'annuaire. Il se modifie dans l'annuaire.",
       "signOutEverywhereDesc": "Pour un téléphone perdu ou un mot de passe connu de quelqu'un d'autre : tous les autres appareils, jetons et mots de passe d'application cessent de fonctionner."
     },
     "addAccountWizard": {
@@ -6439,6 +6451,10 @@
       "reset": "Réinitialiser",
       "resetPassword": "Réinitialiser le mot de passe",
       "resetPasswordFor": "Réinitialiser le mot de passe pour {{email}}",
+      "unlinkSso": "Dissocier l'authentification unique",
+      "unlinkSsoTitle": "Dissocier l'authentification unique de {{who}} ?",
+      "unlinkSsoBody": "Le compte est déconnecté partout. Ses e-mails, ses jetons d'API et ses groupes sont conservés. La prochaine connexion unique avec la même adresse e-mail vérifiée associe de nouveau le compte, par exemple après que la personne a été supprimée puis recréée dans l'annuaire.",
+      "ssoUnlinked": "Authentification unique dissociée de {{who}}",
       "role": "Rôle",
       "roleOf": "Rôle de {{email}}",
       "sameAsDefault": "Identique à la valeur par défaut",
@@ -6507,8 +6523,9 @@
       "makeAdminBody": "Les admins gèrent tous les utilisateurs, les stratégies d'accès et les paramètres du serveur.",
       "makeAdmin": "Faire admin",
       "turnOffSignInTitle": "Désactiver la connexion de {{who}} ?",
-      "turnOffSignInBody": "La personne est déconnectée sur tous les appareils et ses jetons API sont révoqués. Ses e-mails et ses agendas sont conservés, et la connexion peut être réactivée.",
-      "turnOffSignIn": "Désactiver la connexion"
+      "turnOffSignInBody": "La personne est déconnectée sur tous ses appareils. Ses jetons d'API et mots de passe d'application ne fonctionnent pas tant que la connexion est désactivée, et fonctionnent de nouveau quand elle est réactivée. Ses e-mails et agendas sont conservés.",
+      "turnOffSignIn": "Désactiver la connexion",
+      "turnedOffAutomatically": "Désactivé par l'annuaire ou le fournisseur de connexion"
     },
     "agentsTab": {
       "accounts": "Comptes",
@@ -8578,7 +8595,8 @@
         "failed": "Impossible de connecter Speakr via l'authentification unique. Collez plutôt un jeton d'API.",
         "linkRequired": "Un compte Speakr associé à votre adresse e-mail existe déjà. Connectez-vous une fois à Speakr via l'authentification unique pour le lier, puis réessayez.",
         "registrationClosed": "Vous n'avez pas encore de compte Speakr. Connectez-vous une fois à Speakr via l'authentification unique, puis réessayez.",
-        "refusedByPolicy": "Les règles d'inscription de ce serveur Speakr n'autorisent pas ce compte (son domaine d'e-mail ou un e-mail non vérifié). Contactez son administrateur ou collez un jeton."
+        "refusedByPolicy": "Les règles d'inscription de ce serveur Speakr n'autorisent pas ce compte (son domaine d'e-mail ou un e-mail non vérifié). Contactez son administrateur ou collez un jeton.",
+        "groupNotAllowed": "Vous n'êtes pas dans un groupe autorisé à utiliser ce serveur Speakr, ou dans un groupe autorisé à utiliser Mailr. Contactez l'administrateur."
       },
       "auto": {
         "notice": "Speakr sur {{url}} a été connecté lors de la connexion. Pour arrêter cela, supprimez le compte ci-dessous.",

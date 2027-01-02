@@ -93,6 +93,55 @@ class Settings(BaseSettings):
     # mailbox). oidc_auto_create_group limits auto-creation to members of one IdP group.
     oidc_auto_create: bool = False
     oidc_auto_create_group: str = ""
+    # Groups and accounts from the provider (core/idp.py; Speakr's SSO_* settings of the same names).
+    # The claim with the groups: an exact name, else a dotted path (realm_access.roles).
+    oidc_groups_claim: str = "groups"
+    # Comma lists. Allowed: every single sign-on needs one of them. Admin: the role follows them
+    # (with oidc_admin_group, the older name). Domains: email domains auto-create accepts.
+    oidc_allowed_groups: str = ""
+    oidc_admin_groups: str = ""
+    oidc_allowed_domains: str = ""
+    # Link an account that is linked to another subject by its verified address (a move to another
+    # provider, or directory users deleted and created again). Temporary; a warning at start.
+    oidc_relink_by_email: bool = False
+    # A browser session opened through single sign-on ends after this many hours, and the person
+    # signs in through the provider again (its groups and rules apply again). Phone app sessions
+    # (sessions.sso_native) keep MAILR_SESSION_DAYS. 0 = no limit.
+    oidc_max_session_hours: int = 12
+    # The provider check (core/oidc_check.py): every this many minutes the refresh token of each
+    # account joined to single sign-on is used; an account the provider no longer knows or lets
+    # in is turned off, and its groups follow. Needs offline_access in MAILR_OIDC_SCOPES. 0 = off.
+    oidc_check_minutes: int = 60
+    # LDAP sign-in (core/ldap.py, site/docs/admin/ldap.md): the password typed at the sign-in page,
+    # in the phone apps and the Notes app is checked against the directory when it is not the
+    # account's local one. The names follow Speakr's LDAP_* settings.
+    ldap_enabled: bool = False
+    ldap_url: str = ""  # ldaps://host[:port] or ldap://host[:port]
+    ldap_start_tls: bool = False
+    ldap_tls_verify: bool = True
+    ldap_ca_cert_path: str = ""
+    ldap_allow_plaintext: bool = False  # ldap:// without StartTLS: passwords in clear text
+    ldap_bind_dn: str = ""
+    ldap_bind_password: str = ""
+    ldap_user_base: str = ""
+    ldap_user_filter: str = "(|(uid={login})(mail={login}))"
+    ldap_id_attribute: str = "entryUUID"  # objectGUID for Active Directory
+    ldap_email_attribute: str = "mail"
+    ldap_name_attribute: str = "cn"
+    ldap_username_attribute: str = "uid"
+    ldap_group_attribute: str = "memberOf"
+    ldap_group_base: str = ""
+    # Separated by semicolons or line breaks (a DN has commas): a group's DN or its CN.
+    ldap_allowed_groups: str = ""
+    ldap_admin_groups: str = ""
+    ldap_nested_groups: bool = False  # Active Directory's LDAP_MATCHING_RULE_IN_CHAIN
+    ldap_auto_register: bool = False
+    ldap_link_by_email: bool = False
+    ldap_timeout: int = 10
+    # The directory check (core/ldap.sync): every this many minutes the entries of directory
+    # accounts are read again; groups follow, and an account whose entry is gone or outside
+    # MAILR_LDAP_ALLOWED_GROUPS is turned off. 0 = never.
+    ldap_sync_minutes: int = 60
     # Hosts besides the issuer's own that the sign-in picture (the `picture` claim) may be fetched
     # from, comma-separated (core/account_picture.py), e.g. lh3.googleusercontent.com for Google.
     # They must be public. Empty = only the issuer's host.

@@ -588,13 +588,22 @@ async def _stop(cid: int) -> None:
         r.task.cancel()
 
 
+async def _wanted(db) -> tuple[list[Connector], dict[int, Connector]]:
+    """The mail accounts, and those that should run: enabled, of a user who is on. A mail account
+    of an account that is turned off (core/account_state.py) pauses with it and syncs again when
+    it is on; its own status is left as it was."""
+    rows = list((await db.execute(select(Connector).where(Connector.kind.in_(MAIL_KINDS & set(REGISTRY))))).scalars())
+    off = set((await db.execute(select(User.id).where(
+        User.id.in_({c.user_id for c in rows}), User.disabled.is_(True)))).scalars()) if rows else set()
+    return rows, {c.id: c for c in rows if c.enabled and c.user_id not in off}
+
+
 async def supervise() -> None:
     _load_all()
     while True:
         try:
             async with session_scope() as db:
-                rows = (await db.execute(select(Connector).where(Connector.kind.in_(MAIL_KINDS & set(REGISTRY))))).scalars().all()
-                want = {c.id: c for c in rows if c.enabled}
+                rows, want = await _wanted(db)
                 paused = [c.id for c in rows if not c.enabled and c.status != "paused"]
                 if paused:
                     await db.execute(update(Connector).where(Connector.id.in_(paused))

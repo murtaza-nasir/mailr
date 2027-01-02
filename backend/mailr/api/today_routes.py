@@ -93,7 +93,7 @@ async def today(day: str | None = Query(None, alias="date"), p: Principal = Depe
     from mailr.calendar import client as cal
     from mailr.calendar import mirror, planner, todo
     from mailr.calendar import tz as tzmod
-    from mailr.calendar.routes import _my_addresses, _with_my_status
+    from mailr.calendar.routes import with_my_status
 
     zone = await tzmod.user_zone(db, p.user_id)
     now = datetime.now(UTC)
@@ -113,8 +113,7 @@ async def today(day: str | None = Query(None, alias="date"), p: Principal = Depe
     events: list[dict[str, Any]] = []
     if connected:
         try:
-            evs = _with_my_status(await cal.agenda(db, p.user_id, start, end, p=p, synced=True),
-                                  await _my_addresses(db, p))
+            evs = await with_my_status(db, p, await cal.agenda(db, p.user_id, start, end, p=p, synced=True))
             for e in evs:
                 if (e.get("status") or "").upper() == "CANCELLED" or (e.get("my_status") or "").upper() == "DECLINED":
                     continue

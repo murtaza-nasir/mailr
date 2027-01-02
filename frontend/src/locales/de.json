@@ -43,6 +43,7 @@
       "anAgentIsWaitingFor": "Eine Agent-Anfrage wartet auf Freigabe.",
       "anAgentMessageIsWaiting": "Eine Nachricht eines Agenten wartet auf Freigabe.",
       "anApprovedAgentActionFailed": "Eine freigegebene Agent-Aktion ist fehlgeschlagen. Das Ergebnis steht unter Ausstehend → Freigabeverlauf.",
+      "noLongerSharedWithYou": "„{{name}}“ wird nicht mehr mit dir geteilt",
       "openOutbox": "Postausgang öffnen",
       "stoppedSharingWithYou": "{{string}} hat das Teilen von „{{string2}}“ mit dir beendet",
       "theOwner": "Der Besitzer",
@@ -299,7 +300,9 @@
       "securedBy": "· gesichert durch {{oidcName}}",
       "signInToGetTo": "Melde dich an, um auf deine E-Mails, den Kalender und die Aufgaben zuzugreifen.",
       "welcomeBack": "Willkommen zurück",
+      "emailOrUsername": "E-Mail oder Benutzername",
       "wrongEmailOrPassword": "E-Mail-Adresse oder Passwort falsch.",
+      "wrongLoginOrPassword": "Falscher Benutzername oder falsches Passwort.",
       "singleSignOn": "Single Sign-On",
       "ssoErrors": {
         "failed": "Single Sign-On ist fehlgeschlagen. Versuche es erneut.",
@@ -312,6 +315,10 @@
         "signupUnverified": "Dieses Mailr-Konto wurde per Registrierung erstellt, und seine Adresse wurde nie bestätigt. Bitte einen Administrator, es zu verknüpfen.",
         "linkedElsewhere": "Dieses Mailr-Konto ist mit einer anderen Anmeldung verknüpft.",
         "accountDisabled": "Dieses Konto ist deaktiviert. Wende dich an einen Administrator.",
+        "groupNotAllowed": "Dein Anmeldedienst führt dich in keiner Gruppe, die Mailr nutzen darf. Frage einen Administrator.",
+        "groupsOverage": "Dein Anmeldedienst hat keine Gruppenliste gesendet, weil du in zu vielen Gruppen bist. Frage einen Administrator.",
+        "groupsUnavailable": "Deine Gruppen konnten nicht vom Anmeldedienst gelesen werden. Versuche es erneut.",
+        "domainNotAllowed": "Für diese E-Mail-Domain legt die Anmeldung keine Konten an. Frage einen Administrator.",
         "notConfigured": "Single Sign-On ist auf diesem Server nicht eingerichtet."
       }
     }
@@ -431,6 +438,8 @@
       "noteToTheOrganizer": "Notiz an den Organisator",
       "optional": "Optional",
       "organizer": "Organisator",
+      "privateEvent": "Privater Termin",
+      "privateNote": "Ein privater Termin. Nur der Besitzer des Kalenders sieht die Details.",
       "recolour": "Farbe ändern",
       "reminder": "Erinnerung: {{detail}}",
       "remindersChanged": "Erinnerungen geändert",
@@ -4258,6 +4267,7 @@
         "deniedAlsoDeniedOtherRequests_other": "Abgelehnt. {{count}} weitere Anfragen ebenfalls abgelehnt.",
         "deny": "Ablehnen",
         "due": "Fällig {{when}}",
+        "forwardOf": "Weiterleitung von „{{subject}}“",
         "fromNowOnLetWithout": "Lass {{actorName}} ab jetzt <b>{{verb}}</b>{{value}} ohne Nachfrage. Du kannst dies unter Einstellungen → Agenten & API → Berechtigungen ändern.{{value2}}",
         "hideDetails": "Details ausblenden",
         "inThisCalendar": "in diesem Kalender",
@@ -4270,6 +4280,7 @@
         "moveMailToTrash": "E-Mails in den Papierkorb verschieben",
         "moveNotesToTrashAnd": "Notizen in den Papierkorb verschieben und erledigte Elemente entfernen",
         "remoteImages": "Externe Bilder",
+        "replyTo": "Antwort auf „{{subject}}“",
         "reportSpam": "Als Spam melden",
         "sendBusyTimesFromPhoneCalendars": "belegte Zeiten aus Telefonkalendern senden",
         "sendEmail": "E-Mail senden",
@@ -6294,6 +6305,7 @@
       "resyncTitle": "{{name}} komplett neu synchronisieren?",
       "resyncBody": "Mailr durchsucht das ganze Postfach erneut. Bereits vorhandene E-Mails werden übersprungen, aber ein großes Postfach kann Stunden dauern.",
       "noPasswordHere": "Dieses Konto meldet sich über den Identitätsanbieter an. Das Passwort wird dort geändert.",
+      "passwordInDirectory": "Dieses Konto meldet sich mit dem Verzeichnispasswort an. Es wird im Verzeichnis geändert.",
       "signOutEverywhereDesc": "Bei einem verlorenen Telefon oder einem Passwort, das jemand anderes kennt: Alle anderen Geräte, Token und App-Passwörter funktionieren nicht mehr."
     },
     "addAccountWizard": {
@@ -6439,6 +6451,10 @@
       "reset": "Zurücksetzen",
       "resetPassword": "Passwort zurücksetzen",
       "resetPasswordFor": "Passwort zurücksetzen für {{email}}",
+      "unlinkSso": "Single Sign-On trennen",
+      "unlinkSsoTitle": "Single Sign-On von {{who}} trennen?",
+      "unlinkSsoBody": "Das Konto wird überall abgemeldet. E-Mails, API-Tokens und Gruppen bleiben erhalten. Die nächste Anmeldung mit Single Sign-On und derselben verifizierten E-Mail-Adresse verknüpft das Konto wieder, zum Beispiel nachdem die Person im Verzeichnis gelöscht und neu angelegt wurde.",
+      "ssoUnlinked": "Single Sign-On von {{who}} getrennt",
       "role": "Rolle",
       "roleOf": "Rolle von {{email}}",
       "sameAsDefault": "Wie Standard",
@@ -6507,8 +6523,9 @@
       "makeAdminBody": "Admins verwalten alle Benutzer, die Zugriffsrichtlinien und die Servereinstellungen.",
       "makeAdmin": "Zum Admin machen",
       "turnOffSignInTitle": "Anmeldung für {{who}} deaktivieren?",
-      "turnOffSignInBody": "Die Person wird auf allen Geräten abgemeldet, und ihre API-Token werden widerrufen. E-Mails und Kalender bleiben erhalten, und die Anmeldung kann wieder aktiviert werden.",
-      "turnOffSignIn": "Anmeldung deaktivieren"
+      "turnOffSignInBody": "Die Person wird auf allen Geräten abgemeldet. Ihre API-Token und App-Passwörter funktionieren nicht, solange die Anmeldung deaktiviert ist, und wieder, sobald sie aktiviert wird. E-Mails und Kalender bleiben erhalten.",
+      "turnOffSignIn": "Anmeldung deaktivieren",
+      "turnedOffAutomatically": "Vom Verzeichnis oder vom Anmeldeanbieter ausgeschaltet"
     },
     "agentsTab": {
       "accounts": "Konten",
@@ -8578,7 +8595,8 @@
         "failed": "Speakr konnte nicht über Single Sign-On verbunden werden. Füge stattdessen einen API-Token ein.",
         "linkRequired": "Ein Speakr-Konto mit deiner E-Mail-Adresse existiert bereits. Melde dich einmal über Single Sign-On bei Speakr an, um es zu verknüpfen, und versuche es dann erneut.",
         "registrationClosed": "Du hast noch kein Speakr-Konto. Melde dich einmal über Single Sign-On bei Speakr an und versuche es erneut.",
-        "refusedByPolicy": "Die Anmelderegeln dieses Speakr-Servers erlauben dieses Konto nicht (E-Mail-Domain oder nicht verifizierte E-Mail-Adresse). Frage den Administrator oder füge ein Token ein."
+        "refusedByPolicy": "Die Anmelderegeln dieses Speakr-Servers erlauben dieses Konto nicht (E-Mail-Domain oder nicht verifizierte E-Mail-Adresse). Frage den Administrator oder füge ein Token ein.",
+        "groupNotAllowed": "Du bist in keiner Gruppe, die diesen Speakr-Server nutzen darf, oder in keiner Gruppe, die Mailr nutzen darf. Frage den Administrator."
       },
       "auto": {
         "notice": "Speakr unter {{url}} wurde bei der Anmeldung verbunden. Um dies zu beenden, entferne unten das Konto.",

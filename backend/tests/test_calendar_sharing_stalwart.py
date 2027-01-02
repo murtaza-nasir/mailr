@@ -380,7 +380,7 @@ async def test_policy_limits_who_and_when(people):
     got = (await clients["alice"].get(f"{API}/calendar/collections/{cid}/shares")).json()
     assert [c["id"] for c in got["candidates"]] == [users["bob"].id]
     r = await clients["alice"].put(f"{API}/calendar/collections/{cid}/shares/{users['carol'].id}", json={"level": "view"})
-    assert r.status_code == 403
+    assert r.status_code == 404 and "Carol" not in r.text  # outside the policy: as an unknown id
     r = await clients["alice"].put(f"{API}/calendar/collections/{cid}/shares/{users['bob'].id}", json={"level": "view"})
     assert r.status_code == 200
     r = await clients["admin"].put(f"{API}/admin/calendars", json={"builtin": True, "sharing": "nobody"})

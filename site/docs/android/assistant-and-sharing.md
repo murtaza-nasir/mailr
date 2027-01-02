@@ -157,7 +157,7 @@ You can dictate in the Ask box, Ambrose tab and the composer. Under **Dictation*
 
 Under **Audio processing**, the processing that applies on the phone is listed. The phone's own recogniser is used only in its on-device form, and is set to work offline. The phone's default speech service is never used, since with it audio can be sent to the phone's maker. In an ordinary chat, a clip sent to the server may be passed to a hosted speech service. In a chat in which local-only items were read, the clip is sent only to a local speech server; without one, "Not available with local models only" is shown. With **Local models only**, every clip sent to the server is kept local. When the phone has no on-device recogniser and no speech server is set up on the server, the reason is shown in the Ask box, and the request has to be typed.
 
-With **Start listening right away**, the microphone is on when you tap an Ask button. With **Send when I stop talking**, the words are sent to Ambrose after a short pause, without pressing Send.
+Dictation continues through pauses until you tap **Stop**, for up to two minutes. With **Start listening right away**, the microphone is on when you tap an Ask button. With **Send when I stop talking**, the words are sent to Ambrose after about three seconds of quiet, without pressing Send.
 
 ![The Ask box while dictating, with the level meter](../assets/shots/android-ask-listening.png)
 

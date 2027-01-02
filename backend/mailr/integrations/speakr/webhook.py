@@ -161,7 +161,7 @@ async def receive(hook: str, request: Request, db: AsyncSession = Depends(get_db
                                                      Connector.config["webhook_id"].astext == hook[:64])
                              .limit(1))).scalar_one_or_none()
     secret = await _secret(db, conn) if conn is not None else ""
-    if not secret:
+    if not secret or conn is None:
         raise ApiError(404, "common.not_found")
     now = datetime.now(UTC)
     v2 = request.headers.get("speakr-signature-v2", "").strip()
@@ -207,7 +207,10 @@ async def receive(hook: str, request: Request, db: AsyncSession = Depends(get_db
                                                        SpeakrRecording.recording_id == rid)
                          .values(summary_at=None))
     queued = False
-    if conn.enabled and not (conn.state or {}).get("auth_failed"):
+    from mailr.core import account_state
+
+    # Received (200, so Speakr keeps the webhook) but not synced while the account is turned off.
+    if conn.enabled and not (conn.state or {}).get("auth_failed") and not await account_state.is_off(db, conn.user_id):
         from mailr.integrations.speakr.sync import queue_sync
 
         await queue_sync(db, conn)

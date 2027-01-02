@@ -81,7 +81,7 @@ class AuthManager(private val context: Context, private val api: AuthApi, privat
         if (started.origin != origin) throw IllegalStateException(AppText.get(R.string.session_sign_in_server_changed))
         val tokens = exchange(resp)
         val idToken = tokens.idToken ?: throw IllegalStateException(AppText.get(R.string.session_sign_in_unfinished))
-        val s = api.nativeSignIn(idToken, deviceName().take(90), invite(sessions.server), started.seed)
+        val s = api.nativeSignIn(idToken, deviceName().take(90), invite(sessions.server), started.seed, tokens.accessToken)
         sessions.save(s.sessionToken ?: error(AppText.get(R.string.session_sign_in_unfinished)), s.csrf.orEmpty(), s.user.email, s.user.name)
         return s
     }

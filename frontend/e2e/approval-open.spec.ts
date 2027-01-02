@@ -2,7 +2,8 @@
 // card's `open`): a conversation in the reader, a draft in a compose window. The heading is a real
 // link with the app's own route (a new tab on a middle click); a plain click opens the item in place
 // and closes the "Waiting" bell. Before approval a new draft does not exist yet, so its
-// heading is plain text; once approved, the heading opens the draft.
+// heading is plain text; once approved, the heading opens the draft. A reply waiting for approval has
+// a "Reply to “…”" line under its heading that opens the email it answers.
 import { request as pwRequest, type APIRequestContext, type Page } from '@playwright/test'
 import { conv, expect, test } from './fixtures'
 import { runApprovals } from './helpers'
@@ -87,4 +88,26 @@ test('a new draft has no link while it waits; once approved, its heading opens t
   await expect(win).toHaveCount(1)
   await expect(win.getByLabel('Subject')).toHaveValue(subject)
   await expect(win.locator('.ProseMirror')).toContainText('Draft text')
+})
+
+test('a reply waiting for approval links to the email it answers on its own line, not in its heading', async ({ page }) => {
+  const c = await conv(page.request, 'E2E Read me')
+  const d = await (await page.request.get(`/api/v1/conversations/${c.id}`)).json()
+  const a = await agent(page, ['read', 'draft'])
+  const r = await a.post('/api/v1/drafts', {
+    data: { payload: { to: [{ email: 'someone@elsewhere.example', name: '' }], cc: [], bcc: [], subject: 'Re: E2E Read me',
+      html: '<p>Reply text</p>', attachments: [], in_reply_to_message_id: d.messages[0].id } },
+  })
+  expect(r.status(), await r.text()).toBe(202)
+  await a.dispose()
+
+  const approvals = await openBell(page)
+  const card = approvals.getByRole('group', { name: /Re: E2E Read me|someone@elsewhere/ })
+  await expect(card.getByTestId('approval-open')).toHaveCount(0)
+  const replyTo = card.getByTestId('approval-reply-to')
+  await expect(replyTo).toHaveText('Reply to “E2E Read me”')
+  await expect(replyTo).toHaveAttribute('href', `/mail/all/${convSlug(c.id)}`)
+  await replyTo.click()
+  await expect(page).toHaveURL(new RegExp(`/mail/all/${convSlug(c.id)}$`))
+  await expect(approvals).toBeHidden()
 })

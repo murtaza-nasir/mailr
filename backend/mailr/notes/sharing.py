@@ -21,7 +21,9 @@ The model is calendar sharing's (calendar/sharing.py), on rows of `note_shares` 
   SEARCH_PER_WINDOW searches per person in SEARCH_WINDOW seconds find anyone outside their groups.
   Sharing by user id (or stopping) names only someone the person may see: a group-mate, someone
   already on the item, or someone whose address the request gives (`email`, what the search showed).
-  Anyone else gets the same 404 as an id nobody has, and no notice goes out.
+  Anyone else gets the same 404 as an id nobody has, and no notice goes out. An address lookup
+  counts against the search limit, and a right address of someone the policy leaves out gets that
+  404 too, so guessing addresses tells nothing.
 - **Group-owned.** The owner moves an item into one of their groups; its creator or an admin moves
   it out again. Every member edits; a member who leaves the group loses it.
 - **Notices.** A new share leaves a quiet notice (core/share_notices.py, key `notes_share_notices`)
@@ -39,7 +41,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from mailr.core import share_notices
@@ -108,8 +110,13 @@ def path_of(kind: str, obj: Any) -> str:
     return f"{kind}:{obj.pid}"
 
 
-def person(u: User) -> dict[str, Any]:
-    return {"id": u.id, "name": u.name or u.email.split("@")[0], "email": u.email}
+def person(u: User, *, email: bool = True) -> dict[str, Any]:
+    """A person in the dialog. `email` False leaves the address out: someone who cannot share
+    sees who else is on an item by name, and the dialog is not a list of addresses."""
+    out: dict[str, Any] = {"id": u.id, "name": u.name or u.email.split("@")[0]}
+    if email:
+        out["email"] = u.email
+    return out
 
 
 async def policy(db: AsyncSession) -> str:
@@ -151,6 +158,8 @@ async def _tell(db: AsyncSession, kind: str, obj: Any, before: set[int], actor: 
                               "origin": live.origin_var.get()}
         if uid in before and uid not in after:
             ev.update(what="unshared", by_name=who, name=name_of(kind, obj))
+            # A group share stopped, a move into another group: the notice goes with the access.
+            await share_notices.drop(db, NOTICES, uid, path_of(kind, obj))
         await notify(db, uid, ev)
 
 
@@ -196,7 +205,7 @@ async def describe(db: AsyncSession, actor: User, kind: str, obj: Any, q: str | 
             if u is not None and u.id != actor.id:
                 # People who removed it from their notes: the owner sees who left
                 # and when. A new share from here brings them back.
-                left.append({"kind": "user", **person(u), "left_at": r.left_at.isoformat(),
+                left.append({"kind": "user", **person(u, email=can_share), "left_at": r.left_at.isoformat(),
                              "via_group": via_group})
             continue
         if r.left_at is not None or r.level not in acl.SHARE_LEVELS:
@@ -206,7 +215,7 @@ async def describe(db: AsyncSession, actor: User, kind: str, obj: Any, q: str | 
             if u is None:
                 continue
             taken.add(u.id)
-            people.append({"kind": "user", **person(u), "level": r.level, "disabled": bool(u.disabled),
+            people.append({"kind": "user", **person(u, email=can_share), "level": r.level, "disabled": bool(u.disabled),
                            "you": u.id == actor.id,
                            "outside_policy": u.id != actor.id and not allowed_by(pol, actor, u)})
         else:
@@ -217,13 +226,13 @@ async def describe(db: AsyncSession, actor: User, kind: str, obj: Any, q: str | 
     out: dict[str, Any] = {
         "id": obj.pid, "kind": kind, "noun": noun(kind, obj), "name": name_of(kind, obj), "level": lv,
         "own": lv == "owner", "can_share": can_share, "policy": pol, "levels": list(acl.SHARE_LEVELS),
-        "owner": ({"kind": "user", **person(owner)} if owner else {"kind": "group", "name": obj.owner_group}),
-        "created_by": person(users[obj.created_by]) if obj.created_by in users else None,
+        "owner": ({"kind": "user", **person(owner, email=can_share)} if owner else {"kind": "group", "name": obj.owner_group}),
+        "created_by": person(users[m], email=can_share) if (m := acl.maker_id(obj)) in users else None,
         "people": people, "groups": groups_, "left": left, "max": MAX_PEOPLE,
         "my_groups": mine,
         "can_move_in": lv == "owner" and bool(mine),
         "can_move_out": obj.owner_group is not None and (
-            (obj.created_by == actor.id and lv != "none") or is_admin(actor)),
+            (acl.maker_id(obj) == actor.id and lv != "none") or is_admin(actor)),
         "can_leave": lv in acl.SHARE_LEVELS and not (obj.owner_group is not None and obj.owner_group in mine),
         "candidates": [], "group_candidates": [], "search_min": SEARCH_MIN,
         # The candidates who share a group with the viewer (a household): "Share with Cleo" in the
@@ -238,7 +247,7 @@ async def describe(db: AsyncSession, actor: User, kind: str, obj: Any, q: str | 
         found: list[User] = []
         if q is not None and len(q.strip()) >= SEARCH_MIN and _search_allowed(actor.id):
             found = [u for u in ok if u not in near and _matches(u, q)][:SEARCH_MAX]
-        out["candidates"] = [person(u) for u in near + found]
+        out["candidates"] = [person(u, email=can_share) for u in near + found]
         out["household"] = [u.id for u in near]
         have = {g["name"] for g in groups_}
         out["group_candidates"] = [g for g in mine if g not in have and g != obj.owner_group]
@@ -265,20 +274,22 @@ def parse_principal(raw: str) -> tuple[str, str]:
     raise HTTPException(422, "The person is a user id, group:<name> or me")
 
 
-async def _visible(db: AsyncSession, actor: User, kind: str, obj: Any, other: User, email: str | None) -> bool:
-    """Whether `actor` may name `other` by id here: an admin, the owner or the actor
-    themselves, a group-mate, someone already on the item (in any state), or the address the
-    request gives is theirs."""
+async def _visible(db: AsyncSession, actor: User, kind: str, obj: Any, other: User, email: str | None) -> str | None:
+    """How `actor` may name `other` by id here: "known" for an admin, the owner or the actor
+    themselves, a group-mate or someone already on the item (in any state); "email" when only the
+    address the request gives is theirs; None otherwise."""
     if is_admin(actor) or other.id in (actor.id, obj.owner_user_id):
-        return True
+        return "known"
     if set(effective_groups(other)) & set(effective_groups(actor)):
-        return True
-    if email and email.strip().lower() == (other.email or "").lower():
-        return True
+        return "known"
     row = (await db.execute(select(NoteShare.id).where(
         NoteShare.item_kind == kind, NoteShare.item_id == obj.id, NoteShare.principal_kind == "user",
         NoteShare.principal == str(other.id)))).first()
-    return row is not None
+    if row is not None:
+        return "known"
+    if email and email.strip().lower() == (other.email or "").lower():
+        return "email"
+    return None
 
 
 async def set_share(db: AsyncSession, actor: User, kind: str, obj: Any, principal_kind: str, principal: str,
@@ -299,7 +310,13 @@ async def set_share(db: AsyncSession, actor: User, kind: str, obj: Any, principa
     label = principal
     if principal_kind == "user":
         other = await db.get(User, int(principal))
-        if other is None or not await _visible(db, actor, kind, obj, other, email):
+        via = await _visible(db, actor, kind, obj, other, email) if other is not None else None
+        if via != "known" and email and not _search_allowed(actor.id):
+            via = None  # an address lookup, right or wrong, counts as a people search (SEARCH_PER_WINDOW)
+        if via == "email" and level is not None and (other is None or other.disabled
+                                                     or not allowed_by(pol, actor, other)):
+            via = None  # a right guess of someone outside the policy reads as no such account
+        if other is None or via is None:
             raise ApiError(404, "sharing.no_such_person")
         if other.id == obj.owner_user_id:
             raise ApiError(400, "sharing.person_owns")
@@ -459,8 +476,8 @@ async def move_to_group(db: AsyncSession, actor: User, kind: str, obj: Any, grou
             raise ApiError(403, "sharing.owner_moves")
         if group not in effective_groups(actor):
             raise ApiError(403, "sharing.own_group_move")
-        if obj.created_by is None:
-            obj.created_by = actor.id
+        if obj.created_by is None or obj.maker_left:
+            obj.created_by, obj.maker_left = actor.id, False
         obj.owner_user_id, obj.owner_group = None, group
         # The group's own row would be a second grant to the same people.
         await db.execute(delete(NoteShare).where(NoteShare.item_kind == kind, NoteShare.item_id == obj.id,
@@ -468,7 +485,8 @@ async def move_to_group(db: AsyncSession, actor: User, kind: str, obj: Any, grou
     else:
         if obj.owner_group is None:
             raise ApiError(400, "sharing.no_group")
-        creator = await db.get(User, obj.created_by) if obj.created_by else None
+        maker = acl.maker_id(obj)
+        creator = await db.get(User, maker) if maker else None
         if not ((creator is not None and creator.id == actor.id and access.level(actor, obj) != "none")
                 or is_admin(actor)):
             raise ApiError(403, "sharing.creator_moves")
@@ -488,11 +506,64 @@ async def move_to_group(db: AsyncSession, actor: User, kind: str, obj: Any, grou
 
 
 async def notices(db: AsyncSession, user_id: int) -> list[dict[str, Any]]:
-    return await share_notices.listed(db, NOTICES, user_id)
+    """The user's notices of new shares, without those of items they no longer see (a share that
+    stopped by a way that left its notice, such as the item going to Trash); those are dropped."""
+    found = await share_notices.listed(db, NOTICES, user_id)
+    if not found:
+        return found
+    user = await db.get(User, user_id)
+    keep: list[dict[str, Any]] = []
+    for n in found:
+        kind, pid = str(n.get("kind") or ""), n.get("id")
+        obj = None
+        if kind in KINDS and pid:
+            obj = (await db.execute(select(_model(kind)).where(_model(kind).pid == str(pid)))).scalar_one_or_none()
+        if n.get("what"):  # not a new share (the owner's "Dana turned Local models only on")
+            keep.append(n)
+        elif user is not None and obj is not None and obj.deleted_at is None \
+                and _access(kind).level(user, obj) not in ("none", "owner"):
+            keep.append(n)
+        else:
+            await share_notices.drop(db, NOTICES, user_id, n.get("path"))
+    return keep
 
 
 async def dismiss(db: AsyncSession, user_id: int) -> None:
     await share_notices.drop(db, NOTICES, user_id, None)
+
+
+async def groups_changed(db: AsyncSession, user: User, before: list[str]) -> None:
+    """After `user`'s groups changed (an admin assigned others, or the provider reported others at
+    sign-in): each note, list and table they saw only through a group they left goes from their
+    open sessions, as when someone stops sharing it ("… is no longer shared with you"), and its
+    notice goes too. The rows themselves stay: the access follows the groups (notes/acl.py)."""
+    from mailr.core import live
+    from mailr.core.events import notify
+
+    lost = set(before) - set(effective_groups(user))
+    if not lost:
+        return
+    for kind in KINDS:
+        model = _model(kind)
+        via_share = select(NoteShare.item_id).where(NoteShare.item_kind == kind, NoteShare.principal_kind == "group",
+                                                    NoteShare.principal.in_(lost))
+        items = (await db.execute(select(model).where(
+            or_(model.owner_group.in_(lost), model.id.in_(via_share))).limit(5000)
+            .execution_options(populate_existing=True))).scalars().all()
+        for obj in items:
+            if obj.owner_user_id == user.id or _access(kind).level(user, obj) != "none":
+                continue
+            await share_notices.drop(db, NOTICES, user.id, path_of(kind, obj))
+            group = obj.owner_group if obj.owner_group in lost else next(
+                (r[1] for r in acl.acl_of(obj) if r[0] == "group" and r[1] in lost), None)
+            await notify(db, user.id, {"type": "notes", "what": "unshared", "item_kind": kind, "id": obj.pid,
+                                       "name": name_of(kind, obj), "group": group, "origin": live.origin_var.get()})
+    log.info("user %s left groups %s: notes and tables re-checked", user.id, sorted(lost))
+
+
+async def user_disabled(db: AsyncSession, user: User) -> None:
+    """A disabled account's shares are inert (notes/acl.py): its notices of new shares go."""
+    await share_notices.drop(db, NOTICES, user.id, None)
 
 
 # ---------------------------------------------------------------- cleanup
@@ -530,8 +601,11 @@ async def user_removed(db: AsyncSession, user: User) -> None:
 
 async def _hand_over_group_items(db: AsyncSession, user: User) -> None:
     """Group-owned notes and tables the user made stay with the group: another member (else
-    another user) becomes their maker, and their version history moves along, so the group can
-    still open them and the nightly export keeps them. Being the maker gives no access by itself."""
+    another user) takes over `created_by`, and their version history moves along, so the group can
+    still open them and the nightly export keeps them. That member is an ordinary member: the item is
+    marked `maker_left`, so nobody has the maker's rights any more (share level, delete, Move out of
+    the group; notes/acl.maker_id) and an admin deletes it or moves it out. Holding `created_by`
+    gives no access by itself."""
     from sqlalchemy import text, update
 
     from mailr.tables.models import DataTable
@@ -555,4 +629,4 @@ async def _hand_over_group_items(db: AsyncSession, user: User) -> None:
                 f"UPDATE item_versions SET user_id = :h WHERE user_id = :u AND ((kind = :k AND item_id = ANY(:pids)) "
                 f"OR (kind = :sk AND item_id IN (SELECT id::text FROM ({sub_sql}) s)))"),
                 {"h": heir_id, "u": user.id, "k": kind, "sk": sub_kind, "pids": pids})
-            await db.execute(update(model).where(model.pid.in_(pids)).values(created_by=heir_id))
+            await db.execute(update(model).where(model.pid.in_(pids)).values(created_by=heir_id, maker_left=True))

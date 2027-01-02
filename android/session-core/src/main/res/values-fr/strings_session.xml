@@ -22,6 +22,7 @@
     <string name="session_sign_in_with">Se connecter avec %1$s</string>
     <string name="session_sign_in_sso">Se connecter avec l\'authentification unique</string>
     <string name="session_email">E-mail</string>
+    <string name="session_email_or_username">E-mail ou nom d\'utilisateur</string>
     <string name="session_password">Mot de passe</string>
     <string name="session_hide_password">Masquer le mot de passe</string>
     <string name="session_show_password">Afficher le mot de passe</string>

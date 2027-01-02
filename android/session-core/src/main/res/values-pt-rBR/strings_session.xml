@@ -22,6 +22,7 @@
     <string name="session_sign_in_with">Entrar com %1$s</string>
     <string name="session_sign_in_sso">Entrar com login único</string>
     <string name="session_email">E-mail</string>
+    <string name="session_email_or_username">E-mail ou nome de usuário</string>
     <string name="session_password">Senha</string>
     <string name="session_hide_password">Ocultar senha</string>
     <string name="session_show_password">Mostrar senha</string>

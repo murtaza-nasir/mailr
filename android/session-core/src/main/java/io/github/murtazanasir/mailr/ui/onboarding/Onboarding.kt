@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -245,8 +246,11 @@ private fun androidx.compose.foundation.layout.ColumnScope.SignInStep(s: Onboard
         }
     }
     if (cfg.localLogin) {
-        OutlinedTextField(email, { email = it }, label = { Text(stringResource(R.string.session_email)) }, singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+        // With LDAP sign-in the login is an email address or a directory username.
+        OutlinedTextField(email, { email = it }, singleLine = true,
+            label = { Text(stringResource(if (cfg.ldap) R.string.session_email_or_username else R.string.session_email)) },
+            keyboardOptions = KeyboardOptions(keyboardType = if (cfg.ldap) KeyboardType.Text else KeyboardType.Email,
+                capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Next, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(password, { password = it }, label = { Text(stringResource(R.string.session_password)) }, singleLine = true,

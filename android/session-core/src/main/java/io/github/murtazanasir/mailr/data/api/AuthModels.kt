@@ -11,6 +11,8 @@ data class User(val id: Long, val email: String, val name: String = "", val role
 @Serializable
 data class AuthConfig(
     @SerialName("local_login") val localLogin: Boolean = true,
+    /** LDAP sign-in: the password form takes a directory username too, not only an email. */
+    val ldap: Boolean = false,
     val oidc: Boolean = false,
     @SerialName("oidc_name") val oidcName: String? = null,
 )
@@ -23,6 +25,8 @@ data class NativeConfig(
     @SerialName("redirect_uri") val redirectUri: String = "",
     val scopes: List<String> = listOf("openid", "email", "profile"),
     @SerialName("local_login") val localLogin: Boolean = true,
+    /** LDAP sign-in: the password form takes a directory username too, not only an email. */
+    val ldap: Boolean = false,
     /** The provider's name for the sign-in button (MAILR_OIDC_NAME); empty = "single sign-on". */
     @SerialName("provider_name") val providerName: String = "",
 )

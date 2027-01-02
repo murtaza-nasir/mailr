@@ -14,6 +14,14 @@ export interface ApprovalOpen {
   occurrence?: string | null
 }
 
+/** The email a new reply or forward answers, while its draft is not saved (agent/present.py reply_target). */
+export interface ApprovalReplyTo {
+  kind: 'conversation'
+  id: number
+  subject: string
+  forward: boolean
+}
+
 /**
  * The in-app path of the item, or null. A draft's path is its conversation in Drafts (a click opens
  * the draft itself in a compose window; this path is for a new tab).

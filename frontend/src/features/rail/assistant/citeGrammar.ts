@@ -36,8 +36,8 @@ const REC = /^(\d{1,9})(?:@(\d{1,2}:\d{2}(?::\d{2})?|\d{1,6}(?:\.\d+)?))?/
 const KIND = /^\s*([A-Za-z]+)\s*:\s*/
 /** A note: its id (letters and digits), and after "#" one of its items. */
 const NOTE = /^([A-Za-z0-9]{2,40})(?:#([A-Za-z0-9-]{1,64}))?$/
-/** One marker: `[[body]]` or a legacy `[c:12]`, `[event:uid]`, `[task:uid]` (not a Markdown link's text). */
-export const MARKER = /([ \t]*)(?:\[\[((?:(?!\]\]|\[\[)[^\n]){0,500})\]\]|\[(c:\d{1,12}|(?:event|task):[^\]\s]{1,300})\](?!\())/g
+/** One marker: `[[body]]` or a legacy `[c:12]`, `[event:uid]`, `[task:uid]`, `[note:id]`, `[table:id]` (not a Markdown link's text). */
+export const MARKER = /([ \t]*)(?:\[\[((?:(?!\]\]|\[\[)[^\n]){0,500})\]\]|\[(c:\d{1,12}|(?:event|task|note|table):[^\]\s]{1,300})\](?!\())/g
 /** A marker left open at the end of the text. */
 const OPEN = /[ \t]*\[\[\s*[A-Za-z]+\s*:[^\]\n]{0,500}$/
 /** While streaming: anything at the end that may still become a marker. */

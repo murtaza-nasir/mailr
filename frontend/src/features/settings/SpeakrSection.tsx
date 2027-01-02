@@ -262,6 +262,7 @@ const SSO_TEXT: Record<string, () => string> = {
   link_required: () => t('settings.speakrSection.sso.linkRequired'),
   registration_closed: () => t('settings.speakrSection.sso.registrationClosed'),
   refused_by_policy: () => t('settings.speakrSection.sso.refusedByPolicy'),
+  group_not_allowed: () => t('settings.speakrSection.sso.groupNotAllowed'),
 }
 
 function ssoText(result: string): string {

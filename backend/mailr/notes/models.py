@@ -58,6 +58,9 @@ class Note(Base):
     owner_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     owner_group: Mapped[str | None] = mapped_column(String(200))
     created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    # The maker was deleted: created_by names only the member whose version store holds it, and
+    # nobody has the maker's rights (notes/acl.maker_id).
+    maker_left: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     kind: Mapped[str] = mapped_column(String(10), default="text", server_default="text")
     title: Mapped[str] = mapped_column(String(500), default="", server_default="")
     body: Mapped[str] = mapped_column(Text, default="", server_default="")

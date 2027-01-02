@@ -16,7 +16,10 @@ log = logging.getLogger("mailr.contacts.tasks")
 @handler("contacts.sync")
 async def contacts_sync(payload: dict[str, Any], ctx) -> None:
     from mailr.contacts import carddav
+    from mailr.core import account_state
 
+    if await account_state.is_off(connector_id=int(payload["connector_id"])):
+        return  # not synced while the account is turned off
     await carddav.sync_connector(int(payload["connector_id"]), full=bool(payload.get("full")))
 
 

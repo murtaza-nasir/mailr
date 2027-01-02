@@ -54,6 +54,9 @@ async def lifespan(app: FastAPI):
     asyncio.get_running_loop().run_in_executor(None, netguard.refresh_infra_cache)
     # Only the API creates the first admin: it alone holds MAILR_BOOTSTRAP_ADMIN_PASSWORD.
     await bootstrap(first_admin=True)
+    from mailr.core import ldap
+
+    ldap.log_startup()  # one line on LDAP sign-in (core/ldap.py), never the bind password
     # Secrets written before they were bound to their row and field are rewritten once.
     try:
         from mailr.core.crypto import upgrade_ciphertexts
@@ -147,8 +150,10 @@ async def _stream_still_signed_in(user_id: int, sid: str | None) -> bool:
             return False
         if sid is None:
             return True
-        s = (await db.execute(select(Session.expires_at).where(Session.id == sid))).scalar()
-        return s is not None and s > datetime.now(UTC)
+        from mailr.core.auth import sso_expired
+
+        s = (await db.execute(select(Session).where(Session.id == sid))).scalar()
+        return s is not None and s.expires_at > datetime.now(UTC) and not sso_expired(s)
 
 
 def _close_stream(user_id: int, q: asyncio.Queue) -> None:

@@ -146,6 +146,10 @@ async def sync_connector(connector_id: int) -> dict[str, Any]:
             return {"skipped": "missing"}
         if not conn.enabled:
             return {"skipped": "paused"}
+        from mailr.core import account_state
+
+        if await account_state.is_off(db, conn.user_id):
+            return {"skipped": "account off"}
         cl = await store.client_for(db, conn)
         st = dict(conn.state or {})
         st["last_attempt_at"] = datetime.now(UTC).isoformat()

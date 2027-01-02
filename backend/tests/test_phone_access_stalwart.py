@@ -372,32 +372,48 @@ def _docker(*args: str, check: bool = True) -> str:
     return r.stdout.strip()
 
 
-@pytest.fixture
-def gateway():
+@pytest_asyncio.fixture
+async def gateway(store):
+    """The gateway container in front of the dev Stalwart, and the DAV filter (calendar requests)
+    running in this process on the host's address of the gateway's network."""
     if not CONTAINER or not shutil.which("docker"):
         pytest.skip("set MAILR_TEST_STALWART_CONTAINER (and have docker) for the gateway test")
+    import uvicorn
+
+    from mailr.calendar import dav_filter
+
     name = f"mailr-davgw-{uuid.uuid4().hex[:6]}"
     _docker("network", "create", name)
+    server = None
     try:
         _docker("network", "connect", "--alias", "stalwart", name, CONTAINER)
         gw = _docker("network", "inspect", name, "-f", "{{(index .IPAM.Config 0).Gateway}}")
+        filt = dav_filter.create_app(URL)
+        server = uvicorn.Server(uvicorn.Config(filt, host=gw, port=0, log_level="warning", lifespan="off"))
+        task = asyncio.create_task(server.serve())
+        while not server.started:  # noqa: ASYNC110  uvicorn offers no event for it
+            await asyncio.sleep(0.05)
+        fport = server.servers[0].sockets[0].getsockname()[1]
         _docker("run", "-d", "--name", name, "--network", name, "-p", "127.0.0.1::8080",
-                "-e", "MAILR_DAV_UPSTREAM=stalwart:8080", "-e", f"MAILR_DAV_TRUSTED_PROXY={gw}",
+                "-e", "MAILR_DAV_UPSTREAM=stalwart:8080", "-e", f"MAILR_DAV_CAL_UPSTREAM={gw}:{fport}",
+                "-e", f"MAILR_DAV_TRUSTED_PROXY={gw}",
                 "--read-only", "--tmpfs", "/tmp:uid=101,gid=101", "--tmpfs", "/etc/nginx/conf.d:uid=101,gid=101",
                 "--cap-drop", "ALL", "-v", f"{TEMPLATE}:/etc/nginx/templates/default.conf.template:ro", GATEWAY_IMAGE)
         port = _docker("port", name, "8080/tcp").splitlines()[0].rsplit(":", 1)[1]
         base = f"http://127.0.0.1:{port}"
-        for _ in range(50):
-            try:
-                if httpx.get(base + "/.well-known/caldav").status_code == 301:
-                    break
-            except httpx.HTTPError:
-                pass
-            import time
-
-            time.sleep(0.2)
-        yield base
+        async with httpx.AsyncClient() as probe:
+            for _ in range(50):
+                try:
+                    if (await probe.get(base + "/.well-known/caldav")).status_code == 301:
+                        break
+                except httpx.HTTPError:
+                    pass
+                await asyncio.sleep(0.2)
+        yield base, filt
     finally:
+        if server is not None:
+            server.should_exit = True
+            await task
         _docker("rm", "-f", name, check=False)
         _docker("network", "disconnect", name, CONTAINER, check=False)
         _docker("network", "rm", name, check=False)
@@ -405,9 +421,11 @@ def gateway():
 
 async def test_the_documented_gateway_restricts_and_passes_the_real_address(setup, gateway):
     """ACT settings.phone_access: deploy/dav-gateway in front of the server: the discovery
-    redirects, DAV with an app password, only a Basic challenge, everything else refused, the
-    body limit, and the phone's address reaching Stalwart (X-Forwarded-For) and not a forged one."""
+    redirects, DAV with an app password, calendar requests through the DAV filter, only a Basic
+    challenge, everything else refused, the body limit, and the phone's address reaching Stalwart
+    (X-Forwarded-For) and not a forged one."""
     app, user, c, _ = setup
+    gateway, filt = gateway
 
     async def attempt(n):
         made = await _make(c)
@@ -421,7 +439,9 @@ async def test_the_documented_gateway_restricts_and_passes_the_real_address(setu
             assert r.headers.get_list("www-authenticate") == ['Basic realm="mailr calendars", charset="UTF-8"']
             assert (await h.request("PROPFIND", "/dav/cal/", auth=auth, headers={"Depth": "0"}, content=PROPFIND)).status_code == 207
             home = await _home(gateway, auth)
+            filt.state.readers.clear()
             assert await _put(gateway, auth, home + "default/") == 201
+            assert filt.state.readers._seen  # calendar requests go through the DAV filter
             login = home.rstrip("/").rsplit("/", 1)[1]
             assert (await h.request("ACL", f"/dav/cal/{login}/default/", auth=auth, content=b"<x/>")).status_code == 405
             assert (await h.post(f"/dav/itip/{login}/outbox/", auth=auth, content=b"x")).status_code == 403

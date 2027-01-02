@@ -119,6 +119,12 @@ Calendars shared with you, and group calendars, are shown on the devices too. Ri
 apply on the device: a view-only calendar is read-only there too, even if an app has an edit option.
 Calendars can be shared only in Mailr, not in these apps.
 
+Someone else's private event on a shared or group calendar is shown on a device as in Mailr: as a
+busy time titled **Private event**, in your language, without its title or details
+([Private events](calendar.md#private-events)). It cannot be changed, moved or deleted from the
+device (an error is shown in the app). It is not found by a search in the app for its title or
+place. On the owner's own devices, the owner's private events are shown in full.
+
 ## Lost or replaced devices
 
 Under **App passwords** each password is listed with its name and its creation date.

@@ -77,6 +77,7 @@ from mailr.calendar import builtin, dav, groups
 from mailr.calendar.describe import calendar_name
 from mailr.core.jobs import enqueue, handler
 from mailr.db import session_scope
+from mailr.i18n import ApiError
 from mailr.models import CalCollection, Connector, InstanceSetting, User
 
 log = logging.getLogger("mailr.calendar.sharing")
@@ -646,21 +647,24 @@ async def set_level(db: AsyncSession, actor: User, coll: CalCollection, user_id:
     if level is not None and pol == "nobody":
         raise SharingError("Calendar sharing is turned off on this server.", 403)
     t = await target_for(db, actor, coll)
-    other = await db.get(User, user_id)
-    if other is None:
-        raise SharingError("That person is not on this server.", 404)
-    if other.id == t.owner.id:
-        raise SharingError("That person owns this calendar.")
-    if other.id == actor.id:
-        raise SharingError("Only the owner can change your access.")
     who = await logins(db)
-    login = next((k for k, v in who.items() if v == other.id), "")
-    if not login:
-        raise SharingError("That person has no Mailr calendar.")
     me = await groups.user_login(db, actor)
     aces = await read_acl(t.owner, t.owner_login, t.path)
     await _actor_may_share(db, t, actor, me, aces, who, v1)
-    before = next((a.level for a in aces if a.login == login), None)
+    other = await db.get(User, user_id)
+    if other is not None and other.id == t.owner.id:
+        raise SharingError("That person owns this calendar.")
+    if other is not None and other.id == actor.id:
+        raise SharingError("Only the owner can change your access.")
+    login = next((k for k, v in who.items() if v == other.id), "") if other is not None else ""
+    before = next((a.level for a in aces if a.login == login), None) if login else None
+    # Someone the person sharing may not pick (outside the policy, disabled, or without a calendar),
+    # or someone not on the calendar to stop sharing with, gets the same answer as an id nobody
+    # has, unless they are on the calendar already: the answers tell nothing about who is on the
+    # server (notes/sharing._visible).
+    if other is None or not login or (before is None and (level is None or other.disabled or not allowed_by(
+            pol, actor, other) or not await builtin.policy_allows(db, other))):
+        raise ApiError(404, "sharing.no_such_person")
     if level is not None:
         if other.disabled or not allowed_by(pol, actor, other) or not await builtin.policy_allows(db, other):
             raise SharingError(f"You cannot share calendars with {_person(other)['name']} on this server.", 403)

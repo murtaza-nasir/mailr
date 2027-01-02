@@ -88,7 +88,8 @@ x-app: &app
 #   worker        10 + 10 + 10 + 2 listeners + 1 slots + 1 lock + 4 writes = 38
 #   worker-extra   5 +  5 +  7 + 2 listeners + 1 slots + 1 lock + 4 writes = 25 each
 #   cli            5 +  5 +  7                                             = 17  (one-off commands)
-#   total 99 at the very worst without extra workers, against 147 for clients (3 stay reserved
+#   dav-filter     2 +  2                                                  =  4  (the "phones" profile)
+#   total 103 at the very worst without extra workers, against 147 for clients (3 stay reserved
 #   for the superuser), with room for a second app during a deploy. Raise MAILR_PG_MAX_CONNECTIONS
 #   by 25 for each extra worker.
 
@@ -465,11 +466,49 @@ services:
       default:
       egress:
 
+  # The DAV filter for phones (calendar/dav_filter.py; the "phones" profile, with dav-gateway).
+  # The gateway sends every calendar request (/dav/cal/) here, and the filter passes it on to
+  # Stalwart with the phone's own sign-in. Someone else's private events reach a phone only as
+  # busy blocks, and a phone cannot change them. It reads the database only for the reader's
+  # language, and never holds the mail store's service account. Not published.
+  dav-filter:
+    <<: *image
+    profiles: [phones]
+    restart: unless-stopped
+    logging: *logging
+    command: ["mailr", "dav-filter", "--port", "8030"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    mem_limit: ${MAILR_DAV_FILTER_MEMORY:-384m}
+    pids_limit: ${MAILR_DAV_FILTER_PIDS:-256}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 8030), 3).close()"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    env_file: .env
+    environment:
+      <<: *app-env
+      MAILR_STALWART_ADMIN_PASSWORD: ""
+      MAILR_OIDC_CLIENT_SECRET: ""
+      MAILR_BOOTSTRAP_ADMIN_PASSWORD: ""
+      MAILR_DB_POOL_SIZE: "2"
+      MAILR_DB_MAX_OVERFLOW: "2"
+    networks:
+      default:
+    depends_on:
+      postgres: {condition: service_healthy}
+      stalwart: {condition: service_started}
+
   # Optional gateway for phones and desktop calendar apps (calendar/phones.py; admin docs, "Phones
   # and desktop apps"). Off unless the "phones" profile is enabled (COMPOSE_PROFILES=phones). It
   # publishes only Stalwart's calendar and contacts paths (/dav/, /.well-known/caldav|carddav),
-  # refuses the ACL method, the schedule outbox and every other Stalwart path, and passes the
-  # phone's address to Stalwart. Point a host name of your reverse proxy at its port. It is not
+  # refuses the ACL method, the schedule outbox and every other Stalwart path, sends calendar
+  # requests through the DAV filter (above), and passes the phone's address to Stalwart. Point a host name of your reverse proxy at its port. It is not
   # in MAILR_TRUSTED_NET, so Stalwart's auto-ban applies to what comes through it.
   dav-gateway:
     profiles: [phones]
@@ -494,6 +533,7 @@ services:
       retries: 3
     environment:
       MAILR_DAV_UPSTREAM: stalwart:8080
+      MAILR_DAV_CAL_UPSTREAM: dav-filter:8030
       MAILR_DAV_TRUSTED_PROXY: ${MAILR_DAV_TRUSTED_PROXY:-10.253.54.1}
     volumes:
       - ./dav-gateway/default.conf.template:/etc/nginx/templates/default.conf.template:ro
@@ -501,6 +541,7 @@ services:
       - "${MAILR_DAV_BIND:-127.0.0.1}:${MAILR_DAV_PORT:-8026}:8080"
     depends_on:
       stalwart: {condition: service_started}
+      dav-filter: {condition: service_started}
 
   # Optional error tracker (admin guide, "Error reports"). Off unless the "errors" profile is
   # enabled (COMPOSE_PROFILES=errors). GlitchTip speaks the Sentry protocol. One container runs its

@@ -58,7 +58,8 @@ export function NoteEditor({ id, focusItem, onClose, fresh }: Props) {
     return (
       <div className="nt-editor nt-editor-empty" data-testid="note-editor">
         {/* A note unshared while it is open. */}
-        <p>{gone && unsharedBy ? t('notes.noteEditor.stoppedSharingThisNote', { unsharedBy }) : gone ? t('notes.noteEditor.thisNoteIsNotAvailable') : t('notes.noteEditor.theNoteCouldNotBe')}</p>
+        {/* Through a group the person left (unsharedBy ''): the server's "This list is no longer shared with you". */}
+        <p>{gone && unsharedBy ? t('notes.noteEditor.stoppedSharingThisNote', { unsharedBy }) : gone && unsharedBy === '' ? q.error.message : gone ? t('notes.noteEditor.thisNoteIsNotAvailable') : t('notes.noteEditor.theNoteCouldNotBe')}</p>
         <button type="button" className="btn text" onClick={onClose}>{t('common.close')}</button>
       </div>
     )
@@ -170,7 +171,7 @@ function Editor({ note, focusItem, onClose, fresh }: { note: Note; focusItem?: s
   // Save on close, and end the editing session (a revision). The editor's history goes with it.
   useEffect(() => () => {
     void flush()
-    checkpoint(note.id)
+    if (note.level !== 'view') checkpoint(note.id)
     forgetHistory(note.id)
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 

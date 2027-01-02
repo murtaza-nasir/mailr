@@ -916,6 +916,11 @@ async def execute_job(payload: dict[str, Any], ctx) -> None:
     _load_executors()
     pid = payload["pending_id"]
     async with session_scope() as db:
+        from mailr.core import account_state
+
+        # An approved action of an account that is turned off waits until it is on again.
+        await account_state.wait_while_off(db, (await db.execute(
+            select(PendingAction.user_id).where(PendingAction.id == pid))).scalar())
         claimed = (await db.execute(
             update(PendingAction).where(PendingAction.id == pid, PendingAction.status == "approved")
             .values(status="executing").returning(PendingAction.id))).first()

@@ -697,8 +697,9 @@ async def restore_version(note_id: str, rev: int, p: Principal = Depends(notes_u
 
 @router.post("/notes/{note_id}/revisions/checkpoint")
 async def checkpoint(note_id: str, p: Principal = Depends(notes_user), db: AsyncSession = Depends(get_db)):
-    """The editor closed: the editing session ends, so the next edit starts a new version."""
-    note = await _note(db, p, note_id)
+    """The editor closed: the editing session ends, so the next edit starts a new version. A write:
+    someone who may only view the note has no editing session to end."""
+    note = await _note(db, p, note_id, need="edit")
     rev = await core.close_session(db, note)
     await db.commit()
     return {"rev": rev}

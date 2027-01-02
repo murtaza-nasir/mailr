@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '../../api/client'
 import type { AlsoCovers } from './grant'
 import type { CardHead } from './cardHead'
-import type { ApprovalOpen } from './openTarget'
+import type { ApprovalOpen, ApprovalReplyTo } from './openTarget'
 import type { Display, DisplayField, Outcome } from '../rail/assistant/present/types'
 import type { ApprovalPreview } from '../rail/assistant/useAssistant'
 import { t } from '../../i18n'
@@ -37,6 +37,8 @@ export interface PendingApproval {
   head?: CardHead | null
   /** The item the card is about, which its heading opens (agent/present.py open_target). */
   open?: ApprovalOpen | null
+  /** The email a new reply or forward answers, before its draft is saved (agent/present.py reply_target). */
+  reply_to?: ApprovalReplyTo | null
 }
 
 export const approvalsKey = (status: string) => ['approvals', status] as const

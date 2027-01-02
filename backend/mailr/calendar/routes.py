@@ -227,14 +227,39 @@ def _range(frm: str | None, to: str | None, default_days: int = 1,
     return start, end
 
 
-def _with_my_status(events: list[dict[str, Any]], mine: set[str]) -> list[dict[str, Any]]:
+def _with_my_status(events: list[dict[str, Any]], mine: set[str],
+                    acting: dict[int, set[str]] | None = None) -> list[dict[str, Any]]:
     """Mark each event with my answer (`my_status`: ACCEPTED, NEEDS-ACTION…, or None when I am
-    not a guest) and whether I organise it, so clients can offer Yes / Maybe / No."""
+    not a guest) and whether I organise it, so clients can offer Yes / Maybe / No. `acting`: per
+    calendar id, the addresses that make me the organizer on a calendar shared with me at Edit
+    (my own and the owner's, mirror.organizing_addresses)."""
     for e in events:
         me = next((a for a in e.get("attendee_list") or [] if a["email"].lower() in mine), None)
         e["my_status"] = me["partstat"] if me else None
-        e["is_organizer"] = bool(e.get("organizer")) and e["organizer"].lower() in mine
+        org = (acting or {}).get(e.get("calendar_id") or 0) or mine
+        e["is_organizer"] = bool(e.get("organizer")) and e["organizer"].lower() in org
     return events
+
+
+async def _acting(db: AsyncSession, p: Principal, mine: set[str]) -> dict[int, set[str]]:
+    """The calendars shared with me at Edit, by id: the addresses that make me the organizer there."""
+    from mailr.calendar import builtin
+
+    conn = await builtin.find(db, p.user_id)
+    if conn is None or not ((conn.state or {}).get("caldav") or {}).get("shared_in"):
+        return {}
+    out: dict[int, set[str]] = {}
+    for coll in await mirror.collections_of(db, [conn.id]):
+        org = await mirror.organizing_addresses(db, coll, mine)
+        if org is not mine:
+            out[coll.id] = org
+    return out
+
+
+async def with_my_status(db: AsyncSession, p: Principal, events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`_with_my_status` with my addresses and the calendars I act on for their owner."""
+    mine = await _my_addresses(db, p)
+    return _with_my_status(events, mine, await _acting(db, p, mine))
 
 
 @router.get("/calendar/agenda", response_model=C.calendar.Agenda, **C.TYPED)
@@ -246,7 +271,7 @@ async def agenda_route(frm: str | None = Query(None, alias="from"), to: str | No
         events = await cal.agenda(db, p.user_id, start, end, calendars=calendar, p=p)
     except Exception as e:  # noqa: BLE001
         raise _need_calendar(e) from None
-    events = await _with_source_email(db, p, _with_my_status(events, await _my_addresses(db, p)), "event")
+    events = await _with_source_email(db, p, await with_my_status(db, p, events), "event")
     await audit(db, p, "calendar.agenda", f"{start.isoformat()}..{end.isoformat()}", result={"count": len(events)})
     await db.commit()
     return {"from": start.isoformat(), "to": end.isoformat(), "connected": await cal.has_any_calendar(db, p.user_id, p=p),
@@ -663,7 +688,7 @@ async def get_event(uid: str, p: Principal = Depends(scope("read")), db: AsyncSe
         raise _need_calendar(e) from None
     if got is None:
         raise ApiError(404, "calendar.event_not_found")
-    return _with_my_status([got[0]], await _my_addresses(db, p))[0]
+    return (await with_my_status(db, p, [got[0]]))[0]
 
 
 # ACT event.reschedule @api, ACT event.resize @api, ACT event.set_color @api,

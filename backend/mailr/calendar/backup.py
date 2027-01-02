@@ -12,7 +12,8 @@ contact_cards.vcard), never from the store:
   account that live in another account's home (group calendars, calendars shared with the user)
   are left out here: their owner's export holds them.
 - once for the whole server: every group calendar (calendar/groups.py), from the freshest copy
-  in a member's mirror, else read from the store.
+  in a member's mirror, else read from the store. A mirror with private events holds them as
+  blocks (calendar/private_events.py), so such a calendar is read from the store.
 - a manifest.json per snapshot: each collection's name, colour, components, kind (builtin,
   external, group), access, group, owner, its path on the server and the resource name of each
   UID, so `mailr calendars restore` (calendar/restore.py) can make the collections again; the
@@ -60,6 +61,7 @@ from urllib.parse import unquote, urlsplit
 
 from sqlalchemy import select
 
+from mailr.calendar import private_events
 from mailr.config import get_settings
 from mailr.core import private
 from mailr.core.backup import (
@@ -343,7 +345,8 @@ def uid_of(text: str) -> str:
 
 
 async def collect_groups() -> tuple[dict[str, Any], dict[str, str]]:
-    """Every group calendar, once: from the freshest member mirror, else from the store."""
+    """Every group calendar, once: from the freshest member mirror, else from the store (also when
+    the mirror holds private events as blocks)."""
     from mailr.calendar.groups import path_of
 
     files: dict[str, str] = {}
@@ -364,9 +367,15 @@ async def collect_groups() -> tuple[dict[str, Any], dict[str, str]]:
             cg = await db.get(CalendarGroup, gc.group_name)
             coll = best.get(gc.href or "")
             source = "mirror"
-            if coll is not None:
-                objs = await _objects(db, coll.id)
-            else:
+            objs = await _objects(db, coll.id) if coll is not None else None
+            if objs is not None and any(private_events.MARK in (o[3] or "") for o in objs):
+                # A member's mirror holds private events as blocks (calendar/private_events.py): the
+                # backup needs the events themselves, from the store.
+                try:
+                    objs, source = (await _from_store(cg, gc) if cg is not None else objs), "store"
+                except Exception as e:  # noqa: BLE001  one calendar must not stop the others
+                    log.warning("group calendar %s: private events not readable from the store: %s", gc.id, e)
+            if objs is None:
                 source = "store"
                 try:
                     objs = await _from_store(cg, gc) if cg is not None else []

@@ -614,6 +614,12 @@ async def send_job(payload: dict[str, Any], ctx) -> None:
 
     oid = payload["outbox_id"]
     async with session_scope() as db:
+        # A send of an account that is turned off waits, queued, and goes when it is on again
+        # (core/account_state.py).
+        from mailr.core import account_state
+
+        await account_state.wait_while_off(db, (await db.execute(
+            select(Outbox.user_id).where(Outbox.id == oid))).scalar())
         claimed = (await db.execute(
             update(Outbox).where(Outbox.id == oid, Outbox.status == "queued",
                                  Outbox.send_at <= datetime.now(UTC) + timedelta(seconds=1))
@@ -743,6 +749,9 @@ async def verify_sent_job(payload: dict[str, Any], ctx) -> None:
         ob = await db.get(Outbox, oid)
         if ob is None or ob.status != "uncertain":
             return  # retried, discarded or settled meanwhile
+        from mailr.core import account_state
+
+        await account_state.wait_while_off(db, ob.user_id)  # the provider is asked when it is on again
         try:
             found = await _copy_found(db, ob)
         except Exception as e:  # noqa: BLE001  a provider that cannot be reached now may be later
